@@ -102,6 +102,19 @@ pub fn targetMatches(arena: std.mem.Allocator, schema: *const Schema, graph: *co
     return try fingerprint.matches(arena, t.graph, t.schema, t.item, recorded);
 }
 
+/// Whether `recorded` is the fingerprint of the item `id` names only as
+/// computed before 0.2.1 (`fingerprint.inEarlierForm`)
+pub fn targetInEarlierForm(arena: std.mem.Allocator, schema: *const Schema, graph: *const Graph, id: []const u8, recorded: []const u8) !bool {
+    const t = graph.target(schema, id) orelse return false;
+    if (t.schema.itemType(t.item.type_name) == null) return false;
+    return fingerprint.inEarlierForm(arena, t.graph, t.schema, t.item, recorded);
+}
+
+/// The fingerprint recorded for the citation `c`; null when it was never reviewed
+pub fn getCitation(self: *const Reviews, arena: std.mem.Allocator, c: Citations.Citation) !?[]const u8 {
+    return self.get(arena, c.file, try citationLink(arena, c.set), c.target);
+}
+
 /// The link type a citation of `set` is recorded under: no link type has a colon
 fn citationLink(arena: std.mem.Allocator, set: []const u8) ![]const u8 {
     return arena.print("cite:{s}", .{set});

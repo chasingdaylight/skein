@@ -77,6 +77,9 @@ pub const usage =
     \\  publish --to KIND:OWNER/REPO
     \\                    Re-create the mirror on another forge (--url, --dry-run)
     \\  rewrite-refs      Write the new numbers into references to a former forge's issues (--dry-run)
+    \\  rewrite-fingerprints
+    \\                    Write the records made before 0.2.1 (reviews, approvals,
+    \\                    results, pins) in the current form (--dry-run)
     \\  load              Each person's work, week by week, beside the time they have
     \\  api GET|POST PATH [QUERY]
     \\                    One of skein serve's editing requests, its body on standard
@@ -192,6 +195,7 @@ pub const Command = union(enum) {
     sync: Sync,
     publish: Publish,
     rewrite_refs: RewriteRefs,
+    rewrite_fingerprints: RewriteFingerprints,
     /// `diff`, and `impact`
     diff: Diff,
     /// `export`
@@ -355,6 +359,9 @@ pub const Publish = struct {
     url: ?[]const u8 = null,
     dry_run: bool = false,
 };
+
+/// its options are those of `rewrite-refs`
+pub const RewriteFingerprints = RewriteRefs;
 
 pub const RewriteRefs = struct {
     common: Common = .{},
@@ -758,6 +765,11 @@ pub fn parse(arena: std.mem.Allocator, args: []const []const u8) std.mem.Allocat
         if (try p.allow(&.{ "--root", "--offline", "--to", "--url", "--dry-run" })) |problem| return .{ .misuse = problem };
         if (words.len > 0) return .{ .misuse = "publish takes no items" };
         return .{ .publish = .{ .common = common, .to = p.value("--to"), .url = p.value("--url"), .dry_run = p.flag("--dry-run") } };
+    }
+    if (eql(name, "rewrite-fingerprints")) {
+        if (try p.allow(&.{ "--root", "--offline", "--dry-run" })) |problem| return .{ .misuse = problem };
+        if (words.len > 0) return .{ .misuse = "rewrite-fingerprints takes no items" };
+        return .{ .rewrite_fingerprints = .{ .common = common, .dry_run = p.flag("--dry-run") } };
     }
     if (eql(name, "rewrite-refs")) {
         if (try p.allow(&.{ "--root", "--offline", "--dry-run" })) |problem| return .{ .misuse = problem };

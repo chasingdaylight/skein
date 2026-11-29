@@ -39,6 +39,13 @@ pub fn matches(arena: std.mem.Allocator, graph: *const Graph, schema: *const Sch
     return std.mem.eql(u8, recorded, &try ofForm(arena, graph, schema, item, .before_0_2_1));
 }
 
+/// Whether `recorded` is the fingerprint of `item` as it is now only as
+/// computed before 0.2.1: a record to write again in the current form (#329)
+pub fn inEarlierForm(arena: std.mem.Allocator, graph: *const Graph, schema: *const Schema, item: *const Item, recorded: []const u8) std.mem.Allocator.Error!bool {
+    if (std.mem.eql(u8, recorded, &try of(arena, graph, schema, item))) return false;
+    return std.mem.eql(u8, recorded, &try ofForm(arena, graph, schema, item, .before_0_2_1));
+}
+
 /// The fingerprint of `item` computed in `form`
 pub fn ofForm(arena: std.mem.Allocator, graph: *const Graph, schema: *const Schema, item: *const Item, form: Form) std.mem.Allocator.Error!Fingerprint {
     var content: std.ArrayList(u8) = .empty;

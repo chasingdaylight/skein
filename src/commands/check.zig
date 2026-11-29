@@ -22,6 +22,8 @@ const Overlay = @import("../forge/Overlay.zig");
 const Time = @import("../planning/Time.zig");
 const planning_forge = @import("../planning/forge.zig");
 const Resources = @import("../planning/Resources.zig");
+const Project = @import("../Project.zig");
+const rewrite_fingerprints = @import("rewrite_fingerprints.zig");
 
 pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Common) !Workspace.Outcome {
     var ws = switch (try Workspace.open(io, arena, options)) {
@@ -71,8 +73,8 @@ pub fn all(io: Io, arena: std.mem.Allocator, ws: *Workspace) !void {
     try ws.citations.check(&ws.project, &ws.graph, &ws.report);
     try network_checks.run(arena, &ws.project, &ws.graph, &ws.citations, &ws.network, &ws.report);
     try forge_checks.run(io, arena, ws.root, &ws.project, &ws.graph, ws.common.offline, &ws.report);
-    const reviews = try Reviews.load(io, arena, ws.root, &ws.report);
-    const approvals = try Graph.Approvals.load(io, arena, ws.root, &ws.report);
+    var reviews = try Reviews.load(io, arena, ws.root, &ws.report);
+    var approvals = try Graph.Approvals.load(io, arena, ws.root, &ws.report);
     try approvals.check(arena, &ws.project.schema, &ws.graph, &ws.report);
     try signatures.check(io, arena, ws.root, &ws.project, &ws.graph, &approvals, &ws.report);
     try reviews.check(arena, &ws.project.schema, &ws.graph, &ws.report);
@@ -103,4 +105,8 @@ pub fn all(io: Io, arena: std.mem.Allocator, ws: *Workspace) !void {
         const changed = r.stale orelse continue;
         try ws.report.warn(r.source, 0, 0, "result {d} ({s}) is stale: '{s}' has changed since it was recorded; record it again ('skein result')", .{ r.index, r.label(), changed });
     }
+    // records still in the form of before 0.2.1 (#329)
+    const earlier = (try rewrite_fingerprints.find(arena, ws, .{ .reviews = &reviews, .approvals = &approvals, .results = &results })).counts;
+    if (earlier.total() > 0) try ws.report.warn(Project.dir_name, 0, 0, "records with fingerprints as Skein computed them before 0.2.1 ({s}); 'skein rewrite-fingerprints' writes them in the current form", .{try earlier.describe(arena)});
+    if (earlier.signed > 0) try ws.report.warn(Project.dir_name, 0, 0, "{d} signed approval{s} with fingerprints as Skein computed them before 0.2.1, which a signature covers: signed again ('skein approve --sign'), each is in the current form", .{ earlier.signed, if (earlier.signed == 1) "" else "s" });
 }
