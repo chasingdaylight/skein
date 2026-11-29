@@ -31,6 +31,22 @@
     return base + (slug ? slug + "/" : "");
   }
 
+  // the tree shows an edition's pages as the latest's are, its groups at
+  // the top: their slugs within it, and the page's (#332)
+  var treePrefix = "";
+  var inTree = current;
+
+  function treeUrl(slug) {
+    return url((treePrefix + slug).replace(/\/$/, ""));
+  }
+
+  function withinEdition(page) {
+    var copy = {};
+    for (var key in page) copy[key] = page[key];
+    copy.slug = page.slug === treePrefix.slice(0, -1) ? "" : page.slug.slice(treePrefix.length);
+    return copy;
+  }
+
   // ---- the tree ------------------------------------------------------
 
   function byOrder(a, b) {
@@ -79,14 +95,14 @@
       if (item.folder) {
         var folder = item.folder;
         var slug = folder.entry ? folder.entry.slug : null;
-        var open = stored("explorer:" + (slug || folder.name));
-        var contains = slug !== null && (current === slug || current.indexOf(slug + "/") === 0);
+        var open = stored("explorer:" + treePrefix + (slug || folder.name));
+        var contains = slug !== null && (inTree === slug || inTree.indexOf(slug + "/") === 0);
         li.className = "folder" + (contains || open === "open" ? " open" : "");
         var row = el("div", { class: "row" });
         var fold = el("button", { class: "fold", type: "button", "aria-label": "Expand or collapse" }, "▸");
         fold.addEventListener("click", function () {
           li.classList.toggle("open");
-          store("explorer:" + (slug || folder.name), li.classList.contains("open") ? "open" : "closed");
+          store("explorer:" + treePrefix + (slug || folder.name), li.classList.contains("open") ? "open" : "closed");
         });
         row.appendChild(fold);
         row.appendChild(link(folder.entry, folderTitle(folder)));
@@ -107,8 +123,8 @@
       li.appendChild(link(page, page.title));
       return;
     }
-    var key = "explorer:" + page.slug;
-    var open = page.slug === current || stored(key) === "open";
+    var key = "explorer:" + treePrefix + page.slug;
+    var open = page.slug === inTree || stored(key) === "open";
     li.className = "folder" + (open ? " open" : "");
     var row = el("div", { class: "row" });
     row.appendChild(foldButton(li, key));
@@ -143,7 +159,7 @@
     var list = el("ul");
     nodes.forEach(function (node) {
       var li = el("li");
-      var a = el("a", { href: url(page.slug) + "#" + node.heading.id }, node.heading.text);
+      var a = el("a", { href: treeUrl(page.slug) + "#" + node.heading.id }, node.heading.text);
       if (node.children.length) {
         li.className = "folder";
         var row = el("div", { class: "row" });
@@ -161,8 +177,8 @@
 
   function link(entry, title) {
     if (!entry) return el("span", {}, title);
-    var a = el("a", { href: url(entry.slug) }, title);
-    if (entry.slug === current) a.className = "current";
+    var a = el("a", { href: treeUrl(entry.slug) }, title);
+    if (entry.slug === inTree) a.className = "current";
     return a;
   }
 
@@ -222,13 +238,15 @@
 
   // ---- the page ------------------------------------------------------
 
-  function setupPage(pages) {
+  // `here`: the edition the page is in, whose front page is its home
+  function setupPage(pages, here) {
     var entry = pages.filter(function (p) { return p.slug === current; })[0];
 
     var crumbs = document.getElementById("breadcrumbs");
     var parts = current ? current.split("/") : [];
     var prefix = "";
-    crumbs.appendChild(el("a", { href: url("") }, "Home"));
+    crumbs.appendChild(el("a", { href: url(here) }, "Home"));
+    if (here) prefix = parts.shift();
     parts.slice(0, -1).forEach(function (part) {
       prefix = prefix ? prefix + "/" + part : part;
       var folder = pages.filter(function (p) { return p.slug === prefix && p.index; })[0];
@@ -383,8 +401,12 @@
         var m = page.slug.match(edition);
         return here ? m !== null && m[0] === here : m === null;
       });
-      document.getElementById("explorer").appendChild(renderNode(makeTree(shown), 0));
-      setupPage(pages);
+      if (here) {
+        treePrefix = here + "/";
+        inTree = current === here ? "" : current.slice(treePrefix.length);
+      }
+      document.getElementById("explorer").appendChild(renderNode(makeTree(here ? shown.map(withinEdition) : shown), 0));
+      setupPage(pages, here);
       setupSearch(shown);
     });
 })();
