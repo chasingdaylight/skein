@@ -35,7 +35,7 @@ A link of a reviewed type shall be reported when it was never reviewed, and when
 The review records shall be kept under `.skein/reviews/`, never in the items or beside the documents. There is one file per document and one per directory of item files, in TOML, with one line per link, sorted. A file with no records left is removed.
 
 %req[review.records.stale]
-When a record file is written, the records of links that no longer exist shall be left out.
+When a record file is written, the records of links that no longer exist shall be left out. The records of an item that has moved to another document, or another directory of item files, shall not be lost: they are written into the file of its new place when its old file is written. (#345.)
 
 ## Approvals
 
@@ -43,7 +43,7 @@ When a record file is written, the records of links that no longer exist shall b
 `skein approve` shall record, for each named item, who approved it, on which day, and the fingerprint of the item at that moment. The name is the one given, or the username configured in git. The day is the one given, or today.
 
 %req[approval.records]
-The approvals shall be kept under `.skein/approvals/`, in files named in the same way as the review records, with one line per item and approver. A new approval by the same approver replaces the earlier record.
+The approvals shall be kept under `.skein/approvals/`, in files named in the same way as the review records, with one line per item and approver. A new approval by the same approver replaces the earlier record. The approvals of an item that has moved to another document, or another directory of item files, shall not be lost: they are written into the file of its new place when its old file is written. (#345.)
 
 %req[approval.current]
 An approval shall count as an approval of the current item only while the fingerprint of the item equals the one recorded. The record of an earlier version is kept, and is shown as an approval of an earlier version.
