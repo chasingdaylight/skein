@@ -21,18 +21,24 @@ const xml = @import("../xml.zig");
 const Results = @import("../results/Results.zig");
 
 pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Render) !Workspace.Outcome {
+    // a module that cannot be used is refused before anything is written
+    const wasm: ?[]const u8 = if (options.wasm) |path| switch (try edit_mode.read(io, arena, path)) {
+        .ok => |bytes| bytes,
+        .failed => |why| return .{ .text = try arena.print("skein: {s}\n", .{why}), .status = .misuse },
+    } else null;
     var ws = switch (try Workspace.open(io, arena, options.common)) {
         .ok => |ws| ws,
         .failed => |outcome| return outcome,
     };
     defer ws.close();
-    const current = try renderInto(io, arena, &ws, options, options.out);
+    const current = try renderInto(io, arena, &ws, options, options.out, wasm);
     if (!options.editions or current.status != .ok) return current;
     return editions(io, arena, &ws, options, current.text);
 }
 
-/// The project of `ws`, rendered to `out_path`
-fn renderInto(io: Io, arena: std.mem.Allocator, ws: *Workspace, options: cli.Render, out_path: []const u8) !Workspace.Outcome {
+/// The project of `ws`, rendered to `out_path`; with the edit mode where
+/// `wasm_module` is skein for WebAssembly
+fn renderInto(io: Io, arena: std.mem.Allocator, ws: *Workspace, options: cli.Render, out_path: []const u8, wasm_module: ?[]const u8) !Workspace.Outcome {
     const ctx = switch (try prepare(io, arena, ws, options.profile, options.results)) {
         .ok => |c| c,
         .failed => |outcome| return outcome,
@@ -51,7 +57,7 @@ fn renderInto(io: Io, arena: std.mem.Allocator, ws: *Workspace, options: cli.Ren
     if (options.format == .html) {
         const pages = try site.build(io, arena, ws, ctx, .{ .dir = out });
         const said = try arena.print("skein: {d} page{s} rendered to {s}\n", .{ pages, if (pages == 1) "" else "s", out_path });
-        const wasm = options.wasm orelse return .{ .text = said };
+        const wasm = wasm_module orelse return .{ .text = said };
         const html = try files.list(io, arena, out, ".", &.{".html"});
         return switch (try edit_mode.write(io, arena, ws, out, wasm, html)) {
             .ok => |c| .{ .text = try arena.print("{s}skein: the pages edit {d} file{s} ({s}, in _skein/files.json), with skein for WebAssembly\n", .{ said, c.count, if (c.count == 1) "" else "s", try sizeOf(arena, c.bytes) }) },
@@ -106,7 +112,7 @@ pub fn prepare(io: Io, arena: std.mem.Allocator, ws: *Workspace, profile_name: ?
 
 /// Each baseline, rendered from its snapshot under `editions/NAME/`, and
 /// the page that lists them; results are of the files now, so an edition
-/// has none
+/// has none, and it is not edited, so it has no edit mode
 fn editions(io: Io, arena: std.mem.Allocator, ws: *Workspace, options: cli.Render, current: []const u8) !Workspace.Outcome {
     var text: std.ArrayList(u8) = .empty;
     try text.appendSlice(arena, current);
@@ -132,7 +138,8 @@ fn editions(io: Io, arena: std.mem.Allocator, ws: *Workspace, options: cli.Rende
         var o = options;
         o.results = .{};
         const sub = try Io.Dir.path.join(arena, &.{ options.out, "editions", b.name });
-        const r = try renderInto(io, arena, &old, o, sub);
+        // an edition is a baseline as it was: read only, no edit mode
+        const r = try renderInto(io, arena, &old, o, sub, null);
         if (r.status != .ok) {
             try text.print(arena, "skein: edition {s} cannot be rendered:\n{s}", .{ b.name, r.text });
             continue;
