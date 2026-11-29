@@ -28,7 +28,7 @@ Then `#97` is issue or pull request 97 of `example/spec`, and `other/repo#12` on
 open = true
 ```
 
-Skein asks through `gh` when it is installed, so its sign-in is used, GitHub Enterprise included. Without `gh`, it calls GitHub's API itself, with the token in `GH_TOKEN` or `GITHUB_TOKEN` when one is set; public repositories need none. Nothing has to be installed for it.
+Skein asks through `gh` when it is installed, so its sign-in is used, GitHub Enterprise included. Without `gh`, it calls GitHub's API itself, with the token in `GH_TOKEN` or `GITHUB_TOKEN` when one is set; public repositories need none. Nothing has to be installed for it. Writing (`skein apply`, `sync`, `publish`) goes the same way: through `gh` when it is installed, else over HTTPS with that token, which it then needs; GitLab's `glab` and `GITLAB_TOKEN` are the same.
 
 ## GitLab
 
