@@ -76,7 +76,7 @@ pub fn of(self: *const Approvals, arena: std.mem.Allocator, id: []const u8) std.
 
 /// Whether `approval` is of the item as it is now
 pub fn isCurrent(arena: std.mem.Allocator, graph: *const Graph, schema: *const Schema, approval: Approval, item: *const Item) std.mem.Allocator.Error!bool {
-    return std.mem.eql(u8, approval.fingerprint, &try fingerprint.of(arena, graph, schema, item));
+    return fingerprint.matches(arena, graph, schema, item, approval.fingerprint);
 }
 
 /// Records that `by` approved `item` as it is now, on `on`, in place of

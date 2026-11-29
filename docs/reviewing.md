@@ -17,6 +17,10 @@ Fingerprints form a tree, like the hashes of files and directories in git. An it
 
 The text is hashed without its layout: runs of spaces and line endings count as one space, so rewrapping a paragraph, changing line endings or re-indenting a list changes nothing. Inside code blocks the lines are kept, because there they can matter.
 
+The marker is not part of the text. For a [tested example](writing-items.md#tested-examples) written as a code block, the text is its language and its code; what its marker gives counts as for any other item: its type, its category and its normative attributes do, its status and its other attributes do not. So an attribute that says something the rule depends on, such as the errors an example must be rejected with, belongs in the fingerprint by being declared `normative = true`. Changing whether an attribute is normative changes the fingerprint of every item that has a value for it.
+
+Before 0.2.1, a code block's whole opening line was hashed, marker included. A review, approval, test result or pin recorded then still counts while the item is otherwise unchanged, and is written in the current form when it is next recorded.
+
 ## Reviewed links
 
 A link type asks for reviews in its file:
@@ -120,7 +124,7 @@ An item is approved only when every role has approved what it says now; `check` 
 
 ### Who may approve
 
-By default anyone can record an approval: the records are in git, with their commits, and carry the name `--by` or git gives, or the person signed in to `skein serve` ([the web interface](web.md#for-a-team)). A type can say whose approval counts:
+By default, anyone can record an approval: the records are in git, with their commits, and carry the name `--by` or git gives, or the person signed in to `skein serve` ([the web interface](web.md#for-a-team)). A type can say whose approval counts:
 
 ```toml
 # .skein/types/proposal.toml
@@ -179,7 +183,7 @@ An entry is matched against what git reports of the signature: its key's fingerp
 An approval clicked in `skein serve`'s pages, or given in review on the forge, is not signed with the approver's own key. An electronic signature with an audit trail does for it (emanspeaks, 2026-11-27):
 
 - **In `skein serve`**, approving needs someone signed in (`--sign-in`), and the record keeps how they were: `signed_in = { provider, subject, at, again }`. That is where they signed in (`oidc:ISSUER`, `forge:github`, `proxy`), who it says they are, when, and whether they signed in again to give this approval.
-- **On the forge**, `skein approve --from-pull-request` keeps the pull request's address (`pull`), where the forge keeps its own record of the review. On GitLab it also keeps whether the project asks a reviewer to sign in again to approve (`reauth`).
+- **On the forge**, `skein approve --from-pull-request` keeps the pull request's address (`pull`), where the forge keeps its own record of the review. On GitLab, it also keeps whether the project asks a reviewer to sign in again to approve (`reauth`).
 
 Such an approval counts as signed when the commit that records it is signed by a server the project trusts to have seen it: `skein serve`'s checkout, or the CI job that runs `--from-pull-request`. Each signs with its own key (git's `commit.gpgsign` and `user.signingkey` in that checkout), and the keys are listed in `.skein/signers.toml`:
 

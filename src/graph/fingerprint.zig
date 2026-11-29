@@ -10,11 +10,17 @@ const std = @import("std");
 
 const Graph = @import("Graph.zig");
 const Item = @import("Item.zig");
+const fence = @import("../markdown/fence.zig");
 const markdown = @import("../markdown.zig");
 const Schema = @import("../schema/Schema.zig");
 
 /// 128 bits of SHA-256, in hexadecimal
 pub const Fingerprint = [32]u8;
+
+/// How a fingerprint is computed. `before_0_2_1` is how Skein did until
+/// 0.2.1, hashing a code block's opening line with its marker (#324): kept
+/// only so that what was recorded then still counts (`matches`).
+pub const Form = enum { current, before_0_2_1 };
 
 /// The fingerprint of `item`: over its type, its category, the attributes
 /// its type marks as normative, its own text as `normalize` gives it, and
@@ -22,6 +28,19 @@ pub const Fingerprint = [32]u8;
 /// its ID as its whole knows it (`partName`). The item's own status,
 /// links and ID are not part of it, as a file's name is not in its hash.
 pub fn of(arena: std.mem.Allocator, graph: *const Graph, schema: *const Schema, item: *const Item) std.mem.Allocator.Error!Fingerprint {
+    return ofForm(arena, graph, schema, item, .current);
+}
+
+/// Whether `recorded` (of a review, an approval or a test result) is the
+/// fingerprint of `item` as it is now: as computed now, or as computed
+/// before 0.2.1, when the record may have been made
+pub fn matches(arena: std.mem.Allocator, graph: *const Graph, schema: *const Schema, item: *const Item, recorded: []const u8) std.mem.Allocator.Error!bool {
+    if (std.mem.eql(u8, recorded, &try of(arena, graph, schema, item))) return true;
+    return std.mem.eql(u8, recorded, &try ofForm(arena, graph, schema, item, .before_0_2_1));
+}
+
+/// The fingerprint of `item` computed in `form`
+pub fn ofForm(arena: std.mem.Allocator, graph: *const Graph, schema: *const Schema, item: *const Item, form: Form) std.mem.Allocator.Error!Fingerprint {
     var content: std.ArrayList(u8) = .empty;
     try content.print(arena, "type:{s}\ncategory:{s}\n", .{ item.type_name, item.category orelse "" });
     if (schema.itemType(item.type_name)) |item_type| {
@@ -33,10 +52,10 @@ pub fn of(arena: std.mem.Allocator, graph: *const Graph, schema: *const Schema, 
         }
     }
     try content.appendSlice(arena, "text:\n");
-    try content.appendSlice(arena, try normalize(arena, item.text));
+    try content.appendSlice(arena, try normalizeForm(arena, item.text, form));
     for (item.parts) |id| {
         const part = graph.find(id) orelse continue;
-        try content.print(arena, "\npart:{s}:{s}", .{ partName(item.id, id), &try of(arena, graph, schema, part) });
+        try content.print(arena, "\npart:{s}:{s}", .{ partName(item.id, id), &try ofForm(arena, graph, schema, part, form) });
     }
 
     var digest: [std.crypto.hash.sha2.Sha256.digest_length]u8 = undefined;
@@ -55,13 +74,20 @@ fn partName(whole: []const u8, id: []const u8) []const u8 {
 /// `text` (Markdown) with its layout taken out: each block's runs of
 /// spaces, tabs and line ends become one space, and blocks are separated
 /// by one empty line. Code blocks keep their lines, which can matter, and
-/// lose only the spaces at their ends.
+/// lose only the spaces at their ends; a code block's opening line keeps
+/// its fence and language and loses its marker, which says what kind of
+/// item the block is, as a paragraph's marker does and is not hashed (#324).
 pub fn normalize(arena: std.mem.Allocator, text: []const u8) std.mem.Allocator.Error![]const u8 {
+    return normalizeForm(arena, text, .current);
+}
+
+fn normalizeForm(arena: std.mem.Allocator, text: []const u8, form: Form) std.mem.Allocator.Error![]const u8 {
     var out: std.ArrayList(u8) = .empty;
     for (try markdown.scan(arena, text)) |block| {
         if (out.items.len > 0) try out.appendSlice(arena, "\n\n");
         if (block.kind == .code) {
-            var lines = std.mem.splitScalar(u8, block.text, '\n');
+            const code = if (form == .current) try withoutMarker(arena, block.text) else block.text;
+            var lines = std.mem.splitScalar(u8, code, '\n');
             var first = true;
             while (lines.next()) |line| {
                 if (!first) try out.append(arena, '\n');
@@ -81,7 +107,18 @@ pub fn normalize(arena: std.mem.Allocator, text: []const u8) std.mem.Allocator.E
     return out.items;
 }
 
-// req: fingerprint.content, fingerprint.layout, fingerprint.parts, markdown.line-ends
+/// A fenced code block with its opening line up to the language: the
+/// marker after it goes, or the line is the fence alone when the marker
+/// stands in the language's place (```%example)
+fn withoutMarker(arena: std.mem.Allocator, block: []const u8) std.mem.Allocator.Error![]const u8 {
+    const info = fence.read(block) orelse return block;
+    const marker = info.marker orelse return block;
+    const at = @intFromPtr(marker.ptr) - @intFromPtr(block.ptr);
+    const line_end = std.mem.findScalar(u8, block, '\n') orelse block.len;
+    return std.mem.concat(arena, u8, &.{ std.mem.trimEnd(u8, block[0..at], " \t"), block[line_end..] });
+}
+
+// req: fingerprint.content, fingerprint.layout, fingerprint.parts, markdown.line-ends, fingerprint.normative, fingerprint.earlier-form
 const testing = std.testing;
 const Report = @import("../Report.zig");
 
@@ -216,4 +253,100 @@ test "a whole's fingerprint is over its parts' fingerprints" {
 
     // the same words as one item without parts are not the same item
     try testing.expect(!std.mem.eql(u8, &fp, &try firstOf(a, &.{rule("The keywords are:\n\n`as`\n\n`fn`")})));
+}
+
+/// A tested example as a code block, its marker on the opening line
+fn example(opening: []const u8, code: []const u8) Item {
+    var item = rule("");
+    item.text = std.mem.concat(testing.allocator, u8, &.{ "```", opening, "\n", code, "\n```" }) catch unreachable;
+    item.category = "rejects";
+    return item;
+}
+
+test "a code-block example's marker is not hashed, what it gives is" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const base = example("cesium %rule[x rejects]", "x = ;");
+    defer testing.allocator.free(base.text);
+    const fp = try firstOf(a, &.{base});
+
+    // its status and an attribute that is not normative, in the marker: the same
+    var other = example("cesium %rule[x final rejects note=E012]", "x = ;");
+    defer testing.allocator.free(other.text);
+    other.status = "final";
+    other.attributes = &.{.{ .name = "note", .value = "E012" }};
+    try testing.expectEqualStrings(&fp, &try firstOf(a, &.{other}));
+    // a bare marker in the language's place: the fence alone
+    const bare = example("%rule", "x = ;");
+    defer testing.allocator.free(bare.text);
+    const fenced = example("", "x = ;");
+    defer testing.allocator.free(fenced.text);
+    try testing.expectEqualStrings(&try firstOf(a, &.{fenced}), &try firstOf(a, &.{bare}));
+
+    // its category, a normative attribute, its code and its language: not the same
+    var accepts = base;
+    accepts.category = "accepts";
+    try testing.expect(!std.mem.eql(u8, &fp, &try firstOf(a, &.{accepts})));
+    var staged = base;
+    staged.attributes = &.{.{ .name = "stage", .value = "s0" }};
+    try testing.expect(!std.mem.eql(u8, &fp, &try firstOf(a, &.{staged})));
+    const other_code = example("cesium %rule[x rejects]", "x = 1;");
+    defer testing.allocator.free(other_code.text);
+    try testing.expect(!std.mem.eql(u8, &fp, &try firstOf(a, &.{other_code})));
+    const other_language = example("c %rule[x rejects]", "x = ;");
+    defer testing.allocator.free(other_language.text);
+    try testing.expect(!std.mem.eql(u8, &fp, &try firstOf(a, &.{other_language})));
+}
+
+test "an attribute made normative changes the fingerprints of the items that have it" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var noted = rule("Text.");
+    noted.attributes = &.{.{ .name = "note", .value = "E012" }};
+    const plain = rule("Text.");
+    var report: Report = .{ .arena = a };
+    const graph = try Graph.init(a, &.{ noted, plain }, &report);
+    const before = try of(a, &graph, &test_schema, &graph.items[0]);
+    const plain_before = try of(a, &graph, &test_schema, &graph.items[1]);
+
+    const now_normative: Schema = .{
+        .types = &.{.{
+            .name = "rule",
+            .attributes = &.{ .{ .name = "stage", .normative = true }, .{ .name = "note", .normative = true } },
+        }},
+    };
+    try testing.expect(!std.mem.eql(u8, &before, &try of(a, &graph, &now_normative, &graph.items[0])));
+    // an item with no value for it says what it said
+    try testing.expectEqualStrings(&plain_before, &try of(a, &graph, &now_normative, &graph.items[1]));
+}
+
+test "a fingerprint recorded before 0.2.1 still matches while the item is unchanged" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var whole = rule("The rule.");
+    whole.parts = &.{"a.example-1"};
+    var part = example("cesium %rule[rejects]", "x = ;");
+    defer testing.allocator.free(part.text);
+    part.id = "a.example-1";
+    var report: Report = .{ .arena = a };
+    const graph = try Graph.init(a, &.{ whole, part }, &report);
+    for (graph.items) |*item| {
+        const then = try ofForm(a, &graph, &test_schema, item, .before_0_2_1);
+        // the forms differ, through the part for the whole
+        try testing.expect(!std.mem.eql(u8, &then, &try of(a, &graph, &test_schema, item)));
+        try testing.expect(try matches(a, &graph, &test_schema, item, &then));
+        try testing.expect(try matches(a, &graph, &test_schema, item, &try of(a, &graph, &test_schema, item)));
+    }
+
+    // the code changed since: neither form matches
+    var changed = part;
+    changed.text = "```cesium %rule[rejects]\nx = 1;\n```";
+    const old_graph = graph;
+    const new_graph = try Graph.init(a, &.{ whole, changed }, &report);
+    const then = try ofForm(a, &old_graph, &test_schema, &old_graph.items[0], .before_0_2_1);
+    try testing.expect(!try matches(a, &new_graph, &test_schema, &new_graph.items[0], &then));
+    try testing.expect(!try matches(a, &new_graph, &test_schema, &new_graph.items[0], "0123456789abcdef0123456789abcdef"));
 }

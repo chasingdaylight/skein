@@ -5,7 +5,13 @@ The user documentation is in `docs/reviewing.md`.
 ## Fingerprints
 
 %req[fingerprint.content]
-The fingerprint of an item shall be a hash of its item type, its category, its normative attributes (those the item type marks as part of the content of an item), and its text. The status, the links, the other attributes, the ID and the location of the item are not part of the fingerprint.
+The fingerprint of an item shall be a hash of its item type, its category, its normative attributes (those the item type marks as part of the content of an item), and its text. The status, the links, the other attributes, the ID and the location of the item are not part of the fingerprint. The marker is not part of the text: for a tested example written as a code block, the text is its language and its code, and its marker, on the opening line, is hashed only as the type, category and normative attributes it gives, as for any other item (#324).
+
+%req[fingerprint.normative]
+Whether an attribute is normative shall be read from the item type as it is now: when an item type marks an attribute normative that was not, or no longer marks it so, the fingerprint of every item with a value for that attribute changes, and those items' reviews and approvals no longer count (emanspeaks, 2026-11-28).
+
+%req[fingerprint.earlier-form]
+A review, an approval, a test result or a pin of another repository recorded with a fingerprint as Skein computed it before 0.2.1, when a code block's marker was hashed with its code, shall still count while the item is otherwise unchanged; it is recorded anew in the current form when it is next recorded (emanspeaks, 2026-11-28).
 
 %req[fingerprint.parts]
 The fingerprint of an item with parts shall also cover the name and the fingerprint of each part, in order. A change to the content of a part, or to its name, therefore changes the fingerprint of the containing item and of every item that contains that one. The name of a part is the remainder of its ID after the ID of the containing item when the ID of the part extends that ID (`.as`), and otherwise its full ID, so renaming only the containing item changes no fingerprint. The statuses of the parts are not part of the fingerprint.

@@ -157,11 +157,8 @@ pub fn markStale(self: *Results, arena: std.mem.Allocator, graph: *const Graph, 
         for (r.fingerprints) |pair| {
             const eq = std.mem.findScalar(u8, pair, '=') orelse continue;
             const id = pair[0..eq];
-            const now = try Reviews.targetFingerprint(arena, schema, graph, id) orelse {
-                r.stale = id;
-                break;
-            };
-            if (!std.mem.eql(u8, &now, pair[eq + 1 ..])) {
+            const current = try Reviews.targetMatches(arena, schema, graph, id, pair[eq + 1 ..]) orelse false;
+            if (!current) {
                 r.stale = id;
                 break;
             }
