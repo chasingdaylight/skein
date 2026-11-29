@@ -102,13 +102,7 @@ pub fn update(io: Io, arena: std.mem.Allocator, forge: *const Forge, r: Forge.Re
         try body.print(arena, "\"state_event\":\"{s}\"", .{if (std.mem.eql(u8, state, "closed")) "close" else "reopen"});
     }
     try body.append(arena, '}');
-    if (Io.Dir.path.dirname(body_path)) |d| Io.Dir.cwd().createDirPath(io, d) catch {};
-    Io.Dir.cwd().writeFile(io, .{ .sub_path = body_path, .data = body.items }) catch return "the request could not be written";
-    defer Io.Dir.cwd().deleteFile(io, body_path) catch {};
-
-    var argv: std.ArrayList([]const u8) = .empty;
-    try argv.appendSlice(arena, &.{ "glab", "api", "--method", "PUT", try arena.print("projects/{s}/issues/{d}", .{ proj, r.number }), "--input", body_path, "-H", "Content-Type: application/json" });
-    const reply = (try tool.cli(io, arena, argv.items, forge.url)) orelse return "glab is not installed: writing to the forge needs it, signed in";
+    const reply = try send(io, arena, forge, "PUT", try arena.print("projects/{s}/issues/{d}", .{ proj, r.number }), body.items, body_path);
     return switch (reply) {
         .body => null,
         .missing => "the forge has no such issue",
@@ -119,24 +113,38 @@ pub fn update(io: Io, arena: std.mem.Allocator, forge: *const Forge, r: Forge.Re
 /// Sends the GraphQL request `json` (`{"query": ..., "variables": ...}`):
 /// through `glab` when it is installed, else over HTTPS with `GITLAB_TOKEN`
 pub fn graphql(io: Io, arena: std.mem.Allocator, forge: *const Forge, json: []const u8, body_path: []const u8) anyerror!github.Reply {
-    const reply = try tool.send(io, arena, "glab", null, forge.url, &.{"Content-Type: application/json"}, "POST", "graphql", json, body_path);
-    switch (reply) {
-        .unreachable_ => |why| if (std.mem.startsWith(u8, why, "glab is not installed")) {
-            const base = forge.url orelse try arena.print("https://{s}", .{forge.host()});
-            var headers: std.ArrayList(std.http.Header) = .empty;
-            try headers.append(arena, .{ .name = "User-Agent", .value = "skein" });
-            const token = env.get("GITLAB_TOKEN") orelse return .{ .unreachable_ = "writing to GitLab needs glab, signed in, or a token in GITLAB_TOKEN" };
-            try headers.append(arena, .{ .name = "Authorization", .value = try arena.print("Bearer {s}", .{token}) });
-            return tool.httpsSend(io, arena, .POST, try arena.print("{s}/api/graphql", .{base}), headers.items, json, forge.host(), "GitLab");
-        },
-        else => {},
-    }
-    return reply;
+    const base = forge.url orelse try arena.print("https://{s}", .{forge.host()});
+    var headers: std.ArrayList(std.http.Header) = .empty;
+    try headers.append(arena, .{ .name = "User-Agent", .value = "skein" });
+    // GraphQL takes the token as a bearer
+    const token = env.get("GITLAB_TOKEN");
+    if (token) |t| try headers.append(arena, .{ .name = "Authorization", .value = try arena.print("Bearer {s}", .{t}) });
+    return tool.sendOrHttps(io, arena, "glab", null, forge.url, &.{"Content-Type: application/json"}, "POST", "graphql", json, body_path, .{
+        .url = try arena.print("{s}/api/graphql", .{base}),
+        .headers = headers.items,
+        .has_token = token != null,
+        .token_names = "GITLAB_TOKEN",
+        .host = forge.host(),
+        .name = "GitLab",
+    });
 }
 
-/// Sends `json` to `path` of the forge's REST API, through `glab`
+/// Sends `json` to `path` of the forge's REST API: through `glab` when it is
+/// installed, else over HTTPS with `GITLAB_TOKEN`
 pub fn send(io: Io, arena: std.mem.Allocator, forge: *const Forge, method: []const u8, path: []const u8, json: []const u8, body_path: []const u8) !github.Reply {
-    return tool.send(io, arena, "glab", null, forge.url, &.{"Content-Type: application/json"}, method, path, json, body_path);
+    const base = forge.url orelse try arena.print("https://{s}", .{forge.host()});
+    var headers: std.ArrayList(std.http.Header) = .empty;
+    try headers.append(arena, .{ .name = "User-Agent", .value = "skein" });
+    const token = env.get("GITLAB_TOKEN");
+    if (token) |t| try headers.append(arena, .{ .name = "PRIVATE-TOKEN", .value = t });
+    return tool.sendOrHttps(io, arena, "glab", null, forge.url, &.{"Content-Type: application/json"}, method, path, json, body_path, .{
+        .url = try arena.print("{s}/api/v4/{s}", .{ base, path }),
+        .headers = headers.items,
+        .has_token = token != null,
+        .token_names = "GITLAB_TOKEN",
+        .host = forge.host(),
+        .name = "GitLab",
+    });
 }
 
 /// The id of the user `username`

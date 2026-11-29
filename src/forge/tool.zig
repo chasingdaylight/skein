@@ -56,6 +56,35 @@ pub fn send(io: Io, arena: std.mem.Allocator, program: []const u8, hostname: ?[]
     return (try cli(io, arena, argv.items, gitlab_host)) orelse .{ .unreachable_ = try arena.print("{s} is not installed: writing to the forge needs it, signed in", .{program}) };
 }
 
+/// Where a write goes over HTTPS when the forge's program is not installed
+pub const Fallback = struct {
+    /// the full address of the request
+    url: []const u8,
+    /// the forge's headers, with its token when there is one
+    headers: []const std.http.Header,
+    /// whether there is a token among them: no sign-in otherwise
+    has_token: bool,
+    /// what to name the token in the reason
+    token_names: []const u8,
+    host: []const u8,
+    name: []const u8,
+};
+
+/// As `send`, and when the program is not installed, over HTTPS with the
+/// forge's token (`forge.write.fallback`); without one, the reason says what
+/// would do. Reads have the same fallback.
+pub fn sendOrHttps(io: Io, arena: std.mem.Allocator, program: []const u8, hostname: ?[]const u8, gitlab_host: ?[]const u8, headers: []const []const u8, method: []const u8, path: []const u8, json: []const u8, body_path: []const u8, fallback: Fallback) !github.Reply {
+    const reply = try send(io, arena, program, hostname, gitlab_host, headers, method, path, json, body_path);
+    const missing_program = switch (reply) {
+        .unreachable_ => |why| std.mem.startsWith(u8, why, try arena.print("{s} is not installed", .{program})),
+        else => false,
+    };
+    if (!missing_program) return reply;
+    if (!fallback.has_token) return .{ .unreachable_ = try arena.print("writing to {s} needs {s}, signed in, or a token in {s}", .{ fallback.name, program, fallback.token_names }) };
+    const verb = std.meta.stringToEnum(std.http.Method, method) orelse return .{ .unreachable_ = try arena.print("{s}: no such method '{s}'", .{ fallback.name, method }) };
+    return httpsSend(io, arena, verb, fallback.url, fallback.headers, json, fallback.host, fallback.name);
+}
+
 /// GET `url` with `headers`; `host` and `name` are for the reasons
 pub fn https(io: Io, arena: std.mem.Allocator, url: []const u8, headers: []const std.http.Header, host: []const u8, name: []const u8) !github.Reply {
     return httpsSend(io, arena, .GET, url, headers, null, host, name);
