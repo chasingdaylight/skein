@@ -16,6 +16,7 @@ editors/vscode/out/
 
 # written by site/gen and tools/site.sh for Zine (#322)
 /site/content/
+/site/redirects/
 /site/assets/site-index.json
 /site/assets/editions.json
 /site/assets/mermaid.min.js

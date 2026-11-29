@@ -21,8 +21,9 @@ pub const Page = struct {
     /// Where the page is on the site, without the extension: `guides/quickstart`,
     /// `skein/requirements/index`, `index` for the home page.
     site: []const u8,
-    /// Further output paths of the page, `/quickstart.html`: Zine writes it there too.
-    aliases: []const []const u8 = &.{},
+    /// Where Jekyll put the page before #322, `quickstart.html`: a redirect
+    /// to it is written there (redirects.zig).
+    former: ?[]const u8 = null,
     /// The text after the title, with LF line ends.
     body: []const u8,
 

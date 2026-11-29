@@ -72,10 +72,9 @@ pub fn place(arena: std.mem.Allocator, groups: []const Group, pages: []Page) err
         } else if (!std.mem.eql(u8, within, "index")) {
             std.debug.print("warning: {s}: not in pages.txt\n", .{page.slug});
         }
-        // where Jekyll put the page before (#309), for links from before
+        // where Jekyll put the page before (#309), for links from before: a redirect (#331)
         if (page.edition() == null and !std.mem.eql(u8, source, "index")) {
-            const alias = try std.fmt.allocPrint(arena, "/{s}.html", .{source});
-            page.aliases = try arena.dupe([]const u8, &.{alias});
+            page.former = try std.fmt.allocPrint(arena, "{s}.html", .{source});
         }
         try all.append(arena, page.*);
     }
