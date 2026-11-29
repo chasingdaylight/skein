@@ -16,13 +16,13 @@ Options that cannot go together, and an option that would be ignored without ano
 ## Trace
 
 %req[trace.item]
-`skein trace` shall show one item: its type, category and status, its location, its fingerprint, its attributes, the item that contains it and its own parts, the links from it and to it with their review states, the items its text refers to, the items whose text refers to it, the places in narrative text that refer to it, its approvals, and its citations.
+`skein trace` shall show one item: its type, category and status, its location, its fingerprint, its attributes, the item that contains it and its own parts, the links from it and to it with their review states, the items its text refers to, the items whose text refers to it, the places in narrative text that refer to it, its approvals (each with its role, and the roles still to approve), its former IDs, and its citations.
 
 %req[trace.closure]
 `skein trace` shall also show everything above the item (the items its links lead to, through any number of links) and everything below it (the items that lead to it), each item once, nearest first, including when links form a loop.
 
 %req[trace.json]
-With `--json`, the same information shall be given as JSON, including the text of the item.
+With `--json`, the information shall be given as JSON, including the text of the item, the results of the item and its approvals with who gave them and when; the former IDs, the role of each approval and the roles still to approve are in the text only.
 
 ## Coverage
 
@@ -42,21 +42,21 @@ With `--profile`, only the items of that profile shall be counted (a part only w
 Coverage shall report and not fail: the exit status is 0 whatever the numbers are.
 
 %req[coverage.json]
-With `--json`, `skein coverage` shall give its counts and lists as JSON, the same numbers its text gives: for each expectation, what is covered and what is not, for tools and agents (the MCP server's `coverage` tool gives it so).
+With `--json`, `skein coverage` shall give its counts and lists as JSON, the numbers its text gives, but for the results that belong to no item, of which it gives only how many: for each expectation, what is covered and what is not, for tools and agents (the MCP server's `coverage` tool gives it so).
 
 %req[coverage.markdown]
-With `--markdown`, `skein coverage` shall give the same counts as one Markdown table, followed for each expectation by the list of the items that are not covered, in a section that is folded until opened. It is meant for the summary of a CI job or a comment on a pull request.
+With `--markdown`, `skein coverage` shall give the same counts as one Markdown table, followed for each expectation by the list of the items that are not covered, in a section that is folded until opened, and, when there are results, a table of them and of what is verified as its method requires, the items that failed, and the review gate's text. It is meant for the summary of a CI job or a comment on a pull request.
 
 ## Changes
 
 %req[diff.changes]
-`skein diff` shall list the items added, removed and changed between a commit and the current files, or between two commits. The content of an item has changed when its fingerprint differs. A different status, different links, attributes or verification method are each named as that kind of change. An item that was given the status of a removed item is listed as removed.
+`skein diff` shall list the items added, removed and changed between a commit and the current files, or between two commits. The content of an item has changed when its fingerprint differs. A different type, status, different links, attributes or verification method are each named as that kind of change. An item that was given the status of a removed item is listed as removed.
 
 %req[diff.history]
 The project at a commit shall be read from git by the same code that reads the current files, without changing the working tree. A commit from before the project existed is an empty project, and a commit unknown to git is refused.
 
 %req[impact.reach]
-For the items removed or changed in content, `skein impact` shall list every item below them, every item whose text refers to them, the reviewed links to them that are now suspect, and their citations.
+For the items removed or changed in content, `skein impact` shall list every item below them that is not itself among the changes, every item whose text refers to them, the reviewed links to them that are now suspect, and their citations.
 
 %req[diff.formats]
 `diff` and `impact` shall give their result as text, as JSON, or as Markdown for a pull request.
@@ -203,7 +203,7 @@ A fenced code block of the language `skein` in a document shall be a request for
 `matrix LINKTYPE [conditions] columns=C,... from.columns=C,...` shall give, after the item, the columns `columns` of the item pointed to and, after the items that link to it, the columns `from.columns` of each, one row per item that links to it when those are asked for. A column is `id`, `type`, `category`, `status`, `text` (the first paragraph) or an attribute; each value that is the ID of an item is a link to it, and the values of an attribute with several are joined by commas.
 
 %req[render.generated.history]
-`history [type=TYPE]` shall give, at each baseline (oldest first) and now, the number of items of each type, removed ones left out, or with `type=` of each status of that type, and the coverage of each expectation in percent, as Mermaid charts and a table of the numbers; a baseline's numbers come from the files of its commit, the cited files included. (Issue #104; design sections 6 and 12.)
+`history [type=TYPE]` shall give, at each baseline (oldest first) and now, the number of items of each type, removed ones left out, or with `type=` of each status of that type, and the coverage of each expectation in percent (with `type=`, of the expectations of that type), as Mermaid charts and a table of the numbers; a baseline's numbers come from the files of its commit, the cited files included. (Issue #104; design sections 6 and 12.)
 
 %req[render.generated.coverage]
 `coverage [profile=P]` shall give what `skein coverage` counts, as a table, with links to the items that are not covered.
