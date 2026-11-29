@@ -71,7 +71,7 @@ The list is not complete (zfls's `CLAUDE.md` has a longer one); the standard lib
 - Panics only for unrecoverable states; bad input is an error. Exact error sets with plain names; slices, not pointers plus lengths; allocator first; `try`, never `catch @panic("OOM")`.
 - Comments sparse and terse, no em dashes (semicolons instead), American English. Don't remove comments or commented-out lines you didn't write.
 - Data taken from an outside source says where it came from and when. A standard's text in a template is taken once and kept by hand from then on, when the standard is revised (emanspeaks, 2026-11-22); what a generator kept in the repository writes is fixed in the generator.
-- Markdown: one line per paragraph or list item, no hard wraps; no markdownlint warnings: `npx markdownlint-cli2 "**/*.md"` before finishing a change to a `.md` file. Don't add dictionary words on your own; list new ones in your report.
+- Markdown: one line per paragraph or list item, no hard wraps; no markdownlint warnings: `npx markdownlint-cli2@VERSION "**/*.md"` before finishing a change to a `.md` file. Don't add dictionary words on your own; list new ones in your report.
 
 ## Commands
 
@@ -81,7 +81,7 @@ The list is not complete (zfls's `CLAUDE.md` has a longer one); the standard lib
 
 ## Checks before a pull request
 
-`zig build test`, `zig fmt --check build build.zig src templates tools site/gen site/build.zig`, `npx markdownlint-cli2 "**/*.md"`, cspell (`npx cspell --no-progress "**/*.md" "src/**" "templates/**" "tools/**" "site/gen/**"`), and Skein on itself: `zig build`, then `zig-out/bin/skein check` and `zig-out/bin/skein coverage --profile implemented`. For a change to the VS Code extension (`editors/vscode/`, TypeScript bundled by esbuild), in that directory: `npm ci`, `npm audit`, `npm run typecheck`, `npm run unit` and `npm run build`; its unit tests cite requirements as Skein's do (`// req:`). CI does not run on pull requests into `dev` (only on those into `main`, and when started by hand: `gh workflow run ci.yml --ref BRANCH`), so these checks are what stands between a change and `dev`; say in the pull request which were run. `tools/agent/land.sh` runs them and lands the change (the `land-a-change` skill).
+`zig build test`, `zig fmt --check build build.zig src templates tools site/gen site/build.zig`, `npx markdownlint-cli2@VERSION "**/*.md"`, cspell (`npx cspell@VERSION --no-progress "**/*.md" "src/**" "templates/**" "tools/**" "site/gen/**"`), and Skein on itself: `zig build`, then `zig-out/bin/skein check` and `zig-out/bin/skein coverage --profile implemented`. For a change to the VS Code extension (`editors/vscode/`, TypeScript bundled by esbuild), in that directory: `npm ci`, `npm audit`, `npm run typecheck`, `npm run unit` and `npm run build`; its unit tests cite requirements as Skein's do (`// req:`). CI does not run on pull requests into `dev` (only on those into `main`, and when started by hand: `gh workflow run ci.yml --ref BRANCH`), so these checks are what stands between a change and `dev`; say in the pull request which were run. `tools/agent/land.sh` runs them and lands the change (the `land-a-change` skill). The versions of markdownlint-cli2 and cspell are pinned in `.github/workflows/linters.sh`, which `land.sh` and CI read (#328); updating one is a change of its own, with the words or rules its new version flags.
 
 ## Skills, scripts and tools
 

@@ -232,7 +232,7 @@ jobs:
         run: zig fmt --check build build.zig src templates tools site/gen site/build.zig
 
       - name: Markdown
-        run: npx --yes markdownlint-cli2@0.24.2 "**/*.md"
+        run: source .github/workflows/linters.sh && npx --yes "markdownlint-cli2@$MARKDOWNLINT_CLI2_VERSION" "**/*.md"
 
   # Skein's own action (action.yml, #266) on a project from a template: the
   # controlled documents printed to PDF and zipped, with the skein just built
