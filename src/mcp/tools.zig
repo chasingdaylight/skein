@@ -10,7 +10,6 @@ const json = std.json;
 const Json = @import("../output/Json.zig");
 const Results = @import("../results/Results.zig");
 const Workspace = @import("../commands/Workspace.zig");
-const approve = @import("../commands/approve.zig");
 const check = @import("../commands/check.zig");
 const cli = @import("../cli.zig");
 const coverage = @import("../commands/coverage.zig");
@@ -41,7 +40,7 @@ pub const all = [_]Tool{
     .{ .name = "link", .description = "Add a link of a type from one item to another, in the marker or front matter of the first; refused when check would report it.", .input_schema = "{\"type\":\"object\",\"properties\":{\"from\":{\"type\":\"string\"},\"type\":{\"type\":\"string\"},\"to\":{\"type\":\"string\"}},\"required\":[\"from\",\"type\",\"to\"]}" },
     .{ .name = "move", .description = "Give an item another ID everywhere the old one is used: markers, references, links, citations, records.", .input_schema = "{\"type\":\"object\",\"properties\":{\"old\":{\"type\":\"string\"},\"new\":{\"type\":\"string\"},\"alias\":{\"type\":\"boolean\",\"description\":\"keep the old ID as an alias\"}},\"required\":[\"old\",\"new\"]}" },
     .{ .name = "result", .description = "Record a result a person obtained for an item (pass, fail or skip), such as a procedure carried out by hand.", .input_schema = "{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"outcome\":{\"type\":\"string\",\"enum\":[\"pass\",\"fail\",\"skip\"]},\"note\":{\"type\":\"string\"},\"by\":{\"type\":\"string\"}},\"required\":[\"id\",\"outcome\"]}" },
-    .{ .name = "approve", .description = "Record an approval of items as they are now, by a person, in a role where the type names roles.", .input_schema = "{\"type\":\"object\",\"properties\":{\"ids\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"by\":{\"type\":\"string\"},\"as\":{\"type\":\"string\"}},\"required\":[\"ids\"]}" },
+    // no `approve`: approvals are people's, never an agent's (#305, #356)
 };
 
 pub const Answer = struct { text: []const u8, is_error: bool = false };
@@ -74,13 +73,6 @@ pub fn call(io: Io, a: Allocator, root: []const u8, name: []const u8, args: json
         const said = text(args, "outcome") orelse return missing(a, "outcome");
         const o = std.meta.stringToEnum(Results.Outcome, said) orelse return .{ .text = try a.print("{{\"error\":\"outcome: pass, fail or skip, not '{s}'\"}}", .{said}), .is_error = true };
         return outcome(a, try result.run(io, a, .{ .common = common, .id = text(args, "id") orelse return missing(a, "id"), .outcome = o, .note = text(args, "note"), .by = text(args, "by") }), false);
-    }
-    if (std.mem.eql(u8, name, "approve")) {
-        var ids: std.ArrayList([]const u8) = .empty;
-        const list = field(args, "ids");
-        if (list == .array) for (list.array.items) |v| if (v == .string) try ids.append(a, v.string);
-        if (ids.items.len == 0) return missing(a, "ids");
-        return outcome(a, try approve.run(io, a, .{ .common = common, .ids = ids.items, .by = text(args, "by"), .as = text(args, "as") }), false);
     }
     return .{ .text = try a.print("{{\"error\":\"there is no tool '{s}'\"}}", .{name}), .is_error = true };
 }

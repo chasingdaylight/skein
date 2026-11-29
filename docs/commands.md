@@ -513,7 +513,7 @@ The VS Code extension starts the server itself, and adds the item tree, the trac
 
 ## `skein mcp`
 
-A Model Context Protocol server for AI agents, on standard input and output, on the project it is started in (or `--root DIR`). Its tools are Skein's commands, answering in JSON: `items` (find items by type or words), `trace`, `check`, `coverage`, `impact`, and `new`, `link`, `move`, `result` and `approve`. An agent that speaks MCP is pointed at it with its own configuration, for example Claude Code's:
+A Model Context Protocol server for AI agents, on standard input and output, on the project it is started in (or `--root DIR`). Its tools are Skein's commands, answering in JSON: `items` (find items by type or words), `trace`, `check`, `coverage`, `impact`, and `new`, `link`, `move` and `result`; not `approve`, since approvals are people's. An agent that speaks MCP is pointed at it with its own configuration, for example Claude Code's:
 
 ```sh
 claude mcp add skein -- skein mcp
