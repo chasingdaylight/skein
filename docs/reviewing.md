@@ -19,7 +19,7 @@ The text is hashed without its layout: runs of spaces and line endings count as 
 
 The marker is not part of the text. For a [tested example](writing-items.md#tested-examples) written as a code block, the text is its language and its code; what its marker gives counts as for any other item: its type, its category and its normative attributes do, its status and its other attributes do not. So an attribute that says something the rule depends on, such as the errors an example must be rejected with, belongs in the fingerprint by being declared `normative = true`. Changing whether an attribute is normative changes the fingerprint of every item that has a value for it.
 
-Before 0.2.1, a code block's whole opening line was hashed, marker included. Since 0.2.2, a review, approval, test result or pin recorded with such a fingerprint counts as made of an earlier version of the item, so it is to be recorded again (#336).
+Before 0.2.1, a code block's whole opening line was hashed, marker included. Since 0.2.2, a review, approval, test result or pin recorded with such a fingerprint counts as made of an earlier version of the item, so it is to be recorded again, a signed approval too (emanspeaks, 2026-11-29, #336).
 
 ## Reviewed links
 
