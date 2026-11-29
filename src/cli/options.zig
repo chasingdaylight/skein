@@ -338,8 +338,10 @@ pub const Serve = struct {
     pub const default_port = 8080;
 
     /// Whether `ip` is this computer's own address
+    /// Only the address `serve.local` answers for: another (127.0.0.2, ::1)
+    /// would start without a sign-in and then refuse every request
     pub fn loopback(ip: []const u8) bool {
-        return std.mem.startsWith(u8, ip, "127.") or std.mem.eql(u8, ip, "::1");
+        return std.mem.eql(u8, ip, "127.0.0.1");
     }
 
     pub const SignIn = enum {

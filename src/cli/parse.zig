@@ -82,8 +82,9 @@ const options = [_]struct { name: []const u8, takes_value: bool }{
 pub fn parse(arena: std.mem.Allocator, args: []const []const u8) std.mem.Allocator.Error!Command {
     if (args.len == 0) return .help;
     const name = args[0];
-    if (eql(name, "help") or eql(name, "--help") or eql(name, "-h")) return .help;
-    if (eql(name, "version") or eql(name, "--version")) return .version;
+    // nothing may follow them: an argument would be ignored (cli.options)
+    if (eql(name, "help") or eql(name, "--help") or eql(name, "-h")) return if (args.len > 1) .{ .misuse = "help takes no arguments" } else .help;
+    if (eql(name, "version") or eql(name, "--version")) return if (args.len > 1) .{ .misuse = "version takes no arguments" } else .version;
     if (eql(name, "lsp")) {
         // `--stdio` is what editors pass to pick the only transport there is
         for (args[1..]) |arg| {
@@ -288,7 +289,7 @@ pub fn parse(arena: std.mem.Allocator, args: []const []const u8) std.mem.Allocat
         if (p.value("--email-header")) |h| o.email_header = h;
         _ = std.Io.net.IpAddress.parse(o.listen, port) catch return .{ .misuse = "serve --listen: an IP address, as 0.0.0.0 or 10.0.0.5" };
         if (!Serve.loopback(o.listen)) {
-            if (sign_in == .none) return .{ .misuse = "serve --listen: on an address other than this computer's own, people sign in: give --sign-in proxy or forge" };
+            if (sign_in == .none) return .{ .misuse = "serve --listen: on an address other than this computer's own, people sign in: give --sign-in proxy, forge or oidc" };
             if (o.url == null) return .{ .misuse = "serve --listen: give --url, the address people reach it at" };
         }
         if (sign_in == .forge and o.url == null) return .{ .misuse = "serve --sign-in forge: give --url, the address the forge sends people back to" };
