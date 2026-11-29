@@ -152,6 +152,26 @@ test "a link is suspect when its target changes, and not when it is only laid ou
     try testing.expect(std.mem.startsWith(u8, try run.check(), "skein: example: no problems"));
 }
 
+test "an item that moves to another document takes its records along" {
+    var run: Run = undefined;
+    try run.init();
+    defer run.deinit();
+    try project(run.tmp.dir);
+    _ = try run.review(.from, &.{});
+
+    // t.token moves to a document of its own; its record is still in the old file
+    try write(run.tmp.dir, "spec/tests.md", "%test[t.comment verifies=lex.comment,lex.token see=lex.token]\nChecks comments.\n");
+    try write(run.tmp.dir, "spec/more.md", "%test[t.token verifies=lex.token]\nChecks tokens.\n");
+    try testing.expect(std.mem.startsWith(u8, try run.check(), "skein: example: no problems"));
+
+    // reviewing t.comment again writes the old file, and t.token's record goes to its new one
+    try write(run.tmp.dir, "spec/lex.md", "%rule[lex.comment]\nA comment starts with `//` and ends the line.\n\n%rule[lex.token]\nA token is a unit of the text.\n");
+    _ = try run.review(.from, &.{"t.comment"});
+    try testing.expect(std.mem.startsWith(u8, try run.check(), "skein: example: no problems"));
+    try testing.expect(std.mem.find(u8, try run.read(".skein/reviews/spec/more.md.toml"), "\"t.token\".verifies.\"lex.token\" = \"") != null);
+    try testing.expect(std.mem.find(u8, try run.read(".skein/reviews/spec/tests.md.toml"), "t.token") == null);
+}
+
 test "a record of a link that is gone goes when its file is written again" {
     var run: Run = undefined;
     try run.init();

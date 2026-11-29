@@ -26,6 +26,8 @@ pub const dir = Project.dir_name ++ "/approvals";
 const header = "# Approvals, written by skein. Do not edit: use 'skein approve'.\n";
 
 all: std.ArrayList(Approval) = .empty,
+/// the file each item's approvals were read from, by its ID
+origins: std.array_hash_map.String([]const u8) = .empty,
 
 pub const Approval = struct {
     item: []const u8,
@@ -185,7 +187,7 @@ pub fn fileOf(arena: std.mem.Allocator, item: *const Item) ![]const u8 {
 pub fn load(io: Io, arena: std.mem.Allocator, root: Io.Dir, report: *Report) std.mem.Allocator.Error!Approvals {
     var out: Approvals = .{};
     for (try record_files.load(io, arena, root, dir, report)) |file| {
-        out.read(arena, file.table) catch |e| switch (e) {
+        out.read(arena, file.table, file.path) catch |e| switch (e) {
             error.OutOfMemory => return error.OutOfMemory,
             error.NotRecords => try report.add(file.path, 0, 0, "this is no file of approvals; skein writes them, with 'skein approve'", .{}),
         };
@@ -193,10 +195,11 @@ pub fn load(io: Io, arena: std.mem.Allocator, root: Io.Dir, report: *Report) std
     return out;
 }
 
-fn read(self: *Approvals, arena: std.mem.Allocator, table: *const toml.Table) !void {
+fn read(self: *Approvals, arena: std.mem.Allocator, table: *const toml.Table, path: []const u8) !void {
     for (table.keys()) |item| {
         const by_approver = table.get(item).?;
         if (by_approver != .table) return error.NotRecords;
+        try self.origins.put(arena, item, path);
         for (by_approver.table.keys()) |by| {
             const record = by_approver.table.get(by).?;
             if (record != .table) return error.NotRecords;
@@ -275,9 +278,11 @@ fn evidenceOf(record: *const toml.Table) !Evidence {
 }
 
 /// Writes the approval files named in `files` again, from the approvals
-/// held: those of items that still exist.
+/// held: those of items that still exist. An item whose approvals were in
+/// one of them and that has moved has its new file written too, so its
+/// approvals move with it.
 pub fn write(self: *const Approvals, io: Io, arena: std.mem.Allocator, root: Io.Dir, graph: *const Graph, files: []const []const u8) !void {
-    for (files) |file| {
+    for (try record_files.withMoved(arena, dir, files, &self.origins, graph)) |file| {
         var lines: std.ArrayList([]const u8) = .empty;
         // by approval, not by item: there are far fewer
         for (self.all.items) |a| {
