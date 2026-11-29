@@ -8,8 +8,6 @@
     ".local-gitignore",
     ".site/**",
     "zig-pkg/**",
-    "site/zig-pkg/**",
-    "site/.zig-cache/**",
     "site/content/**",
     "site/assets/mermaid.min.js",
     ".zig-cache*/**",

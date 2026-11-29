@@ -52,13 +52,13 @@ test "a page goes to its group, a readme is its directory's front page, each edi
     try testing.expectEqualStrings("index", at.site(placed, "index").?.site);
     try testing.expectEqualStrings("guides/quickstart", at.site(placed, "quickstart").?.site);
     try testing.expectEqualStrings("Quickstart", at.site(placed, "quickstart").?.title);
-    try testing.expectEqualStrings("/quickstart.html", at.site(placed, "quickstart").?.aliases[0]);
+    try testing.expectEqualStrings("quickstart.html", at.site(placed, "quickstart").?.former.?);
     try testing.expectEqualStrings("skein/requirements/index", at.site(placed, "requirements/readme").?.site);
     try testing.expectEqualStrings("skein/requirements", portable.siteSlug(at.site(placed, "requirements/readme").?));
     try testing.expectEqualStrings("Requirements", at.site(placed, "requirements/readme").?.nav_title);
-    try testing.expectEqualStrings("/requirements/index.html", at.site(placed, "requirements/readme").?.aliases[0]);
+    try testing.expectEqualStrings("requirements/index.html", at.site(placed, "requirements/readme").?.former.?);
     try testing.expectEqualStrings("v0.2.0/guides/quickstart", at.site(placed, "v0.2.0/quickstart").?.site);
-    try testing.expectEqual(0, at.site(placed, "v0.2.0/quickstart").?.aliases.len);
+    try testing.expectEqual(null, at.site(placed, "v0.2.0/quickstart").?.former);
     try testing.expectEqualStrings("stray", at.site(placed, "stray").?.site);
 
     // the front pages: the group's pages at the top of docs/ and the front pages of directories

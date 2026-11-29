@@ -5,7 +5,8 @@
 //! Zine builds: SuperMD files in `SITE/content/`, placed by the tree of
 //! pages (FILE, pages.txt), each group's front page, and
 //! `SITE/assets/site-index.json` and `editions.json` for the explorer, the
-//! search and the editions. Everything it writes is generated; the layouts,
+//! search and the editions, and in `SITE/redirects/` a redirect from where
+//! each page was before #322. Everything it writes is generated; the layouts,
 //! styles and scripts in SITE are written by hand. From cesiumlang.org's
 //! tools/zine/main.zig (cesiumlang/cesiumlang.org@c657aa2).
 
@@ -14,6 +15,7 @@ const content = @import("content.zig");
 const pages_txt = @import("pages.zig");
 const portable = @import("portable.zig");
 const site_json = @import("site_json.zig");
+const redirects = @import("redirects.zig");
 const smd = @import("smd.zig");
 
 const usage = "usage: skein-site-gen [--content DIR] [--pages FILE] [--site DIR] [--repo DIR]\n";
@@ -56,6 +58,9 @@ pub fn main(init: std.process.Init) !void {
 
     const generated = try arena.print("{s}/content", .{site_dir});
     cwd.deleteTree(io, generated) catch {};
+    // the redirects from where Jekyll put the pages (#331), which tools/site.sh copies beside them
+    const moved = try arena.print("{s}/redirects", .{site_dir});
+    cwd.deleteTree(io, moved) catch {};
 
     // the release the pages are of, as tools/site.sh wrote it
     const version_path = try arena.print("{s}/skein-version.txt", .{content_dir});
@@ -70,6 +75,7 @@ pub fn main(init: std.process.Init) !void {
         const page_version = if (page.edition()) |release| try arena.print("Skein {s}", .{release}) else version;
         const rendered = try smd.render(arena, pages, page, date, page_version, &report);
         try write(io, generated, try arena.print("{s}.smd", .{page.site}), rendered.text, arena);
+        if (page.former) |former| try write(io, moved, former, try redirects.render(arena, page), arena);
         try entries.append(arena, .{
             .page = page,
             .headings = rendered.headings,

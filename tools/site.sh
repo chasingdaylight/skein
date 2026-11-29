@@ -20,6 +20,12 @@ out=${1:-.site/public}
 skein=${SKEIN:-zig-out/bin/skein}
 zig=${ZIG:-zig}
 md=.site/md
+# every build here uses the repository's own cache and package directory,
+# never one of its own; a temporary folder is removed however this ends
+root=$(pwd)
+caches=(--cache-dir "$root/.zig-cache" --pkg-dir "$root/zig-pkg")
+temps=()
+trap 'rm -rf ${temps[@]+"${temps[@]}"}' EXIT
 
 # DOCS_DIR SKEIN ROOT DEST: docs/ of ROOT, and its requirements rendered by SKEIN
 pages() {
@@ -28,6 +34,7 @@ pages() {
   # the sources skein reads are under docs/, so its output lands there too
   local rendered
   rendered=$(mktemp -d)
+  temps+=("$rendered")
   "$2" render --root "$3" --out "$rendered" > /dev/null
   cp -R "$rendered/docs/." "$4/"
   rm -rf "$rendered"
@@ -59,8 +66,9 @@ if [ "${EDITIONS:-1}" != 0 ] && git rev-parse --git-dir > /dev/null 2>&1; then
     # an edition needs the tag's own script: the site began with it
     git cat-file -e "$tag:tools/site.sh" 2> /dev/null || continue
     tree=$(mktemp -d)
+    temps+=("$tree")
     git archive "$tag" | tar -x -C "$tree"
-    if ! (cd "$tree" && "$zig" build > /dev/null 2>&1); then
+    if ! (cd "$tree" && "$zig" build "${caches[@]}" > /dev/null 2>&1); then
       echo "site.sh: $tag: its skein does not build with $("$zig" version); left out" >&2
       rm -rf "$tree"
       continue
@@ -79,9 +87,11 @@ printf '{"releases": [%s]}\n' "$releases" > "$md/skein-editions.json"
 # and the logo
 cp vendor/mermaid/mermaid.min.js docs/assets/logo.svg site/assets/
 build=$(cd .site && pwd)/build
-(cd site && "$zig" build -Dcontent="../$md" -p "$build")
+(cd site && "$zig" build "${caches[@]}" -Dcontent="../$md" -p "$build")
 mkdir -p "$out"
 cp -R "$build/public/." "$out/"
+# where each page was before Zine (#331): a redirect to it
+cp -R site/redirects/. "$out/"
 # beside the pages, where Zine wrote nothing: their Markdown (llms.txt and
 # each page's alternate link point at it), the images, the example
 # projects' sites; and at the root what browsers and agents ask for there

@@ -232,7 +232,7 @@ jobs:
         run: zig fmt --check build build.zig src templates tools site/gen site/build.zig
 
       - name: Markdown
-        run: npx --yes markdownlint-cli2@0.24.2 "**/*.md"
+        run: source .github/workflows/linters.sh && npx --yes "markdownlint-cli2@$MARKDOWNLINT_CLI2_VERSION" "**/*.md"
 
   # Skein's own action (action.yml, #266) on a project from a template: the
   # controlled documents printed to PDF and zipped, with the skein just built
@@ -863,16 +863,6 @@ jobs:
           else
             echo "no open milestone v$VERSION"
           fi
-
-      # The Marketplace lists the action's release only when it is edited
-      # on GitHub with its box ticked: GitHub has no API for it
-      - name: What is left to do by hand
-        run: |
-          {
-            echo "### List the action in the GitHub Marketplace"
-            echo
-            echo "Edit [v$VERSION]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/edit/v$VERSION), tick **Publish this Action to the GitHub Marketplace**, and update it."
-          } >> "$GITHUB_STEP_SUMMARY"
 
   # The next version is begun on dev: main keeps the version it released. A
   # separate job, so that a push dev refuses does not stop the publishing.
