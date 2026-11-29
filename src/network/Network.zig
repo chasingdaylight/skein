@@ -243,7 +243,7 @@ pub fn ofProject(arena: std.mem.Allocator, graph: *const Graph, schema: *const S
     return ofProjectForm(arena, graph, schema, .current);
 }
 
-fn ofProjectForm(arena: std.mem.Allocator, graph: *const Graph, schema: *const Schema, form: fingerprint.Form) std.mem.Allocator.Error![]const u8 {
+pub fn ofProjectForm(arena: std.mem.Allocator, graph: *const Graph, schema: *const Schema, form: fingerprint.Form) std.mem.Allocator.Error![]const u8 {
     const ids = try arena.alloc([]const u8, graph.items.len);
     for (graph.items, ids) |*item, *id| id.* = item.id;
     std.mem.sort([]const u8, ids, {}, struct {

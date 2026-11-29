@@ -156,6 +156,8 @@ test "the forge commands: mirror, sync, publish with its forge and address, rewr
     try testing.expectEqualStrings("http://gitlab.example:8080", p.url.?);
     try testing.expect(p.dry_run);
     try testing.expect((try f.run(&.{ "rewrite-refs", "--dry-run" })).rewrite_refs.dry_run);
+    try testing.expect((try f.run(&.{ "rewrite-fingerprints", "--dry-run" })).rewrite_fingerprints.dry_run);
+    try testing.expect(!(try f.run(&.{"rewrite-fingerprints"})).rewrite_fingerprints.dry_run);
 }
 
 test "new takes a type, and maybe an ID" {

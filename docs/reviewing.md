@@ -19,7 +19,7 @@ The text is hashed without its layout: runs of spaces and line endings count as 
 
 The marker is not part of the text. For a [tested example](writing-items.md#tested-examples) written as a code block, the text is its language and its code; what its marker gives counts as for any other item: its type, its category and its normative attributes do, its status and its other attributes do not. So an attribute that says something the rule depends on, such as the errors an example must be rejected with, belongs in the fingerprint by being declared `normative = true`. Changing whether an attribute is normative changes the fingerprint of every item that has a value for it.
 
-Before 0.2.1, a code block's whole opening line was hashed, marker included. A review, approval, test result or pin recorded then still counts while the item is otherwise unchanged, and is written in the current form when it is next recorded.
+Before 0.2.1, a code block's whole opening line was hashed, marker included. A review, approval, test result or pin recorded then still counts while the item is otherwise unchanged, and is written in the current form when it is next recorded. `skein rewrite-fingerprints` writes all of them in the current form at once (`--dry-run` says how many there are; `skein check` warns of them), keeping what else each record says, such as who approved and when. A signed approval is left as it is, since its signature is that of the commit that recorded its line: sign it again (`skein approve --sign`) to bring it to the current form. A later release will stop reading the earlier form.
 
 ## Reviewed links
 
