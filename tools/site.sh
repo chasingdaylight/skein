@@ -90,6 +90,8 @@ build=$(cd .site && pwd)/build
 (cd site && "$zig" build "${caches[@]}" -Dcontent="../$md" -p "$build")
 mkdir -p "$out"
 cp -R "$build/public/." "$out/"
+# where each page was before Zine (#331): a redirect to it
+cp -R site/redirects/. "$out/"
 # beside the pages, where Zine wrote nothing: their Markdown (llms.txt and
 # each page's alternate link point at it), the images, the example
 # projects' sites; and at the root what browsers and agents ask for there

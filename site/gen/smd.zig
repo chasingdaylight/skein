@@ -317,14 +317,6 @@ fn frontMatter(w: *std.Io.Writer, page: Page, date: []const u8, version: ?[]cons
         }
     }
     try put(w, "\" },\n");
-    if (page.aliases.len > 0) {
-        try put(w, ".aliases = [");
-        for (page.aliases, 0..) |alias, i| {
-            if (i > 0) try put(w, ", ");
-            try ziggyString(w, alias);
-        }
-        try put(w, "],\n");
-    }
     try put(w, "---\n");
 }
 

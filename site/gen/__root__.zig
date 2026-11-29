@@ -3,4 +3,5 @@
 test {
     _ = @import("_test/pages.zig");
     _ = @import("_test/smd.zig");
+    _ = @import("_test/redirects.zig");
 }
