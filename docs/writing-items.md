@@ -183,8 +183,8 @@ lex.comment.block
 - An item type, category, status or verification method that the schema does not have; a missing category.
 - A reference in text, of an item or narrative, to an item that does not exist or is removed.
 - A link to an item that does not exist, is removed, or is of a type the link cannot point to; a link from a type that cannot have it; a required link that is missing.
-- A reference in text to an item that does not exist or is removed.
-- A marker with nothing after it, one that is not closed or names no item type, a part named with a leading dot where that cannot work, and an item file without front matter.
+- An attribute with a value its type does not allow, a required attribute that is missing, and an attribute given twice.
+- A marker with nothing after it, one that is not closed or names no item type, and a part named with a leading dot where that cannot work. A Markdown file of a source of item files without front matter is no item, and is passed over.
 - A citation of an item that does not exist, is removed, or is of a type its citations may not name.
 
 ## How Skein reads Markdown

@@ -75,10 +75,11 @@ test "skein's own requirements, and the tests that cite them" {
         return e;
     };
     // every requirement that is implemented has a test, but for the one
-    // that is verified by reading build.zig.zon
+    // that is verified by reading build.zig.zon, and the one that is a rule
+    // for how Skein is changed, not something it does
     const implemented = (try coverage.run(testing.io, a, .{ .common = .{ .root = root }, .profile = "implemented" })).text;
-    testing.expect(std.mem.find(u8, implemented, "  without:\n    principle.one-codebase\n") != null and
-        std.mem.count(u8, implemented, "\n    ") == 1) catch |e| {
+    testing.expect(std.mem.find(u8, implemented, "  without:\n    principle.compatible\n    principle.one-codebase\n") != null and
+        std.mem.count(u8, implemented, "\n    ") == 2) catch |e| {
         std.debug.print("{s}", .{implemented});
         return e;
     };
