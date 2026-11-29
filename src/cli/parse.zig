@@ -187,11 +187,6 @@ pub fn parse(arena: std.mem.Allocator, args: []const []const u8) std.mem.Allocat
         if (words.len > 0) return .{ .misuse = "publish takes no items" };
         return .{ .publish = .{ .common = common, .to = p.value("--to"), .url = p.value("--url"), .dry_run = p.flag("--dry-run") } };
     }
-    if (eql(name, "rewrite-fingerprints")) {
-        if (try p.allow(&.{ "--root", "--offline", "--dry-run" })) |problem| return .{ .misuse = problem };
-        if (words.len > 0) return .{ .misuse = "rewrite-fingerprints takes no items" };
-        return .{ .rewrite_fingerprints = .{ .common = common, .dry_run = p.flag("--dry-run") } };
-    }
     if (eql(name, "rewrite-refs")) {
         if (try p.allow(&.{ "--root", "--offline", "--dry-run" })) |problem| return .{ .misuse = problem };
         if (words.len > 0) return .{ .misuse = "rewrite-refs takes no items" };

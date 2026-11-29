@@ -137,9 +137,7 @@ pub fn load(io: Io, arena: std.mem.Allocator, root: Io.Dir, root_path: []const u
         try read(io, arena, root, root_path, git_dir, entries, options, &m);
         if (options.state == .recorded and m.unavailable == null and !m.submodule) {
             const entry = record.find(entries, repository.name).?;
-            // a pin made before 0.2.1 hashed its items as Skein did then
-            const pinned = std.mem.eql(u8, try ofProject(arena, &m.graph, &m.project.schema), entry.fingerprint) or
-                std.mem.eql(u8, try ofProjectForm(arena, &m.graph, &m.project.schema, .before_0_2_1), entry.fingerprint);
+            const pinned = std.mem.eql(u8, try ofProject(arena, &m.graph, &m.project.schema), entry.fingerprint);
             if (!pinned) {
                 try report.add(record.file, 0, 0, "{s}: its items at {s} are not those that were pinned; pin it again ('skein pin {s}')", .{ repository.name, m.at(), repository.name });
             }
@@ -240,10 +238,6 @@ pub fn notFetched(arena: std.mem.Allocator, repository: Project.Repository, offl
 /// The fingerprint of all the items of a project: over each item's ID and
 /// fingerprint, in order of ID, in hexadecimal
 pub fn ofProject(arena: std.mem.Allocator, graph: *const Graph, schema: *const Schema) std.mem.Allocator.Error![]const u8 {
-    return ofProjectForm(arena, graph, schema, .current);
-}
-
-pub fn ofProjectForm(arena: std.mem.Allocator, graph: *const Graph, schema: *const Schema, form: fingerprint.Form) std.mem.Allocator.Error![]const u8 {
     const ids = try arena.alloc([]const u8, graph.items.len);
     for (graph.items, ids) |*item, *id| id.* = item.id;
     std.mem.sort([]const u8, ids, {}, struct {
@@ -253,7 +247,7 @@ pub fn ofProjectForm(arena: std.mem.Allocator, graph: *const Graph, schema: *con
     }.lt);
     var hash: std.crypto.hash.sha2.Sha256 = .init(.{});
     for (ids) |id| {
-        const fp = try fingerprint.ofForm(arena, graph, schema, graph.find(id).?, form);
+        const fp = try fingerprint.of(arena, graph, schema, graph.find(id).?);
         hash.update(id);
         hash.update(" ");
         hash.update(&fp);
