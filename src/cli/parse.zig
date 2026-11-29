@@ -17,8 +17,9 @@ const Review = opts.Review;
 const Serve = opts.Serve;
 const TemplateCommand = opts.TemplateCommand;
 
-/// Every option, and whether a value follows it
-const options = [_]struct { name: []const u8, takes_value: bool }{
+/// Every option, whether a value follows it, and whether it may be given
+/// more than once (each value then counts)
+const options = [_]struct { name: []const u8, takes_value: bool, repeatable: bool = false }{
     .{ .name = "--root", .takes_value = true },
     .{ .name = "--json", .takes_value = false },
     .{ .name = "--markdown", .takes_value = false },
@@ -42,7 +43,7 @@ const options = [_]struct { name: []const u8, takes_value: bool }{
     .{ .name = "--offline", .takes_value = false },
     .{ .name = "--alias", .takes_value = false },
     .{ .name = "--no-alias", .takes_value = false },
-    .{ .name = "--results", .takes_value = true },
+    .{ .name = "--results", .takes_value = true, .repeatable = true },
     .{ .name = "--note", .takes_value = true },
     .{ .name = "--implementation", .takes_value = true },
     .{ .name = "--implementation-version", .takes_value = true },
@@ -54,11 +55,11 @@ const options = [_]struct { name: []const u8, takes_value: bool }{
     .{ .name = "--wasm", .takes_value = true },
     .{ .name = "--write", .takes_value = false },
     .{ .name = "--from-pull-request", .takes_value = true },
-    .{ .name = "--evidence", .takes_value = true },
+    .{ .name = "--evidence", .takes_value = true, .repeatable = true },
     .{ .name = "--as", .takes_value = true },
     .{ .name = "--sign", .takes_value = false },
-    .{ .name = "--template", .takes_value = true },
-    .{ .name = "--option", .takes_value = true },
+    .{ .name = "--template", .takes_value = true, .repeatable = true },
+    .{ .name = "--option", .takes_value = true, .repeatable = true },
     .{ .name = "--remove", .takes_value = false },
     .{ .name = "--dry-run", .takes_value = false },
     .{ .name = "--force", .takes_value = false },
@@ -69,7 +70,7 @@ const options = [_]struct { name: []const u8, takes_value: bool }{
     .{ .name = "--issuer", .takes_value = true },
     .{ .name = "--session-hours", .takes_value = true },
     .{ .name = "--session-days", .takes_value = true },
-    .{ .name = "--proxy", .takes_value = true },
+    .{ .name = "--proxy", .takes_value = true, .repeatable = true },
     .{ .name = "--email-header", .takes_value = true },
     .{ .name = "--user-header", .takes_value = true },
     .{ .name = "--sign-in", .takes_value = true },
@@ -388,6 +389,8 @@ const Parsed = struct {
         var i: usize = 0;
         next: while (i < args.len) : (i += 1) {
             const arg = args[i];
+            // `-v` is no word but an option skein does not have; `-` and `-2` are words
+            if (arg.len > 1 and arg[0] == '-' and arg[1] != '-' and std.ascii.isAlphabetic(arg[1])) return try self.arena.print("unknown option {s}", .{arg});
             if (!std.mem.startsWith(u8, arg, "--")) {
                 try self.words.append(self.arena, arg);
                 continue;
@@ -400,6 +403,9 @@ const Parsed = struct {
                 }
                 i += 1;
                 if (i == args.len) return try self.arena.print("{s} needs a value after it", .{arg});
+                // `--root --json` is a forgotten value, not a root named --json
+                if (std.mem.startsWith(u8, args[i], "--")) return try self.arena.print("{s} needs a value after it, not the option {s}", .{ arg, args[i] });
+                if (!option.repeatable and self.value(option.name) != null) return try self.arena.print("{s} is given twice", .{arg});
                 try self.given.append(self.arena, .{ .name = option.name, .value = args[i] });
                 continue :next;
             }
