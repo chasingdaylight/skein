@@ -80,9 +80,9 @@ pub const State = enum { reviewed, never_reviewed, suspect };
 pub fn stateOf(self: *const Reviews, arena: std.mem.Allocator, schema: *const Schema, graph: *const Graph, item: *const Item, link: Item.Link) !?State {
     const link_type = schema.linkType(link.type_name) orelse return null;
     if (!link_type.review) return null;
-    const now = try targetFingerprint(arena, schema, graph, link.target) orelse return null;
+    if (try targetFingerprint(arena, schema, graph, link.target) == null) return null;
     const recorded = try self.get(arena, item.id, link.type_name, link.target) orelse return .never_reviewed;
-    return if (std.mem.eql(u8, recorded, &now)) .reviewed else .suspect;
+    return if ((try targetMatches(arena, schema, graph, link.target, recorded)).?) .reviewed else .suspect;
 }
 
 /// The fingerprint of the item `id` names, in this repository or another;
@@ -91,6 +91,15 @@ pub fn targetFingerprint(arena: std.mem.Allocator, schema: *const Schema, graph:
     const t = graph.target(schema, id) orelse return null;
     if (t.schema.itemType(t.item.type_name) == null) return null;
     return try fingerprint.of(arena, t.graph, t.schema, t.item);
+}
+
+/// Whether `recorded` is the fingerprint of the item `id` names as it is
+/// now (`fingerprint.matches`); null when there is no such item, or its
+/// type is unknown
+pub fn targetMatches(arena: std.mem.Allocator, schema: *const Schema, graph: *const Graph, id: []const u8, recorded: []const u8) !?bool {
+    const t = graph.target(schema, id) orelse return null;
+    if (t.schema.itemType(t.item.type_name) == null) return null;
+    return try fingerprint.matches(arena, t.graph, t.schema, t.item, recorded);
 }
 
 /// The link type a citation of `set` is recorded under: no link type has a colon
@@ -108,9 +117,9 @@ pub fn citationFileOf(arena: std.mem.Allocator, file: []const u8) ![]const u8 {
 pub fn citationState(self: *const Reviews, arena: std.mem.Allocator, project: *const Project, graph: *const Graph, c: Citations.Citation) !?State {
     const set = project.citationSet(c.set) orelse return null;
     if (!set.review) return null;
-    const now = try targetFingerprint(arena, &project.schema, graph, c.target) orelse return null;
+    if (try targetFingerprint(arena, &project.schema, graph, c.target) == null) return null;
     const recorded = try self.get(arena, c.file, try citationLink(arena, c.set), c.target) orelse return .never_reviewed;
-    return if (std.mem.eql(u8, recorded, &now)) .reviewed else .suspect;
+    return if ((try targetMatches(arena, &project.schema, graph, c.target, recorded)).?) .reviewed else .suspect;
 }
 
 /// Records that the citation `c` was reviewed against the item as it is now

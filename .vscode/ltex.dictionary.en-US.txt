@@ -112,3 +112,7 @@ smimesign
 gpgsm
 reauthentication
 wasi
+vscodeignore
+magick
+
+PIV
