@@ -1,6 +1,8 @@
 # Changelog
 
-## 0.2.1 (unreleased)
+## 0.2.2 (unreleased)
+
+## 0.2.1
 
 - A release, no longer a pre-release or a preview: the Marketplace and Open VSX offer it to everyone (emanspeaks, 2026-11-27).
 - In a workspace of several folders, or with a project inside a folder rather than at its top, the extension starts and serves every project: each file from its own project (the Markdown preview, the problems, hover and the rest), and the views from the project of the active editor; **Skein: Choose Project...** picks another (#307).
