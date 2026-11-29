@@ -1,6 +1,6 @@
 //! Coverage and profiles, on a project on disk.
 
-// req: coverage.expected, coverage.profile, coverage.reports, coverage.parts, coverage.markdown
+// req: coverage.expected, coverage.profile, coverage.reports, coverage.parts, coverage.markdown, schema.profile
 const std = @import("std");
 const testing = std.testing;
 
@@ -111,6 +111,24 @@ test "a profile narrows what is counted" {
         \\
     , try run(arena.allocator(), tmp.dir, "s0", false));
     try testing.expectEqualStrings("skein: there is no profile 'nope'\n", try run(arena.allocator(), tmp.dir, "nope", false));
+}
+
+test "a part is in a profile only when its whole is, as render has it" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    try project(tmp.dir);
+    try write(tmp.dir, "spec/parts.md",
+        \\%rule[lex.e legality stage=s1]
+        \\Of S1.
+        \\
+        \\- %rule[.x legality stage=s0] A part marked s0, inside a rule of S1.
+    );
+    const all = try run(arena.allocator(), tmp.dir, null, false);
+    try testing.expect(std.mem.find(u8, all, "lex.e.x") != null);
+    // s0 takes the part's own stage, but not its whole's (render.profiles)
+    try testing.expect(std.mem.find(u8, try run(arena.allocator(), tmp.dir, "s0", false), "lex.e.x") == null);
 }
 
 test "coverage as JSON" {

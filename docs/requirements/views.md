@@ -36,7 +36,7 @@ An item with parts shall also count as covered when every part that the expectat
 An expectation may apply to some of the items of its `to` types only: `expected = { where = { ATTRIBUTE = VALUE } }` to the items whose attribute has the value (one of several, given as an array; `verification`, `category` and `status` may be named too), and `expected = { profile = "P" }` to the items of a profile, which must exist. Coverage counts only the items it applies to; `expected = true` applies to all.
 
 %req[coverage.profile]
-With `--profile`, only the items of that profile shall be counted.
+With `--profile`, only the items of that profile shall be counted (a part only when its whole is in it, %[schema.profile]).
 
 %req[coverage.reports]
 Coverage shall report and not fail: the exit status is 0 whatever the numbers are.

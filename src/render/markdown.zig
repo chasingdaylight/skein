@@ -84,10 +84,7 @@ fn withControl(ctx: Context, control: *const Control, d: Control.Document, rende
 /// and so is the item it is a part of
 pub fn included(ctx: Context, item: *const Item) bool {
     const profile = ctx.profile orelse return true;
-    const item_type = ctx.schema.itemType(item.type_name) orelse return false;
-    if (!coverage.inProfile(profile, item, item_type)) return false;
-    const whole = ctx.graph.find(item.parent orelse return true) orelse return true;
-    return included(ctx, whole);
+    return coverage.inProfile(profile, ctx.schema, ctx.graph, item);
 }
 
 /// Whether the file `file` of a source of item files is rendered: it is
