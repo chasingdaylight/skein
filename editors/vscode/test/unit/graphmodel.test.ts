@@ -3,7 +3,7 @@
 // req: vscode.graph
 import * as assert from "node:assert/strict";
 import { test } from "node:test";
-import { filter, GraphNode, layout, Network, noFilters, search } from "../../src/graphmodel";
+import { filter, GraphNode, layout, Network, noFilters, restoreFilters, search } from "../../src/graphmodel";
 
 function node(id: string, extra: Partial<GraphNode> = {}): GraphNode {
   return { id, type: "rule", status: "draft", title: "", uri: "", line: 0, source: "spec", profiles: [], repository: "", ...extra };
@@ -48,6 +48,15 @@ test("filters: item types, link types, profiles, sources, other repositories", (
   assert.deepEqual(filter(net, { ...noFilters, profile: "core" }).nodes.map((n) => n.id), ["r.b", "other:x.y"]);
   assert.deepEqual(filter(net, { ...noFilters, links: ["derives"] }).edges.map((e) => e.to), ["other:x.y"]);
   assert.deepEqual(filter(net, { ...noFilters, source: "tests", others: false }).nodes.map((n) => n.id), ["t.one", "t.two"]);
+});
+
+test("filters kept from an earlier session come back, and what is not one is no filter", () => {
+  const kept = { types: ["test"], links: ["derives"], profile: "core", source: "tests", others: false };
+  assert.deepEqual(restoreFilters(JSON.parse(JSON.stringify(kept))), kept);
+  assert.deepEqual(restoreFilters(undefined), noFilters);
+  assert.deepEqual(restoreFilters("text"), noFilters);
+  // a field of the wrong shape, as an older version may have kept, is dropped alone
+  assert.deepEqual(restoreFilters({ types: "test", profile: 3, others: false }), { ...noFilters, others: false });
 });
 
 test("search: every word, in the ID or the title, in any case", () => {

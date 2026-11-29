@@ -50,6 +50,19 @@ export interface Filters {
 
 export const noFilters: Filters = { types: [], links: [], profile: "", source: "", others: true };
 
+/** The filters kept from an earlier session: each field that has the right shape, the rest as no filter */
+export function restoreFilters(kept: unknown): Filters {
+  const k = (kept && typeof kept === "object" ? kept : {}) as Record<string, unknown>;
+  const list = (v: unknown): string[] => (Array.isArray(v) ? v.filter((s): s is string => typeof s === "string") : []);
+  return {
+    types: list(k.types),
+    links: list(k.links),
+    profile: typeof k.profile === "string" ? k.profile : "",
+    source: typeof k.source === "string" ? k.source : "",
+    others: typeof k.others === "boolean" ? k.others : true,
+  };
+}
+
 /** The nodes and edges that pass the filters; an edge only between nodes shown */
 export function filter(net: Network, f: Filters): { nodes: GraphNode[]; edges: GraphEdge[] } {
   const nodes = net.nodes.filter((n) => {
