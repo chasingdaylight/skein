@@ -13,6 +13,7 @@ Plain-text requirements, specifications and traceability kept in git. `docs/desi
 - `docs/requirements/` holds Skein's requirements, in Skein's own format (`.skein/` at the root is Skein's own project). What Skein does is what they say.
 - A change to what Skein does changes its requirement in the same pull request: a new `%req[...]` paragraph, or a changed one. A requirement that goes away keeps its marker, with `status=removed`; an ID is never changed or used again.
 - A test file says which requirements it checks, in a `// req:` comment before its imports (or before its tests, in a source file that has them at its end). Every implemented requirement has a test that cites it; `skein coverage --profile implemented` lists the ones that have none.
+- **When the code and a requirement disagree,** the requirement wins: fix the code, or fix a requirement whose wording the design, a decision of emanspeaks's or a principle (`principle.no-silent-mistakes` and the rest) shows to be wrong, and land it. A question goes to emanspeaks (`awaiting input`) only when none of them settles it: a new behavior, a trade-off between two reasonable designs, or a change that breaks existing records, configuration or commands (since v0.2.2) (emanspeaks, 2026-11-29).
 - What the design promises and the code does not do yet is in `docs/requirements/planned.md`, `status=planned`. Building it turns each into requirements of its own, with tests.
 
 ## Rules
