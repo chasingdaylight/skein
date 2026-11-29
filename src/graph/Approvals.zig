@@ -128,10 +128,10 @@ pub fn basisOf(item_type: *const Schema.ItemType, by: []const u8) Basis {
         const who = item_type.approvers;
         return if (who.len == 0 or Schema.names.contains(who, by)) .plain else .none;
     }
+    // who may act in a role is who it names, else the type's list, else anyone: as `approve --as`
     for (item_type.approval_roles) |role| {
-        for (item_type.role_approvers) |ra| {
-            if (std.mem.eql(u8, ra.role, role) and Schema.names.contains(ra.people, by)) return .{ .role = role };
-        }
+        const who = approversOf(item_type, role);
+        if (who.len == 0 or Schema.names.contains(who, by)) return .{ .role = role };
     }
     return .none;
 }
