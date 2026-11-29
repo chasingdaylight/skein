@@ -81,8 +81,7 @@ const Exporter = struct {
     /// Whether the item `id` is among what is exported
     fn included(self: Exporter, item: *const Graph.Item) bool {
         const p = self.profile orelse return true;
-        const item_type = self.ctx.project.schema.itemType(item.type_name) orelse return false;
-        return coverage.inProfile(p, item, item_type);
+        return coverage.inProfile(p, &self.ctx.project.schema, self.ctx.graph, item);
     }
 
     fn json(self: Exporter) ![]const u8 {

@@ -64,7 +64,7 @@ An item type may declare the verification methods an item of the type may name.
 A link type shall declare which item types its links may start at and which they may point to, whether every item it may start at must have one, whether every item it may point to is expected to have one pointing to it, and whether its links are reviewed.
 
 %req[schema.profile]
-A profile shall select items by any of: item types, categories, statuses, and attributes that must have one of the given values. An item is in the profile when it meets every condition.
+A profile shall select items by any of: item types, categories, statuses, and attributes that must have one of the given values. An item is in the profile when it meets every condition, and so does every item it is a part of: a part of an item outside the profile is outside it too. Every command that takes a profile (`render`, `coverage`, `export`, `serve`, the generated pages, the results, the forge's publishing and the language server) holds to this one rule (#352).
 
 %req[schema.reserved-names]
 No attribute or link type shall have the name of a key that Skein itself reads (`id`, `type`, `status`, `category`, `verification`), and no attribute shall have the name of a link type.

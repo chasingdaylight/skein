@@ -40,7 +40,7 @@ pub fn byMethod(arena: std.mem.Allocator, results: *const Results, idx: *const R
         const method = item.verification orelse continue;
         const item_type = project.schema.itemType(item.type_name) orelse continue;
         if (item.isTombstone(item_type)) continue;
-        if (profile) |p| if (!coverage.inProfile(p, item, item_type)) continue;
+        if (profile) |p| if (!coverage.inProfile(p, &project.schema, graph, item)) continue;
         const at = for (out.items, 0..) |m, i| {
             if (std.mem.eql(u8, m.method, method)) break i;
         } else blk: {
@@ -76,9 +76,9 @@ pub fn compute(arena: std.mem.Allocator, results: *const Results, idx: *const Re
     for (graph.items) |*item| {
         const item_type = project.schema.itemType(item.type_name) orelse continue;
         if (item.isTombstone(item_type)) continue;
-        if (profile) |p| if (!coverage.inProfile(p, item, item_type)) continue;
+        if (profile) |p| if (!coverage.inProfile(p, &project.schema, graph, item)) continue;
         const expected = for (project.citations) |set| {
-            if (set.expected and (set.to.len == 0 or Schema.names.contains(set.to, item.type_name)) and coverage.expectedOf(set.expected_of, &project.schema, item, item_type)) break true;
+            if (set.expected and (set.to.len == 0 or Schema.names.contains(set.to, item.type_name)) and coverage.expectedOf(set.expected_of, &project.schema, graph, item, item_type)) break true;
         } else false;
         if (expected or idx.by_item.contains(item.id)) try counted.append(arena, item);
     }
