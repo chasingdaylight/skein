@@ -8,7 +8,10 @@ import { graphPage, nonce } from "./page";
 import { run } from "./run";
 import { Views } from "./views";
 
-type Message = { kind: string; id?: string; href?: string };
+type Message = { kind: string; id?: string; href?: string; filters?: unknown };
+
+/** where the filters are kept, for the next time the panel is opened */
+const filtersKey = "skein.graph.filters";
 
 export class GraphView {
   private panel: vscode.WebviewPanel | undefined;
@@ -42,7 +45,7 @@ export class GraphView {
   async refresh(): Promise<void> {
     if (!this.panel) return;
     const network = await this.server.request<object | null>("skein/graph");
-    if (network) await this.panel.webview.postMessage({ kind: "data", network });
+    if (network) await this.panel.webview.postMessage({ kind: "data", network, filters: this.context.workspaceState.get(filtersKey) });
   }
 
   private async message(m: Message): Promise<void> {
@@ -50,6 +53,9 @@ export class GraphView {
     switch (m.kind) {
       case "ready":
         return this.refresh();
+      case "filters":
+        await this.context.workspaceState.update(filtersKey, m.filters);
+        return;
       case "select": {
         if (!id) return;
         const trace = await this.server.request<{ html: string }>("skein/trace", { id });
