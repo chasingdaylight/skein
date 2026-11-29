@@ -25,7 +25,7 @@ A rename is not a change to the content of anything. The review and approval rec
 ## Starting an item
 
 %req[new.numbered]
-`skein new TYPE` shall give a new item of a numbered type the next free number: one more than the highest number of an item of that type, removed items included, with at least the type's number of digits. A name in the number's place is no number.
+`skein new TYPE` shall give a new item of a numbered type the next free number: one more than the highest number of an item of that type, removed items and former IDs (`aliases`) included, with at least the type's number of digits. A name in the number's place is no number.
 
 %req[new.named]
 `skein new TYPE ID` shall start an item with the ID given, for a type of any ID scheme; a type whose IDs are joined by dots needs it.
@@ -37,7 +37,7 @@ Where the type has one source of item files, or `--to DIR` names one, the new it
 Where the type has no source of item files, the marker to start a paragraph or list entry with shall be printed, and nothing written.
 
 %req[new.refusals]
-`skein new` shall refuse, and write nothing, when the type does not exist, when the ID is taken (also by a removed item) or is not spelled as the type's IDs are, when `--to` names no source of item files, and when the type has more than one source of item files and `--to` names none of them.
+`skein new` shall refuse, and write nothing, when the type does not exist, when the ID is taken (also by a removed item) or is a former ID of an item (its `aliases`), or is not spelled as the type's IDs are, when `--to` names no source of item files, and when the type has more than one source of item files and `--to` names none of them.
 
 ## Adding a link
 
