@@ -44,7 +44,7 @@ jobs:
 
       - name: Test the site's generator
         working-directory: site
-        run: zig build test
+        run: zig build test --cache-dir ../.zig-cache --pkg-dir ../zig-pkg
 
       - name: Build the site
         run: bash tools/site.sh .site/public
