@@ -574,7 +574,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      - uses: chasingdaylight/skein@v0.2.3
+      - uses: chasingdaylight/skein@v0.3.0
         with:
           root: .        # the project's directory
 ```
