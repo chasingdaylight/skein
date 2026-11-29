@@ -26,7 +26,6 @@ pub const Command = union(enum) {
     sync: Sync,
     publish: Publish,
     rewrite_refs: RewriteRefs,
-    rewrite_fingerprints: RewriteFingerprints,
     /// `diff`, and `impact`
     diff: Diff,
     /// `export`
@@ -190,9 +189,6 @@ pub const Publish = struct {
     url: ?[]const u8 = null,
     dry_run: bool = false,
 };
-
-/// its options are those of `rewrite-refs`
-pub const RewriteFingerprints = RewriteRefs;
 
 pub const RewriteRefs = struct {
     common: Common = .{},

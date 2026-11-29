@@ -376,10 +376,6 @@ Records that someone approved these items as they are now; see [reviewing](revie
 
 Records a result that a person obtained, such as a procedure of a test plan carried out by hand, in the results the project keeps, with `--note TEXT`, `--implementation NAME`, `--by` and `--on` as for `approve`. It is stale once the item or what it links to changes; see [test results](results.md).
 
-## `skein rewrite-fingerprints [--dry-run]`
-
-Writes the reviews, approvals, test results and pins recorded with fingerprints as Skein computed them before 0.2.1 in the current form, for items that have not changed since; `--dry-run` says how many there are, as `skein check` does. Signed approvals are left as they are; see [fingerprints](reviewing.md).
-
 ## `skein new TYPE [ID]`
 
 Starts an item of a type.

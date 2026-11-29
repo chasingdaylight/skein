@@ -24,7 +24,6 @@ pub const Apply = options.Apply;
 pub const Mirror = options.Mirror;
 pub const Sync = options.Sync;
 pub const Publish = options.Publish;
-pub const RewriteFingerprints = options.RewriteFingerprints;
 pub const RewriteRefs = options.RewriteRefs;
 pub const TimeSpent = options.TimeSpent;
 pub const Agents = options.Agents;

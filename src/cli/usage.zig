@@ -70,9 +70,6 @@ pub const text =
     \\  publish --to KIND:OWNER/REPO
     \\                    Re-create the mirror on another forge (--url, --dry-run)
     \\  rewrite-refs      Write the new numbers into references to a former forge's issues (--dry-run)
-    \\  rewrite-fingerprints
-    \\                    Write the records made before 0.2.1 (reviews, approvals,
-    \\                    results, pins) in the current form (--dry-run)
     \\  load              Each person's work, week by week, beside the time they have
     \\  api GET|POST PATH [QUERY]
     \\                    One of skein serve's editing requests, its body on standard
