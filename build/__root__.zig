@@ -39,7 +39,12 @@ pub fn build(b: *std.Build) void {
 
     const tests = b.addTest(.{ .root_module = mod });
     const test_step = b.step("test", "Run skein's unit tests");
-    test_step.dependOn(&b.addRunArtifact(tests).step);
+    const run_tests = b.addRunArtifact(tests);
+    // some of the tests read the repository itself (its requirements, `.skein/`,
+    // every `// req:` comment, the examples and the templates), none of which
+    // are inputs of the step: a cached pass would hide a change that breaks them
+    run_tests.has_side_effects = true;
+    test_step.dependOn(&run_tests.step);
 
     // the generator of the npr7150.2d template's requirements, run by hand
     // when NASA revises the NPR; not part of the skein program
