@@ -177,7 +177,7 @@ The project itself is not changed. `DIR` is created when needed and is best kept
 
 `skein render --format html --out DIR` writes a static site that needs no site generator: each document and item file as an HTML page, with its markers as anchors and its references as links, the images beside them, a front page that lists the pages, and a page of all items with what links to each and what refers to it.
 
-Every link is relative and the styles are inside each page, so `DIR` can be served from any address (GitHub Pages, a file share) or opened straight from disk. The pages follow the reader's light or dark setting.
+Every link is relative, and the styles are inside each page, so `DIR` can be served from any address (GitHub Pages, a file share) or opened straight from disk. The pages follow the reader's light or dark setting.
 
 ### `--editions`: each baseline beside the files as they are
 
@@ -286,7 +286,7 @@ skein: serving calc at http://127.0.0.1:8080/ until stopped (Ctrl+C)
 ```
 
 - The pages are rendered from the files as they are, committed or not, and rendered again when a file of the project changes: in an editor, by `git pull`, by another skein command. An open page loads itself again when that happens.
-- By default it answers only on this computer (127.0.0.1), with no sign-in. `--port N` picks another port.
+- By default, it answers only on this computer (127.0.0.1), with no sign-in. `--port N` picks another port.
 - For a team: `--listen ADDR` on another address, with `--url URL`, the address people reach it at, and `--sign-in proxy` (a reverse proxy names the person: `--user-header`, `--email-header`, `--proxy IP`), `--sign-in forge` (the project's forge, through OAuth), or `--sign-in oidc --issuer URL` (an OpenID Connect provider). Anyone reads; changing or approving needs someone signed in. See [for a team](web.md#for-a-team).
 - A save reaches git as `[serve] save` says: a pull request, a branch per change, or a commit ([how a save reaches git](web.md#how-a-save-reaches-git)).
 - A configuration or schema with problems is a page that says them, until they are fixed.
