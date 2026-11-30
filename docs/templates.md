@@ -15,6 +15,7 @@ The project then has the template's types and links as if they were in its `.ske
 ```text
 $ skein template list
 langspec  The specification of a programming language: rules, terms, and examples that show them
+...
 
 $ skein template show langspec
 ```

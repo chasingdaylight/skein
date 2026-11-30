@@ -86,8 +86,10 @@ test "initialize, the tools, notifications and what is not known" {
     try testing.expectEqual(0, (try s.send("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}")).len);
 
     const tools = get(get((try s.send("{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/list\"}"))[0], "result"), "tools").array.items;
-    try testing.expectEqual(10, tools.len);
+    try testing.expectEqual(9, tools.len);
     try testing.expectEqualStrings("items", get(tools[0], "name").string);
+    // approvals are people's: no tool records one
+    for (tools) |t| try testing.expect(!std.mem.eql(u8, get(t, "name").string, "approve"));
     try testing.expectEqualStrings("object", get(get(tools[1], "inputSchema"), "type").string);
 
     try testing.expectEqual(-32601, get(get((try s.send("{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"resources/list\"}"))[0], "error"), "code").integer);

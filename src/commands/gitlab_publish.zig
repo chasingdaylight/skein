@@ -27,7 +27,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.GitlabRequirements) !W
     var wanted: std.ArrayList(publish.Wanted) = .empty;
     for (ws.graph.items) |*item| {
         const t = ws.project.schema.itemType(item.type_name) orelse continue;
-        if (profile) |p| if (!coverage.inProfile(p, item, t)) continue;
+        if (profile) |p| if (!coverage.inProfile(p, &ws.project.schema, &ws.graph, item)) continue;
         try wanted.append(arena, .{ .item = item, .removed = item.isTombstone(t) });
     }
     const map = try requirements.loadMap(io, arena, ws.root);

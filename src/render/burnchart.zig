@@ -7,8 +7,8 @@
 //!     ```
 //!
 //! The milestone is the work item that the `milestone` role of the work
-//! names. Its days run from `from` (else the first start of its work) to
-//! `to` (else its finish), up to today. The burndown shows what remains
+//! names. Its days run from the first start of its work (else `from`) to
+//! its finish (else `to`), up to today. The burndown shows what remains
 //! beside a straight guideline from the starting total to zero; the burnup
 //! the scope and what is done, so that work added during the milestone is
 //! seen as scope, not as lost progress. `weight` counts each item's
@@ -43,17 +43,20 @@ pub fn render(ctx: generated.Context, kind: Kind, args: []const []const u8) Erro
             to = day.parse(word["to=".len..]) orelse return a.print("> **skein:** '{s}' is no date\n", .{word["to=".len..]});
         } else return a.print("> **skein:** {t} takes a milestone, weight, from=DATE and to=DATE, not '{s}'\n", .{ kind, word });
     }
-    // the milestone's days: from the first start of its work to its finish
+    // the milestone's days: from the first start of its work to its finish;
+    // `from` and `to` give only what the work does not (render.burn, #351)
+    var first_start: ?day.Day = null;
+    var finish: ?day.Day = null;
     for (plan.entries) |e| {
-        if (to == null and std.mem.eql(u8, e.work.id, milestone)) to = e.finish;
+        if (std.mem.eql(u8, e.work.id, milestone)) finish = e.finish;
         const m = e.work.milestone orelse continue;
         if (!std.mem.eql(u8, m, milestone)) continue;
-        if (e.start) |s| if (from == null or s < from.?) {
-            from = s;
+        if (e.start) |s| if (first_start == null or s < first_start.?) {
+            first_start = s;
         };
     }
-    const first = from orelse return a.print("> **skein:** the days of '{s}' are not known: no work of it has a start; give from=DATE\n", .{milestone});
-    const last = to orelse return a.print("> **skein:** the days of '{s}' are not known: it is no work item with a finish; give to=DATE\n", .{milestone});
+    const first = first_start orelse from orelse return a.print("> **skein:** the days of '{s}' are not known: no work of it has a start; give from=DATE\n", .{milestone});
+    const last = finish orelse to orelse return a.print("> **skein:** the days of '{s}' are not known: it is no work item with a finish; give to=DATE\n", .{milestone});
     if (last < first) return a.print("> **skein:** the days of '{s}' end before they begin\n", .{milestone});
     if (first > plan.today) return a.print("*The milestone `{s}` begins on {s}.*\n", .{ milestone, &day.format(first) });
     const points = try plan.burn(plan.baseline_ctx, milestone, first, last, count);

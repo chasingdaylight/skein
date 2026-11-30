@@ -67,6 +67,7 @@ test {
     _ = @import("commands/examples.zig");
     _ = @import("results/Results.zig");
     _ = @import("commands/_test/check_formats.zig");
+    _ = @import("commands/_test/check_status.zig");
     _ = @import("forge/checks.zig");
     _ = @import("forge/gitlab.zig");
     _ = @import("forge/forgejo.zig");

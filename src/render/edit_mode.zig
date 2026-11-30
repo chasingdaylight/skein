@@ -26,11 +26,18 @@ pub const Carried = struct { count: usize, bytes: usize };
 
 pub const Outcome = union(enum) { ok: Carried, failed: []const u8 };
 
-/// Writes the edit mode into the site at `out`, whose pages are `pages`
-/// (paths in the site); what of the project's files it carries
-pub fn write(io: Io, arena: std.mem.Allocator, ws: *const Workspace, out: Io.Dir, wasm_path: []const u8, pages: []const []const u8) !Outcome {
+/// skein for WebAssembly, read from `wasm_path`; or why it cannot be used.
+/// `render` reads it before it writes anything, so a refusal does nothing.
+pub fn read(io: Io, arena: std.mem.Allocator, wasm_path: []const u8) !union(enum) { ok: []const u8, failed: []const u8 } {
     const wasm = Io.Dir.cwd().readFileAlloc(io, wasm_path, arena, .limited(64 << 20)) catch |e| return .{ .failed = try arena.print("--wasm: cannot read '{s}' ({t}); build it with zig build wasm, or take skein-vVERSION-wasm32-wasi.wasm from a release", .{ wasm_path, e }) };
     if (wasm.len < 8 or !std.mem.eql(u8, wasm[0..4], "\x00asm")) return .{ .failed = try arena.print("--wasm: '{s}' is not a WebAssembly module", .{wasm_path}) };
+    return .{ .ok = wasm };
+}
+
+/// Writes the edit mode, with the module `wasm` (from `read`), into the site
+/// at `out`, whose pages are `pages` (paths in the site); what of the
+/// project's files it carries
+pub fn write(io: Io, arena: std.mem.Allocator, ws: *const Workspace, out: Io.Dir, wasm: []const u8, pages: []const []const u8) !Outcome {
     try out.createDirPath(io, dir);
     try out.writeFile(io, .{ .sub_path = dir ++ "/skein.wasm", .data = wasm });
     try out.writeFile(io, .{ .sub_path = dir ++ "/wasi.js", .data = @embedFile("../serve/wasi.js") });

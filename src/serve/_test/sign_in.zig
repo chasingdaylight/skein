@@ -2,7 +2,7 @@
 //! Who is asking `skein serve`: through a proxy, or through the forge,
 //! with the forge's answers recorded.
 
-// req: serve.sign-in
+// req: serve.sign-in, serve.local
 const std = @import("std");
 const testing = std.testing;
 const Io = std.Io;
@@ -82,7 +82,12 @@ test "listening beyond this computer needs a sign-in and the address people use"
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
-    try testing.expect(std.mem.find(u8, (try cli.parse(a, &.{ "serve", "--listen", "0.0.0.0" })).misuse, "give --sign-in proxy or forge") != null);
+    try testing.expect(std.mem.find(u8, (try cli.parse(a, &.{ "serve", "--listen", "0.0.0.0" })).misuse, "give --sign-in proxy, forge or oidc") != null);
+    // only 127.0.0.1 is this computer's own: serve.local answers no other
+    for ([_][]const u8{ "127.0.0.2", "::1" }) |address| {
+        try testing.expect(std.mem.find(u8, (try cli.parse(a, &.{ "serve", "--listen", address })).misuse, "give --sign-in") != null);
+    }
+    try testing.expectEqualStrings("127.0.0.1", (try cli.parse(a, &.{ "serve", "--listen", "127.0.0.1" })).serve.listen);
     try testing.expect(std.mem.find(u8, (try cli.parse(a, &.{ "serve", "--listen", "0.0.0.0", "--sign-in", "proxy" })).misuse, "give --url") != null);
     try testing.expect(std.mem.find(u8, (try cli.parse(a, &.{ "serve", "--sign-in", "forge" })).misuse, "give --url") != null);
     const ok = (try cli.parse(a, &.{ "serve", "--listen", "0.0.0.0", "--sign-in", "proxy", "--url", "https://reqs.example.com", "--proxy", "10.0.0.2" })).serve;

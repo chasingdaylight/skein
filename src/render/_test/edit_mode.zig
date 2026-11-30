@@ -64,8 +64,11 @@ test "the site's pages carry skein for WebAssembly and the project's files" {
     try has(try read(a, dir, "site/spec/lex/comments.html"), "<script src=\"../../_skein/edit.js\"></script>\n</body>");
     try has(try read(a, dir, "site/index.html"), "<script src=\"_skein/static.js\"></script>");
 
-    const refused = try render.run(testing.io, a, .{ .common = .{ .root = root }, .out = out_dir, .format = .html, .wasm = try a.print("{s}/not.wasm", .{root}) });
+    // a module that is not one is refused before anything is written
+    const refused = try render.run(testing.io, a, .{ .common = .{ .root = root }, .out = try a.print("{s}/refused", .{root}), .format = .html, .wasm = try a.print("{s}/not.wasm", .{root}) });
     try has(refused.text, "is not a WebAssembly module");
+    try testing.expectEqual(.misuse, refused.status);
+    try testing.expectError(error.FileNotFound, dir.access(testing.io, "refused", .{}));
     try has((try cli.parse(a, &.{ "render", "--out", "x", "--edit" })).misuse, "render --edit: with --format html, and --wasm FILE");
 
     // what the pages ask: here of the program built for this computer

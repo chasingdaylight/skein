@@ -111,6 +111,31 @@ test "burndown and burnup requests in a document" {
     try expectContains(page, "the days of 'v9' are not known");
 }
 
+// req: render.burn
+test "the work's own days win over from= and to=, which fill in only what it lacks" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const dir = tmp.dir;
+    _ = try git.output(testing.io, a, dir, &.{ "init", "--quiet" });
+    try write(dir, ".skein/config.toml", "[[sources]]\npath = \"plan\"\n");
+    try write(dir, ".skein/types/task.toml", task_type ++ "start = \"begins\"\n[attributes.begins]\ntype = \"date\"\n");
+    const today = @as(day.Day, @intCast(@divFloor(std.Io.Clock.real.now(testing.io).toSeconds(), 86400)));
+    const begins = day.format(today - 1);
+    try write(dir, "plan/plan.md", try a.print("%task[t.a days=2 due=v1 begins={s}] A.\n", .{&begins}));
+    const asked = day.format(today - 3);
+    const to = day.format(today + 3);
+    try write(dir, "plan/charts.md", try a.print("# Charts\n\n```skein\nburndown v1 from={s} to={s}\n```\n", .{ &asked, &to }));
+    const root = try dir.realPathFileAlloc(testing.io, ".", a);
+    _ = try render_command.run(testing.io, a, .{ .common = .{ .root = root }, .out = try std.Io.Dir.path.join(a, &.{ root, "out" }) });
+    const page = try dir.readFileAlloc(testing.io, "out/plan/charts.md", a, .limited(1 << 16));
+    // the days begin at the work's start, not at from=
+    try expectContains(page, try a.print("| {s} |", .{&begins}));
+    try testing.expect(std.mem.find(u8, page, try a.print("| {s} |", .{&asked})) == null);
+}
+
 fn expectContains(haystack: []const u8, needle: []const u8) !void {
     if (std.mem.find(u8, haystack, needle) == null) {
         std.debug.print("expected to find:\n{s}\nin:\n{s}\n", .{ needle, haystack });

@@ -177,7 +177,7 @@ The project itself is not changed. `DIR` is created when needed and is best kept
 
 `skein render --format html --out DIR` writes a static site that needs no site generator: each document and item file as an HTML page, with its markers as anchors and its references as links, the images beside them, a front page that lists the pages, and a page of all items with what links to each and what refers to it.
 
-Every link is relative and the styles are inside each page, so `DIR` can be served from any address (GitHub Pages, a file share) or opened straight from disk. The pages follow the reader's light or dark setting.
+Every link is relative, and the styles are inside each page, so `DIR` can be served from any address (GitHub Pages, a file share) or opened straight from disk. The pages follow the reader's light or dark setting.
 
 ### `--editions`: each baseline beside the files as they are
 
@@ -200,7 +200,7 @@ list term
 | `coverage [profile=P]` | The coverage table, with links to the items that are not covered. |
 | `documents` | The register of documents: each document that gives its identifier, with its title, revision and last change. |
 | `history [type=TYPE]` | Measurements over time, for the measurement reports a standard asks for: at each baseline and now, the items of each type (or, with `type=`, of each status of that type) and the coverage of each expectation in percent, as Mermaid charts with a table of the numbers. A baseline is read from the files of its commit. |
-| `burndown MILESTONE [weight] [from=DATE] [to=DATE]`, `burnup ...` | A milestone's burndown (what remains, beside a guideline to none) or burnup (scope and done), day by day up to today, from the project as committed each day; `weight` counts estimates in place of items. Work is done in the statuses of `[planning] done`, by default the type's last status. |
+| `burndown MILESTONE [weight] [from=DATE] [to=DATE]`, `burnup ...` | A milestone's burndown (what remains, beside a guideline to none) or burnup (scope and done), day by day up to today, from the project as committed each day; `weight` counts estimates in place of items. The days run from the first start of the milestone's work to its finish; `from=` and `to=` give only the day the work does not. Work is done in the statuses of `[planning] done`, by default the type's last status. |
 | `board [TYPE...] [conditions] [by=status\|assignee\|milestone]` | A board of the work items: a column for each status (or assignee, or milestone), a card for each item. |
 | `time [TYPE...] [conditions]` | Time spent on work items against their estimates, in hours, with who spent it: see `skein time`. |
 | `roadmap [MILESTONE...]` | The milestones by finish, each with its dates, how much of its work is done, and its work. |
@@ -286,7 +286,7 @@ skein: serving calc at http://127.0.0.1:8080/ until stopped (Ctrl+C)
 ```
 
 - The pages are rendered from the files as they are, committed or not, and rendered again when a file of the project changes: in an editor, by `git pull`, by another skein command. An open page loads itself again when that happens.
-- By default it answers only on this computer (127.0.0.1), with no sign-in. `--port N` picks another port.
+- By default, it answers only on this computer (127.0.0.1), with no sign-in. `--port N` picks another port.
 - For a team: `--listen ADDR` on another address, with `--url URL`, the address people reach it at, and `--sign-in proxy` (a reverse proxy names the person: `--user-header`, `--email-header`, `--proxy IP`), `--sign-in forge` (the project's forge, through OAuth), or `--sign-in oidc --issuer URL` (an OpenID Connect provider). Anyone reads; changing or approving needs someone signed in. See [for a team](web.md#for-a-team).
 - A save reaches git as `[serve] save` says: a pull request, a branch per change, or a commit ([how a save reaches git](web.md#how-a-save-reaches-git)).
 - A configuration or schema with problems is a page that says them, until they are fixed.
@@ -366,7 +366,7 @@ Records the GitLab requirement of each item, from the CSV GitLab exports of a pr
 
 ## `skein review ID...` and `skein clear ID...`
 
-Record that links have been reviewed; see [reviewing](reviewing.md). `review` takes the items whose links you looked at, `clear` the items that changed. `--all` takes every link.
+Record that links have been reviewed; see [reviewing](reviewing.md). `review` takes the items whose links you looked at, `clear` the items that changed. `--all` takes every link. `review` also takes the files that cite items (`skein review tests/lex.zig`), which records their citations as reviewed, where the citation set asks for reviews.
 
 ## `skein approve ID...`
 
@@ -375,6 +375,16 @@ Records that someone approved these items as they are now; see [reviewing](revie
 ## `skein result ID pass|fail|skip`
 
 Records a result that a person obtained, such as a procedure of a test plan carried out by hand, in the results the project keeps, with `--note TEXT`, `--implementation NAME`, `--by` and `--on` as for `approve`. It is stale once the item or what it links to changes; see [test results](results.md).
+
+`--evidence PATH`, given more than once, names the files that show the result, a report or a log kept in the repository, and `check` warns when one is not in the project.
+
+## `skein init [--template NAME]... [--option NAME=VALUE]...`
+
+Starts a project in the current directory (or `--root DIR`): `.skein/config.toml` with the project's name, taken from the directory's, and a source of documents in `docs/`. With `--template NAME`, given once or more, the configuration uses those templates, each with its options at their defaults (an option without a default is written as a comment, to be given, or given here with `--option NAME=VALUE`); the standards a template carries are written under `standards/`, and its document skeletons under `docs/`. It also writes the CI workflow for a repository on GitHub, and the instructions for coding agents (`skein agents`), and ends with what is still to do to set the project up. A template Skein does not have, and a directory that is a project already, are reported and nothing is written. See [templates](templates.md).
+
+## `skein template list`, `show`, `eject` and `documents`
+
+`skein template list` names the templates built into Skein, each with its description. `skein template show NAME` gives a template's description, its options with their values and defaults, and its files by kind. `skein template eject NAME` writes the types, links and profiles of a template the project uses into `.skein/`, as the project's options make them, so that the project changes them freely; a file it has already is left as it is. `skein template documents` writes the document skeletons of the templates in use that are not in `docs/` yet, those brought along by options too.
 
 ## `skein new TYPE [ID]`
 
@@ -488,7 +498,7 @@ A language server for editors, on standard input and output. It works in the Mar
 - **Rename:** renaming an item does what `skein move` does. Save your files first; the rename is made in them, and the editor shows them again.
 - **Quick fixes:** a problem whose mending Skein knows is offered as a fix: the ID an item has now in place of a former one, and the closest ID, category, status, attribute, link type or verification method in place of a misspelled one.
 - **Code lenses:** above each item, its links, those it has and those that point to it, and "Trace". The commands they run (`skein.pickLinked`, `skein.trace`) are the VS Code extension's; another editor shows them as text.
-- **Skein's own requests**, for an editor's views: `skein/items` (every item with its place), `skein/itemAt` (the item under a position), `skein/trace` (`{ "id": ID }`, the item's trace as HTML), `skein/coverage` (the coverage page as HTML, with how much is covered), `skein/render` (`{ "uri": URI }`, the file as `skein render` writes it, for a Markdown preview), `skein/graph` (the network of items and links, with the review state of each link), `skein/form` and `skein/saveItem` (an item form, and writing it), `skein/schedule` (the work items as scheduled, with the calendar) and `skein/plan` (`{ "id": ID }` with a `start`, `finish` or `status` to write into the item). Their links are `skein:item/ID` and `skein:file/PATH#LINE`.
+- **Skein's own requests**, for an editor's views: `skein/items` (every item with its place), `skein/itemAt` (the item under a position), `skein/trace` (`{ "id": ID }`, the item's trace as HTML), `skein/coverage` (the coverage page as HTML, with how much is covered), `skein/render` (`{ "uri": URI }`, the file as `skein render` writes it, for a Markdown preview), `skein/graph` (the network of items and links, with the review state of each link), `skein/form` and `skein/saveItem` (an item form, and writing it), `skein/schedule` (the work items as scheduled, with the calendar) and `skein/plan` (`{ "id": ID }` with a `start`, `finish` or `status` to write into the item) and `skein/projects` (the projects it serves). `skein/coverage` takes an optional `profile`, and `skein/saveItem` and `skein/plan` refuse to write into a document that the editor holds with changes that are not saved. Their links are `skein:item/ID` and `skein:file/PATH#LINE`.
 
 Any editor with a Language Server Protocol client can use it. Tell the editor to start `skein lsp` for Markdown files (and for the source files that hold citations) with the project's directory as the root. For example, in Neovim:
 
@@ -513,7 +523,7 @@ The VS Code extension starts the server itself, and adds the item tree, the trac
 
 ## `skein mcp`
 
-A Model Context Protocol server for AI agents, on standard input and output, on the project it is started in (or `--root DIR`). Its tools are Skein's commands, answering in JSON: `items` (find items by type or words), `trace`, `check`, `coverage`, `impact`, and `new`, `link`, `move`, `result` and `approve`. An agent that speaks MCP is pointed at it with its own configuration, for example Claude Code's:
+A Model Context Protocol server for AI agents, on standard input and output, on the project it is started in (or `--root DIR`). Its tools are Skein's commands, answering in JSON: `items` (find items by type or words), `trace`, `check`, `coverage`, `impact`, and `new`, `link`, `move` and `result`; not `approve`, since approvals are people's. An agent that speaks MCP is pointed at it with its own configuration, for example Claude Code's:
 
 ```sh
 claude mcp add skein -- skein mcp
@@ -574,7 +584,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      - uses: chasingdaylight/skein@v0.2.2
+      - uses: chasingdaylight/skein@v0.3.0
         with:
           root: .        # the project's directory
 ```

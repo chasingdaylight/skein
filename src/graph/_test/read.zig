@@ -1,6 +1,6 @@
 //! Reading items from documents and from item files.
 
-// req: items.text-extent, items.removed, items.file, items.file.keys, items.file.not-items
+// req: items.text-extent, items.removed, items.file, items.file.keys, items.file.not-items, items.marker.repeated
 // req: principle.prose-friendly
 const std = @import("std");
 const testing = std.testing;
@@ -101,6 +101,28 @@ test "markers that are wrong or have no text" {
         \\spec/bad.md:8:1: error: a.three: 'stage' takes one value
         \\spec/bad.md:11:1: error: a.four: 'stage' is given twice
         \\spec/bad.md:14:1: error: a.five: the marker has no text after it
+        \\
+    );
+}
+
+test "a category, status or verification method given twice is reported, also after a bare word" {
+    var f: Fixture = undefined;
+    f.init();
+    defer f.deinit();
+    try f.document("spec/dup.md",
+        \\%rule[r.one syntax category=legality]
+        \\Text.
+        \\
+        \\%srs[SRS-001 priority=low verification=test verification=analysis]
+        \\Text.
+        \\
+        \\%test[t.one verifies=r.one active status=retired]
+        \\Text.
+    );
+    try f.expectProblems(
+        \\spec/dup.md:1:1: error: r.one: 'category' is given twice
+        \\spec/dup.md:4:1: error: SRS-001: 'verification' is given twice
+        \\spec/dup.md:7:1: error: t.one: 'status' is given twice
         \\
     );
 }

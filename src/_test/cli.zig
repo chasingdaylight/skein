@@ -39,6 +39,20 @@ test "help and version, as commands and as options" {
     try testing.expectEqual(Command.help, try f.run(&.{"-h"}));
     try testing.expectEqual(Command.version, try f.run(&.{"version"}));
     try testing.expectEqual(Command.version, try f.run(&.{"--version"}));
+    // anything after them would be ignored, so it is refused
+    try testing.expectEqualStrings("help takes no arguments", (try f.run(&.{ "help", "--bogus" })).misuse);
+    try testing.expectEqualStrings("help takes no arguments", (try f.run(&.{ "-h", "x" })).misuse);
+    try testing.expectEqualStrings("version takes no arguments", (try f.run(&.{ "version", "--bogus", "extra" })).misuse);
+}
+
+test "a forgotten value, a single-dash option and a value given twice are refused" {
+    var f: Fixture = .init();
+    defer f.deinit();
+    try testing.expectEqualStrings("--root needs a value after it, not the option --json", (try f.run(&.{ "check", "--root", "--json" })).misuse);
+    try testing.expectEqualStrings("unknown option -v", (try f.run(&.{ "coverage", "-v" })).misuse);
+    try testing.expectEqualStrings("--profile is given twice", (try f.run(&.{ "coverage", "--profile", "a", "--profile", "b" })).misuse);
+    // what may be given more than once still may
+    try testing.expectEqual(2, (try f.run(&.{ "coverage", "--results", "a.xml", "--results", "b.tap" })).coverage.results.files.len);
 }
 
 test "an unknown command is reported by name" {
