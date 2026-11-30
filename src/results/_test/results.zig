@@ -185,6 +185,30 @@ test "a result a person records, which is stale once what it verified changes" {
     try expectContains((try coverage_command.run(testing.io, a, .{ .common = .{ .root = f.root } })).text, "untested:\n    lex.d\n");
 }
 
+// req: results.recorded
+test "a result is refused for an item that is not there, a project that keeps no results, and a first path that is not TOML" {
+    var f: Fixture = undefined;
+    try f.init();
+    defer f.deinit();
+    const a = f.arena.allocator();
+    const none = try result_command.run(testing.io, a, .{ .common = .{ .root = f.root }, .id = "no.such", .outcome = .pass, .by = "A. Tester" });
+    try testing.expectEqual(.misuse, none.status);
+    try expectContains(none.text, "there is no item 'no.such'");
+
+    // the first path is a JSON file: results are recorded in TOML
+    const config = try f.tmp.dir.readFileAlloc(testing.io, ".skein/config.toml", a, .limited(1 << 16));
+    try write(f.tmp.dir, ".skein/config.toml", try std.mem.replaceOwned(u8, a, config, "verification/results", "verification/results.json"));
+    const json = try result_command.run(testing.io, a, .{ .common = .{ .root = f.root }, .id = "tp.inspect", .outcome = .pass, .by = "A. Tester" });
+    try testing.expectEqual(.misuse, json.status);
+    try expectContains(json.text, "results are recorded in TOML");
+
+    // no [results] paths at all
+    try write(f.tmp.dir, ".skein/config.toml", try std.mem.replaceOwned(u8, a, config, "[results]\npaths = [\"verification/results\"]\n", ""));
+    const unkept = try result_command.run(testing.io, a, .{ .common = .{ .root = f.root }, .id = "tp.inspect", .outcome = .pass, .by = "A. Tester" });
+    try testing.expectEqual(.misuse, unkept.status);
+    try expectContains(unkept.text, "the project keeps no results");
+}
+
 test "results given on the command line, of another implementation, in JSON and YAML" {
     var f: Fixture = undefined;
     try f.init();
