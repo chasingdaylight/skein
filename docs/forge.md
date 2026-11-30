@@ -28,7 +28,7 @@ Then `#97` is issue or pull request 97 of `example/spec`, and `other/repo#12` on
 open = true
 ```
 
-Skein asks through `gh` when it is installed, so its sign-in is used, GitHub Enterprise included. Without `gh`, it calls GitHub's API itself, with the token in `GH_TOKEN` or `GITHUB_TOKEN` when one is set; public repositories need none. Nothing has to be installed for it.
+Skein asks through `gh` when it is installed, so its sign-in is used, GitHub Enterprise included. Without `gh`, it calls GitHub's API itself, with the token in `GH_TOKEN` or `GITHUB_TOKEN` when one is set; public repositories need none. Nothing has to be installed for it. Writing (`skein apply`, `sync`, `publish`) goes the same way: through `gh` when it is installed, else over HTTPS with that token, which it then needs; GitLab's `glab` and `GITLAB_TOKEN` are the same.
 
 ## GitLab
 
@@ -135,7 +135,9 @@ skein publish --to gitlab:group/project --dry-run
 skein publish --to gitlab:group/project
 ```
 
-`skein publish` creates the labels, milestones and issues with their comments, and closes the ones that were closed. Each issue says where it came from and who opened it. Pull and merge requests are not re-created, since a forge cannot make one without its branches, and nobody is assigned, as the new forge may not know the people. `.skein/forge-map.toml`, which the project commits, records where each issue went (`"github:example/spec#24" = "gitlab:group/project#7"`). ### References after a move
+`skein publish` creates the labels, milestones and issues with their comments, and closes the ones that were closed. Each issue says where it came from and who opened it. Pull and merge requests are not re-created, since a forge cannot make one without its branches, and nobody is assigned, as the new forge may not know the people. `.skein/forge-map.toml`, which the project commits, records where each issue went (`"github:example/spec#24" = "gitlab:group/project#7"`).
+
+### References after a move
 
 Older items and commits say `#24`, which is now the new forge's issue 24, or, written for the old forge, what became issue 7 there. Name the old forge once, and Skein reads the map:
 

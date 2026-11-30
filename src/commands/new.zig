@@ -27,6 +27,8 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.New) !Workspace.Outcom
     };
     if (!item_type.idMatches(id)) return misuse(arena, "'{s}' is not spelled as the IDs of a '{s}' are", .{ id, item_type.name });
     if (ws.graph.find(id) != null) return misuse(arena, "the ID '{s}' is taken", .{id});
+    // a former ID still names its item, as for `skein move`
+    if (ws.graph.formerly(id)) |had| return misuse(arena, "'{s}' is a former ID of '{s}'; take it out of its aliases first", .{ id, had.id });
 
     const source = switch (try sourceFor(arena, &ws.project, item_type.name, options.to)) {
         .found => |s| s,
@@ -51,15 +53,17 @@ fn misuse(arena: std.mem.Allocator, comptime fmt: []const u8, args: anytype) !Wo
 }
 
 /// The next number of a numbered type: one more than the highest used,
-/// removed items included, with at least the type's digits
+/// removed items and former IDs included, with at least the type's digits
 fn nextFree(arena: std.mem.Allocator, ws: *const Workspace, type_name: []const u8, n: Schema.ItemType.IdScheme.Numbered) ![]const u8 {
     var highest: u64 = 0;
+    const head = n.prefix.len + n.separator.len;
     for (ws.graph.items) |item| {
         if (!std.mem.eql(u8, item.type_name, type_name)) continue;
-        const head = n.prefix.len + n.separator.len;
-        if (item.id.len <= head) continue;
-        const number = std.fmt.parseInt(u64, item.id[head..], 10) catch continue;
-        highest = @max(highest, number);
+        for ([_][]const []const u8{ &.{item.id}, item.aliases }) |ids| for (ids) |id| {
+            if (id.len <= head or !std.mem.startsWith(u8, id, n.prefix)) continue;
+            const number = std.fmt.parseInt(u64, id[head..], 10) catch continue;
+            highest = @max(highest, number);
+        };
     }
     const digits = try arena.print("{d}", .{highest + 1});
     const padding = if (digits.len < n.digits) n.digits - digits.len else 0;

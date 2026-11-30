@@ -153,4 +153,5 @@ test {
     _ = @import("_test/pulls.zig");
     _ = @import("_test/mirror.zig");
     _ = @import("_test/moved.zig");
+    _ = @import("_test/write.zig");
 }

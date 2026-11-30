@@ -401,8 +401,5 @@ test {
 
 /// Whether `item` is in `profile`, and so is the item it is a part of
 fn inProfile(profile: *const Schema.Profile, schema: *const Schema, graph: *const Graph, item: *const Item) bool {
-    const item_type = schema.itemType(item.type_name) orelse return false;
-    if (!coverage.inProfile(profile, item, item_type)) return false;
-    const whole = graph.find(item.parent orelse return true) orelse return true;
-    return inProfile(profile, schema, graph, whole);
+    return coverage.inProfile(profile, schema, graph, item);
 }

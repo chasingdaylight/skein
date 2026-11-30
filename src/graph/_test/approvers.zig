@@ -106,7 +106,16 @@ test "how a reviewer approves: plainly, in the role they act in, or not at all" 
     try testing.expectEqual(.none, Approvals.basisOf(&plain, "bot"));
     const open: Schema.ItemType = .{ .name = "o" };
     try testing.expectEqual(.plain, Approvals.basisOf(&open, "anyone"));
+    // a role that names no one lets anyone act in it (approval.roles), as `approve --as` does
     const roles: Schema.ItemType = .{ .name = "r", .approval_roles = &.{ "a", "b" }, .role_approvers = &.{.{ .role = "b", .people = &.{"bob"} }} };
-    try testing.expectEqualStrings("b", Approvals.basisOf(&roles, "bob").role);
-    try testing.expectEqual(.none, Approvals.basisOf(&roles, "ann"));
+    try testing.expectEqualStrings("a", Approvals.basisOf(&roles, "bob").role);
+    try testing.expectEqualStrings("a", Approvals.basisOf(&roles, "ann").role);
+    // when every role names its people, only they may act, each in theirs
+    const named: Schema.ItemType = .{ .name = "n", .approval_roles = &.{ "a", "b" }, .role_approvers = &.{ .{ .role = "a", .people = &.{"amy"} }, .{ .role = "b", .people = &.{"bob"} } } };
+    try testing.expectEqualStrings("b", Approvals.basisOf(&named, "bob").role);
+    try testing.expectEqual(.none, Approvals.basisOf(&named, "ann"));
+    // a flat list is the role's list when the role has none
+    const flat: Schema.ItemType = .{ .name = "f", .approval_roles = &.{"a"}, .approvers = &.{"amy"} };
+    try testing.expectEqualStrings("a", Approvals.basisOf(&flat, "amy").role);
+    try testing.expectEqual(.none, Approvals.basisOf(&flat, "ann"));
 }

@@ -6,6 +6,7 @@
 const std = @import("std");
 const Io = std.Io;
 
+const Graph = @import("Graph.zig");
 const Item = @import("Item.zig");
 const Report = @import("../Report.zig");
 const toml = @import("../toml.zig");
@@ -21,6 +22,27 @@ pub const File = struct {
 pub fn fileOf(arena: std.mem.Allocator, dir: []const u8, item: *const Item) std.mem.Allocator.Error![]const u8 {
     const subject = if (item.in_document) item.file else Io.Dir.path.dirnamePosix(item.file) orelse "_";
     return arena.print("{s}/{s}.toml", .{ dir, subject });
+}
+
+/// `files`, and the file under `dir` each item belongs in now whose records
+/// were read from one of them (`origins`: item ID to file): an item that
+/// moved to another document takes its records along, so writing its old
+/// file again does not drop them
+pub fn withMoved(arena: std.mem.Allocator, dir: []const u8, files: []const []const u8, origins: *const std.array_hash_map.String([]const u8), graph: *const Graph) std.mem.Allocator.Error![]const []const u8 {
+    var out: std.ArrayList([]const u8) = .empty;
+    try out.appendSlice(arena, files);
+    for (origins.keys(), origins.values()) |id, from| {
+        if (!contains(files, from)) continue;
+        const item = graph.find(id) orelse continue;
+        const now = try fileOf(arena, dir, item);
+        if (!std.mem.eql(u8, now, from) and !contains(out.items, now)) try out.append(arena, now);
+    }
+    return out.items;
+}
+
+fn contains(list: []const []const u8, s: []const u8) bool {
+    for (list) |x| if (std.mem.eql(u8, x, s)) return true;
+    return false;
 }
 
 /// Reads every record file under `dir`. Files that cannot be read or are

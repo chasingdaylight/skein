@@ -24,6 +24,8 @@ const header = "# Review records, written by skein. Do not edit: use 'skein revi
 
 /// by `key`
 records: std.array_hash_map.String([]const u8) = .empty,
+/// the file each item's records were read from, by its ID
+origins: std.array_hash_map.String([]const u8) = .empty,
 
 fn key(arena: std.mem.Allocator, from: []const u8, link_type: []const u8, target: []const u8) ![]const u8 {
     return arena.print("{s}\n{s}\n{s}", .{ from, link_type, target });
@@ -48,7 +50,7 @@ pub fn fileOf(arena: std.mem.Allocator, item: *const Item) ![]const u8 {
 pub fn load(io: Io, arena: std.mem.Allocator, root: Io.Dir, report: *Report) std.mem.Allocator.Error!Reviews {
     var out: Reviews = .{};
     for (try record_files.load(io, arena, root, dir, report)) |file| {
-        out.read(arena, file.table) catch |e| switch (e) {
+        out.read(arena, file.table, file.path) catch |e| switch (e) {
             error.OutOfMemory => return error.OutOfMemory,
             error.NotRecords => try report.add(file.path, 0, 0, "this is no file of review records; skein writes them, with 'skein review'", .{}),
         };
@@ -56,10 +58,11 @@ pub fn load(io: Io, arena: std.mem.Allocator, root: Io.Dir, report: *Report) std
     return out;
 }
 
-fn read(self: *Reviews, arena: std.mem.Allocator, table: *const toml.Table) !void {
+fn read(self: *Reviews, arena: std.mem.Allocator, table: *const toml.Table, path: []const u8) !void {
     for (table.keys()) |from| {
         const by_type = table.get(from).?;
         if (by_type != .table) return error.NotRecords;
+        try self.origins.put(arena, from, path);
         for (by_type.table.keys()) |link_type| {
             const by_target = by_type.table.get(link_type).?;
             if (by_target != .table) return error.NotRecords;
@@ -173,9 +176,11 @@ pub fn check(self: *const Reviews, arena: std.mem.Allocator, schema: *const Sche
 
 /// Writes the record files named in `files` again, from the records held:
 /// those of links that still exist. A file left without records is deleted.
+/// An item whose records were in one of them and that has moved has its
+/// new file written too, so its records move with it.
 pub fn write(self: *const Reviews, io: Io, arena: std.mem.Allocator, root: Io.Dir, schema: *const Schema, graph: *const Graph, files: []const []const u8) !void {
     var buckets: std.array_hash_map.String(std.ArrayList([]const u8)) = .empty;
-    for (files) |file| try buckets.put(arena, file, .empty);
+    for (try record_files.withMoved(arena, dir, files, &self.origins, graph)) |file| try buckets.put(arena, file, .empty);
     for (graph.items) |*item| {
         // an item without links has no file to be in
         if (item.links.len == 0) continue;

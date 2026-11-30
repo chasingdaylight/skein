@@ -91,7 +91,8 @@ pub const Changes = struct {
 };
 
 /// Writes `changes` to the issue `r`, through `gh` (which holds the
-/// sign-in); null when it was written, else why not. `body_path` is a file
+/// sign-in) or over HTTPS with a token (`send`); null when it was written,
+/// else why not. `body_path` is a file
 /// skein may write the request in.
 pub fn update(io: Io, arena: std.mem.Allocator, forge: *const Forge, r: Forge.Ref, changes: Changes, body_path: []const u8) !?[]const u8 {
     var body: std.ArrayList(u8) = .empty;
@@ -119,29 +120,31 @@ pub fn update(io: Io, arena: std.mem.Allocator, forge: *const Forge, r: Forge.Re
         try body.print(arena, "\"state\":{f}", .{std.json.fmt(state, .{})});
     }
     try body.append(arena, '}');
-    if (Io.Dir.path.dirname(body_path)) |d| Io.Dir.cwd().createDirPath(io, d) catch {};
-    Io.Dir.cwd().writeFile(io, .{ .sub_path = body_path, .data = body.items }) catch return "the request could not be written";
-    defer Io.Dir.cwd().deleteFile(io, body_path) catch {};
-
-    var argv: std.ArrayList([]const u8) = .empty;
-    try argv.appendSlice(arena, &.{ "gh", "api", "--method", "PATCH", try arena.print("repos/{s}/issues/{d}", .{ r.repository, r.number }), "--input", body_path });
-    if (forge.url != null) try argv.appendSlice(arena, &.{ "--hostname", forge.host() });
-    const result = std.process.run(arena, io, .{
-        .argv = argv.items,
-        .stdout_limit = .limited(1 << 22),
-        .timeout = .{ .duration = .{ .raw = .fromSeconds(idle_seconds), .clock = .awake } },
-    }) catch |e| return switch (e) {
-        error.OutOfMemory => error.OutOfMemory,
-        error.FileNotFound => "gh is not installed: writing to the forge needs it, signed in",
-        else => try arena.print("gh could not be run ({t})", .{e}),
+    const reply = try send(io, arena, forge, "PATCH", try arena.print("repos/{s}/issues/{d}", .{ r.repository, r.number }), body.items, body_path);
+    return switch (reply) {
+        .body => null,
+        .missing => "the forge has no such issue",
+        .unreachable_ => |why| why,
     };
-    if (result.term.success()) return null;
-    return try arena.print("gh: {s}", .{std.mem.trim(u8, result.stderr, " \r\n")});
 }
 
-/// Sends `json` to `path` of the forge's REST API, through `gh`
+/// Sends `json` to `path` of the forge's REST API: through `gh` when it is
+/// installed, else over HTTPS with `GH_TOKEN` or `GITHUB_TOKEN`
 pub fn send(io: Io, arena: std.mem.Allocator, forge: *const Forge, method: []const u8, path: []const u8, json: []const u8, body_path: []const u8) !Reply {
-    return tool.send(io, arena, "gh", if (forge.url != null) forge.host() else null, null, &.{}, method, path, json, body_path);
+    const base = if (forge.url) |u| try arena.print("{s}/api/v3", .{u}) else "https://api.github.com";
+    var headers: std.ArrayList(std.http.Header) = .empty;
+    try headers.append(arena, .{ .name = "Accept", .value = "application/vnd.github+json" });
+    try headers.append(arena, .{ .name = "User-Agent", .value = "skein" });
+    const token = env.get("GH_TOKEN") orelse env.get("GITHUB_TOKEN");
+    if (token) |t| try headers.append(arena, .{ .name = "Authorization", .value = try arena.print("Bearer {s}", .{t}) });
+    return tool.sendOrHttps(io, arena, "gh", if (forge.url != null) forge.host() else null, null, &.{}, method, path, json, body_path, .{
+        .url = try arena.print("{s}/{s}", .{ base, path }),
+        .headers = headers.items,
+        .has_token = token != null,
+        .token_names = "GH_TOKEN or GITHUB_TOKEN",
+        .host = forge.host(),
+        .name = "GitHub",
+    });
 }
 
 /// The number of the milestone titled `title` of `repository`

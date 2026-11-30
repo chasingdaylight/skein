@@ -32,7 +32,8 @@ fn expectContains(haystack: []const u8, needle: []const u8) !void {
 }
 
 /// example/spec as the test has it: #1 an open issue with a label, an
-/// assignee, a milestone and a comment; #2 a merged pull request; #3 a closed issue
+/// assignee, a milestone and a comment; #2 a merged pull request; #3 a closed
+/// issue, with Forgejo's `"pull_request": null`
 fn fake(_: std.Io, _: std.mem.Allocator, _: *const Forge, path: []const u8) anyerror!github.Reply {
     const p = "repos/example/spec/";
     if (!std.mem.startsWith(u8, path, p)) return .missing;
@@ -42,7 +43,7 @@ fn fake(_: std.Io, _: std.mem.Allocator, _: *const Forge, path: []const u8) anye
     \\[{"number": 1, "title": "Parse", "state": "open", "user": {"login": "ann"}, "created_at": "2026-11-20T10:00:00Z", "updated_at": "2026-11-21T10:00:00Z",
     \\  "labels": [{"name": "bug"}], "assignees": [{"login": "bob"}], "milestone": {"title": "v1"}, "body": "Line one\nLine two"},
     \\ {"number": 2, "title": "Fix parse", "state": "closed", "pull_request": {"url": "x"}, "user": {"login": "bob"}, "created_at": "2026-11-20T11:00:00Z", "updated_at": "2026-11-21T20:15:00Z", "labels": [], "assignees": [], "milestone": null, "body": null},
-    \\ {"number": 3, "title": "Old", "state": "closed", "user": {"login": "ann"}, "created_at": "2026-11-01T10:00:00Z", "updated_at": "2026-11-02T10:00:00Z", "labels": [], "assignees": [], "milestone": null, "body": "Done"}]
+    \\ {"number": 3, "title": "Old", "state": "closed", "pull_request": null, "user": {"login": "ann"}, "created_at": "2026-11-01T10:00:00Z", "updated_at": "2026-11-02T10:00:00Z", "labels": [], "assignees": [], "milestone": null, "body": "Done"}]
     } else empty;
     if (std.mem.startsWith(u8, rest, "milestones?state=all")) return if (std.mem.endsWith(u8, rest, "page=1")) .{ .body =
     \\[{"number": 4, "title": "v1", "description": "First", "state": "open", "due_on": "2027-03-12T07:00:00Z"}]

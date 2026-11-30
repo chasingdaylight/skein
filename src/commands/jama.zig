@@ -34,7 +34,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.GitlabRequirements) !W
     for (ws.graph.items) |*item| {
         const type_id = c.typeId(item.type_name) orelse continue;
         const t = ws.project.schema.itemType(item.type_name) orelse continue;
-        if (profile) |p| if (!coverage.inProfile(p, item, t)) continue;
+        if (profile) |p| if (!coverage.inProfile(p, &ws.project.schema, &ws.graph, item)) continue;
         try wanted.append(arena, .{ .item = item, .type_id = type_id, .removed = item.isTombstone(t) });
     }
     const client = switch (try jama.connect(io, arena, c.url)) {
