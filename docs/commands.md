@@ -366,7 +366,7 @@ Records the GitLab requirement of each item, from the CSV GitLab exports of a pr
 
 ## `skein review ID...` and `skein clear ID...`
 
-Record that links have been reviewed; see [reviewing](reviewing.md). `review` takes the items whose links you looked at, `clear` the items that changed. `--all` takes every link.
+Record that links have been reviewed; see [reviewing](reviewing.md). `review` takes the items whose links you looked at, `clear` the items that changed. `--all` takes every link. `review` also takes the files that cite items (`skein review tests/lex.zig`), which records their citations as reviewed, where the citation set asks for reviews.
 
 ## `skein approve ID...`
 
@@ -375,6 +375,16 @@ Records that someone approved these items as they are now; see [reviewing](revie
 ## `skein result ID pass|fail|skip`
 
 Records a result that a person obtained, such as a procedure of a test plan carried out by hand, in the results the project keeps, with `--note TEXT`, `--implementation NAME`, `--by` and `--on` as for `approve`. It is stale once the item or what it links to changes; see [test results](results.md).
+
+`--evidence PATH`, given more than once, names the files that show the result, a report or a log kept in the repository, and `check` warns when one is not in the project.
+
+## `skein init [--template NAME]... [--option NAME=VALUE]...`
+
+Starts a project in the current directory (or `--root DIR`): `.skein/config.toml` with the project's name, taken from the directory's, and a source of documents in `docs/`. With `--template NAME`, given once or more, the configuration uses those templates, each with its options at their defaults (an option without a default is written as a comment, to be given, or given here with `--option NAME=VALUE`); the standards a template carries are written under `standards/`, and its document skeletons under `docs/`. It also writes the CI workflow for a repository on GitHub, and the instructions for coding agents (`skein agents`), and ends with what is still to do to set the project up. A template Skein does not have, and a directory that is a project already, are reported and nothing is written. See [templates](templates.md).
+
+## `skein template list`, `show`, `eject` and `documents`
+
+`skein template list` names the templates built into Skein, each with its description. `skein template show NAME` gives a template's description, its options with their values and defaults, and its files by kind. `skein template eject NAME` writes the types, links and profiles of a template the project uses into `.skein/`, as the project's options make them, so that the project changes them freely; a file it has already is left as it is. `skein template documents` writes the document skeletons of the templates in use that are not in `docs/` yet, those brought along by options too.
 
 ## `skein new TYPE [ID]`
 
