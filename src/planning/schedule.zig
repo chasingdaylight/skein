@@ -31,6 +31,7 @@ const Planning = @import("../schema/Planning.zig");
 const Project = @import("../Project.zig");
 const Resources = @import("Resources.zig");
 const Work = @import("Work.zig");
+const assign = @import("assign.zig");
 const criticalness = @import("criticalness.zig");
 const day = @import("day.zig");
 const slack = @import("slack.zig");
@@ -58,9 +59,11 @@ pub const Settings = struct {
     slot: u16 = 60,
     /// where float work with nothing else to place it starts
     start: ?day.Day = null,
+    /// how one of alternatives is picked
+    select: assign.Select = .least_asked,
 
     pub fn of(project: *const Project) Settings {
-        return .{ .slot = project.schedule_slot, .start = project.schedule_start };
+        return .{ .slot = project.schedule_slot, .start = project.schedule_start, .select = project.schedule_select };
     }
 };
 
@@ -82,6 +85,10 @@ pub const Entry = struct {
     booked: []const Share = &.{},
     /// how contended its path is (criticalness.zig)
     criticalness: f64 = 0,
+    /// who does it: its assignees, a team for its members, one of
+    /// alternatives; once `picked`
+    assigned: []const []const u8 = &.{},
+    picked: bool = false,
     /// its people have no room for its effort within the horizon
     stuck: bool = false,
 
@@ -114,6 +121,41 @@ const Placer = struct {
     /// slots of work, per entry: asked of the people listed, and done
     wanted: []f64,
     got: []f64,
+    resources: *const Resources,
+    select: assign.Select,
+    /// each person's criticalness, for `least_asked`
+    contention: []const f64,
+
+    /// Who does the work of entry `i`, picked the first time it is asked
+    /// and kept: one of each alternatives, none picked twice
+    fn who(self: *Placer, i: usize) Error![]const []const u8 {
+        const e = &self.entries[i];
+        if (e.picked) return e.assigned;
+        var out: std.ArrayList([]const u8) = .empty;
+        for (try assign.choices(self.arena, self.resources, e.work.assignees)) |options| {
+            var best: ?[]const u8 = null;
+            var lowest: f64 = 0;
+            for (options) |h| {
+                if (assign.among(out.items, h)) continue;
+                const p = self.book.personOf(h);
+                // one who is not among the people only when nobody else is left
+                const score: f64 = if (p) |x| switch (self.select) {
+                    .first => 0,
+                    .least_asked => self.contention[x],
+                    .least_booked => @floatFromInt(self.book.totals[x]),
+                    .most_booked => -@as(f64, @floatFromInt(self.book.totals[x])),
+                } else std.math.inf(f64);
+                if (best == null or score < lowest) {
+                    best = h;
+                    lowest = score;
+                }
+            }
+            if (best) |b| try out.append(self.arena, b);
+        }
+        e.assigned = out.items;
+        e.picked = true;
+        return out.items;
+    }
 
     /// Books the people of entry `i` within its dates: up to its estimate
     /// when it has one, else all they can give it
@@ -123,7 +165,7 @@ const Placer = struct {
         if (self.has_children[i] or w.assignees.len == 0) return;
         const first = e.start orelse return;
         const last = e.finish orelse return;
-        var offer = try Offer.init(self.arena, &self.book, self.calendar, i, w);
+        var offer = try Offer.init(self.arena, &self.book, self.calendar, i, w, try self.who(i));
         var left: ?f64 = if (w.estimate) |asked| @floatFromInt(self.book.slotsOf(asked.hours(self.calendar))) else null;
         if (left) |n| self.wanted[i] = n else for (offer.people, 0..) |maybe, k| if (maybe) |p| {
             const could: f64 = @floatFromInt(try self.book.capacity(p, first, last, offer.caps));
@@ -166,7 +208,7 @@ const Placer = struct {
     /// does work
     fn effort(self: *Placer, i: usize, from: day.Day) Error!bool {
         const e = &self.entries[i];
-        var offer = try Offer.init(self.arena, &self.book, self.calendar, i, e.work);
+        var offer = try Offer.init(self.arena, &self.book, self.calendar, i, e.work, try self.who(i));
         const all: f64 = @floatFromInt(self.book.slotsOf(e.work.estimate.?.hours(self.calendar)));
         self.wanted[i] = all;
         if (!offer.works()) return false;
@@ -228,6 +270,9 @@ pub fn plan(arena: std.mem.Allocator, works: []const Work, resources: *const Res
         .has_children = has_children,
         .wanted = try arena.alloc(f64, works.len),
         .got = try arena.alloc(f64, works.len),
+        .resources = resources,
+        .select = settings.select,
+        .contention = &.{},
     };
     @memset(placer.wanted, 0);
     @memset(placer.got, 0);
@@ -249,6 +294,8 @@ pub fn plan(arena: std.mem.Allocator, works: []const Work, resources: *const Res
             first = s;
         };
     }
+    const contention = try criticalness.of(arena, works, resources, first, has_children);
+    placer.contention = contention.people;
     // work with dates of its own is booked first, in the order of the plan
     for (entries, 0..) |*e, i| {
         const w = e.work;
@@ -262,7 +309,7 @@ pub fn plan(arena: std.mem.Allocator, works: []const Work, resources: *const Res
         if (try placer.effort(i, written)) e.start = written else e.stuck = true;
     }
 
-    const contended = try criticalness.paths(arena, works, resources, first, has_children);
+    const contended = contention.paths;
     for (entries, contended) |*e, c| e.criticalness = c;
     const order = try arena.alloc(usize, entries.len);
     for (order, 0..) |*o, i| o.* = i;

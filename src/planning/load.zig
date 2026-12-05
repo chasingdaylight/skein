@@ -53,12 +53,16 @@ pub fn compute(arena: std.mem.Allocator, works: []const Work, resources: *const 
     return out.items;
 }
 
-/// Reports assignees who are not among the people
+/// Reports assignees, and alternatives (`ann|ben`), that are neither
+/// among the people nor a team
 pub fn check(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Project, graph: *const Graph, resources: *const Resources, offline: bool, report: *Report) !void {
     const works = (try planning_forge.collect(io, arena, root, project, graph, offline)).works;
-    for (works) |*w| {
-        for (w.assignees) |a| if (resources.person(a) == null) {
+    for (works) |*w| for (w.assignees) |written| {
+        var parts = std.mem.splitScalar(u8, written, '|');
+        while (parts.next()) |raw| {
+            const a = std.mem.trim(u8, raw, " ");
+            if (a.len == 0 or resources.person(a) != null or resources.team(a) != null) continue;
             try report.add(w.item.file, w.item.line, 1, "{s}: '{s}' is not among the people of {s}", .{ w.item.id, a, Resources.file });
-        };
-    }
+        }
+    };
 }

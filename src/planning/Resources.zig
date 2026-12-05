@@ -19,8 +19,11 @@
 //!     to = 2027-06-30
 //!     share = 0.5
 //!
+//!     [teams.web]
+//!     members = ["ann", "ben"]
+//!
 //! People are named by a handle the project chooses, which work items
-//! give as their assignees.
+//! give as their assignees; a team stands for its members.
 
 const std = @import("std");
 const Io = std.Io;
@@ -40,6 +43,8 @@ pub const file = Project.dir_name ++ "/resources.toml";
 /// the project's calendar: every day, without a `[calendar]`
 calendar: Calendar = .every_day,
 people: []const Person = &.{},
+/// `[teams.NAME] members = [...]`: a team as an assignee stands for its members
+teams: []const Team = &.{},
 
 /// No people, and every day a working day: a project without the file
 pub const none: Resources = .{};
@@ -87,6 +92,16 @@ pub const Person = struct {
     }
 };
 
+pub const Team = struct {
+    name: []const u8,
+    members: []const []const u8,
+};
+
+pub fn team(self: *const Resources, name: []const u8) ?*const Team {
+    for (self.teams) |*t| if (std.mem.eql(u8, t.name, name)) return t;
+    return null;
+}
+
 /// A time in which a person's week is another one
 pub const Period = struct {
     first: day.Day,
@@ -129,7 +144,7 @@ pub fn of(io: Io, arena: std.mem.Allocator, ws: *const Workspace, report: *Repor
 /// The resources a table of `path` says
 fn fromTable(arena: std.mem.Allocator, table: *const toml.Table, path: []const u8, report: *Report) std.mem.Allocator.Error!Resources {
     const r: Reader = .{ .report = report, .arena = arena, .file = path, .table = table };
-    try r.known(&.{ "calendar", "people" });
+    try r.known(&.{ "calendar", "people", "teams" });
     var out: Resources = .{};
     if (try r.child("calendar")) |c| {
         try c.known(&.{ "workdays", "hours", "holidays" });
@@ -168,6 +183,16 @@ fn fromTable(arena: std.mem.Allocator, table: *const toml.Table, path: []const u
         }
     }
     out.people = people.items;
+    var teams: std.ArrayList(Team) = .empty;
+    if (try r.child("teams")) |list| for (list.table.keys()) |name| {
+        const t = try list.child(name) orelse continue;
+        try t.known(&.{"members"});
+        if (out.person(name) != null) try t.complain("members", "'{s}' is both a person and a team", .{name});
+        const members = try t.strings("members");
+        for (members) |m| if (out.person(m) == null) try t.complain("members", "'{s}' is not among the people", .{m});
+        try teams.append(arena, .{ .name = name, .members = members });
+    };
+    out.teams = teams.items;
     return out;
 }
 

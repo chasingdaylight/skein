@@ -27,9 +27,10 @@ monday: ?day.Day = null,
 in_week: []u32,
 slots: []u32,
 
-pub fn init(arena: std.mem.Allocator, book: *Book, calendar: *const Calendar, work: usize, w: *const Work) Error!Offer {
-    const people = try arena.alloc(?usize, w.assignees.len);
-    for (w.assignees, people) |handle, *p| p.* = book.personOf(handle);
+/// What the people `handles` can give the work `w`, at place `work`
+pub fn init(arena: std.mem.Allocator, book: *Book, calendar: *const Calendar, work: usize, w: *const Work, handles: []const []const u8) Error!Offer {
+    const people = try arena.alloc(?usize, handles.len);
+    for (handles, people) |handle, *p| p.* = book.personOf(handle);
     const in_week = try arena.alloc(u32, people.len);
     @memset(in_week, 0);
     return .{

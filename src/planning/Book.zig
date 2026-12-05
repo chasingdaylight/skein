@@ -31,6 +31,8 @@ slot: f64,
 days: []Slots,
 weeks: []Slots,
 months: []Slots,
+/// per person: the slots booked in all
+totals: []u32,
 /// per person: the slots of each week, once asked for
 week_caps: []Slots,
 all: std.ArrayList(Booking) = .empty,
@@ -50,11 +52,13 @@ pub fn init(arena: std.mem.Allocator, resources: *const Resources, slot_minutes:
     const weeks = try arena.alloc(Slots, n);
     const months = try arena.alloc(Slots, n);
     @memset(months, .empty);
+    const totals = try arena.alloc(u32, n);
+    @memset(totals, 0);
     const caps = try arena.alloc(Slots, n);
     @memset(days, .empty);
     @memset(weeks, .empty);
     @memset(caps, .empty);
-    return .{ .arena = arena, .resources = resources, .slot = @as(f64, @floatFromInt(slot_minutes)) / 60.0, .days = days, .weeks = weeks, .months = months, .week_caps = caps };
+    return .{ .arena = arena, .resources = resources, .slot = @as(f64, @floatFromInt(slot_minutes)) / 60.0, .days = days, .weeks = weeks, .months = months, .totals = totals, .week_caps = caps };
 }
 
 /// The slots that hold `hours`, the last one begun counted whole
@@ -138,6 +142,7 @@ pub fn take(self: *Book, work: usize, p: usize, d: day.Day, n: u32) Error!void {
     try add(self.arena, &self.days[p], d, n);
     try add(self.arena, &self.weeks[p], day.monday(d), n);
     try add(self.arena, &self.months[p], day.firstOfMonth(d), n);
+    self.totals[p] += n;
     try self.all.append(self.arena, .{ .work = work, .person = p, .on = d, .slots = n });
 }
 
@@ -153,6 +158,7 @@ pub fn undo(self: *Book, count: usize) void {
         self.days[b.person].getPtr(b.on).?.* -= b.slots;
         self.weeks[b.person].getPtr(day.monday(b.on)).?.* -= b.slots;
         self.months[b.person].getPtr(day.firstOfMonth(b.on)).?.* -= b.slots;
+        self.totals[b.person] -= b.slots;
     }
     self.all.shrinkRetainingCapacity(count);
 }
