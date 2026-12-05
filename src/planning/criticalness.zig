@@ -10,6 +10,7 @@ const std = @import("std");
 const Calendar = @import("Calendar.zig");
 const Resources = @import("Resources.zig");
 const Work = @import("Work.zig");
+const assign = @import("assign.zig");
 const day = @import("day.zig");
 
 const Error = std.mem.Allocator.Error;
@@ -17,50 +18,58 @@ const Error = std.mem.Allocator.Error;
 /// The longest plan a person's time is counted over, in days
 const longest = 3660;
 
-/// The path criticalness of each of `works`, in their order. `first` is
-/// the first day of the plan; `has_children` says which work is only the
-/// sum of its parts.
-pub fn paths(arena: std.mem.Allocator, works: []const Work, resources: *const Resources, first: ?day.Day, has_children: []const bool) Error![]const f64 {
+/// How contended the plan is: each work item's path, and each person
+pub const Contention = struct {
+    /// the path criticalness of each work item, in their order
+    paths: []const f64,
+    /// each person's: the effort asked of them against the time they have
+    people: []const f64,
+};
+
+/// The contention of `works`. `first` is the first day of the plan;
+/// `has_children` says which work is only the sum of its parts. What
+/// alternatives are asked is shared among them.
+pub fn of(arena: std.mem.Allocator, works: []const Work, resources: *const Resources, first: ?day.Day, has_children: []const bool) Error!Contention {
     const own = try arena.alloc(f64, works.len);
     @memset(own, 0);
-    const from = first orelse return own;
     const people = resources.people;
-    if (people.len == 0) return own;
+    const of_person = try arena.alloc(f64, people.len);
+    @memset(of_person, 0);
+    const from = first orelse return .{ .paths = own, .people = of_person };
+    if (people.len == 0) return .{ .paths = own, .people = of_person };
 
+    const choices = try arena.alloc([]const assign.Choice, works.len);
+    for (works, choices) |*w, *c| c.* = try assign.choices(arena, resources, w.assignees);
     // the span of the plan: all its work one after the other
     var length: u32 = 0;
     for (works) |*w| length +|= w.spanDays(&resources.calendar);
     const last = from + @as(day.Day, @intCast(@min(length * 2 + 14, longest)));
     const asked = try arena.alloc(f64, people.len);
     @memset(asked, 0);
-    for (works, has_children) |w, parent| {
+    for (works, has_children, choices) |w, parent, list| {
         const effort = effortOf(&w, parent, &resources.calendar) orelse continue;
-        const n: f64 = @floatFromInt(w.assignees.len);
-        for (w.assignees) |handle| {
+        const each = effort * resources.calendar.hours / @as(f64, @floatFromInt(@max(list.len, 1)));
+        for (list) |options| for (options) |handle| {
             const p = indexOf(people, handle) orelse continue;
-            asked[p] += effort * resources.calendar.hours / n;
-        }
+            asked[p] += each / @as(f64, @floatFromInt(options.len));
+        };
     }
-    const of_person = try arena.alloc(f64, people.len);
     for (people, asked, of_person) |*p, hours, *c| {
-        if (hours == 0) {
-            c.* = 0;
-            continue;
-        }
+        if (hours == 0) continue;
         var has: f64 = 0;
         var d = from;
         while (d <= last) : (d += 1) has += p.capacity(d);
         c.* = if (has == 0) 1 else hours / has;
     }
-    for (works, has_children, own) |w, parent, *c| {
+    for (works, has_children, choices, own) |w, parent, list, *c| {
         const effort = effortOf(&w, parent, &resources.calendar) orelse continue;
         var sum: f64 = 0;
         var n: f64 = 0;
-        for (w.assignees) |handle| {
+        for (list) |options| for (options) |handle| {
             const p = indexOf(people, handle) orelse continue;
-            sum += of_person[p];
-            n += 1;
-        }
+            sum += of_person[p] / @as(f64, @floatFromInt(options.len));
+            n += 1 / @as(f64, @floatFromInt(options.len));
+        };
         if (n > 0) c.* = effort * sum / n;
     }
 
@@ -73,7 +82,7 @@ pub fn paths(arena: std.mem.Allocator, works: []const Work, resources: *const Re
     @memset(visiting, false);
     const out = try arena.alloc(f64, works.len);
     for (out, 0..) |*o, i| o.* = walk(works, own, up, visiting, i, .up) + walk(works, own, down, visiting, i, .down) - own[i];
-    return out;
+    return .{ .paths = out, .people = of_person };
 }
 
 /// The effort of work that is placed by it, in days

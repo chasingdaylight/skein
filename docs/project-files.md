@@ -60,6 +60,7 @@ type = "srs"
 | `maturity.gates.NAME.tbd`, `maturity.gates.NAME.volatility` | A milestone's gate: the most of the requirements, in percent, that may be undecided, and that may have changed since the last baseline. |
 | `schedule.also` | The formats `skein schedule` writes the schedule in besides `.skein/schedule.toml`: `["json", "csv"]` for `.skein/schedule.json` and `.skein/schedule.csv`. |
 | `schedule.slot` | The minutes of a slot, the unit the schedule books people's time in: 5, 10, 15, 30 or 60 (the default). |
+| `schedule.select` | How the schedule picks one of alternatives (`ann\|ben`): `"least-asked"` (the default), the one whose time is least asked for; `"least-booked"` or `"most-booked"`, by the hours booked so far; or `"first"`, the first written. |
 | `schedule.start` | A date: where float work that follows nothing and has no parent with a start begins. Without it, such work stays unscheduled. |
 
 ```toml
@@ -193,9 +194,21 @@ name = "Ann Example"
 share = 0.8                                      # of full-time work; or hours = 32, a week
 absent = [2027-04-02, [2027-03-08, 2027-03-12]]  # days, and first and last days
 workdays = ["mon", "tue", "wed", "thu"]          # her own week, when not the project's
+limits = { day = 6, week = 24, month = 90 }      # hours booked, at most
+efficiency = 1                                   # work done per hour booked; 0 for a room
+
+[[people.ann.periods]]                           # another week, from a day to a day
+from = 2027-06-01
+to = 2027-08-31
+share = 0.5                                      # or hours, or workdays
+
+[teams.web]
+members = ["ann", "ben"]                         # a team stands for its members
 ```
 
 A person is named by a handle the project chooses (here `ann`), which work items give as their assignees. `skein load` shows the hours each person is booked week by week beside the hours they can work, and `skein check` warns of work whose people have fewer hours on its dates than it asks of them, and reports an assignee who is not listed. A share of full time limits the hours a day (rounded up to a slot) and a week: four fifths of 8 hours are 7 hours a day at most and 32 a week. `limits` are further ones, each in whole slots. In a period, the share, hours or working days it gives are the person's in place of their own; where periods overlap, the first written that has the day counts. An efficiency of 2 does two hours of work in each hour booked; one of 0 is for a room or a machine, which does no work but must be free: work it is assigned is done only in the hours it has free, and books it for them, and work that only such are assigned cannot be scheduled.
+
+An assignee is a handle, a team, which stands for all its members, or alternatives written `ann|ben` (or `ann|web`), of which the schedule picks one when it first books the task, by `schedule.select`, and keeps them for it.
 
 ## `.skein/links/<name>.toml`: a link type
 

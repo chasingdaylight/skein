@@ -16,9 +16,6 @@ What `docs/design.md` commits Skein to and the code does not do yet, in the orde
 
 The design is `docs/design.md`, section 10.6 (emanspeaks, 2026-12-05, #378).
 
-%req[planning.alternatives planned]
-An assignee shall be able to be written as alternatives, of which the schedule picks one, and as a team, which stands for its members. (#385.)
-
 %req[planning.as-of planned]
 Work that has begun shall be scheduled from the day the plan is as of, a date the project's files give: the hours logged stay, and what is left is booked from that day on. (#386.)
 

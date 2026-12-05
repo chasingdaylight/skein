@@ -11,6 +11,7 @@ const std = @import("std");
 const Io = std.Io;
 
 const Report = @import("Report.zig");
+const planning_assign = @import("planning/assign.zig");
 const planning_day = @import("planning/day.zig");
 const Schema = @import("schema/Schema.zig");
 const Workflow = @import("serve/Workflow.zig");
@@ -50,6 +51,8 @@ schedule_also: []const []const u8 = &.{},
 schedule_slot: u16 = 60,
 /// where float work with nothing else to place it starts (`[schedule] start`), in days since 1970
 schedule_start: ?i32 = null,
+/// how the schedule picks one of alternatives (`[schedule] select`)
+schedule_select: planning_assign.Select = .least_asked,
 schema: Schema = .{},
 /// `[serve]`: how a save from `skein serve` reaches git
 workflow: Workflow = .{},
@@ -228,7 +231,10 @@ fn readConfig(self: *Project, r: Schema.Reader) Schema.Reader.Error!void {
         }
     }
     if (try r.child("schedule")) |s| {
-        try s.known(&.{ "also", "slot", "start" });
+        try s.known(&.{ "also", "slot", "start", "select" });
+        if (try s.string("select")) |text| {
+            if (planning_assign.Select.parse(text)) |sel| self.schedule_select = sel else try s.complain("select", "how one of alternatives is picked: " ++ planning_assign.Select.expected, .{});
+        }
         if (try s.integer("slot")) |minutes| switch (minutes) {
             5, 10, 15, 30, 60 => self.schedule_slot = @intCast(minutes),
             else => try s.complain("slot", "the minutes of a slot of the schedule: 5, 10, 15, 30 or 60", .{}),
