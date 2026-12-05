@@ -4,6 +4,11 @@
 //!
 //!     "SRS-012"."A. Reviewer" = { on = 2027-03-01, fingerprint = "9f2c..." }
 //!
+//! and, for someone who approved an item in several roles (#357), one
+//! line per role:
+//!
+//!     "T-1"."A. Reviewer"."engineering-ta" = { on = 2027-03-01, fingerprint = "9f2c..." }
+//!
 //! An approval is current while the item still says what it said; a
 //! change to the item leaves the record, which then shows what was
 //! approved, and the item is no longer approved.
@@ -70,7 +75,11 @@ pub fn of(self: *const Approvals, arena: std.mem.Allocator, id: []const u8) std.
     }
     std.mem.sort(Approval, out.items, {}, struct {
         fn lt(_: void, a: Approval, b: Approval) bool {
-            return std.mem.lessThan(u8, a.by, b.by);
+            return switch (std.mem.order(u8, a.by, b.by)) {
+                .lt => true,
+                .gt => false,
+                .eq => std.mem.lessThan(u8, a.as orelse "", b.as orelse ""),
+            };
         }
     }.lt);
     return out.items;
@@ -82,18 +91,30 @@ pub fn isCurrent(arena: std.mem.Allocator, graph: *const Graph, schema: *const S
 }
 
 /// Records that `by` approved `item` as it is now, on `on`, in place of
-/// an earlier approval by the same person
+/// an earlier approval by the same person in the same role. Their
+/// approvals in other roles stay (#357); a plain approval and one in a
+/// role take each other's place.
 pub fn put(self: *Approvals, arena: std.mem.Allocator, graph: *const Graph, schema: *const Schema, item: *const Item, by: []const u8, on: toml.Date, as: ?[]const u8, evidence: Evidence) std.mem.Allocator.Error!void {
     const fp = try arena.dupe(u8, &try fingerprint.of(arena, graph, schema, item));
-    for (self.all.items) |*a| {
-        if (!std.mem.eql(u8, a.item, item.id) or !std.mem.eql(u8, a.by, by)) continue;
-        a.on = on;
-        a.fingerprint = fp;
-        a.as = as;
-        a.evidence = evidence;
-        return;
+    var i: usize = 0;
+    while (i < self.all.items.len) {
+        const a = self.all.items[i];
+        const theirs = std.mem.eql(u8, a.item, item.id) and std.mem.eql(u8, a.by, by);
+        if (theirs and (as == null or a.as == null or std.mem.eql(u8, a.as.?, as.?))) {
+            _ = self.all.orderedRemove(i);
+        } else i += 1;
     }
     try self.all.append(arena, .{ .item = item.id, .by = by, .on = on, .fingerprint = fp, .as = as, .evidence = evidence });
+}
+
+/// How many approvals of `id` by `by` are held: more than one when they
+/// approved in several roles
+fn countOf(self: *const Approvals, id: []const u8, by: []const u8) usize {
+    var n: usize = 0;
+    for (self.all.items) |a| {
+        if (std.mem.eql(u8, a.item, id) and std.mem.eql(u8, a.by, by)) n += 1;
+    }
+    return n;
 }
 
 /// Who may approve items of `item_type` in `role` (null for the plain
@@ -203,13 +224,32 @@ fn read(self: *Approvals, arena: std.mem.Allocator, table: *const toml.Table, pa
         for (by_approver.table.keys()) |by| {
             const record = by_approver.table.get(by).?;
             if (record != .table) return error.NotRecords;
-            const on = record.table.get("on") orelse return error.NotRecords;
-            const fp = record.table.get("fingerprint") orelse return error.NotRecords;
-            if (on != .datetime or on.datetime.date == null or fp != .string) return error.NotRecords;
-            const as: ?[]const u8 = if (record.table.get("as")) |v| (if (v == .string) v.string else return error.NotRecords) else null;
-            try self.all.append(arena, .{ .item = item, .by = by, .on = on.datetime.date.?, .fingerprint = fp.string, .as = as, .evidence = try evidenceOf(record.table) });
+            // one record, or one for each role they approved in
+            if (record.table.get("on")) |on| if (on == .datetime) {
+                try self.readRecord(arena, item, by, null, record.table);
+                continue;
+            };
+            if (record.table.keys().len == 0) return error.NotRecords;
+            for (record.table.keys()) |role| {
+                const in_role = record.table.get(role).?;
+                if (in_role != .table) return error.NotRecords;
+                try self.readRecord(arena, item, by, role, in_role.table);
+            }
         }
     }
+}
+
+/// One record; `role` when its key names the role, which `as` then may not
+fn readRecord(self: *Approvals, arena: std.mem.Allocator, item: []const u8, by: []const u8, role: ?[]const u8, record: *const toml.Table) !void {
+    const on = record.get("on") orelse return error.NotRecords;
+    const fp = record.get("fingerprint") orelse return error.NotRecords;
+    if (on != .datetime or on.datetime.date == null or fp != .string) return error.NotRecords;
+    var as = role;
+    if (record.get("as")) |v| {
+        if (v != .string or role != null) return error.NotRecords;
+        as = v.string;
+    }
+    try self.all.append(arena, .{ .item = item, .by = by, .on = on.datetime.date.?, .fingerprint = fp.string, .as = as, .evidence = try evidenceOf(record) });
 }
 
 /// Reports the items whose status needs an approval (their type's
@@ -247,15 +287,22 @@ pub fn check(self: *const Approvals, arena: std.mem.Allocator, schema: *const Sc
     }
 }
 
-/// The line that records `a`, of the item `id`, as the files hold it
-pub fn recordLine(arena: std.mem.Allocator, id: []const u8, a: Approval) std.mem.Allocator.Error![]const u8 {
+/// The line that records `a`, of the item `id`, as the files hold it:
+/// keyed by its role too when its approver approved the item in several,
+/// so that a record of someone with one stays the line it was (and the
+/// commit that signed it the one that wrote it)
+pub fn recordLine(self: *const Approvals, arena: std.mem.Allocator, id: []const u8, a: Approval) std.mem.Allocator.Error![]const u8 {
     const e = record_files.escape;
     var extra: std.ArrayList(u8) = .empty;
-    if (a.as) |r| try extra.print(arena, ", as = \"{s}\"", .{try e(arena, r)});
+    const by_role = a.as != null and self.countOf(a.item, a.by) > 1;
+    var key: []const u8 = "";
+    if (a.as) |r| {
+        if (by_role) key = try arena.print(".\"{s}\"", .{try e(arena, r)}) else try extra.print(arena, ", as = \"{s}\"", .{try e(arena, r)});
+    }
     if (a.evidence.signed_in) |si| try extra.print(arena, ", signed_in = {{ provider = \"{s}\", subject = \"{s}\", at = \"{s}\", again = {} }}", .{ try e(arena, si.provider), try e(arena, si.subject), try e(arena, si.at), si.again });
     if (a.evidence.pull) |url| try extra.print(arena, ", pull = \"{s}\", reauth = {}", .{ try e(arena, url), a.evidence.reauth });
-    return arena.print("\"{s}\".\"{s}\" = {{ on = {d:0>4}-{d:0>2}-{d:0>2}, fingerprint = \"{s}\"{s} }}", .{
-        id, try e(arena, a.by), a.on.year, a.on.month, a.on.day, a.fingerprint, extra.items,
+    return arena.print("\"{s}\".\"{s}\"{s} = {{ on = {d:0>4}-{d:0>2}-{d:0>2}, fingerprint = \"{s}\"{s} }}", .{
+        id, try e(arena, a.by), key, a.on.year, a.on.month, a.on.day, a.fingerprint, extra.items,
     });
 }
 
@@ -288,7 +335,7 @@ pub fn write(self: *const Approvals, io: Io, arena: std.mem.Allocator, root: Io.
         for (self.all.items) |a| {
             const item = graph.find(a.item) orelse continue;
             if (!std.mem.eql(u8, try fileOf(arena, item), file)) continue;
-            try lines.append(arena, try arena.print("{s}\n", .{try recordLine(arena, item.id, a)}));
+            try lines.append(arena, try arena.print("{s}\n", .{try self.recordLine(arena, item.id, a)}));
         }
         try record_files.write(io, arena, root, file, header, lines.items);
     }
