@@ -30,6 +30,8 @@ duration: ?u32 = null,
 /// the effort expected, in days
 estimate: ?u32 = null,
 lag: u32 = 0,
+/// how urgent it is, 1 to 1000: the greater goes first
+priority: u32 = default_priority,
 /// handles of the people who do it
 assignees: []const []const u8 = &.{},
 /// what it belongs to: the value of its `milestone` role
@@ -55,9 +57,9 @@ pub fn mode(self: *const Work) ?Planning.Mode {
     return if (self.start != null) .fixed else .float;
 }
 
-/// Whether its length is known: a duration, or a start and a finish
+/// Whether its length is known: a duration, an estimate, or a start and a finish
 pub fn hasLength(self: *const Work) bool {
-    return self.duration != null or (self.start != null and self.finish != null);
+    return self.duration != null or self.estimate != null or (self.start != null and self.finish != null);
 }
 
 /// Its last day: as written, else from its start and duration; null when
@@ -66,6 +68,23 @@ pub fn lastDay(self: *const Work, calendar: *const Calendar) ?day.Day {
     if (self.finish) |f| return f;
     const start = self.start orelse return null;
     return calendar.finishOf(start, self.duration orelse return null);
+}
+
+/// The priority of work that names none
+pub const default_priority = 500;
+
+/// The priority a value of the attribute `name` gives: a number from 1 to
+/// 1000 as it is; a value of an attribute that declares its values by its
+/// place among them, the later the more urgent; the default otherwise
+fn priorityOf(t: *const Schema.ItemType, name: []const u8, value: []const u8) u32 {
+    if (std.fmt.parseInt(u32, value, 10)) |n| return std.math.clamp(n, 1, 1000) else |_| {}
+    for (t.attributes) |a| {
+        if (!std.mem.eql(u8, a.name, name)) continue;
+        for (a.values, 1..) |v, place| {
+            if (std.mem.eql(u8, v, value)) return @intCast(place * 1000 / a.values.len);
+        }
+    }
+    return default_priority;
 }
 
 const Edges = std.StringHashMapUnmanaged(std.ArrayList([]const u8));
@@ -124,6 +143,9 @@ fn gather(arena: std.mem.Allocator, out: *std.ArrayList(Work), after: *Edges, sc
         if (p.attribute(.assignees)) |a| for (item.attributes) |attr| {
             if (!std.mem.eql(u8, attr.name, a)) continue;
             w.assignees = if (attr.values.len > 0) attr.values else try arena.dupe([]const u8, &.{attr.value});
+        };
+        if (p.attribute(.priority)) |a| if (item.attribute(a)) |v| {
+            w.priority = priorityOf(t, a, v);
         };
         if (p.attribute(.mode)) |a| w.written_mode = item.attribute(a);
         if (p.attribute(.milestone)) |a| if (item.attribute(a)) |m| {

@@ -210,9 +210,8 @@ pub fn parse(arena: std.mem.Allocator, args: []const []const u8) std.mem.Allocat
         return .{ .jama = .{ .common = common, .profile = p.value("--profile"), .dry_run = p.flag("--dry-run") } };
     }
     if (eql(name, "level")) {
-        if (try p.allow(&.{ "--root", "--write", "--offline" })) |problem| return .{ .misuse = problem };
-        if (words.len > 0) return .{ .misuse = "level takes no items" };
-        return .{ .level = .{ .common = common, .write = p.flag("--write") } };
+        // removed in 0.3.0 (#382): the schedule books people's time itself
+        return .{ .misuse = "level is gone: 'skein schedule' now places work where its people have time, and 'skein load' shows it" };
     }
     if (eql(name, "schedule")) {
         if (try p.allow(&.{ "--root", "--offline" })) |problem| return .{ .misuse = problem };

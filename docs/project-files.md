@@ -59,6 +59,8 @@ type = "srs"
 | `maturity.order`, `maturity.milestone`, `maturity.tbd` | The maturities a document may be at, lowest first; the milestone the project is at; the statuses that count as undecided. See [document control](commands.md#document-control). |
 | `maturity.gates.NAME.tbd`, `maturity.gates.NAME.volatility` | A milestone's gate: the most of the requirements, in percent, that may be undecided, and that may have changed since the last baseline. |
 | `schedule.also` | The formats `skein schedule` writes the schedule in besides `.skein/schedule.toml`: `["json", "csv"]` for `.skein/schedule.json` and `.skein/schedule.csv`. |
+| `schedule.slot` | The minutes of a slot, the unit the schedule books people's time in: 5, 10, 15, 30 or 60 (the default). |
+| `schedule.start` | A date: where float work that follows nothing and has no parent with a start begins. Without it, such work stays unscheduled. |
 
 ```toml
 [[citations]]
@@ -137,12 +139,12 @@ assignees = "owner"
 | Role | Attribute | Meaning |
 | --- | --- | --- |
 | `start`, `finish` | a date | The first and the last day of the work. |
-| `duration` | an integer | Days, from the first to the last; 0 for a milestone. |
-| `estimate`, `remaining` | an integer | The effort expected, and still to do, in days. `remaining` is recorded only: no command reads it yet. |
+| `duration` | an integer | A span of working days, from the first to the last, whatever its people have free; 0 for a milestone. |
+| `estimate`, `remaining` | an integer | The effort expected, and still to do, in days. Work with an estimate and no duration is finished when its people have put the estimate in. `remaining` is recorded only: no command reads it yet. |
 | `lag` | an integer | Days to wait after the predecessors finish. |
 | `mode` | `"fixed"` or `"float"` | Fixed work keeps the dates written for it; float work is scheduled from its predecessors and its parent. Without it, work with a start is fixed and work without is float. |
 | `issue` | a string | The issue on the forge that is this work, `#12`: see below. |
-| `assignees`, `priority`, `milestone` | any | Who does it, how urgent it is, and what it belongs to (for a milestone's charts, the ID of the work item that is the milestone). `priority` is recorded only: `skein level` does not order work by it yet. |
+| `assignees`, `priority`, `milestone` | any | Who does it, how urgent it is, and what it belongs to (for a milestone's charts, the ID of the work item that is the milestone). The schedule places work of the greater `priority` first: a number from 1 to 1000, or a value of an attribute that declares its `values`, the later the more urgent; 500 without one. |
 
 The role `issue` ties work to an issue of the forge named in `[forge]`: `issue = "issue"` in `[planning]`, and `issue=#12` in the item. The forge holds an issue's assignees, its milestone with the day it is due, and whether it is closed (GitHub; a start, a duration and effort it does not), so they are read through the adapter, not written again: an item without assignees has the issue's, one that writes others is warned of by `skein check`, a closed issue is finished work, and work with nothing else to place it finishes when its milestone is due (`source = "forge"` in the stored schedule). `--offline` uses what the forge last said.
 
@@ -164,7 +166,16 @@ slack = 0             # working days it can slip without moving the end
 critical = true
 ```
 
-Fixed work keeps its dates. Float work starts on the first working day after all its predecessors finish, plus its lag, or, with no predecessors, when its parent starts; a float parent with neither spans its children. `skein schedule` writes `float` into float items that name no mode, where the type has a mode. `skein check` reports a stored schedule that is missing or out of date, a fixed item that starts before its predecessors let it, an item outside its parent's dates, and one that finishes after its milestone (the work item its `milestone` names).
+Work with people who are listed in `.skein/resources.toml` has three more lines: `hours`, what they are booked to it (and `wanted`, when that is less than it asks); `criticalness`, how contended its path is; and `booked`, the hours of each (`booked = { "ann" = 24.0, "bob" = 8.0 }`).
+
+**How work is placed.** The schedule books people's time, in slots of an hour (`schedule.slot`), each slot of a person once, so that nobody is planned for more than they can work:
+
+- **Fixed work** keeps its dates, and its people are booked on them first. With a start and an estimate only, it runs from its start until the estimate is put in.
+- **Float work** starts no earlier than the first working day after all its predecessors finish, plus its lag; with no predecessors, when its parent starts; else on `schedule.start`. A float parent with neither spans its children.
+- **An estimate is effort:** the people assigned are booked day by day, each for the hours they have free, until it is put in, so the work of someone at half time takes twice as long, and work waits for people who are busy.
+- **A duration is a span:** so many working days, whatever its people have free; they are booked in it where they can be, up to the estimate when it has one too.
+- **The order:** the greater priority first, then the more contended path (its work asks the most of the people asked for most), then the order of the plan. A booking is not taken back for work placed later.
+- Someone who is not listed has no limit, and work nobody is assigned takes its estimate in working days. `skein schedule` writes `float` into float items that name no mode, where the type has a mode. `skein check` reports a stored schedule that is missing or out of date, a fixed item that starts before its predecessors let it, an item outside its parent's dates, and one that finishes after its milestone (the work item its `milestone` names).
 
 ## `.skein/resources.toml`: people and the calendar
 
@@ -181,7 +192,7 @@ absent = [2027-04-02, [2027-03-08, 2027-03-12]]  # days, and first and last days
 workdays = ["mon", "tue", "wed", "thu"]          # her own week, when not the project's
 ```
 
-A person is named by a handle the project chooses (here `ann`), which work items give as their assignees. `skein load` shows each person's work week by week beside the hours they can work, and `skein check` warns of a week with more work than hours, and reports an assignee who is not listed.
+A person is named by a handle the project chooses (here `ann`), which work items give as their assignees. `skein load` shows the hours each person is booked week by week beside the hours they can work, and `skein check` warns of work whose people have fewer hours on its dates than it asks of them, and reports an assignee who is not listed. A share of full time limits the hours a day (rounded up to a slot) and a week: four fifths of 8 hours are 7 hours a day at most and 32 a week.
 
 ## `.skein/links/<name>.toml`: a link type
 

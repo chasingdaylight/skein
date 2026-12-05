@@ -34,6 +34,9 @@ pub const file = Project.dir_name ++ "/resources.toml";
 calendar: Calendar = .every_day,
 people: []const Person = &.{},
 
+/// No people, and every day a working day: a project without the file
+pub const none: Resources = .{};
+
 pub const Person = struct {
     handle: []const u8,
     name: []const u8 = "",

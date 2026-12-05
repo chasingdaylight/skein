@@ -8,6 +8,7 @@ const std = @import("std");
 const Io = std.Io;
 
 const Calendar = @import("Calendar.zig");
+const Resources = @import("Resources.zig");
 const Graph = @import("../graph/Graph.zig");
 const Project = @import("../Project.zig");
 const Report = @import("../Report.zig");
@@ -20,7 +21,8 @@ const stored = @import("stored.zig");
 
 const Error = std.mem.Allocator.Error;
 
-pub fn run(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Project, graph: *const Graph, calendar: *const Calendar, offline: bool, report: *Report) !void {
+pub fn run(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Project, graph: *const Graph, resources: *const Resources, offline: bool, report: *Report) !void {
+    const calendar = &resources.calendar;
     const collected = try planning_forge.collect(io, arena, root, project, graph, offline);
     const works = collected.works;
     if (works.len == 0) return;
@@ -28,11 +30,16 @@ pub fn run(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Proje
     for (works) |w| if (w.conflict) |what| {
         try report.warn(w.item.file, w.item.line, 1, "{s}: it writes {s} that its issue {s} on the forge says otherwise of; the forge's are the truth, so leave them out", .{ w.item.id, what, w.issue.? });
     };
-    const entries = try schedule.compute(arena, works, calendar);
+    const entries = try schedule.compute(arena, works, resources, .of(project));
     for (entries) |*e| {
         // what is wrong with another repository's work is for its own `check`
         if (e.work.repo != null) continue;
         const item = e.work.item;
+        if (e.stuck) {
+            try report.warn(item.file, item.line, 1, "{s}: it cannot be scheduled: its people have no room for its {d:.1} hours within {d} days", .{ item.id, e.wanted, schedule.horizon });
+            continue;
+        }
+        if (e.short()) try report.warn(item.file, item.line, 1, "{s}: its people have {d:.1} of the {d:.1} hours it asks of them on its dates{s}", .{ item.id, e.hours, e.wanted, try bookedOf(arena, e) });
         if (e.source == .unscheduled) {
             try report.warn(item.file, item.line, 1, "{s}: it cannot be scheduled: it follows nothing with dates, and has no parent with a start", .{item.id});
             continue;
@@ -72,6 +79,15 @@ pub fn run(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Proje
 fn find(entries: []schedule.Entry, id: []const u8) ?*schedule.Entry {
     for (entries) |*e| if (std.mem.eql(u8, e.work.id, id)) return e;
     return null;
+}
+
+/// Who is booked to `e`, for a message: " (ann 4.0, ben 2.0)"
+fn bookedOf(arena: std.mem.Allocator, e: *const schedule.Entry) Error![]const u8 {
+    if (e.booked.len == 0) return "";
+    var out: std.ArrayList(u8) = .empty;
+    for (e.booked, 0..) |b, i| try out.print(arena, "{s}{s} {d:.1}", .{ if (i == 0) " (" else ", ", b.handle, b.hours });
+    try out.append(arena, ')');
+    return out.items;
 }
 
 /// The first day the predecessors of `e` let it start; null when one has no dates

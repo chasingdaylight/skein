@@ -31,6 +31,8 @@ test {
     _ = @import("planning/_test/resources.zig");
     _ = @import("planning/Calendar.zig");
     _ = @import("planning/_test/schedule.zig");
+    _ = @import("planning/_test/availability.zig");
+    _ = @import("planning/Book.zig");
     _ = @import("planning/_test/burn.zig");
     _ = @import("planning/_test/forge.zig");
     _ = @import("planning/_test/time.zig");
@@ -71,7 +73,6 @@ test {
     _ = @import("forge/checks.zig");
     _ = @import("forge/gitlab.zig");
     _ = @import("forge/forgejo.zig");
-    _ = @import("commands/level.zig");
     _ = @import("forge/gitlab_requirements.zig");
     _ = @import("forge/gitlab_publish.zig");
     _ = @import("forge/jama.zig");

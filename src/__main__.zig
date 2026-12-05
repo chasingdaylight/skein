@@ -16,7 +16,6 @@ const import_doorstop = @import("commands/import_doorstop.zig");
 const coverage = @import("commands/coverage.zig");
 const load = @import("commands/load.zig");
 const schedule = @import("commands/schedule.zig");
-const level = @import("commands/level.zig");
 const gitlab_publish = @import("commands/gitlab_publish.zig");
 const time_spent = @import("commands/time.zig");
 const overlay = @import("commands/overlay.zig");
@@ -87,7 +86,6 @@ pub fn main(init: std.process.Init) !void {
         .coverage => |options| try coverage.run(io, arena, options),
         .load => |options| try load.run(io, arena, options),
         .schedule => |options| try schedule.run(io, arena, options),
-        .level => |options| try level.run(io, arena, options),
         .gitlab_requirements => |options| try gitlab_publish.run(io, arena, options),
         .jama => |options| try jama_publish.run(io, arena, options),
         .time => |options| try time_spent.run(io, arena, options),

@@ -16,9 +16,6 @@ What `docs/design.md` commits Skein to and the code does not do yet, in the orde
 
 The design is `docs/design.md`, section 10.6 (emanspeaks, 2026-12-05, #378).
 
-%req[planning.slots planned]
-The schedule shall place work where the people assigned to it have time: in slots of working time, each person's slot booked to one task, fixed work first and then float work by priority, by how contended its path is, and by the order of the plan, in place of the schedule by durations and of `skein level`. (#382.)
-
 %req[planning.amounts planned]
 The planning roles that hold an amount of time shall take a whole number of days or a number with a unit: minutes, hours, days, weeks. (#383.)
 

@@ -28,6 +28,17 @@ pub fn toml(arena: std.mem.Allocator, entries: []const schedule.Entry) Error![]c
         if (e.finish) |f| try out.print(arena, "finish = {s}\n", .{&day.format(f)});
         try out.print(arena, "mode = \"{t}\"\nsource = \"{t}\"\n", .{ e.mode, e.source });
         if (e.slack) |s| try out.print(arena, "slack = {d}\ncritical = {}\n", .{ s, e.critical() });
+        // what its people are booked, where it has people who are listed
+        if (e.wanted > 0 or e.hours > 0) {
+            try out.print(arena, "hours = {d:.1}\n", .{e.hours});
+            if (e.short()) try out.print(arena, "wanted = {d:.1}\n", .{e.wanted});
+        }
+        if (e.criticalness > 0) try out.print(arena, "criticalness = {d:.2}\n", .{e.criticalness});
+        if (e.booked.len > 0) {
+            try out.appendSlice(arena, "booked = {");
+            for (e.booked, 0..) |b, i| try out.print(arena, "{s} \"{s}\" = {d:.1}", .{ if (i > 0) "," else "", b.handle, b.hours });
+            try out.appendSlice(arena, " }\n");
+        }
     }
     return out.items;
 }
@@ -55,6 +66,21 @@ pub fn json(arena: std.mem.Allocator, entries: []const schedule.Entry) Error![]c
             try j.key("critical");
             try j.boolean(e.critical());
         }
+        if (e.wanted > 0 or e.hours > 0) {
+            try j.key("hours");
+            try j.tenths(e.hours);
+            try j.key("wanted");
+            try j.tenths(e.wanted);
+        }
+        if (e.booked.len > 0) {
+            try j.key("booked");
+            try j.beginObject();
+            for (e.booked) |b| {
+                try j.key(b.handle);
+                try j.tenths(b.hours);
+            }
+            try j.endObject();
+        }
         try j.endObject();
     }
     try j.endArray();
@@ -64,7 +90,7 @@ pub fn json(arena: std.mem.Allocator, entries: []const schedule.Entry) Error![]c
 
 pub fn csv(arena: std.mem.Allocator, entries: []const schedule.Entry) Error![]const u8 {
     var out: std.ArrayList(u8) = .empty;
-    try out.appendSlice(arena, "id,start,finish,mode,source,slack,critical\n");
+    try out.appendSlice(arena, "id,start,finish,mode,source,slack,critical,hours,wanted\n");
     for (entries) |e| {
         // IDs have no commas or quotes
         try out.print(arena, "{s},", .{e.work.id});
@@ -73,6 +99,7 @@ pub fn csv(arena: std.mem.Allocator, entries: []const schedule.Entry) Error![]co
         if (e.finish) |f| try out.appendSlice(arena, &day.format(f));
         try out.print(arena, ",{t},{t},", .{ e.mode, e.source });
         if (e.slack) |s| try out.print(arena, "{d},{}", .{ s, e.critical() }) else try out.append(arena, ',');
+        if (e.wanted > 0 or e.hours > 0) try out.print(arena, ",{d:.1},{d:.1}", .{ e.hours, e.wanted }) else try out.appendSlice(arena, ",,");
         try out.append(arena, '\n');
     }
     return out.items;

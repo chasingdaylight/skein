@@ -17,7 +17,6 @@ pub const Trace = options.Trace;
 pub const Coverage = options.Coverage;
 pub const Load = options.Load;
 pub const GitlabRequirements = options.GitlabRequirements;
-pub const Level = options.Level;
 pub const Schedule = options.Schedule;
 pub const OverlayCommand = options.OverlayCommand;
 pub const Apply = options.Apply;

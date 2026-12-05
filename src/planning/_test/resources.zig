@@ -99,33 +99,33 @@ test "a duration counts working days: weekends and holidays are skipped" {
     try testing.expect(std.mem.find(u8, out, "t.b:") == null);
 }
 
-test "load: effort spread over the working days, shared among assignees, beside capacity" {
+test "load: the hours booked each week, beside capacity; nobody has more than they can work" {
     var r: Run = undefined;
-    // ann alone: 10 days of effort (80 h) over 5 working days, 16 h a day:
-    // Monday to Thursday, and past the holiday and the weekend, Monday the 8th;
-    // ann and bob: 2 days (16 h) over the 8th and 9th, shared
+    // ann alone: 10 days of effort (80 h) in 5 working days, Monday to
+    // Thursday and, past the holiday and the weekend, Monday the 8th: she
+    // has 40 of them. ann and bob on the 8th and 9th: her Monday is taken,
+    // and bob is away both days.
     try r.init("%task[t.a start=2027-03-01 days=5 effort=10 owner=ann] Heavy.\n\n%task[t.b start=2027-03-08 days=2 owner=ann,bob] Shared.\n", resources);
     defer r.deinit();
     const text = try r.load(false);
-    try expectContains(text, "ann (Ann Example)\n  2027-W09  2027-03-01    64.0 h of  32.0 h  over by 32.0 h\n  2027-W10  2027-03-08    24.0 h of  40.0 h\n");
-    // bob: half time, away Monday and Tuesday of the week of 03-08
-    try expectContains(text, "bob\n  2027-W10  2027-03-08     8.0 h of  12.0 h\n");
+    try expectContains(text, "ann (Ann Example)\n  2027-W09  2027-03-01    32.0 h of  32.0 h\n  2027-W10  2027-03-08    16.0 h of  40.0 h\n");
+    try expectContains(text, "bob\n  nothing booked\n");
     try expectContains(try r.load(true), "\"week\": \"2027-W09\"");
 
     const out = try r.check();
-    try expectContains(out, "ann: in the week of 2027-03-01 (2027-W09), 64.0 hours of work and 32.0 hours to work");
+    try expectContains(out, "t.a: its people have 40.0 of the 80.0 hours it asks of them on its dates (ann 40.0)");
+    try expectContains(out, "t.b: its people have 8.0 of the 16.0 hours it asks of them on its dates (ann 8.0)");
     try expectContains(out, "no problems");
 }
 
 // req: planning.overallocation, principle.deterministic
-test "the weeks a person has too much work are warned of in their order" {
+test "work that does not get its hours is warned of in the order of the plan" {
     var r: Run = undefined;
-    // the later week has more hours, which as text sort before the earlier's
     try r.init("%task[t.a start=2027-03-01 days=5 effort=10 owner=ann] Heavy.\n\n%task[t.c start=2027-03-08 days=1 effort=13 owner=ann] Heavier.\n", resources);
     defer r.deinit();
     const out = try r.check();
-    const first = std.mem.find(u8, out, "(2027-W09)") orelse return error.TestUnexpectedResult;
-    const second = std.mem.find(u8, out, "(2027-W10)") orelse return error.TestUnexpectedResult;
+    const first = std.mem.find(u8, out, "t.a: its people have") orelse return error.TestUnexpectedResult;
+    const second = std.mem.find(u8, out, "t.c: its people have 0.0 of the 104.0 hours") orelse return error.TestUnexpectedResult;
     try testing.expect(first < second);
 }
 

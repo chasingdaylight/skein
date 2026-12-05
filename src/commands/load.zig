@@ -26,7 +26,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Load) !Workspace.Outco
     };
     if (ws.report.problems.items.len > before) return ws.problems();
     const works = (try planning_forge.collect(io, arena, ws.root, &ws.project, &ws.graph, options.common.offline)).works;
-    const loads = try planning_load.compute(arena, works, &resources);
+    const loads = try planning_load.compute(arena, works, &resources, .of(&ws.project));
 
     if (options.json) {
         var j: Json = .{ .arena = arena };
@@ -66,10 +66,10 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Load) !Workspace.Outco
         try out.print(arena, "{s}", .{l.person.handle});
         if (l.person.name.len > 0) try out.print(arena, " ({s})", .{l.person.name});
         try out.append(arena, '\n');
-        if (l.weeks.len == 0) try out.appendSlice(arena, "  no work with dates\n");
+        if (l.weeks.len == 0) try out.appendSlice(arena, "  nothing booked\n");
         for (l.weeks) |w| {
             try out.print(arena, "  {s}  {s}  {d:>6.1} h of {d:>5.1} h", .{ &day.isoWeek(w.monday), &day.format(w.monday), w.hours, w.capacity });
-            if (w.over()) try out.print(arena, "  over by {d:.1} h", .{w.hours - w.capacity});
+
             try out.append(arena, '\n');
         }
     }
