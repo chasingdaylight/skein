@@ -68,7 +68,7 @@ fn amounts(schema: *const Schema, w: *const Work, calendar: *const Calendar, slo
 fn own(w: *const Work, calendar: *const Calendar, report: *Report) Error!void {
     const item = w.item;
     if (w.written_mode != null and w.mode() == null) {
-        try report.add(item.file, item.line, 1, "{s}: '{s}' is no scheduling mode: \"fixed\" or \"float\"", .{ item.id, w.written_mode.? });
+        try report.add(item.file, item.line, 1, "{s}: '{s}' is no scheduling mode: \"fixed\", \"float\" or \"late\"", .{ item.id, w.written_mode.? });
     }
     if (w.mode() == .fixed and w.start == null) {
         try report.add(item.file, item.line, 1, "{s}: a fixed work item needs a start", .{item.id});

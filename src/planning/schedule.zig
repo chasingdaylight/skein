@@ -35,7 +35,9 @@ const Work = @import("Work.zig");
 const assign = @import("assign.zig");
 const criticalness = @import("criticalness.zig");
 const day = @import("day.zig");
+const late = @import("late.zig");
 const slack = @import("slack.zig");
+const starts = @import("starts.zig");
 const tracking = @import("tracking.zig");
 
 const Error = std.mem.Allocator.Error;
@@ -100,6 +102,8 @@ pub const Entry = struct {
     picked: bool = false,
     /// its people have no room for its effort within the horizon
     stuck: bool = false,
+    /// for late work, its place in the order late work was booked in
+    late_rank: ?u32 = null,
 
     pub fn critical(self: *const Entry) bool {
         return self.slack != null and self.slack.? == 0;
@@ -120,7 +124,7 @@ pub fn compute(arena: std.mem.Allocator, works: []const Work, resources: *const 
     return (try plan(arena, works, resources, settings)).entries;
 }
 
-const Placer = struct {
+pub const Placer = struct {
     arena: std.mem.Allocator,
     works: []const Work,
     entries: []Entry,
@@ -139,18 +143,18 @@ const Placer = struct {
 
     /// Whether entry `i` is finished, and the plan is as of a day: it books
     /// nothing more than was logged
-    fn finished(self: *const Placer, i: usize) bool {
+    pub fn finished(self: *const Placer, i: usize) bool {
         return self.as_of != null and self.entries[i].work.done;
     }
 
     /// The slots logged on entry `i` before the plan's day
-    fn loggedSlots(self: *const Placer, i: usize) f64 {
+    pub fn loggedSlots(self: *const Placer, i: usize) f64 {
         return self.logs.hours[i] / self.book.slot;
     }
 
     /// The slots of effort entry `i` has left: as of the plan's day, its
     /// `remaining`, else its estimate less what was logged
-    fn todo(self: *const Placer, i: usize) f64 {
+    pub fn todo(self: *const Placer, i: usize) f64 {
         const w = self.entries[i].work;
         if (self.as_of != null) if (w.remaining) |r| return @floatFromInt(self.book.slotsOf(r.hours(self.calendar)));
         const all: f64 = @floatFromInt(self.book.slotsOf(w.estimate.?.hours(self.calendar)));
@@ -158,14 +162,14 @@ const Placer = struct {
     }
 
     /// `d`, or the plan's day when that is later
-    fn notBefore(self: *const Placer, d: day.Day) day.Day {
+    pub fn notBefore(self: *const Placer, d: day.Day) day.Day {
         const a = self.as_of orelse return d;
         return @max(d, self.calendar.atOrAfter(a));
     }
 
     /// Who does the work of entry `i`, picked the first time it is asked
     /// and kept: one of each alternatives, none picked twice
-    fn who(self: *Placer, i: usize) Error![]const []const u8 {
+    pub fn who(self: *Placer, i: usize) Error![]const []const u8 {
         const e = &self.entries[i];
         if (e.picked) return e.assigned;
         var out: std.ArrayList([]const u8) = .empty;
@@ -197,7 +201,7 @@ const Placer = struct {
     /// Books the people of entry `i` within its dates, from the plan's day
     /// on: up to what is left of its estimate when it has one, else all
     /// they can give it
-    fn span(self: *Placer, i: usize) Error!void {
+    pub fn span(self: *Placer, i: usize) Error!void {
         const e = &self.entries[i];
         const w = e.work;
         self.wanted[i] = self.loggedSlots(i);
@@ -218,7 +222,7 @@ const Placer = struct {
     /// Books what the people of `offer` give on `d`, for no more work than
     /// `left` slots when the work has a size; the work done, in slots. One
     /// who is not listed counts only toward work that has a size.
-    fn work(self: *Placer, offer: *Offer, d: day.Day, left: ?*f64) Error!f64 {
+    pub fn work(self: *Placer, offer: *Offer, d: day.Day, left: ?*f64) Error!f64 {
         _ = self;
         const can = try offer.on(d);
         var done: f64 = 0;
@@ -246,7 +250,7 @@ const Placer = struct {
     /// Books the effort of entry `i` left from `from` (or the plan's day)
     /// on, day by day, and gives it its dates, from the first day logged;
     /// false when it found no room, or none of its people does work
-    fn effort(self: *Placer, i: usize, start: day.Day) Error!bool {
+    pub fn effort(self: *Placer, i: usize, start: day.Day) Error!bool {
         const e = &self.entries[i];
         const logged = self.loggedSlots(i);
         const all = self.todo(i);
@@ -281,7 +285,7 @@ const Placer = struct {
     }
 
     /// Schedules the float entry `i`, which may start on `start`
-    fn place(self: *Placer, i: usize, start: day.Day) Error!void {
+    pub fn place(self: *Placer, i: usize, start: day.Day) Error!void {
         const e = &self.entries[i];
         const w = e.work;
         e.source = .computed;
@@ -292,17 +296,29 @@ const Placer = struct {
             try self.span(i);
             return;
         }
+        // what it finishes with: it finishes no earlier (starts.zig)
+        const finish_floor = (starts.floorsOf(self.entries, w) orelse starts.Floors{}).finish;
         const by_effort = w.estimate != null and w.duration == null and w.assignees.len > 0 and !self.has_children[i];
         if (by_effort and !w.estimate.?.isZero()) {
-            if (try self.effort(i, start)) return;
+            if (try self.effort(i, start)) {
+                // effort put in early waits to finish with it
+                if (finish_floor) |f| e.finish = @max(e.finish.?, f);
+                return;
+            }
             e.source = .unscheduled;
             e.stuck = true;
             return;
         }
+        const days = w.spanDays(self.calendar);
+        var first = self.logs.first[i] orelse self.notBefore(start);
+        // a span moves later, whole, to finish with it
+        if (finish_floor) |f| if (self.logs.first[i] == null) {
+            first = @max(first, self.calendar.back(self.calendar.atOrAfter(f), days -| 1));
+        };
         // a span begun runs from its first day logged
-        e.start = self.logs.first[i] orelse self.notBefore(start);
+        e.start = first;
         // work nobody is assigned takes its estimate in working days
-        e.finish = self.calendar.finishOf(e.start.?, w.spanDays(self.calendar));
+        e.finish = self.calendar.finishOf(first, days);
         try self.span(i);
     }
 };
@@ -389,8 +405,8 @@ pub fn plan(arena: std.mem.Allocator, works: []const Work, resources: *const Res
     while (true) {
         const next = for (order) |i| {
             const e = &entries[i];
-            if (e.mode == .fixed or e.source != .unscheduled or e.stuck) continue;
-            if (startOf(entries, e, calendar, settings, has_children[i])) |start| break .{ i, start };
+            if (e.mode == .fixed or e.source != .unscheduled or e.stuck or (e.mode == .late and !has_children[i])) continue;
+            if (starts.startOf(entries, e, calendar, settings, has_children[i])) |start| break .{ i, start };
         } else null;
         if (next) |n| {
             try placer.place(n[0], n[1]);
@@ -399,7 +415,7 @@ pub fn plan(arena: std.mem.Allocator, works: []const Work, resources: *const Res
         var changed = false;
         for (entries) |*e| {
             if (e.mode == .fixed or e.source != .unscheduled or e.stuck or e.work.after.len > 0) continue;
-            if (span(entries, e)) |s| {
+            if (starts.children(entries, e)) |s| {
                 e.start = s.first;
                 e.finish = s.last;
                 e.source = .computed;
@@ -408,6 +424,8 @@ pub fn plan(arena: std.mem.Allocator, works: []const Work, resources: *const Res
         }
         if (!changed) break;
     }
+    // then late work, backward from what follows it, with what is left
+    try late.placeAll(&placer, order);
 
     // what each got, in hours, by person
     for (entries, 0..) |*e, i| {
@@ -429,52 +447,4 @@ pub fn plan(arena: std.mem.Allocator, works: []const Work, resources: *const Res
     }
     try slack.compute(arena, entries, calendar);
     return .{ .entries = entries, .book = placer.book };
-}
-
-fn find(entries: []Entry, id: []const u8) ?*Entry {
-    for (entries) |*e| if (std.mem.eql(u8, e.work.id, id)) return e;
-    return null;
-}
-
-/// When a float item can start: after its predecessors, else with its
-/// parent, else, for work that is no parent, on the plan's start; null
-/// while what it waits for has no dates
-fn startOf(entries: []Entry, e: *const Entry, calendar: *const Calendar, settings: Settings, parent_of_others: bool) ?day.Day {
-    if (e.work.after.len > 0) {
-        var latest: ?day.Day = null;
-        for (e.work.after) |id| {
-            const before = find(entries, id) orelse continue;
-            const finish = before.finish orelse return null;
-            if (latest == null or finish > latest.?) latest = finish;
-        }
-        return calendar.forward(calendar.next(latest orelse return null), e.work.lag.wholeDays(calendar));
-    }
-    for (e.work.parents) |id| {
-        const parent = find(entries, id) orelse continue;
-        // a parent that spans its children gives them no start
-        if (parent.source == .written or (parent.source == .computed and parent.work.after.len > 0)) {
-            return calendar.atOrAfter(parent.start orelse continue);
-        }
-    }
-    if (parent_of_others) return null;
-    return calendar.atOrAfter(settings.start orelse return null);
-}
-
-/// The days the children of `e` span, once all have dates; null when it
-/// has no children, or some have none yet
-fn span(entries: []Entry, e: *const Entry) ?Calendar.Range {
-    var out: ?Calendar.Range = null;
-    for (entries) |*child| {
-        const is_child = for (child.work.parents) |p| {
-            if (std.mem.eql(u8, p, e.work.id)) break true;
-        } else false;
-        if (!is_child) continue;
-        const first = child.start orelse return null;
-        const last = child.finish orelse return null;
-        if (out) |*r| {
-            r.first = @min(r.first, first);
-            r.last = @max(r.last, last);
-        } else out = .{ .first = first, .last = last };
-    }
-    return out;
 }

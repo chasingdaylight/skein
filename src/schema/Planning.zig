@@ -78,19 +78,36 @@ pub const Role = enum {
     }
 };
 
-pub const Mode = enum { fixed, float };
+/// `late` is placed backward, from what follows it (schedule.zig)
+pub const Mode = enum { fixed, float, late };
 
-/// What a link type is to the schedule, by its `[planning] role`
+/// What a link type is to the schedule, by its `[planning] role`, written
+/// in TOML with dashes (`"start-to-start"`)
 pub const LinkRole = enum {
     /// finish to start: the target starts once the item has finished
     precedes,
-    /// start to finish, written on the later work: the item starts once the
-    /// target has finished
+    /// finish to start, written on the later work: the item starts once
+    /// the target has finished
     follows,
+    /// the item starts no earlier than its target starts
+    start_to_start,
+    /// the item finishes no earlier than its target finishes
+    finish_to_finish,
+    /// the item finishes no earlier than its target starts
+    start_to_finish,
     /// the item is part of its target
     parent,
     /// the item blocks its target, without scheduling it
     blocks,
+
+    const names = "\"precedes\", \"follows\", \"start-to-start\", \"finish-to-finish\", \"start-to-finish\", \"parent\" or \"blocks\"";
+
+    fn parse(text: []const u8) ?LinkRole {
+        var buf: [24]u8 = undefined;
+        if (text.len > buf.len or std.mem.findScalar(u8, text, '_') != null) return null;
+        _ = std.mem.replace(u8, text, "-", "_", buf[0..text.len]);
+        return std.meta.stringToEnum(LinkRole, buf[0..text.len]);
+    }
 };
 
 pub fn attribute(self: *const Planning, role: Role) ?[]const u8 {
@@ -117,7 +134,7 @@ pub fn read(r: Reader, attributes: []const Attribute) Reader.Error!Planning {
                     try r.complain(name, "the attribute '{s}' must be of type \"{t}\" for {s}{s}", .{ attr_name, k, name, if (role.isAmount()) ", or \"string\" for amounts with units" else "" });
                 };
                 if (role == .mode) for (a.values) |v| {
-                    if (std.meta.stringToEnum(Mode, v) == null) try r.complain(name, "the attribute '{s}' may only have the values \"fixed\" and \"float\"", .{attr_name});
+                    if (std.meta.stringToEnum(Mode, v) == null) try r.complain(name, "the attribute '{s}' may only have the values \"fixed\", \"float\" and \"late\"", .{attr_name});
                 };
             } else try r.complain(name, "there is no attribute '{s}' (declare it under [attributes])", .{attr_name});
         }
@@ -129,11 +146,11 @@ pub fn read(r: Reader, attributes: []const Attribute) Reader.Error!Planning {
 pub fn readLink(r: Reader) Reader.Error!?LinkRole {
     try r.known(&.{"role"});
     const role = try r.string("role") orelse {
-        try r.complain("role", "a link type's [planning] needs a role: \"precedes\", \"follows\", \"parent\" or \"blocks\"", .{});
+        try r.complain("role", "a link type's [planning] needs a role: " ++ LinkRole.names, .{});
         return null;
     };
-    return std.meta.stringToEnum(LinkRole, role) orelse {
-        try r.complain("role", "expected \"precedes\", \"follows\", \"parent\" or \"blocks\"", .{});
+    return LinkRole.parse(role) orelse {
+        try r.complain("role", "expected " ++ LinkRole.names, .{});
         return null;
     };
 }

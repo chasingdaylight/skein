@@ -13,11 +13,13 @@ const Graph = @import("../graph/Graph.zig");
 const Project = @import("../Project.zig");
 const Report = @import("../Report.zig");
 const Work = @import("Work.zig");
+const assign = @import("assign.zig");
 const Overlay = @import("../forge/Overlay.zig");
 const planning_forge = @import("forge.zig");
 const day = @import("day.zig");
 const schedule = @import("schedule.zig");
 const stored = @import("stored.zig");
+const starts = @import("starts.zig");
 const tracking = @import("tracking.zig");
 
 const Error = std.mem.Allocator.Error;
@@ -40,6 +42,10 @@ pub fn run(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Proje
             try report.warn(item.file, item.line, 1, "{s}: it cannot be scheduled: none of its people does work (an efficiency of 0)", .{item.id});
             continue;
         }
+        if (e.stuck and e.mode == .late) {
+            try report.warn(item.file, item.line, 1, "{s}: it cannot be scheduled late: its people have no room for its {d:.1} hours before what follows it{s}", .{ item.id, e.wanted, try lowerBefore(arena, entries, e) });
+            continue;
+        }
         if (e.stuck) {
             try report.warn(item.file, item.line, 1, "{s}: it cannot be scheduled: its people have no room for its {d:.1} hours within {d} days", .{ item.id, e.wanted, schedule.horizon });
             continue;
@@ -57,6 +63,14 @@ pub fn run(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Proje
                 try report.add(item.file, item.line, 1, "{s}: it starts on {s}, and its predecessors let it start on {s} at the earliest", .{ item.id, &day.format(start), &day.format(may) });
             };
         }
+        if (e.mode == .fixed) if (starts.floorsOf(entries, e.work)) |floors| {
+            if (floors.start) |may| if (start < may) {
+                try report.add(item.file, item.line, 1, "{s}: it starts on {s}, before what it starts with, on {s}", .{ item.id, &day.format(start), &day.format(may) });
+            };
+            if (floors.finish) |may| if (finish < may) {
+                try report.add(item.file, item.line, 1, "{s}: it finishes on {s}, and what it finishes with lets it finish on {s} at the earliest", .{ item.id, &day.format(finish), &day.format(may) });
+            };
+        };
         for (e.work.parents) |id| {
             const parent = find(entries, id) orelse continue;
             // a parent that spans its children holds them all
@@ -108,6 +122,23 @@ fn tracked(e: *const schedule.Entry, project: *const Project, calendar: *const C
     if (w.done) return;
     const finish = e.finish orelse return;
     if (finish < as_of) try report.warn(w.item.file, w.item.line, 1, "{s}: it is not done, and its dates end on {s}, before the plan's day ({s}): give what remains of it, or finish it", .{ w.item.id, &day.format(finish), &day.format(as_of) });
+}
+
+/// The late work of lower priority than `e`, placed before it (as it
+/// follows it) and sharing its people, as a clause; empty when there is none
+fn lowerBefore(arena: std.mem.Allocator, entries: []const schedule.Entry, e: *const schedule.Entry) Error![]const u8 {
+    const rank = e.late_rank orelse return "";
+    var out: std.ArrayList(u8) = .empty;
+    for (entries) |*other| {
+        const r = other.late_rank orelse continue;
+        if (r >= rank or other.work.priority >= e.work.priority) continue;
+        const shares = for (other.assigned) |h| {
+            if (assign.among(e.assigned, h)) break true;
+        } else false;
+        if (!shares) continue;
+        try out.print(arena, "{s}{s}", .{ if (out.items.len == 0) "; work of lower priority placed late before it took their time: " else ", ", other.work.id });
+    }
+    return out.items;
 }
 
 /// Whether all who are assigned the work do none
