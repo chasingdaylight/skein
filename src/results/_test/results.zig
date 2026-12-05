@@ -10,6 +10,7 @@ const check_command = @import("../../commands/check.zig");
 const coverage_command = @import("../../commands/coverage.zig");
 const result_command = @import("../../commands/result.zig");
 const render_command = @import("../../commands/render.zig");
+const Results = @import("../Results.zig");
 const trace_command = @import("../../commands/trace.zig");
 
 fn write(dir: std.Io.Dir, path: []const u8, data: []const u8) !void {
@@ -262,4 +263,61 @@ test "JUnit XML and TAP given on the command line, with the implementation that 
     const given: @import("../Results.zig").Given = .{ .files = &files, .implementation = "cesium2", .version = "0.1.0" };
     const out = (try coverage_command.run(testing.io, a, .{ .common = .{ .root = f.root }, .results = given })).text;
     try expectContains(out, "results (cesium2 0.1.0): 2 of 5 passed, 2 failed, 1 untested\n");
+}
+
+// req: verification.coverage, results.verdicts
+test "a recorded result does not verify a tested item, and the latest recorded result wins" {
+    var f: Fixture = undefined;
+    try f.init();
+    defer f.deinit();
+    const a = f.arena.allocator();
+    try write(f.tmp.dir, ".skein/types/rule.toml", "verification = [\"test\", \"inspection\"]\n");
+    try write(f.tmp.dir, "spec/lex.md",
+        \\%rule[lex.a verification=test] Tested.
+        \\
+        \\%rule[lex.b] Second.
+        \\
+        \\%rule[lex.c verification=inspection] Inspected by hand.
+        \\
+        \\%rule[lex.d verification=test] To be tested, with no test yet.
+        \\
+        \\%procedure[tp.inspect verifies=lex.c] Look at the listing.
+        \\
+        \\%procedure[tp.again verifies=lex.c] Look at it again.
+        \\
+    );
+    try write(f.tmp.dir, "tests/two.zig", "// spec: lex.b\ntest \"b\" {}\n");
+    const record = struct {
+        fn run(al: std.mem.Allocator, root: []const u8, id: []const u8, outcome: Results.Outcome, on: []const u8) !void {
+            const said = try result_command.run(testing.io, al, .{ .common = .{ .root = root }, .id = id, .outcome = outcome, .by = "A. Tester", .on = on, .implementation = "cesium0" });
+            try testing.expectEqual(.ok, said.status);
+        }
+    }.run;
+    const coverage = struct {
+        fn run(al: std.mem.Allocator, root: []const u8) ![]const u8 {
+            return (try coverage_command.run(testing.io, al, .{ .common = .{ .root = root } })).text;
+        }
+    }.run;
+
+    // a pass recorded by hand is no test run: lex.d stays unverified
+    try record(a, f.root, "lex.d", .pass, "2026-11-22");
+    try expectContains(try coverage(a, f.root), "  test: 1 of 2 (50%)\n    not verified:\n      lex.d\n");
+
+    // an inspection passes, then fails: the fail undoes the pass
+    try record(a, f.root, "tp.inspect", .pass, "2026-11-22");
+    try expectContains(try coverage(a, f.root), "  inspection: 1 of 1 (100%)\n");
+    try record(a, f.root, "tp.inspect", .fail, "2026-11-23");
+    try expectContains(try coverage(a, f.root), "  inspection: 0 of 1 (0%)\n");
+    try expectContains((try trace_command.run(testing.io, a, .{ .common = .{ .root = f.root }, .id = "lex.c" })).text, "cesium0 0.3.1: failed\n");
+
+    // a pass of another procedure does not undo it
+    try record(a, f.root, "tp.again", .pass, "2026-11-24");
+    try expectContains(try coverage(a, f.root), "  inspection: 0 of 1 (0%)\n");
+
+    // a skip takes no result's place; the same procedure passing again does
+    try record(a, f.root, "tp.inspect", .skip, "2026-11-25");
+    try expectContains(try coverage(a, f.root), "  inspection: 0 of 1 (0%)\n");
+    try record(a, f.root, "tp.inspect", .pass, "2026-11-26");
+    try expectContains(try coverage(a, f.root), "  inspection: 1 of 1 (100%)\n");
+    try expectContains((try trace_command.run(testing.io, a, .{ .common = .{ .root = f.root }, .id = "lex.c" })).text, "cesium0 0.3.1: passed\n");
 }
