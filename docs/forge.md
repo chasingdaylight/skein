@@ -30,6 +30,8 @@ open = true
 
 Skein asks through `gh` when it is installed, so its sign-in is used, GitHub Enterprise included. Without `gh`, it calls GitHub's API itself, with the token in `GH_TOKEN` or `GITHUB_TOKEN` when one is set; public repositories need none. Nothing has to be installed for it. Writing (`skein apply`, `sync`, `publish`) goes the same way: through `gh` when it is installed, else over HTTPS with that token, which it then needs; GitLab's `glab` and `GITLAB_TOKEN` are the same.
 
+A private project needs the token wherever `skein check` runs, a CI job included (a masked CI variable `GH_TOKEN`, `GITLAB_TOKEN` or `FORGEJO_TOKEN`, with read access to its issues): without it, the forge answers that nothing exists, and Skein, which then cannot tell a missing issue from one it may not see, leaves the references unchecked and warns of it.
+
 ## GitLab
 
 ```toml

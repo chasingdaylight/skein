@@ -148,6 +148,7 @@ fn answer(io: Io, arena: std.mem.Allocator, root: Io.Dir, git_dir: ?[]const u8, 
 test {
     _ = Forge;
     _ = github;
+    _ = adapter;
     _ = @import("_test/checks.zig");
     _ = @import("pulls.zig");
     _ = @import("_test/pulls.zig");
