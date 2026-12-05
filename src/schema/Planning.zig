@@ -56,6 +56,14 @@ pub const Role = enum {
     /// forge's, read through the adapter
     issue,
 
+    /// Whether the role holds an amount of working time (planning/amount.zig)
+    pub fn isAmount(role: Role) bool {
+        return switch (role) {
+            .duration, .estimate, .remaining, .lag => true,
+            .start, .finish, .assignees, .priority, .milestone, .mode, .issue => false,
+        };
+    }
+
     /// The kind of attribute the role takes; null when any
     pub fn kind(role: Role) ?Attribute.Kind {
         return switch (role) {
@@ -101,7 +109,10 @@ pub fn read(r: Reader, attributes: []const Attribute) Reader.Error!Planning {
                 if (std.mem.eql(u8, a.name, attr_name)) break a;
             } else null;
             if (declared) |a| {
-                if (role.kind()) |k| if (a.kind != k) try r.complain(name, "the attribute '{s}' must be of type \"{t}\" for {s}", .{ attr_name, k, name });
+                // an amount of time is a number of days, or a string with a unit (`6h`)
+                if (role.kind()) |k| if (a.kind != k and !(role.isAmount() and a.kind == .string)) {
+                    try r.complain(name, "the attribute '{s}' must be of type \"{t}\" for {s}{s}", .{ attr_name, k, name, if (role.isAmount()) ", or \"string\" for amounts with units" else "" });
+                };
                 if (role == .mode) for (a.values) |v| {
                     if (std.meta.stringToEnum(Mode, v) == null) try r.complain(name, "the attribute '{s}' may only have the values \"fixed\" and \"float\"", .{attr_name});
                 };

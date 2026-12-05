@@ -155,7 +155,7 @@ const Rows = struct {
         self.n += 1;
         const start = e.start.?;
         const finish = e.finish.?;
-        if (e.work.duration != null and e.work.duration.? == 0) {
+        if (e.work.isMilestone()) {
             try self.out.print(a, "  {s} :milestone, t{d}, {s}, 0d\n", .{ label, self.n, &day.format(start) });
         } else {
             // the end Mermaid takes is the day after the last

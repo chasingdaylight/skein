@@ -97,7 +97,7 @@ fn earliest(entries: []schedule.Entry, e: *const schedule.Entry, calendar: *cons
         const f = (find(entries, id) orelse continue).finish orelse return null;
         if (latest == null or f > latest.?) latest = f;
     }
-    return calendar.forward(calendar.next(latest orelse return null), e.work.lag);
+    return calendar.forward(calendar.next(latest orelse return null), e.work.lag.wholeDays(calendar));
 }
 
 /// The value of the item's milestone role, when its type has one
