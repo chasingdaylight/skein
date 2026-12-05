@@ -154,7 +154,7 @@ pub fn check(io: Io, a: Allocator, root: Io.Dir, project: *const Project, graph:
         if (!try Approvals.isCurrent(a, graph, schema, ap, item)) continue;
         if (signers == null) signers = try loadSigners(io, a, root, report);
         const file = try Approvals.fileOf(a, item);
-        const line = try Approvals.recordLine(a, item.id, ap);
+        const line = try approvals.recordLine(a, item.id, ap);
         if (try problem(io, a, root, &signers.?, file, line, ap, again)) |why| {
             try report.add(item.file, item.line, 1, "{s}: the approval by {s}{s} must be signed, and {s}", .{ item.id, ap.by, if (ap.as) |r| try a.print(" as {s}", .{r}) else "", why });
         }

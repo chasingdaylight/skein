@@ -243,7 +243,7 @@ const Kept = struct {
         for (approvals.all.items) |approval| {
             const item = ws.graph.find(approval.item) orelse continue;
             if (try Approvals.isCurrent(arena, &ws.graph, schema, approval, item)) {
-                try kept.approvals.put(arena, try arena.print("{s}\n{s}", .{ approval.item, approval.by }), {});
+                try kept.approvals.put(arena, try arena.print("{s}\n{s}\n{s}", .{ approval.item, approval.by, approval.as orelse "" }), {});
             }
         }
         return kept;
@@ -299,7 +299,7 @@ const Kept = struct {
         for (approvals.all.items) |approval| {
             var moved = approval;
             moved.item = renames.get(approval.item) orelse approval.item;
-            if (self.approvals.contains(try arena.print("{s}\n{s}", .{ approval.item, approval.by }))) {
+            if (self.approvals.contains(try arena.print("{s}\n{s}\n{s}", .{ approval.item, approval.by, approval.as orelse "" }))) {
                 if (now.graph.find(moved.item)) |item| moved.fingerprint = try arena.dupe(u8, &try fingerprint.of(arena, &now.graph, schema, item));
             }
             try new_approvals.all.append(arena, moved);

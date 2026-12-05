@@ -122,6 +122,15 @@ skein approve t.cost --as engineering-ta --by "A. Engineer"
 
 An item is approved only when every role has approved what it says now; `check` names the roles still missing, and `trace` shows who approved in which role.
 
+One person may approve in more than one role, where the type lets them act in each. Their records are then kept one line per role:
+
+```toml
+"t.cost"."A. Engineer"."engineering-ta" = { on = 2027-03-01, fingerprint = "9f2c41d0a6b7c8e9f0a1b2c3d4e5f607" }
+"t.cost"."A. Engineer"."sma-ta" = { on = 2027-03-02, fingerprint = "9f2c41d0a6b7c8e9f0a1b2c3d4e5f607" }
+```
+
+Approving again in a role replaces the record of that role only. Skein 0.2 kept one record per person, so a second role wrote over the first; files written by it are read as they are.
+
 ### Who may approve
 
 By default, anyone can record an approval: the records are in git, with their commits, and carry the name `--by` or git gives, or the person signed in to `skein serve` ([the web interface](web.md#for-a-team)). A type can say whose approval counts:
