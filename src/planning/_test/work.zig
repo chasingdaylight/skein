@@ -114,7 +114,7 @@ test "the schema: roles name attributes of the right kind, link roles are known"
     const out = (try check_command.run(testing.io, a, .{ .root = root })).text;
     try expectContains(out, "the attribute 'start' must be of type \"date\" for start");
     try expectContains(out, "there is no attribute 'days' (declare it under [attributes])");
-    try expectContains(out, "the attribute 'mode' may only have the values \"fixed\" and \"float\"");
+    try expectContains(out, "the attribute 'mode' may only have the values \"fixed\", \"float\" and \"late\"");
     try expectContains(out, "when");
-    try expectContains(out, "expected \"precedes\", \"follows\", \"parent\" or \"blocks\"");
+    try expectContains(out, "expected \"precedes\", \"follows\", \"start-to-start\", \"finish-to-finish\", \"start-to-finish\", \"parent\" or \"blocks\"");
 }

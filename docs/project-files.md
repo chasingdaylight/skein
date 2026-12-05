@@ -145,7 +145,7 @@ assignees = "owner"
 | `estimate`, `remaining` | an amount | The effort expected, and still to do, in days. Work with an estimate and no duration is finished when its people have put the estimate in. `remaining` is what is left, as of the plan's day (`schedule.as_of`). |
 | `lag` | an amount | Days to wait after the predecessors finish. |
 | `daily`, `weekly` | an amount | The most the work takes of each of its people a day, and a week: `4h` for half of each day. |
-| `mode` | `"fixed"` or `"float"` | Fixed work keeps the dates written for it; float work is scheduled from its predecessors and its parent. Without it, work with a start is fixed and work without is float. |
+| `mode` | `"fixed"`, `"float"` or `"late"` | Fixed work keeps the dates written for it; float work is scheduled from its predecessors and its parent; late work is placed last, as late as what follows it allows, with the time other work left. Without it, work with a start is fixed and work without is float. |
 | `issue` | a string | The issue on the forge that is this work, `#12`: see below. |
 | `assignees`, `priority`, `milestone` | any | Who does it, how urgent it is, and what it belongs to (for a milestone's charts, the ID of the work item that is the milestone). The schedule places work of the greater `priority` first: a number from 1 to 1000, or a value of an attribute that declares its `values`, the later the more urgent; 500 without one. |
 
@@ -231,7 +231,7 @@ expected = true
 | `open` | An issue or pull request a link of this type points to must be open: see [the forge](forge.md). |
 | `counts_as` | A link of this type counts as one of that type, for coverage: a tailoring as good as compliance. |
 | `excuses` | A link of this type excuses its target from the coverage of that type: shown as waived, counted neither way. |
-| `planning.role` | What a link of this type is to the schedule: `"precedes"` (finish to start: the target starts once the item has finished), `"follows"` (the same written on the later work: the item starts once the target has finished), `"parent"` (the item is part of its target), or `"blocks"` (recorded, not scheduled). |
+| `planning.role` | What a link of this type is to the schedule: `"precedes"` (finish to start: the target starts once the item has finished), `"follows"` (the same written on the later work: the item starts once the target has finished), `"start-to-start"`, `"finish-to-finish"` and `"start-to-finish"` (written on the dependent work: it starts no earlier than the target starts, or finishes no earlier than the target finishes or starts), `"parent"` (the item is part of its target), or `"blocks"` (recorded, not scheduled). |
 
 A standard's requirements, imported into a read-only source, are covered by the project's links to them; waivers and deviations are item types of the project's, linked to the requirement they relax:
 

@@ -58,6 +58,15 @@ written_mode: ?[]const u8 = null,
 after: []const []const u8 = &.{},
 /// the work items it is part of, by `id`
 parents: []const []const u8 = &.{},
+/// its dependencies other than finish to start
+bounds: []const Bound = &.{},
+
+/// A dependency other than finish to start, written on the dependent work
+pub const Bound = struct {
+    kind: enum { start_to_start, finish_to_finish, start_to_finish },
+    /// the work it depends on, by `id`
+    target: []const u8,
+};
 
 /// Its mode: as written, else fixed with a start and float without
 pub fn mode(self: *const Work) ?Planning.Mode {
@@ -182,17 +191,22 @@ fn gather(arena: std.mem.Allocator, out: *std.ArrayList(Work), after: *Edges, sc
     // links: `a precedes b` and `b follows a` make a a predecessor of b; `a parent b` makes b a parent of a
     for (out.items[first..]) |*w| {
         var parents: std.ArrayList([]const u8) = .empty;
+        var bounds: std.ArrayList(Bound) = .empty;
         for (w.item.links) |link| {
             const role = (schema.linkType(link.type_name) orelse continue).planning orelse continue;
             const target = (try targetOf(arena, graph, repo, network, link.target)) orelse continue;
             switch (role) {
                 .precedes => try addAfter(arena, after, target, w.id),
                 .follows => try addAfter(arena, after, w.id, target),
+                .start_to_start => try bounds.append(arena, .{ .kind = .start_to_start, .target = target }),
+                .finish_to_finish => try bounds.append(arena, .{ .kind = .finish_to_finish, .target = target }),
+                .start_to_finish => try bounds.append(arena, .{ .kind = .start_to_finish, .target = target }),
                 .parent => try parents.append(arena, target),
                 .blocks => {},
             }
         }
         w.parents = parents.items;
+        w.bounds = bounds.items;
     }
 }
 
