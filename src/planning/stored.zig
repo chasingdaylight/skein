@@ -34,6 +34,7 @@ pub fn toml(arena: std.mem.Allocator, entries: []const schedule.Entry) Error![]c
             if (e.short()) try out.print(arena, "wanted = {d:.1}\n", .{e.wanted});
         }
         if (e.logged > 0) try out.print(arena, "logged = {d:.1}\n", .{e.logged});
+        if (e.cost) |c| try out.print(arena, "cost = {d:.2}\n", .{c});
         if (e.criticalness > 0) try out.print(arena, "criticalness = {d:.2}\n", .{e.criticalness});
         if (e.booked.len > 0) {
             try out.appendSlice(arena, "booked = {");
@@ -77,6 +78,10 @@ pub fn json(arena: std.mem.Allocator, entries: []const schedule.Entry) Error![]c
             try j.key("logged");
             try j.tenths(e.logged);
         }
+        if (e.cost) |c| {
+            try j.key("cost");
+            try j.hundredths(c);
+        }
         if (e.booked.len > 0) {
             try j.key("booked");
             try j.beginObject();
@@ -95,7 +100,7 @@ pub fn json(arena: std.mem.Allocator, entries: []const schedule.Entry) Error![]c
 
 pub fn csv(arena: std.mem.Allocator, entries: []const schedule.Entry) Error![]const u8 {
     var out: std.ArrayList(u8) = .empty;
-    try out.appendSlice(arena, "id,start,finish,mode,source,slack,critical,hours,wanted\n");
+    try out.appendSlice(arena, "id,start,finish,mode,source,slack,critical,hours,wanted,cost\n");
     for (entries) |e| {
         // IDs have no commas or quotes
         try out.print(arena, "{s},", .{e.work.id});
@@ -105,6 +110,8 @@ pub fn csv(arena: std.mem.Allocator, entries: []const schedule.Entry) Error![]co
         try out.print(arena, ",{t},{t},", .{ e.mode, e.source });
         if (e.slack) |s| try out.print(arena, "{d},{}", .{ s, e.critical() }) else try out.append(arena, ',');
         if (e.wanted > 0 or e.hours > 0) try out.print(arena, ",{d:.1},{d:.1}", .{ e.hours, e.wanted }) else try out.appendSlice(arena, ",,");
+        try out.append(arena, ',');
+        if (e.cost) |c| try out.print(arena, "{d:.2}", .{c});
         try out.append(arena, '\n');
     }
     return out.items;

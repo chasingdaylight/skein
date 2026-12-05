@@ -71,6 +71,7 @@ pub const text =
     \\                    Re-create the mirror on another forge (--url, --dry-run)
     \\  rewrite-refs      Write the new numbers into references to a former forge's issues (--dry-run)
     \\  load              Each person's work, week by week, beside the time they have
+    \\  cost              What the plan costs and brings in, per account, month by month
     \\  api GET|POST PATH [QUERY]
     \\                    One of skein serve's editing requests, its body on standard
     \\                    input: how the static site's edit mode asks (render --edit)
@@ -84,7 +85,7 @@ pub const text =
     \\
     \\Options:
     \\  --root DIR        The project, or a directory inside it (default: here)
-    \\  --json            trace, coverage, diff, impact, load, time: as JSON
+    \\  --json            trace, coverage, diff, impact, load, cost, time: as JSON
     \\  --markdown        coverage, diff, impact: as Markdown, for a pull request
     \\  --profile NAME    coverage, export, render, serve, jama, gitlab-requirements:
     \\                    only the items of this profile
@@ -93,7 +94,7 @@ pub const text =
     \\                    one pinned
     \\  --working         the same, with their files as they are, committed or not
     \\  --offline         the same commands, and pin: fetch nothing; a repository
-    \\                    by url is read from what its cache holds; schedule, load,
+    \\                    by url is read from what its cache holds; schedule, load, cost,
     \\                    baseline: what the forge last said
     \\  --results FILE    trace, coverage, render, serve: test results besides the project's own
     \\                    (TOML, JSON, YAML, JUnit XML or TAP); may be given more

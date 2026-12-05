@@ -58,21 +58,32 @@ pub const Role = enum {
     /// the most a day, and a week, it takes of each of its people
     daily,
     weekly,
+    /// the account its cost is charged to, of the resources file's
+    account,
+    /// an amount of money charged to its account on the day it starts, and
+    /// on the day it finishes (a payment at a milestone)
+    start_charge,
+    finish_charge,
 
     /// Whether the role holds an amount of working time (planning/amount.zig)
     pub fn isAmount(role: Role) bool {
         return switch (role) {
             .duration, .estimate, .remaining, .lag, .daily, .weekly => true,
-            .start, .finish, .assignees, .priority, .milestone, .mode, .issue => false,
+            .start, .finish, .assignees, .priority, .milestone, .mode, .issue, .account, .start_charge, .finish_charge => false,
         };
+    }
+
+    /// Whether the role holds money, a number that may have decimals
+    pub fn isMoney(role: Role) bool {
+        return role == .start_charge or role == .finish_charge;
     }
 
     /// The kind of attribute the role takes; null when any
     pub fn kind(role: Role) ?Attribute.Kind {
         return switch (role) {
             .start, .finish => .date,
-            .duration, .estimate, .remaining, .lag, .daily, .weekly => .integer,
-            .mode, .issue => .string,
+            .duration, .estimate, .remaining, .lag, .daily, .weekly, .start_charge, .finish_charge => .integer,
+            .mode, .issue, .account => .string,
             .assignees, .priority, .milestone => null,
         };
     }
@@ -130,8 +141,9 @@ pub fn read(r: Reader, attributes: []const Attribute) Reader.Error!Planning {
             } else null;
             if (declared) |a| {
                 // an amount of time is a number of days, or a string with a unit (`6h`)
-                if (role.kind()) |k| if (a.kind != k and !(role.isAmount() and a.kind == .string)) {
-                    try r.complain(name, "the attribute '{s}' must be of type \"{t}\" for {s}{s}", .{ attr_name, k, name, if (role.isAmount()) ", or \"string\" for amounts with units" else "" });
+                if (role.kind()) |k| if (a.kind != k and !((role.isAmount() or role.isMoney()) and a.kind == .string)) {
+                    const or_string = if (role.isAmount()) ", or \"string\" for amounts with units" else if (role.isMoney()) ", or \"string\" for amounts with decimals" else "";
+                    try r.complain(name, "the attribute '{s}' must be of type \"{t}\" for {s}{s}", .{ attr_name, k, name, or_string });
                 };
                 if (role == .mode) for (a.values) |v| {
                     if (std.meta.stringToEnum(Mode, v) == null) try r.complain(name, "the attribute '{s}' may only have the values \"fixed\", \"float\" and \"late\"", .{attr_name});

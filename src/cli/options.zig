@@ -15,6 +15,8 @@ pub const Command = union(enum) {
     trace: Trace,
     coverage: Coverage,
     load: Load,
+    /// `cost`, which takes what `load` takes
+    cost: Load,
     schedule: Schedule,
     gitlab_requirements: GitlabRequirements,
     jama: GitlabRequirements,

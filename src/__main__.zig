@@ -15,6 +15,7 @@ const agents = @import("commands/agents.zig");
 const import_doorstop = @import("commands/import_doorstop.zig");
 const coverage = @import("commands/coverage.zig");
 const load = @import("commands/load.zig");
+const cost = @import("commands/cost.zig");
 const schedule = @import("commands/schedule.zig");
 const gitlab_publish = @import("commands/gitlab_publish.zig");
 const time_spent = @import("commands/time.zig");
@@ -85,6 +86,7 @@ pub fn main(init: std.process.Init) !void {
         .trace => |options| try trace.run(io, arena, options),
         .coverage => |options| try coverage.run(io, arena, options),
         .load => |options| try load.run(io, arena, options),
+        .cost => |options| try cost.run(io, arena, options),
         .schedule => |options| try schedule.run(io, arena, options),
         .gitlab_requirements => |options| try gitlab_publish.run(io, arena, options),
         .jama => |options| try jama_publish.run(io, arena, options),

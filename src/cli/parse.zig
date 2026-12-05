@@ -221,10 +221,11 @@ pub fn parse(arena: std.mem.Allocator, args: []const []const u8) std.mem.Allocat
         if (p.flag("--today") and p.value("--as-of") != null) return .{ .misuse = "give --as-of DATE or --today, not both" };
         return .{ .schedule = .{ .common = common, .as_of = p.value("--as-of"), .today = p.flag("--today") } };
     }
-    if (eql(name, "load")) {
+    if (eql(name, "load") or eql(name, "cost")) {
         if (try p.allow(&.{ "--root", "--json", "--offline" })) |problem| return .{ .misuse = problem };
-        if (words.len > 0) return .{ .misuse = "load takes no items" };
-        return .{ .load = .{ .common = common, .json = p.flag("--json") } };
+        const load_options: opts.Load = .{ .common = common, .json = p.flag("--json") };
+        if (eql(name, "cost")) return if (words.len > 0) .{ .misuse = "cost takes no items" } else .{ .cost = load_options };
+        return if (words.len > 0) .{ .misuse = "load takes no items" } else .{ .load = load_options };
     }
     if (eql(name, "diff") or eql(name, "impact")) {
         const impact = eql(name, "impact");

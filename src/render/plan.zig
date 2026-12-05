@@ -41,6 +41,7 @@ pub fn load(io: Io, arena: std.mem.Allocator, ws: *const Workspace, offline: boo
         .hours_a_day = calendar.hours,
         .entries = try schedule.compute(arena, works, resources, try tracking.settings(io, arena, ws.root, &ws.project)),
         .calendar = calendar,
+        .currency = resources.currency,
         .baseline = History.bars,
         .burn = History.points,
         .baseline_ctx = at,

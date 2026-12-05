@@ -94,6 +94,9 @@ pub const Entry = struct {
     logged: f64 = 0,
     /// who is booked to it, in the order of the people
     booked: []const Share = &.{},
+    /// its booked hours at the rates of those booked; null when none of
+    /// them has a rate
+    cost: ?f64 = null,
     /// how contended its path is (criticalness.zig)
     criticalness: f64 = 0,
     /// who does it: its assignees, a team for its members, one of
@@ -441,7 +444,10 @@ pub fn plan(arena: std.mem.Allocator, works: []const Work, resources: *const Res
             for (placer.book.all.items) |b| {
                 if (b.work == i and b.person == p) slots += b.slots;
             }
-            if (slots > 0) try shares.append(arena, .{ .handle = person.handle, .hours = placer.book.hoursOf(slots) });
+            if (slots == 0) continue;
+            const hours = placer.book.hoursOf(slots);
+            try shares.append(arena, .{ .handle = person.handle, .hours = hours });
+            if (person.rate) |r| e.cost = (e.cost orelse 0) + hours * r;
         }
         e.booked = shares.items;
     }
