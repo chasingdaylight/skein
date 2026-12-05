@@ -203,13 +203,53 @@ pub fn index(self: *const Results, arena: std.mem.Allocator, graph: *const Graph
 
 pub const Verdict = enum { passed, failed, untested };
 
+/// Which results a verdict is drawn from
+pub const Which = enum {
+    any,
+    /// those of a test run
+    runs,
+    /// those a person recorded
+    recorded,
+};
+
 /// What the results of `implementation` say of the item `id`
 pub fn verdict(self: *const Results, idx: *const Index, id: []const u8, implementation: []const u8) Verdict {
+    return self.verdictAmong(idx, id, implementation, .any);
+}
+
+/// Whether a later result a person recorded of the same thing, in the
+/// same implementation, takes the place of result `i`: the latest wins
+/// (#358). A skip takes no result's place.
+fn superseded(self: *const Results, i: usize) bool {
+    const r = self.all[i];
+    if (r.by == null) return false;
+    for (self.all, 0..) |other, j| {
+        if (j == i or other.by == null or other.stale != null or other.outcome == .skip) continue;
+        if (!std.mem.eql(u8, other.implementation, r.implementation)) continue;
+        if (!std.mem.eql(u8, other.item orelse other.name orelse "", r.item orelse r.name orelse "")) continue;
+        switch (std.mem.order(u8, other.date orelse "", r.date orelse "")) {
+            .gt => return true,
+            .eq => if (j > i) return true,
+            .lt => {},
+        }
+    }
+    return false;
+}
+
+/// The verdict of `id` from the results of one kind. Of the results a
+/// person recorded of one thing, only the latest counts.
+pub fn verdictAmong(self: *const Results, idx: *const Index, id: []const u8, implementation: []const u8, which: Which) Verdict {
     const list = idx.by_item.get(id) orelse return .untested;
     var passed = false;
     for (list.items) |i| {
         const r = self.all[i];
         if (!std.mem.eql(u8, r.implementation, implementation)) continue;
+        switch (which) {
+            .any => {},
+            .runs => if (r.by != null) continue,
+            .recorded => if (r.by == null) continue,
+        }
+        if (self.superseded(i)) continue;
         switch (r.outcome) {
             .fail => return .failed,
             .pass => passed = true,
