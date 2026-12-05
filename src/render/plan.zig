@@ -27,8 +27,9 @@ pub fn load(io: Io, arena: std.mem.Allocator, ws: *const Workspace, offline: boo
     if (works.len == 0) return null;
     // the resources file's mistakes are `check`'s to report
     var ignored: Report = .{ .arena = arena };
-    const calendar = try arena.create(Calendar);
-    calendar.* = if (try Resources.of(io, arena, ws, &ignored)) |r| r.calendar else .every_day;
+    const resources = try arena.create(Resources);
+    resources.* = try Resources.of(io, arena, ws, &ignored) orelse .none;
+    const calendar = &resources.calendar;
     const spent = try Time.load(io, arena, ws.root, &ignored);
     const at = try arena.create(History);
     at.* = .{ .io = io, .arena = arena, .root = ws.root, .works = works };
@@ -37,7 +38,7 @@ pub fn load(io: Io, arena: std.mem.Allocator, ws: *const Workspace, offline: boo
         .works = works,
         .spent = spent.all.items,
         .hours_a_day = calendar.hours,
-        .entries = try schedule.compute(arena, works, calendar),
+        .entries = try schedule.compute(arena, works, resources, .of(&ws.project)),
         .calendar = calendar,
         .baseline = History.bars,
         .burn = History.points,

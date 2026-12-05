@@ -116,7 +116,7 @@ test "skein schedule: float work after its predecessors, parents spanning their 
     try expectContains(toml, "[items.\"t.docs\"]\nstart = 2027-03-08\nfinish = 2027-03-08\nmode = \"float\"\nsource = \"computed\"\nslack = 7\ncritical = false\n");
     try expectContains(toml, "[items.\"t.all\"]\nstart = 2027-03-01\nfinish = 2027-03-17\n");
     try expectContains(try r.read(".skein/schedule.json"), "\"id\": \"t.docs\"");
-    try expectContains(try r.read(".skein/schedule.csv"), "t.docs,2027-03-08,2027-03-08,float,computed,7,false\n");
+    try expectContains(try r.read(".skein/schedule.csv"), "t.docs,2027-03-08,2027-03-08,float,computed,7,false,,\n");
     // the mode is written into the items that named none
     try expectContains(try r.read("plan/plan.md"), "%task[t.build days=3 part_of=t.all precedes=t.test mode=float]");
 

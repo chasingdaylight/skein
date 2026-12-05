@@ -11,6 +11,7 @@ const std = @import("std");
 const Io = std.Io;
 
 const Report = @import("Report.zig");
+const planning_day = @import("planning/day.zig");
 const Schema = @import("schema/Schema.zig");
 const Workflow = @import("serve/Workflow.zig");
 const toml = @import("toml.zig");
@@ -45,6 +46,10 @@ planning_span: bool = false,
 /// the formats the schedule is also written in (`[schedule] also`), besides
 /// `.skein/schedule.toml`
 schedule_also: []const []const u8 = &.{},
+/// the minutes of a slot of the schedule (`[schedule] slot`)
+schedule_slot: u16 = 60,
+/// where float work with nothing else to place it starts (`[schedule] start`), in days since 1970
+schedule_start: ?i32 = null,
 schema: Schema = .{},
 /// `[serve]`: how a save from `skein serve` reaches git
 workflow: Workflow = .{},
@@ -223,7 +228,15 @@ fn readConfig(self: *Project, r: Schema.Reader) Schema.Reader.Error!void {
         }
     }
     if (try r.child("schedule")) |s| {
-        try s.known(&.{"also"});
+        try s.known(&.{ "also", "slot", "start" });
+        if (try s.integer("slot")) |minutes| switch (minutes) {
+            5, 10, 15, 30, 60 => self.schedule_slot = @intCast(minutes),
+            else => try s.complain("slot", "the minutes of a slot of the schedule: 5, 10, 15, 30 or 60", .{}),
+        };
+        if (s.table.get("start")) |v| {
+            const date = if (v == .datetime and v.datetime.time == null) v.datetime.date else null;
+            if (date) |d| self.schedule_start = planning_day.fromCivil(d.year, d.month, d.day) else try s.complain("start", "a date, like 2027-03-01: where work with nothing else to place it starts", .{});
+        }
         self.schedule_also = try s.strings("also");
         for (self.schedule_also) |f| {
             if (!std.mem.eql(u8, f, "json") and !std.mem.eql(u8, f, "csv")) try s.complain("also", "'{s}' is no format skein writes the schedule in: \"json\" or \"csv\"", .{f});

@@ -47,10 +47,10 @@ const Entry = struct {
     assignees: []const []const u8,
 };
 
-fn calendarOf(s: *Server, a: Allocator, ws: *const Workspace) Allocator.Error!*const Calendar {
+fn resourcesOf(s: *Server, a: Allocator, ws: *const Workspace) Allocator.Error!*const Resources {
     var ignored: Report = .{ .arena = a };
-    const c = try a.create(Calendar);
-    c.* = if (try Resources.of(s.io, a, ws, &ignored)) |r| r.calendar else .every_day;
+    const c = try a.create(Resources);
+    c.* = try Resources.of(s.io, a, ws, &ignored) orelse .none;
     return c;
 }
 
@@ -58,12 +58,13 @@ pub fn scheduleOf(s: *Server, a: Allocator, id: json.Value, params: json.Value) 
     var ws = s.open(a, params) orelse return s.respond(a, id, null);
     defer ws.close();
     if (!ws.items_read) return s.respond(a, id, null);
-    const calendar = try calendarOf(s, a, &ws);
+    const resources = try resourcesOf(s, a, &ws);
+    const calendar = &resources.calendar;
     // what the forge last said, from its cache: no request for each drag
     const works = (try planning_forge.collect(s.io, a, ws.root, &ws.project, &ws.graph, true)).works;
     var out: std.ArrayList(Entry) = .empty;
     var statuses: std.ArrayList([]const u8) = .empty;
-    for (try schedule.compute(a, works, calendar)) |*e| {
+    for (try schedule.compute(a, works, resources, .of(&ws.project))) |*e| {
         // the editor edits this repository's work; other repositories' places it
         if (e.work.repo != null) continue;
         const item = e.work.item;
@@ -122,7 +123,8 @@ pub fn plan(s: *Server, a: Allocator, id: json.Value, params: json.Value) Server
         const on_disk = ws.root.readFileAlloc(s.io, item.file, a, .limited(1 << 26)) catch "";
         if (!std.mem.eql(u8, on_disk, shown)) return s.respondError(a, id, protocol.error_codes.invalid_params, try a.print("skein: save {s} first: the change is made in the file", .{item.file}));
     }
-    const calendar = try calendarOf(s, a, &ws);
+    const resources = try resourcesOf(s, a, &ws);
+    const calendar = &resources.calendar;
     const works = (try planning_forge.collect(s.io, a, ws.root, &ws.project, &ws.graph, true)).works;
     const w = Work.find(works, item.id) orelse return s.respondError(a, id, protocol.error_codes.invalid_params, try a.print("skein: {s} is removed", .{item.id}));
     var edit: Edit = .{ .s = s, .a = a, .ws = &ws, .item = item };
@@ -139,7 +141,7 @@ pub fn plan(s: *Server, a: Allocator, id: json.Value, params: json.Value) Server
     if (p.finish) |text| {
         const finish = day.parse(text) orelse return s.respondError(a, id, protocol.error_codes.invalid_params, try a.print("skein: '{s}' is no date", .{text}));
         const start = (if (p.start) |st| day.parse(st) else null) orelse w.start orelse
-            (try currentStart(a, works, calendar, item.id)) orelse return s.respondError(a, id, protocol.error_codes.invalid_params, try a.print("skein: {s} has no start", .{item.id}));
+            (try currentStart(a, works, resources, .of(&ws.project), item.id)) orelse return s.respondError(a, id, protocol.error_codes.invalid_params, try a.print("skein: {s} has no start", .{item.id}));
         if (finish < start) return s.respondError(a, id, protocol.error_codes.invalid_params, "skein: the finish is before the start");
         if (roles.attribute(.duration)) |d| try edit.set(d, try a.print("{d}", .{calendar.workingDays(start, finish)}), .integer);
         if (roles.attribute(.finish)) |f| if (w.finish != null or roles.attribute(.duration) == null) try edit.set(f, text, .date);
@@ -159,8 +161,8 @@ pub fn plan(s: *Server, a: Allocator, id: json.Value, params: json.Value) Server
 }
 
 /// The start the schedule gives an item now
-fn currentStart(a: Allocator, works: []Work, calendar: *const Calendar, item_id: []const u8) Allocator.Error!?day.Day {
-    for (try schedule.compute(a, works, calendar)) |e| {
+fn currentStart(a: Allocator, works: []Work, resources: *const Resources, settings: schedule.Settings, item_id: []const u8) Allocator.Error!?day.Day {
+    for (try schedule.compute(a, works, resources, settings)) |e| {
         if (std.mem.eql(u8, e.work.item.id, item_id)) return e.start;
     }
     return null;

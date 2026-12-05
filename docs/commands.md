@@ -438,7 +438,7 @@ Skein runs none of them: the project's test driver reads the index, compiles or 
 
 ## `skein schedule`
 
-Schedules the work items (item types with `[planning]`, see [project files](project-files.md#work-planning)) and writes the schedule to `.skein/schedule.toml`, and to the formats `[schedule] also` names. It says how many items it scheduled and how many are on the critical path, and writes `float` into float items that name no mode. Run it after a change to the plan, and commit what it writes: `skein check` reports a stored schedule that is not the one the items give.
+Schedules the work items (item types with `[planning]`, see [project files](project-files.md#work-planning)) and writes the schedule to `.skein/schedule.toml`, and to the formats `[schedule] also` names. It places the work where the people assigned to it have time ([how work is placed](project-files.md#the-schedule-skeinscheduletoml)), says how many items it scheduled, how many are on the critical path and how many did not get the hours they ask, and writes `float` into float items that name no mode. Run it after a change to the plan, and commit what it writes: `skein check` reports a stored schedule that is not the one the items give.
 
 ## `skein overlay` and `skein apply`
 
@@ -464,27 +464,17 @@ The plan's schedule, charts and `skein load` see the issue with the overlay appl
 
 ## `skein load`
 
-Each person of `.skein/resources.toml` with their work week by week (ISO weeks) and the hours they can work that week:
+Each person of `.skein/resources.toml` with the hours the schedule books them week by week (ISO weeks) and the hours they can work that week:
 
 ```text
 ann (Ann Example)
-  2027-W09  2027-03-01    64.0 h of  32.0 h  over by 32.0 h
-  2027-W10  2027-03-08    24.0 h of  40.0 h
+  2027-W09  2027-03-01    32.0 h of  32.0 h
+  2027-W10  2027-03-08    16.0 h of  40.0 h
 ```
 
-The work of an item is its estimate (else its duration) in days of the calendar's hours, spread evenly over its working days and shared evenly among its assignees. What a person can work is their share of the calendar's hours (or their hours a week) on their working days, less holidays and absences. Work without dates counts once it is scheduled. `--json` gives the same as JSON.
+The schedule books each person's time once, so nobody has more hours than they can work; work that does not get the hours it asks is what `skein check` warns of. What a person can work is their share of the calendar's hours (or their hours a week) on their working days, less holidays and absences. Work without dates books nobody until it is scheduled. `--json` gives the same as JSON.
 
-## `skein level [--write]`
-
-Proposes moving work later so that nobody has more work in a week than hours to work, and lists the moves:
-
-```text
-t.a: 2027-03-08 to 2027-03-12, from 2027-03-01 (start = 2027-03-08)
-t.c: 2027-03-15 to 2027-03-16, from 2027-03-08 (lag = 5)
-skein: nothing written; --write writes these moves into the work items
-```
-
-The work is taken in the order of its start, critical work first; each item starts no earlier than its predecessors' new finishes, and on the first working day from which its hours, counted as `skein load` counts them, fit beside what its assignees have already. Finished work stays where it is. With `--write`, the moves go into the work items, to be reviewed as any change on a branch: fixed work gets its new start (and finish, when it gives one), float work that follows other work a longer lag, and float work that follows none a start (and the mode `fixed`, when it names `float`). Then `skein schedule` writes the new plan. Work that finds no room within two years is left where it is and listed.
+`skein level`, which proposed moving work later to relieve people, is gone since 0.3.0: `skein schedule` places the work where its people have time.
 
 ## `skein lsp`
 

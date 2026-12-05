@@ -16,7 +16,6 @@ pub const Command = union(enum) {
     coverage: Coverage,
     load: Load,
     schedule: Schedule,
-    level: Level,
     gitlab_requirements: GitlabRequirements,
     jama: GitlabRequirements,
     time: TimeSpent,
@@ -142,12 +141,6 @@ pub const GitlabRequirements = struct {
     common: Common = .{},
     profile: ?[]const u8 = null,
     dry_run: bool = false,
-};
-
-pub const Level = struct {
-    common: Common = .{},
-    /// write the moves into the work items
-    write: bool = false,
 };
 
 pub const Schedule = struct {

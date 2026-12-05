@@ -59,8 +59,6 @@ pub const text =
     \\  jama [--profile NAME] [--dry-run]
     \\                    Bring a Jama Connect project's items to the items, through
     \\                    its REST API (.skein/jama.toml): create, update, relate
-    \\  level [--write]   Move work later so that nobody has more work than time; list
-    \\                    the moves, or write them into the work items
     \\  time [ITEM HOURS] Log hours spent on a work item; without them, spent against estimate
     \\  overlay [ISSUE FIELD VALUE]
     \\                    A what-if plan's deviations from the forge: list, record or --remove
