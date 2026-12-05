@@ -48,7 +48,7 @@ fn latestFinish(entries: []Entry, latest: []?day.Day, visiting: []bool, i: usize
         const finish = after.finish orelse continue;
         const length = calendar.workingDays(start, finish);
         const latest_start = calendar.back(latestFinish(entries, latest, visiting, j, plan_end, calendar), if (length > 0) length - 1 else 0);
-        const must_finish = calendar.back(calendar.previous(latest_start), after.work.lag);
+        const must_finish = calendar.back(calendar.previous(latest_start), after.work.lag.wholeDays(calendar));
         out = @min(out, must_finish);
     }
     latest[i] = out;

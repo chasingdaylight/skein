@@ -83,7 +83,7 @@ pub fn all(io: Io, arena: std.mem.Allocator, ws: *Workspace) !void {
     const resources = try Resources.of(io, arena, ws, &ws.report);
     const people: *const Resources = if (resources) |*r| r else &Resources.none;
     const calendar = &people.calendar;
-    try planning_checks.run(arena, &ws.project.schema, &ws.graph, calendar, &ws.report);
+    try planning_checks.run(arena, &ws.project.schema, &ws.graph, calendar, ws.project.schedule_slot, &ws.report);
     if (resources) |*r| try load.check(io, arena, ws.root, &ws.project, &ws.graph, r, ws.common.offline, &ws.report);
     // the overlay's file must read; what it says is checked with the schedule
     _ = try Overlay.load(io, arena, ws.root, &ws.report);

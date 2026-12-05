@@ -82,12 +82,12 @@ pub fn scheduleOf(s: *Server, a: Allocator, id: json.Value, params: json.Value) 
             .line = if (item.line > 0) item.line - 1 else 0,
             .start = if (e.start) |d| try a.dupe(u8, &day.format(d)) else null,
             .finish = if (e.finish) |d| try a.dupe(u8, &day.format(d)) else null,
-            .duration = e.work.duration,
+            .duration = if (e.work.duration) |d| d.wholeDays(calendar) else null,
             .mode = @tagName(e.mode),
             .source = @tagName(e.source),
             .slack = e.slack,
             .critical = e.critical(),
-            .milestone = e.work.duration != null and e.work.duration.? == 0,
+            .milestone = e.work.isMilestone(),
             .after = e.work.after,
             .parents = e.work.parents,
             .assignees = e.work.assignees,
@@ -136,7 +136,7 @@ pub fn plan(s: *Server, a: Allocator, id: json.Value, params: json.Value) Server
         // a float item placed by hand is fixed from then on
         if (roles.attribute(.mode)) |m| if (w.mode() != .fixed) try edit.set(m, "fixed", .string);
         // a finish written with the duration moves with the start
-        if (w.finish != null and w.duration != null) if (roles.attribute(.finish)) |f| try edit.set(f, &day.format(calendar.finishOf(start, w.duration.?)), .date);
+        if (w.finish != null and w.duration != null) if (roles.attribute(.finish)) |f| try edit.set(f, &day.format(calendar.finishOf(start, w.duration.?.wholeDays(calendar))), .date);
     }
     if (p.finish) |text| {
         const finish = day.parse(text) orelse return s.respondError(a, id, protocol.error_codes.invalid_params, try a.print("skein: '{s}' is no date", .{text}));

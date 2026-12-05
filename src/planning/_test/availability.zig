@@ -203,3 +203,52 @@ test "skein level is gone, and says what took its place" {
     const parsed = try cli.parse(arena.allocator(), &.{ "level", "--write" });
     try expectContains(parsed.misuse, "level is gone: 'skein schedule' now places work where its people have time");
 }
+
+const sized_type =
+    \\[attributes.size]
+    \\[attributes.span]
+    \\[attributes.wait]
+    \\[attributes.rank]
+    \\type = "integer"
+    \\[attributes.owner]
+    \\list = true
+    \\
+    \\[planning]
+    \\duration = "span"
+    \\estimate = "size"
+    \\lag = "wait"
+    \\assignees = "owner"
+    \\priority = "rank"
+    \\
+;
+
+// req: planning.amounts
+test "amounts with units: effort in hours and minutes, spans in weeks, and what check says of them" {
+    var r: Run = undefined;
+    // ben has 8 hours a day: 6 for the first task; the second takes his
+    // last 2 and 4 of Tuesday; 90 minutes are 2 slots of an hour
+    try r.init("%task[t.a size=6h owner=ben] Six hours.\n\n%task[t.b size=6h owner=ben] Six more.\n\n%task[t.c span=1w] A week.\n\n%task[t.d size=90min owner=ben rank=1] Last.\n\n%task[t.e span=2.5d] Two and a half.\n", "rank", start);
+    defer r.deinit();
+    try write(r.tmp.dir, ".skein/types/task.toml", sized_type);
+    const out = try r.stored();
+    try expectContains(out, "[items.\"t.a\"]\nstart = 2027-03-01\nfinish = 2027-03-01\nmode = \"float\"\nsource = \"computed\"\nslack = 4\ncritical = false\nhours = 6.0\n");
+    try expectContains(out, "[items.\"t.b\"]\nstart = 2027-03-01\nfinish = 2027-03-02\n");
+    try expectContains(out, "[items.\"t.c\"]\nstart = 2027-03-01\nfinish = 2027-03-05\n");
+    try expectContains(out, "[items.\"t.d\"]\nstart = 2027-03-02\nfinish = 2027-03-02\nmode = \"float\"\nsource = \"computed\"\nslack = 3\ncritical = false\nhours = 2.0\n");
+    try expectContains(out, "[items.\"t.e\"]\nstart = 2027-03-01\nfinish = 2027-03-03\n");
+    const said = try r.check();
+    try expectContains(said, "t.d: its estimate of 90min is counted as 2 slots of 60 minutes ([schedule] slot)");
+    try expectContains(said, "t.e: its duration of 2.5d is counted as 3 working days: a duration is in whole days");
+    try expectContains(said, "no problems, 2 warnings");
+
+    // what is no amount is a problem, and so is a role on an attribute of another kind
+    var bad: Run = undefined;
+    try bad.init("%task[t.f size=soon wait=-1] When?\n", "rank", start);
+    defer bad.deinit();
+    try write(bad.tmp.dir, ".skein/types/task.toml", sized_type ++ "\n[attributes.sure]\ntype = \"boolean\"\n");
+    const problems = try bad.check();
+    try expectContains(problems, "t.f: estimate: 'soon' is no amount of time: a number of days, or a number with a unit: 30min, 6h, 2.5d, 1w");
+    try expectContains(problems, "t.f: lag: '-1' is no amount of time");
+    try write(bad.tmp.dir, ".skein/types/task.toml", try std.mem.replaceOwned(u8, bad.arena.allocator(), sized_type ++ "\n[attributes.sure]\ntype = \"boolean\"\n", "estimate = \"size\"", "estimate = \"sure\""));
+    try expectContains(try bad.check(), "the attribute 'sure' must be of type \"integer\" for estimate, or \"string\" for amounts with units");
+}

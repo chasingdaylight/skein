@@ -139,14 +139,16 @@ assignees = "owner"
 | Role | Attribute | Meaning |
 | --- | --- | --- |
 | `start`, `finish` | a date | The first and the last day of the work. |
-| `duration` | an integer | A span of working days, from the first to the last, whatever its people have free; 0 for a milestone. |
-| `estimate`, `remaining` | an integer | The effort expected, and still to do, in days. Work with an estimate and no duration is finished when its people have put the estimate in. `remaining` is recorded only: no command reads it yet. |
-| `lag` | an integer | Days to wait after the predecessors finish. |
+| `duration` | an amount | A span of working days, from the first to the last, whatever its people have free; 0 for a milestone. |
+| `estimate`, `remaining` | an amount | The effort expected, and still to do, in days. Work with an estimate and no duration is finished when its people have put the estimate in. `remaining` is recorded only: no command reads it yet. |
+| `lag` | an amount | Days to wait after the predecessors finish. |
 | `mode` | `"fixed"` or `"float"` | Fixed work keeps the dates written for it; float work is scheduled from its predecessors and its parent. Without it, work with a start is fixed and work without is float. |
 | `issue` | a string | The issue on the forge that is this work, `#12`: see below. |
 | `assignees`, `priority`, `milestone` | any | Who does it, how urgent it is, and what it belongs to (for a milestone's charts, the ID of the work item that is the milestone). The schedule places work of the greater `priority` first: a number from 1 to 1000, or a value of an attribute that declares its `values`, the later the more urgent; 500 without one. |
 
 The role `issue` ties work to an issue of the forge named in `[forge]`: `issue = "issue"` in `[planning]`, and `issue=#12` in the item. The forge holds an issue's assignees, its milestone with the day it is due, and whether it is closed (GitHub; a start, a duration and effort it does not), so they are read through the adapter, not written again: an item without assignees has the issue's, one that writes others is warned of by `skein check`, a closed issue is finished work, and work with nothing else to place it finishes when its milestone is due (`source = "forge"` in the stored schedule). `--offline` uses what the forge last said.
+
+An amount of working time is a whole number of days in an attribute of type `integer` (`effort=5`), or, in one of type `string`, a number with a unit: `30min`, `6h`, `2.5d`, `1w`. A day is the hours of the calendar's working day, and a week its working days. Effort counts in slots (`schedule.slot`) and a duration or a lag in whole days; an amount that is neither is rounded up, and `skein check` warns of it.
 
 `done = ["done", "closed"]` in `[planning]` names the statuses of finished work, for burndown and burnup charts; without it, the type's last status before its tombstone.
 

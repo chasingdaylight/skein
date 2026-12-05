@@ -11,6 +11,7 @@ const std = @import("std");
 const Io = std.Io;
 const Allocator = std.mem.Allocator;
 
+const Calendar = @import("Calendar.zig");
 const Project = @import("../Project.zig");
 const Report = @import("../Report.zig");
 const Work = @import("Work.zig");
@@ -125,7 +126,7 @@ pub const Row = struct {
 };
 
 /// A row for each work item that has an estimate or time spent
-pub fn summarize(arena: Allocator, works: []const Work, entries: []const Entry, hours_a_day: f64) Allocator.Error![]const Row {
+pub fn summarize(arena: Allocator, works: []const Work, entries: []const Entry, calendar: *const Calendar) Allocator.Error![]const Row {
     var out: std.ArrayList(Row) = .empty;
     for (works) |*w| {
         var spent: f64 = 0;
@@ -142,7 +143,7 @@ pub fn summarize(arena: Allocator, works: []const Work, entries: []const Entry, 
             };
             who.hours += e.hours;
         }
-        const estimate: ?f64 = if (w.estimate) |d| @as(f64, @floatFromInt(d)) * hours_a_day else null;
+        const estimate: ?f64 = if (w.estimate) |effort| effort.hours(calendar) else null;
         if (estimate == null and by.items.len == 0) continue;
         try out.append(arena, .{ .work = w, .estimate = estimate, .spent = rounded(spent), .by = by.items });
     }

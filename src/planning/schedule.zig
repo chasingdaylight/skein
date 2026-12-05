@@ -128,7 +128,7 @@ const Placer = struct {
         const first = e.start orelse return;
         const last = e.finish orelse return;
         const people = try self.peopleOf(w);
-        var left: ?u32 = if (w.estimate) |days| days * self.book.daySlots() else null;
+        var left: ?u32 = if (w.estimate) |asked| self.book.slotsOf(asked.hours(self.calendar)) else null;
         if (left) |n| self.wanted[i] = n else for (people) |maybe| if (maybe) |p| {
             self.wanted[i] += try self.book.capacity(p, first, last);
         };
@@ -157,7 +157,7 @@ const Placer = struct {
         const e = &self.entries[i];
         const w = e.work;
         const people = try self.peopleOf(w);
-        const all = w.estimate.? * self.book.daySlots();
+        const all = self.book.slotsOf(w.estimate.?.hours(self.calendar));
         var left = all;
         const mark = self.book.all.items.len;
         var first: ?day.Day = null;
@@ -190,7 +190,7 @@ const Placer = struct {
         const w = e.work;
         e.source = .computed;
         const by_effort = w.estimate != null and w.duration == null and w.assignees.len > 0 and !self.has_children[i];
-        if (by_effort and w.estimate.? > 0) {
+        if (by_effort and !w.estimate.?.isZero()) {
             if (try self.effort(i, start)) return;
             e.source = .unscheduled;
             e.stuck = true;
@@ -198,7 +198,7 @@ const Placer = struct {
         }
         e.start = start;
         // work nobody is assigned takes its estimate in working days
-        e.finish = self.calendar.finishOf(start, w.duration orelse w.estimate orelse 1);
+        e.finish = self.calendar.finishOf(start, w.spanDays(self.calendar));
         try self.span(i);
     }
 };
@@ -236,7 +236,7 @@ pub fn plan(arena: std.mem.Allocator, works: []const Work, resources: *const Res
         } else if (w.forge_due) |due| if (w.after.len == 0 and w.start == null) {
             // what the forge says is due, when nothing else places it
             e.finish = due;
-            e.start = calendar.back(due, (w.duration orelse 1) -| 1);
+            e.start = calendar.back(due, (if (w.duration) |d| d.wholeDays(calendar) else 1) -| 1);
             e.source = .forge;
         };
         if (e.start) |s| if (first == null or s < first.?) {
@@ -246,7 +246,7 @@ pub fn plan(arena: std.mem.Allocator, works: []const Work, resources: *const Res
     // work with dates of its own is booked first, in the order of the plan
     for (entries, 0..) |*e, i| {
         const w = e.work;
-        const by_effort = e.mode == .fixed and e.start != null and w.finish == null and w.duration == null and (w.estimate orelse 0) > 0 and w.assignees.len > 0 and !has_children[i];
+        const by_effort = e.mode == .fixed and e.start != null and w.finish == null and w.duration == null and w.estimate != null and !w.estimate.?.isZero() and w.assignees.len > 0 and !has_children[i];
         if (!by_effort) {
             try placer.span(i);
             continue;
@@ -330,7 +330,7 @@ fn startOf(entries: []Entry, e: *const Entry, calendar: *const Calendar, setting
             const finish = before.finish orelse return null;
             if (latest == null or finish > latest.?) latest = finish;
         }
-        return calendar.forward(calendar.next(latest orelse return null), e.work.lag);
+        return calendar.forward(calendar.next(latest orelse return null), e.work.lag.wholeDays(calendar));
     }
     for (e.work.parents) |id| {
         const parent = find(entries, id) orelse continue;

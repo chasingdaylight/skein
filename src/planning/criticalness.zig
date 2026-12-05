@@ -7,6 +7,7 @@
 
 const std = @import("std");
 
+const Calendar = @import("Calendar.zig");
 const Resources = @import("Resources.zig");
 const Work = @import("Work.zig");
 const day = @import("day.zig");
@@ -28,12 +29,12 @@ pub fn paths(arena: std.mem.Allocator, works: []const Work, resources: *const Re
 
     // the span of the plan: all its work one after the other
     var length: u32 = 0;
-    for (works) |w| length +|= w.duration orelse w.estimate orelse 1;
+    for (works) |*w| length +|= w.spanDays(&resources.calendar);
     const last = from + @as(day.Day, @intCast(@min(length * 2 + 14, longest)));
     const asked = try arena.alloc(f64, people.len);
     @memset(asked, 0);
     for (works, has_children) |w, parent| {
-        const effort = effortOf(&w, parent) orelse continue;
+        const effort = effortOf(&w, parent, &resources.calendar) orelse continue;
         const n: f64 = @floatFromInt(w.assignees.len);
         for (w.assignees) |handle| {
             const p = indexOf(people, handle) orelse continue;
@@ -52,7 +53,7 @@ pub fn paths(arena: std.mem.Allocator, works: []const Work, resources: *const Re
         c.* = if (has == 0) 1 else hours / has;
     }
     for (works, has_children, own) |w, parent, *c| {
-        const effort = effortOf(&w, parent) orelse continue;
+        const effort = effortOf(&w, parent, &resources.calendar) orelse continue;
         var sum: f64 = 0;
         var n: f64 = 0;
         for (w.assignees) |handle| {
@@ -76,9 +77,9 @@ pub fn paths(arena: std.mem.Allocator, works: []const Work, resources: *const Re
 }
 
 /// The effort of work that is placed by it, in days
-fn effortOf(w: *const Work, parent: bool) ?f64 {
+fn effortOf(w: *const Work, parent: bool, calendar: *const Calendar) ?f64 {
     if (parent or w.assignees.len == 0) return null;
-    return @floatFromInt(w.estimate orelse return null);
+    return (w.estimate orelse return null).inDays(calendar);
 }
 
 fn indexOf(people: []const Resources.Person, handle: []const u8) ?usize {

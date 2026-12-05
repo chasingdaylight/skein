@@ -15,7 +15,10 @@ const Planning = @import("../schema/Planning.zig");
 const Project = @import("../Project.zig");
 const Schema = @import("../schema/Schema.zig");
 const Calendar = @import("Calendar.zig");
+const amount = @import("amount.zig");
 const day = @import("day.zig");
+
+const Amount = amount.Amount;
 
 const Work = @This();
 
@@ -26,10 +29,10 @@ id: []const u8,
 repo: ?[]const u8 = null,
 start: ?day.Day = null,
 finish: ?day.Day = null,
-duration: ?u32 = null,
+duration: ?Amount = null,
 /// the effort expected, in days
-estimate: ?u32 = null,
-lag: u32 = 0,
+estimate: ?Amount = null,
+lag: Amount = .none,
 /// how urgent it is, 1 to 1000: the greater goes first
 priority: u32 = default_priority,
 /// handles of the people who do it
@@ -67,7 +70,19 @@ pub fn hasLength(self: *const Work) bool {
 pub fn lastDay(self: *const Work, calendar: *const Calendar) ?day.Day {
     if (self.finish) |f| return f;
     const start = self.start orelse return null;
-    return calendar.finishOf(start, self.duration orelse return null);
+    return calendar.finishOf(start, (self.duration orelse return null).wholeDays(calendar));
+}
+
+/// The working days it spans when its size alone says: its duration, else
+/// its estimate, else one
+pub fn spanDays(self: *const Work, calendar: *const Calendar) u32 {
+    const size: Amount = self.duration orelse self.estimate orelse .days(1);
+    return size.wholeDays(calendar);
+}
+
+/// Whether it is a milestone: a duration of nothing
+pub fn isMilestone(self: *const Work) bool {
+    return if (self.duration) |d| d.isZero() else false;
 }
 
 /// The priority of work that names none
@@ -137,9 +152,9 @@ fn gather(arena: std.mem.Allocator, out: *std.ArrayList(Work), after: *Edges, sc
         var w: Work = .{ .item = item, .id = try qualify(arena, repo, item.id), .repo = repo };
         if (p.attribute(.start)) |a| w.start = if (item.attribute(a)) |v| day.parse(v) else null;
         if (p.attribute(.finish)) |a| w.finish = if (item.attribute(a)) |v| day.parse(v) else null;
-        if (p.attribute(.duration)) |a| w.duration = if (item.attribute(a)) |v| std.fmt.parseInt(u32, v, 10) catch null else null;
-        if (p.attribute(.estimate)) |a| w.estimate = if (item.attribute(a)) |v| std.fmt.parseInt(u32, v, 10) catch null else null;
-        if (p.attribute(.lag)) |a| w.lag = if (item.attribute(a)) |v| std.fmt.parseInt(u32, v, 10) catch 0 else 0;
+        if (p.attribute(.duration)) |a| w.duration = if (item.attribute(a)) |v| amount.parse(v) else null;
+        if (p.attribute(.estimate)) |a| w.estimate = if (item.attribute(a)) |v| amount.parse(v) else null;
+        if (p.attribute(.lag)) |a| w.lag = if (item.attribute(a)) |v| amount.parse(v) orelse .none else .none;
         if (p.attribute(.assignees)) |a| for (item.attributes) |attr| {
             if (!std.mem.eql(u8, attr.name, a)) continue;
             w.assignees = if (attr.values.len > 0) attr.values else try arena.dupe([]const u8, &.{attr.value});

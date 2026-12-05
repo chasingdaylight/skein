@@ -5,6 +5,7 @@
 const std = @import("std");
 const Io = std.Io;
 
+const Calendar = @import("../planning/Calendar.zig");
 const Json = @import("../output/Json.zig");
 const Resources = @import("../planning/Resources.zig");
 const Time = @import("../planning/Time.zig");
@@ -28,8 +29,8 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.TimeSpent) !Workspace.
     const works = (try planning_forge.collect(io, arena, ws.root, &ws.project, &ws.graph, options.common.offline)).works;
     if (works.len == 0) return misuse(arena, "there are no work items: no item type has [planning]", .{});
 
-    const hours_a_day = if (resources) |r| r.calendar.hours else 8;
-    const id = options.id orelse return report(arena, try Time.summarize(arena, works, time.all.items, hours_a_day), options.json);
+    const calendar: *const Calendar = if (resources) |*r| &r.calendar else &Calendar.every_day;
+    const id = options.id orelse return report(arena, try Time.summarize(arena, works, time.all.items, calendar), options.json);
 
     const item = ws.graph.find(id) orelse return misuse(arena, "there is no item '{s}'", .{id});
     if (@import("../planning/Work.zig").find(works, item.id) == null) return misuse(arena, "{s} is no work item", .{item.id});
