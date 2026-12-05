@@ -545,7 +545,7 @@
     "unit": "esbuild test/unit/*.test.ts --bundle --outdir=out/unit --platform=node --target=node24 --format=cjs && node --test out/unit/*.test.js"
   },
   "overrides": {
-    "minimatch": "11.0.9"
+    "minimatch": "11.0.10"
   },
   "dependencies": {
     "vscode-languageclient": "11.0.0"
