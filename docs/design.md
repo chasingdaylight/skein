@@ -325,13 +325,13 @@ Skein plans and tracks the work as well as describing the product, taking from O
 
 - Work is items of types the schema declares (for example `epic`, `task`, `milestone`), with planning attributes: status, start and finish dates or a duration, estimated and remaining effort, assignees, priority, and the version or milestone they belong to.
 - Work items link to each other (parent and child; `precedes`/`follows` with a lag; `blocks`) and to the product items they serve (`implements` a requirement, `verifies` a rule), so a Gantt bar can be traced to the requirements behind it, and a requirement's coverage can show the work still open on it.
-- **Scheduling:** an item is scheduled automatically from its predecessors and its duration, or by hand with fixed dates, as OpenProject's two modes are. Skein computes the schedule, the critical path and the slack, and `check` reports what cannot be met: a date before a predecessor's finish, a child outside its parent, a milestone the plan misses.
+- **Scheduling:** an item is scheduled automatically, or by hand with fixed dates, as OpenProject's two modes are. Automatic scheduling places the work where the people assigned to it have time, after its predecessors (section 10.6). Skein computes the schedule, the critical path and the slack, and `check` reports what cannot be met: a date before a predecessor's finish, a child outside its parent, a milestone the plan misses, work that does not get the hours it needs.
 - **Time spent:** effort logged against an item (who, when, how long) is kept in files beside it, for actual-versus-estimate reports.
 
 ### 10.2 Resources
 
 - A resources file lists the people (and, where wanted, roles or teams), each with a capacity (hours per week, or a share of full time) and a calendar of working days, holidays and absences. It lives in `.skein/`, in the planning repository when the project has several (section 10.5).
-- From assignments and effort Skein computes each person's load per week, shows it next to their capacity, and reports overallocation in `check` and as a chart.
+- The schedule books each person's hours to the work they are assigned (section 10.6), so nobody is planned for more than they can work. Skein shows each person's booked hours per week next to their capacity, and `check` reports the work that could not get its hours.
 - People are identified by a handle the project chooses (for example their forge user name), mapped per forge by the adapter, so a plan moves between forges unchanged.
 
 ### 10.3 Views
@@ -358,7 +358,7 @@ A branch of the plan can explore a different schedule: other priorities, assignm
 - `check` reports an overlay whose upstream value has since changed, as a merge would report a conflict.
 - Views and charts on the branch show the plan with the overlay applied, and can show it beside the current plan.
 - When the plan is adopted, `skein apply` writes the overlay's values to the forge through the adapter and removes them from `.skein/`; a plan that is not adopted is a branch that is never merged.
-- Releveling (`skein level`) proposes new dates to remove overallocation, written into the work items on a branch for review like any other change; reassignments are for a person to make, as an overlay.
+- The schedule itself levels the work (section 10.6): a change of priorities, people or estimates on the branch gives a new schedule, reviewed like any other change. Reassignments on the forge are for a person to make, as an overlay.
 
 #### Full mirror and moving between forges
 
@@ -381,6 +381,39 @@ A project spread over several repositories (a compiler, a website, an editor ext
 - Networks nest: a compiler can be the root of its own, a website of one that includes the compiler, and a workspace of one that includes both. A repository is known by an identity of its own, which it declares, not by the short name a network gives it, so the same repository reached by two paths is one; the root's record holds every repository reached, each once, at one commit, and the project Skein is run for decides. A member that is a git submodule of the root is recorded by git itself.
 - Repositories are found by a path (a checkout on disk) or a URL that Skein fetches with git into a cache under `.git/`. Fetching is the default; offline (`--offline`, or a fetch that times out) references into a repository that cannot be read are unresolved: a warning, not an error. A reference whose target does not exist at the recorded state is an error, and `render` shows an unresolved one as its words, marked as unresolved.
 
+### 10.6 Scheduling by availability
+
+Skein's first scheduler placed work by its duration and its predecessors, and leveled people's load afterward, as a proposal (`skein level`). [TaskJuggler](https://taskjuggler.org) schedules the other way round: the people's time decides the dates. That is the better model, and Skein takes it, with whatever else of TaskJuggler's is better than what Skein had, in place of the simpler feature (emanspeaks, 2026-12-05, #378).
+
+It is written anew, not ported (emanspeaks, 2026-12-05): TaskJuggler's code is under the GNU General Public License, version 2 only, and its manual under the GNU Free Documentation License, and Skein is MIT. Skein takes the model and the algorithms as TaskJuggler's manual and behavior show them, and its code, requirements and documentation are its own: no code is translated and no text is copied.
+
+**The model:**
+
+- **Time in slots.** The schedule counts in slots of working time, an hour by default (`[schedule] slot`, from 5 minutes to an hour), so that work of a few hours and people who share a day between two tasks are planned as they are. A working day is as many hours as the calendar says. Items and the stored schedule keep dates: Skein plans days and the hours in them, not appointments, so it has no times of day and no time zones.
+- **Three sizes of work.** An **estimate** is effort: the work is finished when its people have put in that many hours, so its dates follow from when they have time. A **duration** is a span of working days: it does not move with people's time, and the people assigned are booked in it where they are free. Both together are effort to be put in within a span, and `check` warns when it does not fit. Amounts are whole days, as before, or carry a unit: `6h`, `2d`, `1w`.
+- **Booking.** Each person has every slot once: a slot booked to one task is not free for another. Fixed work (dates written by hand) is booked first, on its dates. Then the scheduler takes the floating work in order and books each task slot by slot, from the first slot its predecessors and its lag allow, until its size is met. It never takes a booking back; it is a heuristic that gives a good plan fast and the same plan every time, not the best plan there is.
+- **The order of work.** The work with the higher **priority** goes first. Among equals, the work whose path is most contended: a person's criticalness is the effort asked of them against the time they have, a task's is its effort weighted by that of its people, and a path's is the sum along the longest chain of dependencies through the task. Then the order of the plan. So the scarce people's time goes to the work that matters most, and the `priority` role decides something.
+- **Capacity.** A person's `share` or `hours` a week become limits on what may be booked: so many hours a day and a week. A person may have further limits (a day, a week, a month), periods in which their week is another one (part time for a quarter), and an efficiency: more or less work done per hour booked, or none for a room or a machine that must be free but does no work.
+- **Who does it.** The assignees of a task all work on it. An assignee may be written as alternatives (`ann|ben`): the scheduler picks one, by default the one least asked for, and keeps them for the task. A team named in the resources file stands for its members.
+- **Tracking.** Hours logged with `skein time` are bookings that have happened. Work that has begun is scheduled from the day the plan is as of (`[schedule] as_of`, set by `skein schedule --as-of`; a date in a file, so that the same files give the same schedule on any day): what is logged stays, and the rest, the `remaining` role or the estimate less the hours logged, is booked from that day on.
+- **As late as possible.** A third mode beside `fixed` and `float`: `late`, work placed backward from what follows it or from its finish. As in TaskJuggler, it is for the exception: work scheduled late gets what earlier work left.
+- **Cost.** A person has a rate; the cost of work is its booked hours at the rates of those who do it, in the schedule and the reports. Accounts that costs and payments are charged to follow from that.
+
+**What stays Skein's:**
+
+- **Slack and the critical path**, which TaskJuggler does not compute: on the schedule the bookings give, how long each task could finish later before what follows it or the end of the plan moves.
+- **Fixed and float**, the forge's fields and due dates, milestones, overlays and baselines, as they are.
+- **Items and TOML**, not TaskJuggler's project files, as the source: its tasks have no place in documents, no typed links to requirements, no reviews or approvals, and its files are a language of their own with macros. Skein reads and writes them instead (`skein import taskjuggler`, `skein export --format tjp`), for those who want to use TaskJuggler itself beside Skein (emanspeaks, 2026-12-05).
+
+**What Skein does not take:**
+
+- **Scenarios.** A second plan beside the first is a branch in git, with overlays for what the forge holds (section 10.4); two schedules are compared as any two commits are.
+- **Time sheets, status sheets, the journal and the daemon.** `skein time`, the forge's issues and comments, and `skein serve` are Skein's.
+- **Kinds of leave.** A person is away or not; leave balances are not a plan's business.
+- **`skein level`** is gone: `skein schedule` does what it proposed.
+
+The stored schedule (`.skein/schedule.toml`) gains, for each task, its hours booked per person and its criticalness, and `skein load` shows the bookings.
+
 ## 11. Migration
 
 - **Doorstop:** `skein import doorstop` converts a Doorstop tree (items, links, reviewed fingerprints, `references`) into Skein items and a schema, so a project can switch without losing history or reviews.
@@ -396,6 +429,7 @@ A project spread over several repositories (a compiler, a website, an editor ext
 6. **Planning, second part:** resources, calendars and load, time spent, releveling, overlays and `skein apply`.
 7. **Wider:** GitLab and Forgejo adapters, the full mirror with `sync` and `publish` between forges, ReqIF export, tested examples, editions side by side, measurements over time.
 8. **The web interface and approvals (v0.2.0):** `skein serve` on one's own computer and for a team, the static site's edit mode, how saves reach git, signed approvals and their levels, electronic signatures in `skein serve` and on the forge, Jama Connect (section 9).
+9. **Scheduling by availability (v0.3.0):** the scheduler of section 10.6 in place of the first one and of `skein level`, amounts with units, limits and efficiency, alternatives and teams, tracking from a date, the late mode, rates and cost, TaskJuggler's project files in and out.
 
 ## 13. Open questions
 
