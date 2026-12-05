@@ -10,6 +10,7 @@ const Project = @import("../Project.zig");
 const Report = @import("../Report.zig");
 const Resources = @import("Resources.zig");
 const Work = @import("Work.zig");
+const cost = @import("cost.zig");
 const day = @import("day.zig");
 const planning_forge = @import("forge.zig");
 const schedule = @import("schedule.zig");
@@ -20,6 +21,8 @@ pub const Week = struct {
     monday: day.Day,
     hours: f64 = 0,
     capacity: f64 = 0,
+    /// the hours at the person's rate; null when they have none
+    cost: ?f64 = null,
 };
 
 pub const Load = struct {
@@ -38,6 +41,7 @@ pub fn compute(arena: std.mem.Allocator, works: []const Work, resources: *const 
             const e = try weeks.getOrPut(arena, day.monday(b.on));
             if (!e.found_existing) e.value_ptr.* = .{ .monday = day.monday(b.on) };
             e.value_ptr.hours += plan.book.hoursOf(b.slots);
+            if (p.rate) |r| e.value_ptr.cost = e.value_ptr.hours * r;
         }
         const sorted = weeks.values();
         std.mem.sort(Week, sorted, {}, struct {
@@ -54,9 +58,10 @@ pub fn compute(arena: std.mem.Allocator, works: []const Work, resources: *const 
 }
 
 /// Reports assignees, and alternatives (`ann|ben`), that are neither
-/// among the people nor a team
+/// among the people nor a team, and accounts that are not there
 pub fn check(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Project, graph: *const Graph, resources: *const Resources, offline: bool, report: *Report) !void {
     const works = (try planning_forge.collect(io, arena, root, project, graph, offline)).works;
+    try cost.check(works, resources, report);
     for (works) |*w| for (w.assignees) |written| {
         var parts = std.mem.splitScalar(u8, written, '|');
         while (parts.next()) |raw| {

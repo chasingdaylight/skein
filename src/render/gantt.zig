@@ -32,6 +32,8 @@ pub const Plan = struct {
     hours_a_day: f64 = 8,
     entries: []const schedule.Entry,
     calendar: *const Calendar,
+    /// the resources file's, for the cost of work
+    currency: []const u8 = "",
     /// The bars of the schedule stored at a baseline; null when the baseline
     /// or its schedule is not there
     baseline: *const fn (ctx: *const anyopaque, name: []const u8) Error!?[]const Bar,
@@ -109,7 +111,7 @@ pub fn render(ctx: generated.Context, args: []const []const u8) Error![]const u8
             .assignee => try byAssignee(&rows, shown.items),
         }
         try out.appendSlice(a, "```\n\n");
-        try table(ctx, &out, shown.items);
+        try table(ctx, &out, shown.items, plan.currency);
     }
     if (unscheduled.items.len > 0) {
         try out.appendSlice(a, if (shown.items.len > 0) "\nNot scheduled: " else "Not scheduled: ");
@@ -231,9 +233,18 @@ fn byAssignee(rows: *Rows, entries: []const *const schedule.Entry) Error!void {
     }
 }
 
-fn table(ctx: generated.Context, out: *std.ArrayList(u8), entries: []const *const schedule.Entry) Error!void {
+/// The dates, slack and predecessors of the bars; and their cost, where
+/// any of them has one
+fn table(ctx: generated.Context, out: *std.ArrayList(u8), entries: []const *const schedule.Entry, currency: []const u8) Error!void {
     const a = ctx.arena;
-    try out.appendSlice(a, "| Item | Start | Finish | Slack | After |\n| --- | --- | --- | ---: | --- |\n");
+    const costs = for (entries) |e| {
+        if (e.cost != null) break true;
+    } else false;
+    try out.appendSlice(a, "| Item | Start | Finish | Slack | After |");
+    if (costs) try out.print(a, " Cost{s}{s} |", .{ if (currency.len > 0) " " else "", currency });
+    try out.appendSlice(a, "\n| --- | --- | --- | ---: | --- |");
+    if (costs) try out.appendSlice(a, " ---: |");
+    try out.append(a, '\n');
     for (entries) |e| {
         try out.appendSlice(a, "| ");
         try generated.linkWork(ctx, out, e.work);
@@ -244,6 +255,12 @@ fn table(ctx: generated.Context, out: *std.ArrayList(u8), entries: []const *cons
             if (i > 0) try out.appendSlice(a, ", ");
             if (ctx.graph.find(id)) |item| try generated.link(ctx, out, item) else try out.print(a, "`{s}`", .{id});
         }
-        try out.appendSlice(a, " |\n");
+        try out.appendSlice(a, " |");
+        if (costs) {
+            try out.append(a, ' ');
+            if (e.cost) |c| try out.print(a, "{d:.2}", .{c});
+            try out.appendSlice(a, " |");
+        }
+        try out.append(a, '\n');
     }
 }

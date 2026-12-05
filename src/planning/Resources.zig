@@ -23,7 +23,8 @@
 //!     members = ["ann", "ben"]
 //!
 //! People are named by a handle the project chooses, which work items
-//! give as their assignees; a team stands for its members.
+//! give as their assignees; a team stands for its members. Rates, the
+//! currency and accounts are in accounts.zig.
 
 const std = @import("std");
 const Io = std.Io;
@@ -34,6 +35,7 @@ const Reader = @import("../schema/Reader.zig");
 const Workspace = @import("../commands/Workspace.zig");
 const Report = @import("../Report.zig");
 const toml = @import("../toml.zig");
+const account = @import("accounts.zig");
 const day = @import("day.zig");
 
 const Resources = @This();
@@ -45,6 +47,10 @@ calendar: Calendar = .every_day,
 people: []const Person = &.{},
 /// `[teams.NAME] members = [...]`: a team as an assignee stands for its members
 teams: []const Team = &.{},
+/// `[cost] currency`, written after amounts of money; empty for none
+currency: []const u8 = "",
+/// `[accounts]`, in the order written
+accounts: []const account.Account = &.{},
 
 /// No people, and every day a working day: a project without the file
 pub const none: Resources = .{};
@@ -66,6 +72,8 @@ pub const Person = struct {
     efficiency: f64 = 1,
     /// when their week is another one, in the order written: the first that has the day
     periods: []const Period = &.{},
+    /// what an hour booked costs: their own rate, else `[cost] rate`
+    rate: ?f64 = null,
     /// where the person is declared
     line: u32 = 0,
 
@@ -144,18 +152,28 @@ pub fn of(io: Io, arena: std.mem.Allocator, ws: *const Workspace, report: *Repor
 /// The resources a table of `path` says
 fn fromTable(arena: std.mem.Allocator, table: *const toml.Table, path: []const u8, report: *Report) std.mem.Allocator.Error!Resources {
     const r: Reader = .{ .report = report, .arena = arena, .file = path, .table = table };
-    try r.known(&.{ "calendar", "people", "teams" });
+    try r.known(&.{ "calendar", "people", "teams", "cost", "accounts" });
     var out: Resources = .{};
     if (try r.child("calendar")) |c| {
         try c.known(&.{ "workdays", "hours", "holidays" });
         out.calendar = .{ .workdays = try workdays(c) orelse weekdays, .hours = try number(c, "hours") orelse 8 };
         out.calendar.holidays = try days(c, "holidays");
     }
+    var default_rate: ?f64 = null;
+    if (try r.child("cost")) |c| {
+        try c.known(&.{ "currency", "rate" });
+        out.currency = try c.string("currency") orelse "";
+        default_rate = try atLeastZero(c, "rate");
+    }
+    out.accounts = try account.read(r);
     var people: std.ArrayList(Person) = .empty;
     if (try r.child("people")) |list| {
         for (list.table.keys()) |handle| {
             const p = try list.child(handle) orelse continue;
-            try p.known(&.{ "name", "share", "hours", "absent", "workdays", "limits", "efficiency", "periods" });
+            try p.known(&.{ "name", "share", "hours", "absent", "workdays", "limits", "efficiency", "periods", "rate", "day_rate" });
+            const rate = try atLeastZero(p, "rate");
+            const day_rate = try atLeastZero(p, "day_rate");
+            if (rate != null and day_rate != null) try p.complain("day_rate", "give a rate an hour or a day, not both", .{});
             var cal = out.calendar;
             if (try workdays(p)) |w| cal.workdays = w;
             cal.absences = try ranges(p, "absent");
@@ -179,6 +197,8 @@ fn fromTable(arena: std.mem.Allocator, table: *const toml.Table, path: []const u
                 .day_limit = limit[0],
                 .week_limit = limit[1],
                 .month_limit = limit[2],
+                // a day is the calendar's working hours
+                .rate = rate orelse if (day_rate) |d| (if (cal.hours > 0) d / cal.hours else 0) else default_rate,
             });
         }
     }

@@ -46,6 +46,11 @@ assignees: []const []const u8 = &.{},
 milestone: ?[]const u8 = null,
 /// the issue on the forge that it is (`#12`)
 issue: ?[]const u8 = null,
+/// the account its cost is charged to, as written; null to take its parent's
+account: ?[]const u8 = null,
+/// money charged on its first day and on its last, as written
+start_charge: ?[]const u8 = null,
+finish_charge: ?[]const u8 = null,
 /// whether it is finished: its status is a finished one, or its issue is closed
 done: bool = false,
 /// when the forge says it is due: its issue's milestone's due day
@@ -185,6 +190,9 @@ fn gather(arena: std.mem.Allocator, out: *std.ArrayList(Work), after: *Edges, sc
             w.milestone = if (repo != null and std.mem.findScalar(u8, m, ':') == null) try qualify(arena, repo, m) else m;
         };
         if (p.attribute(.issue)) |a| w.issue = item.attribute(a);
+        if (p.attribute(.account)) |a| w.account = item.attribute(a);
+        if (p.attribute(.start_charge)) |a| w.start_charge = item.attribute(a);
+        if (p.attribute(.finish_charge)) |a| w.finish_charge = item.attribute(a);
         w.done = Schema.names.contains(p.doneStatuses(t.statuses, t.tombstone), item.effectiveStatus(t));
         try out.append(arena, w);
     }

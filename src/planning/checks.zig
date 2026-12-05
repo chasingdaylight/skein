@@ -11,6 +11,7 @@ const Report = @import("../Report.zig");
 const Schema = @import("../schema/Schema.zig");
 const Planning = @import("../schema/Planning.zig");
 const Work = @import("Work.zig");
+const accounts = @import("accounts.zig");
 const amount = @import("amount.zig");
 const day = @import("day.zig");
 
@@ -46,6 +47,10 @@ pub fn run(arena: std.mem.Allocator, schema: *const Schema, graph: *const Graph,
 fn amounts(schema: *const Schema, w: *const Work, calendar: *const Calendar, slot_minutes: u16, report: *Report) Error!void {
     const item = w.item;
     const roles = (schema.itemType(item.type_name) orelse return).planning orelse return;
+    for ([_]Planning.Role{ .start_charge, .finish_charge }) |role| {
+        const value = item.attribute(roles.attribute(role) orelse continue) orelse continue;
+        if (accounts.money(value) == null) try report.add(item.file, item.line, 1, "{s}: {t}: '{s}' is no amount of money: a number, like 1250 or 1250.50", .{ item.id, role, value });
+    }
     for ([_]Planning.Role{ .duration, .estimate, .remaining, .lag, .daily, .weekly }) |role| {
         const value = item.attribute(roles.attribute(role) orelse continue) orelse continue;
         const written = amount.parse(value) orelse {

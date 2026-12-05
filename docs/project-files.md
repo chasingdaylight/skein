@@ -147,6 +147,8 @@ assignees = "owner"
 | `daily`, `weekly` | an amount | The most the work takes of each of its people a day, and a week: `4h` for half of each day. |
 | `mode` | `"fixed"`, `"float"` or `"late"` | Fixed work keeps the dates written for it; float work is scheduled from its predecessors and its parent; late work is placed last, as late as what follows it allows, with the time other work left. Without it, work with a start is fixed and work without is float. |
 | `issue` | a string | The issue on the forge that is this work, `#12`: see below. |
+| `account` | a string | The account its cost is charged to, of the resources file (below); without it, its nearest parent's. |
+| `start_charge`, `finish_charge` | a number | An amount charged to its account on its first day, and on its last: a fee, or a payment at a milestone. A string attribute takes decimals (`1250.50`). |
 | `assignees`, `priority`, `milestone` | any | Who does it, how urgent it is, and what it belongs to (for a milestone's charts, the ID of the work item that is the milestone). The schedule places work of the greater `priority` first: a number from 1 to 1000, or a value of an attribute that declares its `values`, the later the more urgent; 500 without one. |
 
 The role `issue` ties work to an issue of the forge named in `[forge]`: `issue = "issue"` in `[planning]`, and `issue=#12` in the item. The forge holds an issue's assignees, its milestone with the day it is due, and whether it is closed (GitHub; a start, a duration and effort it does not), so they are read through the adapter, not written again: an item without assignees has the issue's, one that writes others is warned of by `skein check`, a closed issue is finished work, and work with nothing else to place it finishes when its milestone is due (`source = "forge"` in the stored schedule). `--offline` uses what the forge last said.
@@ -171,7 +173,7 @@ slack = 0             # working days it can slip without moving the end
 critical = true
 ```
 
-Work with people who are listed in `.skein/resources.toml` has three more lines: `hours`, what they are booked to it (and `wanted`, when that is less than it asks); `criticalness`, how contended its path is; and `booked`, the hours of each (`booked = { "ann" = 24.0, "bob" = 8.0 }`).
+Work with people who are listed in `.skein/resources.toml` has three more lines: `hours`, what they are booked to it (and `wanted`, when that is less than it asks); `criticalness`, how contended its path is; and `booked`, the hours of each (`booked = { "ann" = 24.0, "bob" = 8.0 }`). Where any of them has a rate, `cost` is those hours at their rates.
 
 **How work is placed.** The schedule books people's time, in slots of an hour (`schedule.slot`), each slot of a person once, so that nobody is planned for more than they can work:
 
@@ -197,6 +199,7 @@ absent = [2027-04-02, [2027-03-08, 2027-03-12]]  # days, and first and last days
 workdays = ["mon", "tue", "wed", "thu"]          # her own week, when not the project's
 limits = { day = 6, week = 24, month = 90 }      # hours booked, at most
 efficiency = 1                                   # work done per hour booked; 0 for a room
+rate = 80                                        # an hour; or day_rate = 640, a day
 
 [[people.ann.periods]]                           # another week, from a day to a day
 from = 2027-06-01
@@ -205,11 +208,24 @@ share = 0.5                                      # or hours, or workdays
 
 [teams.web]
 members = ["ann", "ben"]                         # a team stands for its members
+
+[cost]
+currency = "EUR"                                 # written after amounts
+rate = 60                                        # an hour, for those who give none
+
+[accounts.dev]
+name = "Development"
+[accounts.web]
+parent = "dev"                                   # accounts form a tree
+[accounts.sales]
+revenue = true                                   # what is charged here is income
 ```
 
 A person is named by a handle the project chooses (here `ann`), which work items give as their assignees. `skein load` shows the hours each person is booked week by week beside the hours they can work, and `skein check` warns of work whose people have fewer hours on its dates than it asks of them, and reports an assignee who is not listed. A share of full time limits the hours a day (rounded up to a slot) and a week: four fifths of 8 hours are 7 hours a day at most and 32 a week. `limits` are further ones, each in whole slots. In a period, the share, hours or working days it gives are the person's in place of their own; where periods overlap, the first written that has the day counts. An efficiency of 2 does two hours of work in each hour booked; one of 0 is for a room or a machine, which does no work but must be free: work it is assigned is done only in the hours it has free, and books it for them, and work that only such are assigned cannot be scheduled.
 
 An assignee is a handle, a team, which stands for all its members, or alternatives written `ann|ben` (or `ann|web`), of which the schedule picks one when it first books the task, by `schedule.select`, and keeps them for it.
+
+**Cost.** A rate is what an hour booked costs (`day_rate` is a day of the calendar's working hours); without one, `[cost] rate`. The cost of work is the hours booked to it at the rates of those booked: in the stored schedule, `skein load`, `skein time`'s report and the table under a Gantt chart. Work is charged to the account its `account` role names, else to its parent's; `skein cost` gives each account with what is charged to it, and to the accounts under it, month by month. A charge to an account of income (`revenue = true`, or under one) is income; the cost of work, and any other charge, is cost. `skein check` reports an account that is not there and a parent that is not there or makes a loop.
 
 ## `.skein/links/<name>.toml`: a link type
 

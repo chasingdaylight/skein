@@ -41,6 +41,8 @@ const Entry = struct {
     mode: []const u8,
     source: []const u8,
     slack: ?u32 = null,
+    /// its booked hours at its people's rates, with two decimals
+    cost: ?[]const u8 = null,
     critical: bool,
     milestone: bool,
     after: []const []const u8,
@@ -87,6 +89,7 @@ pub fn scheduleOf(s: *Server, a: Allocator, id: json.Value, params: json.Value) 
             .mode = @tagName(e.mode),
             .source = @tagName(e.source),
             .slack = e.slack,
+            .cost = if (e.cost) |c| try a.print("{d:.2}", .{c}) else null,
             .critical = e.critical(),
             .milestone = e.work.isMilestone(),
             .after = e.work.after,
@@ -96,7 +99,7 @@ pub fn scheduleOf(s: *Server, a: Allocator, id: json.Value, params: json.Value) 
     }
     var holidays: std.ArrayList([]const u8) = .empty;
     for (calendar.holidays) |h| try holidays.append(a, try a.dupe(u8, &day.format(h)));
-    try s.respond(a, id, .{ .items = out.items, .statuses = statuses.items, .workdays = calendar.workdays, .holidays = holidays.items });
+    try s.respond(a, id, .{ .items = out.items, .statuses = statuses.items, .workdays = calendar.workdays, .holidays = holidays.items, .currency = resources.currency });
 }
 
 fn firstLine(text: []const u8) []const u8 {

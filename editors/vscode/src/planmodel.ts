@@ -16,6 +16,8 @@ export interface PlanItem {
   mode: string;
   source: string;
   slack?: number;
+  /** its booked hours at its people's rates, with two decimals */
+  cost?: string;
   critical: boolean;
   milestone: boolean;
   after: string[];
@@ -29,6 +31,8 @@ export interface Schedule {
   /** Monday to Sunday */
   workdays: boolean[];
   holidays: string[];
+  /** the resources file's, written after amounts of money; empty for none */
+  currency?: string;
 }
 
 const msPerDay = 86_400_000;

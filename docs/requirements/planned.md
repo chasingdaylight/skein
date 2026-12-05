@@ -16,8 +16,5 @@ What `docs/design.md` commits Skein to and the code does not do yet, in the orde
 
 The design is `docs/design.md`, section 10.6 (emanspeaks, 2026-12-05, #378).
 
-%req[planning.cost planned]
-A person shall be able to have a rate, the schedule and the reports shall give the cost of work from the hours booked, and work shall be able to be charged to accounts. (#388.)
-
 %req[planning.taskjuggler planned]
 Skein shall read TaskJuggler's project files into work items and resources, and write a plan as one. (#389.)

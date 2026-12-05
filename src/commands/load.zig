@@ -8,6 +8,7 @@ const cli = @import("../cli.zig");
 const Json = @import("../output/Json.zig");
 const Resources = @import("../planning/Resources.zig");
 const Workspace = @import("Workspace.zig");
+const cost = @import("../planning/cost.zig");
 const day = @import("../planning/day.zig");
 const planning_forge = @import("../planning/forge.zig");
 const tracking = @import("../planning/tracking.zig");
@@ -52,6 +53,10 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Load) !Workspace.Outco
                 try j.tenths(w.hours);
                 try j.key("capacity");
                 try j.tenths(w.capacity);
+                if (w.cost) |c| {
+                    try j.key("cost");
+                    try j.hundredths(c);
+                }
                 try j.endObject();
             }
             try j.endArray();
@@ -70,7 +75,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Load) !Workspace.Outco
         if (l.weeks.len == 0) try out.appendSlice(arena, "  nothing booked\n");
         for (l.weeks) |w| {
             try out.print(arena, "  {s}  {s}  {d:>6.1} h of {d:>5.1} h", .{ &day.isoWeek(w.monday), &day.format(w.monday), w.hours, w.capacity });
-
+            if (w.cost) |c| try out.print(arena, "  {s}", .{try cost.format(arena, c, resources.currency)});
             try out.append(arena, '\n');
         }
     }

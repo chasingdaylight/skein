@@ -204,7 +204,7 @@ list term
 | `board [TYPE...] [conditions] [by=status\|assignee\|milestone]` | A board of the work items: a column for each status (or assignee, or milestone), a card for each item. |
 | `time [TYPE...] [conditions]` | Time spent on work items against their estimates, in hours, with who spent it: see `skein time`. |
 | `roadmap [MILESTONE...]` | The milestones by finish, each with its dates, how much of its work is done, and its work. |
-| `gantt [TYPE...] [conditions] [by=parent\|assignee] [baseline=NAME]` | The schedule as a Gantt chart (a Mermaid diagram): bars, milestones and the critical path, by parent or by assignee, with a baseline's bars under today's to show slippage; and a table of the dates, slack and predecessors. See `skein schedule`. |
+| `gantt [TYPE...] [conditions] [by=parent\|assignee] [baseline=NAME]` | The schedule as a Gantt chart (a Mermaid diagram): bars, milestones and the critical path, by parent or by assignee, with a baseline's bars under today's to show slippage; and a table of the dates, slack and predecessors, and the cost where anyone booked has a rate. See `skein schedule`. |
 
 ### Document control
 
@@ -462,7 +462,7 @@ The plan's schedule, charts and `skein load` see the issue with the overlay appl
 
 ## `skein time`
 
-`skein time ITEM HOURS [--by NAME] [--on DATE] [--note TEXT]` logs time spent on a work item: by a person (default git's `user.name`) on a day (default today). It is kept in git under `.skein/time/`, one line per item, person and day, in the file of the item's document; logging the same day again adds to it. Without arguments, `skein time` sets what was spent against each work item's estimate (its estimate in days in the hours of the calendar's working day), with who spent it and the totals; `--json` gives the same as JSON. In a document, a `time [TYPE...] [conditions]` request gives it as a table.
+`skein time ITEM HOURS [--by NAME] [--on DATE] [--note TEXT]` logs time spent on a work item: by a person (default git's `user.name`) on a day (default today). It is kept in git under `.skein/time/`, one line per item, person and day, in the file of the item's document; logging the same day again adds to it. Without arguments, `skein time` sets what was spent against each work item's estimate (its estimate in days in the hours of the calendar's working day), with who spent it and the totals, and, where anyone has a rate, the cost planned (the schedule's) against the cost spent (the hours logged at the rates of those who logged them); `--json` gives the same as JSON. In a document, a `time [TYPE...] [conditions]` request gives it as a table.
 
 ## `skein load`
 
@@ -474,7 +474,26 @@ ann (Ann Example)
   2027-W10  2027-03-08    16.0 h of  40.0 h
 ```
 
-The schedule books each person's time once, so nobody has more hours than they can work; work that does not get the hours it asks is what `skein check` warns of. What a person can work is their share of the calendar's hours (or their hours a week) on their working days, less holidays and absences. Work without dates books nobody until it is scheduled. `--json` gives the same as JSON.
+The schedule books each person's time once, so nobody has more hours than they can work; work that does not get the hours it asks is what `skein check` warns of. What a person can work is their share of the calendar's hours (or their hours a week) on their working days, less holidays and absences. Work without dates books nobody until it is scheduled. A person with a rate has what the week's hours cost after them (`1280.00 EUR`). `--json` gives the same as JSON.
+
+## `skein cost`
+
+What the plan costs and brings in, for each account of `.skein/resources.toml` in the order of its tree, month by month, with what names no account and the totals:
+
+```text
+dev (Development)
+  2027-03  cost 1680.00 EUR
+
+  web
+    2027-03  cost 1280.00 EUR
+
+sales
+  2027-03  cost 0.00 EUR, revenue 5000.50 EUR
+
+In all: cost 1680.00 EUR, revenue 5000.50 EUR, balance 3320.50 EUR
+```
+
+An account's amounts include those of the accounts under it. The cost of work is charged on the days its hours are booked, and a charge (`start_charge`, `finish_charge`) on the day the work starts or finishes: as income to an account of income, as cost to any other. See [resources](project-files.md#skeinresourcestoml-people-and-the-calendar). `--json` gives the same as JSON.
 
 `skein level`, which proposed moving work later to relieve people, is gone since 0.3.0: `skein schedule` places the work where its people have time.
 
@@ -490,7 +509,7 @@ A language server for editors, on standard input and output. It works in the Mar
 - **Rename:** renaming an item does what `skein move` does. Save your files first; the rename is made in them, and the editor shows them again.
 - **Quick fixes:** a problem whose mending Skein knows is offered as a fix: the ID an item has now in place of a former one, and the closest ID, category, status, attribute, link type or verification method in place of a misspelled one.
 - **Code lenses:** above each item, its links, those it has and those that point to it, and "Trace". The commands they run (`skein.pickLinked`, `skein.trace`) are the VS Code extension's; another editor shows them as text.
-- **Skein's own requests**, for an editor's views: `skein/items` (every item with its place), `skein/itemAt` (the item under a position), `skein/trace` (`{ "id": ID }`, the item's trace as HTML), `skein/coverage` (the coverage page as HTML, with how much is covered), `skein/render` (`{ "uri": URI }`, the file as `skein render` writes it, for a Markdown preview), `skein/graph` (the network of items and links, with the review state of each link), `skein/form` and `skein/saveItem` (an item form, and writing it), `skein/schedule` (the work items as scheduled, with the calendar) and `skein/plan` (`{ "id": ID }` with a `start`, `finish` or `status` to write into the item) and `skein/projects` (the projects it serves). `skein/coverage` takes an optional `profile`, and `skein/saveItem` and `skein/plan` refuse to write into a document that the editor holds with changes that are not saved. Their links are `skein:item/ID` and `skein:file/PATH#LINE`.
+- **Skein's own requests**, for an editor's views: `skein/items` (every item with its place), `skein/itemAt` (the item under a position), `skein/trace` (`{ "id": ID }`, the item's trace as HTML), `skein/coverage` (the coverage page as HTML, with how much is covered), `skein/render` (`{ "uri": URI }`, the file as `skein render` writes it, for a Markdown preview), `skein/graph` (the network of items and links, with the review state of each link), `skein/form` and `skein/saveItem` (an item form, and writing it), `skein/schedule` (the work items as scheduled, with the calendar, and the cost of each where it has one) and `skein/plan` (`{ "id": ID }` with a `start`, `finish` or `status` to write into the item) and `skein/projects` (the projects it serves). `skein/coverage` takes an optional `profile`, and `skein/saveItem` and `skein/plan` refuse to write into a document that the editor holds with changes that are not saved. Their links are `skein:item/ID` and `skein:file/PATH#LINE`.
 
 Any editor with a Language Server Protocol client can use it. Tell the editor to start `skein lsp` for Markdown files (and for the source files that hold citations) with the project's directory as the root. For example, in Neovim:
 
