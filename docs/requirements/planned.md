@@ -16,9 +16,6 @@ What `docs/design.md` commits Skein to and the code does not do yet, in the orde
 
 The design is `docs/design.md`, section 10.6 (emanspeaks, 2026-12-05, #378).
 
-%req[planning.limits planned]
-A person shall be able to have limits on the hours booked a day, a week and a month, periods in which their week is another one, and an efficiency; and a task a limit on the hours it takes of each of its people. (#384.)
-
 %req[planning.alternatives planned]
 An assignee shall be able to be written as alternatives, of which the schedule picks one, and as a team, which stands for its members. (#385.)
 

@@ -15,7 +15,9 @@
 //! it is put in, and it finishes on the last of those days. A duration is
 //! a span of working days: it does not move, and its people are booked in
 //! it where they are free (up to its estimate, when it has both). No
-//! booking is taken back for work placed later.
+//! booking is taken back for work placed later. What its people can give
+//! it on a day is in Offer.zig; one of an efficiency other than 1 does
+//! that much work in each hour booked.
 //!
 //! A parent with neither predecessors nor a parent's start spans its
 //! children. Then the slack of each and the critical path (slack.zig).
@@ -24,6 +26,7 @@ const std = @import("std");
 
 const Book = @import("Book.zig");
 const Calendar = @import("Calendar.zig");
+const Offer = @import("Offer.zig");
 const Planning = @import("../schema/Planning.zig");
 const Project = @import("../Project.zig");
 const Resources = @import("Resources.zig");
@@ -108,73 +111,76 @@ const Placer = struct {
     calendar: *const Calendar,
     book: Book,
     has_children: []bool,
-    /// slots, per entry: asked of the people listed, and got
-    wanted: []u32,
-    got: []u32,
-
-    /// The people of the work who are listed, by their place
-    fn peopleOf(self: *Placer, w: *const Work) Error![]const ?usize {
-        const out = try self.arena.alloc(?usize, w.assignees.len);
-        for (w.assignees, out) |handle, *p| p.* = self.book.personOf(handle);
-        return out;
-    }
+    /// slots of work, per entry: asked of the people listed, and done
+    wanted: []f64,
+    got: []f64,
 
     /// Books the people of entry `i` within its dates: up to its estimate
-    /// when it has one, else all they have free
+    /// when it has one, else all they can give it
     fn span(self: *Placer, i: usize) Error!void {
         const e = &self.entries[i];
         const w = e.work;
         if (self.has_children[i] or w.assignees.len == 0) return;
         const first = e.start orelse return;
         const last = e.finish orelse return;
-        const people = try self.peopleOf(w);
-        var left: ?u32 = if (w.estimate) |asked| self.book.slotsOf(asked.hours(self.calendar)) else null;
-        if (left) |n| self.wanted[i] = n else for (people) |maybe| if (maybe) |p| {
-            self.wanted[i] += try self.book.capacity(p, first, last);
+        var offer = try Offer.init(self.arena, &self.book, self.calendar, i, w);
+        var left: ?f64 = if (w.estimate) |asked| @floatFromInt(self.book.slotsOf(asked.hours(self.calendar))) else null;
+        if (left) |n| self.wanted[i] = n else for (offer.people, 0..) |maybe, k| if (maybe) |p| {
+            const could: f64 = @floatFromInt(try self.book.capacity(p, first, last, offer.caps));
+            self.wanted[i] += could * offer.efficiency(k);
         };
         var d = first;
-        while (d <= last) : (d += 1) {
-            for (people) |maybe| {
-                var n = if (maybe) |p| try self.book.free(p, d) else self.unlisted(d);
-                if (left) |l| n = @min(n, l);
-                if (n == 0) continue;
-                if (maybe) |p| try self.book.take(i, p, d, n);
-                // one who is not listed has no limit, and is not booked
-                if (maybe != null or left != null) self.got[i] += n;
-                if (left) |*l| l.* -= n;
-            }
-        }
+        while (d <= last) : (d += 1) self.got[i] += try self.work(&offer, d, if (left) |*l| l else null);
     }
 
-    /// The slots a day gives someone who is not among the people
-    fn unlisted(self: *const Placer, d: day.Day) u32 {
-        return if (self.calendar.isWorking(d)) self.book.daySlots() else 0;
+    /// Books what the people of `offer` give on `d`, for no more work than
+    /// `left` slots when the work has a size; the work done, in slots. One
+    /// who is not listed counts only toward work that has a size.
+    fn work(self: *Placer, offer: *Offer, d: day.Day, left: ?*f64) Error!f64 {
+        _ = self;
+        const can = try offer.on(d);
+        var done: f64 = 0;
+        // how long the task is worked on that day
+        var longest: u32 = if (left == null and !offer.works()) std.math.maxInt(u32) else 0;
+        for (can, 0..) |has, k| {
+            const each = offer.efficiency(k);
+            if (each == 0) continue;
+            var n = has;
+            if (left) |l| n = @min(n, @as(u32, @intFromFloat(@ceil(l.* / each - 1e-9))));
+            if (n == 0) continue;
+            try offer.take(k, d, n);
+            var did = @as(f64, @floatFromInt(n)) * each;
+            if (left) |l| {
+                did = @min(did, l.*);
+                l.* -= did;
+            }
+            if (offer.people[k] != null or left != null) done += did;
+            longest = @max(longest, n);
+        }
+        try offer.hold(d, longest);
+        return done;
     }
 
     /// Books the effort of entry `i` from `from` on, day by day, and gives
-    /// it its dates; false when it found no room
+    /// it its dates; false when it found no room, or none of its people
+    /// does work
     fn effort(self: *Placer, i: usize, from: day.Day) Error!bool {
         const e = &self.entries[i];
-        const w = e.work;
-        const people = try self.peopleOf(w);
-        const all = self.book.slotsOf(w.estimate.?.hours(self.calendar));
+        var offer = try Offer.init(self.arena, &self.book, self.calendar, i, e.work);
+        const all: f64 = @floatFromInt(self.book.slotsOf(e.work.estimate.?.hours(self.calendar)));
+        self.wanted[i] = all;
+        if (!offer.works()) return false;
         var left = all;
         const mark = self.book.all.items.len;
         var first: ?day.Day = null;
         var last = from;
         var d = from;
-        while (left > 0 and d < from + horizon) : (d += 1) {
-            for (people) |maybe| {
-                const n = @min(left, if (maybe) |p| try self.book.free(p, d) else self.unlisted(d));
-                if (n == 0) continue;
-                if (maybe) |p| try self.book.take(i, p, d, n);
-                left -= n;
-                if (first == null) first = d;
-                last = d;
-            }
+        while (left > 1e-9 and d < from + horizon) : (d += 1) {
+            if (try self.work(&offer, d, &left) == 0) continue;
+            if (first == null) first = d;
+            last = d;
         }
-        self.wanted[i] = all;
-        if (left > 0) {
+        if (left > 1e-9) {
             self.book.undo(mark);
             return false;
         }
@@ -220,8 +226,8 @@ pub fn plan(arena: std.mem.Allocator, works: []const Work, resources: *const Res
         .calendar = calendar,
         .book = try Book.init(arena, resources, settings.slot),
         .has_children = has_children,
-        .wanted = try arena.alloc(u32, works.len),
-        .got = try arena.alloc(u32, works.len),
+        .wanted = try arena.alloc(f64, works.len),
+        .got = try arena.alloc(f64, works.len),
     };
     @memset(placer.wanted, 0);
     @memset(placer.got, 0);
@@ -298,8 +304,8 @@ pub fn plan(arena: std.mem.Allocator, works: []const Work, resources: *const Res
 
     // what each got, in hours, by person
     for (entries, 0..) |*e, i| {
-        e.wanted = placer.book.hoursOf(placer.wanted[i]);
-        e.hours = placer.book.hoursOf(placer.got[i]);
+        e.wanted = placer.wanted[i] * placer.book.slot;
+        e.hours = placer.got[i] * placer.book.slot;
         var shares: std.ArrayList(Share) = .empty;
         for (resources.people, 0..) |person, p| {
             var slots: u32 = 0;

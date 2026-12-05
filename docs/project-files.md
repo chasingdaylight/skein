@@ -142,6 +142,7 @@ assignees = "owner"
 | `duration` | an amount | A span of working days, from the first to the last, whatever its people have free; 0 for a milestone. |
 | `estimate`, `remaining` | an amount | The effort expected, and still to do, in days. Work with an estimate and no duration is finished when its people have put the estimate in. `remaining` is recorded only: no command reads it yet. |
 | `lag` | an amount | Days to wait after the predecessors finish. |
+| `daily`, `weekly` | an amount | The most the work takes of each of its people a day, and a week: `4h` for half of each day. |
 | `mode` | `"fixed"` or `"float"` | Fixed work keeps the dates written for it; float work is scheduled from its predecessors and its parent. Without it, work with a start is fixed and work without is float. |
 | `issue` | a string | The issue on the forge that is this work, `#12`: see below. |
 | `assignees`, `priority`, `milestone` | any | Who does it, how urgent it is, and what it belongs to (for a milestone's charts, the ID of the work item that is the milestone). The schedule places work of the greater `priority` first: a number from 1 to 1000, or a value of an attribute that declares its `values`, the later the more urgent; 500 without one. |
@@ -194,7 +195,7 @@ absent = [2027-04-02, [2027-03-08, 2027-03-12]]  # days, and first and last days
 workdays = ["mon", "tue", "wed", "thu"]          # her own week, when not the project's
 ```
 
-A person is named by a handle the project chooses (here `ann`), which work items give as their assignees. `skein load` shows the hours each person is booked week by week beside the hours they can work, and `skein check` warns of work whose people have fewer hours on its dates than it asks of them, and reports an assignee who is not listed. A share of full time limits the hours a day (rounded up to a slot) and a week: four fifths of 8 hours are 7 hours a day at most and 32 a week.
+A person is named by a handle the project chooses (here `ann`), which work items give as their assignees. `skein load` shows the hours each person is booked week by week beside the hours they can work, and `skein check` warns of work whose people have fewer hours on its dates than it asks of them, and reports an assignee who is not listed. A share of full time limits the hours a day (rounded up to a slot) and a week: four fifths of 8 hours are 7 hours a day at most and 32 a week. `limits` are further ones, each in whole slots. In a period, the share, hours or working days it gives are the person's in place of their own; where periods overlap, the first written that has the day counts. An efficiency of 2 does two hours of work in each hour booked; one of 0 is for a room or a machine, which does no work but must be free: work it is assigned is done only in the hours it has free, and books it for them, and work that only such are assigned cannot be scheduled.
 
 ## `.skein/links/<name>.toml`: a link type
 

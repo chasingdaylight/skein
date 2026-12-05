@@ -35,6 +35,10 @@ pub fn run(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Proje
         // what is wrong with another repository's work is for its own `check`
         if (e.work.repo != null) continue;
         const item = e.work.item;
+        if (e.stuck and idle(resources, e.work)) {
+            try report.warn(item.file, item.line, 1, "{s}: it cannot be scheduled: none of its people does work (an efficiency of 0)", .{item.id});
+            continue;
+        }
         if (e.stuck) {
             try report.warn(item.file, item.line, 1, "{s}: it cannot be scheduled: its people have no room for its {d:.1} hours within {d} days", .{ item.id, e.wanted, schedule.horizon });
             continue;
@@ -88,6 +92,15 @@ fn bookedOf(arena: std.mem.Allocator, e: *const schedule.Entry) Error![]const u8
     for (e.booked, 0..) |b, i| try out.print(arena, "{s}{s} {d:.1}", .{ if (i == 0) " (" else ", ", b.handle, b.hours });
     try out.append(arena, ')');
     return out.items;
+}
+
+/// Whether all who are assigned the work do none
+fn idle(resources: *const Resources, w: *const Work) bool {
+    for (w.assignees) |handle| {
+        const p = resources.person(handle) orelse return false;
+        if (p.efficiency > 0) return false;
+    }
+    return true;
 }
 
 /// The first day the predecessors of `e` let it start; null when one has no dates

@@ -33,6 +33,9 @@ duration: ?Amount = null,
 /// the effort expected, in days
 estimate: ?Amount = null,
 lag: Amount = .none,
+/// the most a day, and a week, it takes of each of its people
+daily: ?Amount = null,
+weekly: ?Amount = null,
 /// how urgent it is, 1 to 1000: the greater goes first
 priority: u32 = default_priority,
 /// handles of the people who do it
@@ -155,6 +158,8 @@ fn gather(arena: std.mem.Allocator, out: *std.ArrayList(Work), after: *Edges, sc
         if (p.attribute(.duration)) |a| w.duration = if (item.attribute(a)) |v| amount.parse(v) else null;
         if (p.attribute(.estimate)) |a| w.estimate = if (item.attribute(a)) |v| amount.parse(v) else null;
         if (p.attribute(.lag)) |a| w.lag = if (item.attribute(a)) |v| amount.parse(v) orelse .none else .none;
+        if (p.attribute(.daily)) |a| w.daily = if (item.attribute(a)) |v| amount.parse(v) else null;
+        if (p.attribute(.weekly)) |a| w.weekly = if (item.attribute(a)) |v| amount.parse(v) else null;
         if (p.attribute(.assignees)) |a| for (item.attributes) |attr| {
             if (!std.mem.eql(u8, attr.name, a)) continue;
             w.assignees = if (attr.values.len > 0) attr.values else try arena.dupe([]const u8, &.{attr.value});

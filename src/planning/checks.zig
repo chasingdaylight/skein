@@ -46,7 +46,7 @@ pub fn run(arena: std.mem.Allocator, schema: *const Schema, graph: *const Graph,
 fn amounts(schema: *const Schema, w: *const Work, calendar: *const Calendar, slot_minutes: u16, report: *Report) Error!void {
     const item = w.item;
     const roles = (schema.itemType(item.type_name) orelse return).planning orelse return;
-    for ([_]Planning.Role{ .duration, .estimate, .remaining, .lag }) |role| {
+    for ([_]Planning.Role{ .duration, .estimate, .remaining, .lag, .daily, .weekly }) |role| {
         const value = item.attribute(roles.attribute(role) orelse continue) orelse continue;
         const written = amount.parse(value) orelse {
             try report.add(item.file, item.line, 1, "{s}: {t}: '{s}' is no amount of time: " ++ amount.expected, .{ item.id, role, value });
@@ -58,7 +58,7 @@ fn amounts(schema: *const Schema, w: *const Work, calendar: *const Calendar, slo
             },
             else => {
                 const slots = written.hours(calendar) * 60.0 / @as(f64, @floatFromInt(slot_minutes));
-                if (@abs(slots - @round(slots)) > 1e-9) try report.warn(item.file, item.line, 1, "{s}: its {t} of {s} is counted as {d} slots of {d} minutes ([schedule] slot)", .{ item.id, role, value, @as(u32, @intFromFloat(@ceil(slots - 1e-9))), slot_minutes });
+                if (@abs(slots - @round(slots)) > 1e-9) try report.warn(item.file, item.line, 1, "{s}: its {t} of {s} is counted as {d} slots of {d} minutes ([schedule] slot)", .{ item.id, role, value, @as(u32, @intFromFloat(if (role == .daily or role == .weekly) @floor(slots) else @ceil(slots - 1e-9))), slot_minutes });
             },
         }
     }

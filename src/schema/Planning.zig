@@ -55,11 +55,14 @@ pub const Role = enum {
     /// milestone and when that is due, and whether it is closed are the
     /// forge's, read through the adapter
     issue,
+    /// the most a day, and a week, it takes of each of its people
+    daily,
+    weekly,
 
     /// Whether the role holds an amount of working time (planning/amount.zig)
     pub fn isAmount(role: Role) bool {
         return switch (role) {
-            .duration, .estimate, .remaining, .lag => true,
+            .duration, .estimate, .remaining, .lag, .daily, .weekly => true,
             .start, .finish, .assignees, .priority, .milestone, .mode, .issue => false,
         };
     }
@@ -68,7 +71,7 @@ pub const Role = enum {
     pub fn kind(role: Role) ?Attribute.Kind {
         return switch (role) {
             .start, .finish => .date,
-            .duration, .estimate, .remaining, .lag => .integer,
+            .duration, .estimate, .remaining, .lag, .daily, .weekly => .integer,
             .mode, .issue => .string,
             .assignees, .priority, .milestone => null,
         };
