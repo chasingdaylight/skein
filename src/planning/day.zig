@@ -42,6 +42,12 @@ pub fn civil(d: Day) Civil {
     return .{ .year = yoe + era * 400 + @as(i32, if (mm <= 2) 1 else 0), .month = @intCast(mm), .day = @intCast(dd) };
 }
 
+/// The first day of the month of `d`
+pub fn firstOfMonth(d: Day) Day {
+    const c = civil(d);
+    return fromCivil(c.year, c.month, 1);
+}
+
 /// `YYYY-MM-DD` of a day
 pub fn format(d: Day) [10]u8 {
     const c = civil(d);

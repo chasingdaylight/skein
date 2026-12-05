@@ -11,6 +11,13 @@
 //!     share = 0.8                  # of full time; or `hours = 32` a week
 //!     absent = [2027-04-02, [2027-03-08, 2027-03-12]]
 //!     workdays = ["mon", "tue", "wed", "thu"]
+//!     limits = { day = 6, week = 24, month = 90 }   # hours booked, at most
+//!     efficiency = 1.2             # work done per hour booked; 0 for a room
+//!
+//!     [[people.ann.periods]]       # another week, from a day to a day
+//!     from = 2027-04-01
+//!     to = 2027-06-30
+//!     share = 0.5
 //!
 //! People are named by a handle the project chooses, which work items
 //! give as their assignees.
@@ -46,21 +53,47 @@ pub const Person = struct {
     weekly_hours: ?f64 = null,
     /// the project's, with the person's own week and absences
     calendar: Calendar,
+    /// the most hours booked a day, a week and a month, beside their capacity
+    day_limit: ?f64 = null,
+    week_limit: ?f64 = null,
+    month_limit: ?f64 = null,
+    /// the work done per hour booked; 0 for what must be free and does none
+    efficiency: f64 = 1,
+    /// when their week is another one, in the order written: the first that has the day
+    periods: []const Period = &.{},
     /// where the person is declared
     line: u32 = 0,
 
     /// The hours the person can work on `d`
     pub fn capacity(self: *const Person, d: day.Day) f64 {
-        if (!self.calendar.isWorking(d)) return 0;
-        if (self.weekly_hours) |h| {
+        for (self.periods) |*p| if (d >= p.first and d <= p.last) {
+            var cal = self.calendar;
+            if (p.workdays) |w| cal.workdays = w;
+            return hoursOn(&cal, d, if (p.weekly_hours == null) p.share orelse self.share else 1, p.weekly_hours orelse if (p.share == null) self.weekly_hours else null);
+        };
+        return hoursOn(&self.calendar, d, self.share, self.weekly_hours);
+    }
+
+    fn hoursOn(calendar: *const Calendar, d: day.Day, share: f64, weekly_hours: ?f64) f64 {
+        if (!calendar.isWorking(d)) return 0;
+        if (weekly_hours) |h| {
             var week: f64 = 0;
-            for (self.calendar.workdays) |w| if (w) {
+            for (calendar.workdays) |w| if (w) {
                 week += 1;
             };
             return if (week == 0) 0 else h / week;
         }
-        return self.share * self.calendar.hours;
+        return share * calendar.hours;
     }
+};
+
+/// A time in which a person's week is another one
+pub const Period = struct {
+    first: day.Day,
+    last: day.Day,
+    share: ?f64 = null,
+    weekly_hours: ?f64 = null,
+    workdays: ?[7]bool = null,
 };
 
 pub fn person(self: *const Resources, handle: []const u8) ?*const Person {
@@ -107,13 +140,18 @@ fn fromTable(arena: std.mem.Allocator, table: *const toml.Table, path: []const u
     if (try r.child("people")) |list| {
         for (list.table.keys()) |handle| {
             const p = try list.child(handle) orelse continue;
-            try p.known(&.{ "name", "share", "hours", "absent", "workdays" });
+            try p.known(&.{ "name", "share", "hours", "absent", "workdays", "limits", "efficiency", "periods" });
             var cal = out.calendar;
             if (try workdays(p)) |w| cal.workdays = w;
             cal.absences = try ranges(p, "absent");
             const share = try number(p, "share");
             const hours = try number(p, "hours");
             if (share != null and hours != null) try p.complain("hours", "give a share or hours a week, not both", .{});
+            var limit: [3]?f64 = @splat(null);
+            if (try p.child("limits")) |limits| {
+                try limits.known(&.{ "day", "week", "month" });
+                for ([_][]const u8{ "day", "week", "month" }, &limit) |key, *l| l.* = try atLeastZero(limits, key);
+            }
             try people.append(arena, .{
                 .handle = handle,
                 .name = try p.string("name") orelse "",
@@ -121,6 +159,11 @@ fn fromTable(arena: std.mem.Allocator, table: *const toml.Table, path: []const u
                 .weekly_hours = if (share == null) hours else null,
                 .calendar = cal,
                 .line = list.table.placeOf(handle).line,
+                .efficiency = try atLeastZero(p, "efficiency") orelse 1,
+                .periods = try periods(p),
+                .day_limit = limit[0],
+                .week_limit = limit[1],
+                .month_limit = limit[2],
             });
         }
     }
@@ -144,6 +187,34 @@ fn workdays(r: Reader) Reader.Error!?[7]bool {
         out[i] = true;
     }
     return out;
+}
+
+/// The periods of a person: `[[people.HANDLE.periods]]`
+fn periods(p: Reader) Reader.Error![]const Period {
+    var out: std.ArrayList(Period) = .empty;
+    for (try p.children("periods")) |one| {
+        try one.known(&.{ "from", "to", "share", "hours", "workdays" });
+        const first = if (one.table.get("from")) |v| dateOf(v) else null;
+        const last = if (one.table.get("to")) |v| dateOf(v) else null;
+        if (first == null or last == null or last.? < first.?) {
+            try one.complain("from", "a period needs its first and last day: from = 2027-04-01, to = 2027-06-30", .{});
+            continue;
+        }
+        const share = try atLeastZero(one, "share");
+        const hours = try atLeastZero(one, "hours");
+        if (share != null and hours != null) try one.complain("hours", "give a share or hours a week, not both", .{});
+        if (share == null and hours == null and one.table.get("workdays") == null) try one.complain("from", "a period needs what is other in it: share, hours or workdays", .{});
+        try out.append(p.arena, .{ .first = first.?, .last = last.?, .share = share, .weekly_hours = if (share == null) hours else null, .workdays = try workdays(one) });
+    }
+    return out.items;
+}
+
+/// A number that is not negative; null when absent
+fn atLeastZero(r: Reader, key: []const u8) Reader.Error!?f64 {
+    const n = try number(r, key) orelse return null;
+    if (n >= 0 and std.math.isFinite(n)) return n;
+    try r.complain(key, "expected a number that is not negative", .{});
+    return null;
 }
 
 /// A number, integer or not; null when absent

@@ -10,12 +10,12 @@ const cli = @import("../../cli.zig");
 const load_command = @import("../../commands/load.zig");
 const schedule_command = @import("../../commands/schedule.zig");
 
-fn write(dir: std.Io.Dir, path: []const u8, data: []const u8) !void {
+pub fn write(dir: std.Io.Dir, path: []const u8, data: []const u8) !void {
     if (std.Io.Dir.path.dirname(path)) |parent| try dir.createDirPath(testing.io, parent);
     try dir.writeFile(testing.io, .{ .sub_path = path, .data = data });
 }
 
-fn expectContains(haystack: []const u8, needle: []const u8) !void {
+pub fn expectContains(haystack: []const u8, needle: []const u8) !void {
     if (std.mem.find(u8, haystack, needle) == null) {
         std.debug.print("expected to find:\n{s}\nin:\n{s}\n", .{ needle, haystack });
         return error.TestExpectedContains;
@@ -59,14 +59,14 @@ const people =
     \\
 ;
 
-const Run = struct {
+pub const Run = struct {
     arena: std.heap.ArenaAllocator,
     tmp: testing.TmpDir,
     root: []const u8 = "",
 
     /// A plan that starts on Monday 2027-03-01, with `priority` as the
     /// attribute that holds the priority
-    fn init(self: *Run, plan: []const u8, priority: []const u8, schedule: []const u8) !void {
+    pub fn init(self: *Run, plan: []const u8, priority: []const u8, schedule: []const u8) !void {
         self.arena = .init(testing.allocator);
         self.tmp = testing.tmpDir(.{});
         const dir = self.tmp.dir;
@@ -79,24 +79,24 @@ const Run = struct {
         self.root = try dir.realPathFileAlloc(testing.io, ".", a);
     }
 
-    fn deinit(self: *Run) void {
+    pub fn deinit(self: *Run) void {
         self.tmp.cleanup();
         self.arena.deinit();
     }
 
     /// The stored schedule, once `skein schedule` has written it
-    fn stored(self: *Run) ![]const u8 {
+    pub fn stored(self: *Run) ![]const u8 {
         const said = try schedule_command.run(testing.io, self.arena.allocator(), .{ .common = .{ .root = self.root } });
         try testing.expectEqual(.ok, said.status);
         return self.tmp.dir.readFileAlloc(testing.io, ".skein/schedule.toml", self.arena.allocator(), .limited(1 << 20));
     }
 
-    fn check(self: *Run) ![]const u8 {
+    pub fn check(self: *Run) ![]const u8 {
         return (try check_command.run(testing.io, self.arena.allocator(), .{ .root = self.root })).text;
     }
 };
 
-const start = "start = 2027-03-01";
+pub const start = "start = 2027-03-01";
 
 test "effort is finished when its people have put it in: half time takes twice as long" {
     var r: Run = undefined;
