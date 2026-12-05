@@ -107,7 +107,10 @@ pub fn httpsSendAs(io: Io, arena: std.mem.Allocator, method: std.http.Method, ur
         .payload = payload,
         .headers = .{ .content_type = if (payload != null) .{ .override = content_type } else .default },
         .response_writer = &body.writer,
-        .privileged_headers = headers,
+        // Zig 0.17.1 never sends privileged headers (#398): the token goes as an
+        // extra one, which a redirect to another domain keeps, so none is followed
+        .extra_headers = headers,
+        .redirect_behavior = .unhandled,
     }) catch |e| return .{ .unreachable_ = try arena.print("{s} could not be reached ({t})", .{ host, e }) };
     return switch (result.status) {
         .ok, .created, .no_content => .{ .body = body.written() },
