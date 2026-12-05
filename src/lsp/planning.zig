@@ -23,6 +23,7 @@ const attribute = @import("../edit/attribute.zig");
 const day = @import("../planning/day.zig");
 const generated = @import("../render/generated.zig");
 const planning_forge = @import("../planning/forge.zig");
+const tracking = @import("../planning/tracking.zig");
 const protocol = @import("protocol.zig");
 const schedule = @import("../planning/schedule.zig");
 const schedule_command = @import("../commands/schedule.zig");
@@ -64,7 +65,7 @@ pub fn scheduleOf(s: *Server, a: Allocator, id: json.Value, params: json.Value) 
     const works = (try planning_forge.collect(s.io, a, ws.root, &ws.project, &ws.graph, true)).works;
     var out: std.ArrayList(Entry) = .empty;
     var statuses: std.ArrayList([]const u8) = .empty;
-    for (try schedule.compute(a, works, resources, .of(&ws.project))) |*e| {
+    for (try schedule.compute(a, works, resources, try tracking.settings(s.io, a, ws.root, &ws.project))) |*e| {
         // the editor edits this repository's work; other repositories' places it
         if (e.work.repo != null) continue;
         const item = e.work.item;
@@ -141,7 +142,7 @@ pub fn plan(s: *Server, a: Allocator, id: json.Value, params: json.Value) Server
     if (p.finish) |text| {
         const finish = day.parse(text) orelse return s.respondError(a, id, protocol.error_codes.invalid_params, try a.print("skein: '{s}' is no date", .{text}));
         const start = (if (p.start) |st| day.parse(st) else null) orelse w.start orelse
-            (try currentStart(a, works, resources, .of(&ws.project), item.id)) orelse return s.respondError(a, id, protocol.error_codes.invalid_params, try a.print("skein: {s} has no start", .{item.id}));
+            (try currentStart(a, works, resources, try tracking.settings(s.io, a, ws.root, &ws.project), item.id)) orelse return s.respondError(a, id, protocol.error_codes.invalid_params, try a.print("skein: {s} has no start", .{item.id}));
         if (finish < start) return s.respondError(a, id, protocol.error_codes.invalid_params, "skein: the finish is before the start");
         if (roles.attribute(.duration)) |d| try edit.set(d, try a.print("{d}", .{calendar.workingDays(start, finish)}), .integer);
         if (roles.attribute(.finish)) |f| if (w.finish != null or roles.attribute(.duration) == null) try edit.set(f, text, .date);

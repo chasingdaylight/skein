@@ -61,6 +61,7 @@ type = "srs"
 | `schedule.also` | The formats `skein schedule` writes the schedule in besides `.skein/schedule.toml`: `["json", "csv"]` for `.skein/schedule.json` and `.skein/schedule.csv`. |
 | `schedule.slot` | The minutes of a slot, the unit the schedule books people's time in: 5, 10, 15, 30 or 60 (the default). |
 | `schedule.select` | How the schedule picks one of alternatives (`ann\|ben`): `"least-asked"` (the default), the one whose time is least asked for; `"least-booked"` or `"most-booked"`, by the hours booked so far; or `"first"`, the first written. |
+| `schedule.as_of` | A date: the day the plan is as of. Hours logged with `skein time` before it are bookings, finished work books nothing more, and what is left of unfinished work (its `remaining`, else its estimate less the hours logged) is booked from it on. `skein schedule --as-of DATE` or `--today` sets it. Without it, the log is not read. |
 | `schedule.start` | A date: where float work that follows nothing and has no parent with a start begins. Without it, such work stays unscheduled. |
 
 ```toml
@@ -141,7 +142,7 @@ assignees = "owner"
 | --- | --- | --- |
 | `start`, `finish` | a date | The first and the last day of the work. |
 | `duration` | an amount | A span of working days, from the first to the last, whatever its people have free; 0 for a milestone. |
-| `estimate`, `remaining` | an amount | The effort expected, and still to do, in days. Work with an estimate and no duration is finished when its people have put the estimate in. `remaining` is recorded only: no command reads it yet. |
+| `estimate`, `remaining` | an amount | The effort expected, and still to do, in days. Work with an estimate and no duration is finished when its people have put the estimate in. `remaining` is what is left, as of the plan's day (`schedule.as_of`). |
 | `lag` | an amount | Days to wait after the predecessors finish. |
 | `daily`, `weekly` | an amount | The most the work takes of each of its people a day, and a week: `4h` for half of each day. |
 | `mode` | `"fixed"` or `"float"` | Fixed work keeps the dates written for it; float work is scheduled from its predecessors and its parent. Without it, work with a start is fixed and work without is float. |

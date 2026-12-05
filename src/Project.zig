@@ -53,6 +53,8 @@ schedule_slot: u16 = 60,
 schedule_start: ?i32 = null,
 /// how the schedule picks one of alternatives (`[schedule] select`)
 schedule_select: planning_assign.Select = .least_asked,
+/// the day the plan is as of (`[schedule] as_of`): logged hours before it are bookings, and what is left is booked from it on
+schedule_as_of: ?i32 = null,
 schema: Schema = .{},
 /// `[serve]`: how a save from `skein serve` reaches git
 workflow: Workflow = .{},
@@ -231,7 +233,11 @@ fn readConfig(self: *Project, r: Schema.Reader) Schema.Reader.Error!void {
         }
     }
     if (try r.child("schedule")) |s| {
-        try s.known(&.{ "also", "slot", "start", "select" });
+        try s.known(&.{ "also", "slot", "start", "select", "as_of" });
+        if (s.table.get("as_of")) |v| {
+            const date = if (v == .datetime and v.datetime.time == null) v.datetime.date else null;
+            if (date) |d| self.schedule_as_of = planning_day.fromCivil(d.year, d.month, d.day) else try s.complain("as_of", "a date, like 2027-03-01: the day the plan is as of", .{});
+        }
         if (try s.string("select")) |text| {
             if (planning_assign.Select.parse(text)) |sel| self.schedule_select = sel else try s.complain("select", "how one of alternatives is picked: " ++ planning_assign.Select.expected, .{});
         }

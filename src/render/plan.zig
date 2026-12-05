@@ -16,6 +16,7 @@ const burn = @import("../planning/burn.zig");
 const day = @import("../planning/day.zig");
 const gantt = @import("gantt.zig");
 const planning_forge = @import("../planning/forge.zig");
+const tracking = @import("../planning/tracking.zig");
 const git = @import("../git.zig");
 const schedule = @import("../planning/schedule.zig");
 const stored = @import("../planning/stored.zig");
@@ -38,7 +39,7 @@ pub fn load(io: Io, arena: std.mem.Allocator, ws: *const Workspace, offline: boo
         .works = works,
         .spent = spent.all.items,
         .hours_a_day = calendar.hours,
-        .entries = try schedule.compute(arena, works, resources, .of(&ws.project)),
+        .entries = try schedule.compute(arena, works, resources, try tracking.settings(io, arena, ws.root, &ws.project)),
         .calendar = calendar,
         .baseline = History.bars,
         .burn = History.points,

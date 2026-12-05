@@ -52,7 +52,9 @@ pub const text =
     \\  result ID pass|fail|skip
     \\                    Record a result a person obtained, such as a procedure
     \\                    carried out by hand, in the results the project keeps
-    \\  schedule          Schedule the work items, and write .skein/schedule.toml
+    \\  schedule [--as-of DATE | --today]
+    \\                    Schedule the work items, and write .skein/schedule.toml;
+    \\                    a date sets the day the plan is as of ([schedule] as_of)
     \\  gitlab-requirements [--profile NAME] [--dry-run]
     \\                    Bring the project's GitLab requirements to its items, through
     \\                    GitLab's API: create, update, archive; and keep the map

@@ -34,6 +34,8 @@ test {
     _ = @import("planning/_test/availability.zig");
     _ = @import("planning/_test/limits.zig");
     _ = @import("planning/_test/assignees.zig");
+    _ = @import("planning/_test/tracking.zig");
+    _ = @import("edit/config_key.zig");
     _ = @import("planning/Book.zig");
     _ = @import("planning/amount.zig");
     _ = @import("planning/assign.zig");
