@@ -145,6 +145,9 @@ pub const GitlabRequirements = struct {
 
 pub const Schedule = struct {
     common: Common = .{},
+    /// the day to set as the plan's (`[schedule] as_of`), or today
+    as_of: ?[]const u8 = null,
+    today: bool = false,
 };
 
 pub const OverlayCommand = struct {

@@ -33,6 +33,7 @@ pub fn toml(arena: std.mem.Allocator, entries: []const schedule.Entry) Error![]c
             try out.print(arena, "hours = {d:.1}\n", .{e.hours});
             if (e.short()) try out.print(arena, "wanted = {d:.1}\n", .{e.wanted});
         }
+        if (e.logged > 0) try out.print(arena, "logged = {d:.1}\n", .{e.logged});
         if (e.criticalness > 0) try out.print(arena, "criticalness = {d:.2}\n", .{e.criticalness});
         if (e.booked.len > 0) {
             try out.appendSlice(arena, "booked = {");
@@ -71,6 +72,10 @@ pub fn json(arena: std.mem.Allocator, entries: []const schedule.Entry) Error![]c
             try j.tenths(e.hours);
             try j.key("wanted");
             try j.tenths(e.wanted);
+        }
+        if (e.logged > 0) {
+            try j.key("logged");
+            try j.tenths(e.logged);
         }
         if (e.booked.len > 0) {
             try j.key("booked");

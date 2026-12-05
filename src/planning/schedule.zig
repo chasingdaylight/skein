@@ -30,11 +30,13 @@ const Offer = @import("Offer.zig");
 const Planning = @import("../schema/Planning.zig");
 const Project = @import("../Project.zig");
 const Resources = @import("Resources.zig");
+const Time = @import("Time.zig");
 const Work = @import("Work.zig");
 const assign = @import("assign.zig");
 const criticalness = @import("criticalness.zig");
 const day = @import("day.zig");
 const slack = @import("slack.zig");
+const tracking = @import("tracking.zig");
 
 const Error = std.mem.Allocator.Error;
 
@@ -61,9 +63,14 @@ pub const Settings = struct {
     start: ?day.Day = null,
     /// how one of alternatives is picked
     select: assign.Select = .least_asked,
+    /// the day the plan is as of, and the hours logged (tracking.zig)
+    as_of: ?day.Day = null,
+    logged: []const Time.Entry = &.{},
 
+    /// The settings of the project's configuration, without the hours
+    /// logged: tracking.settings reads those
     pub fn of(project: *const Project) Settings {
-        return .{ .slot = project.schedule_slot, .start = project.schedule_start, .select = project.schedule_select };
+        return .{ .slot = project.schedule_slot, .start = project.schedule_start, .select = project.schedule_select, .as_of = project.schedule_as_of };
     }
 };
 
@@ -78,9 +85,11 @@ pub const Entry = struct {
     finish: ?day.Day = null,
     /// working days it can slip without moving the end of the plan
     slack: ?u32 = null,
-    /// the hours it asks of the people listed, and those it got
+    /// the hours it asks of the people listed, and those it got, with
+    /// those logged before the plan's day, which are among them
     wanted: f64 = 0,
     hours: f64 = 0,
+    logged: f64 = 0,
     /// who is booked to it, in the order of the people
     booked: []const Share = &.{},
     /// how contended its path is (criticalness.zig)
@@ -125,6 +134,34 @@ const Placer = struct {
     select: assign.Select,
     /// each person's criticalness, for `least_asked`
     contention: []const f64,
+    as_of: ?day.Day,
+    logs: tracking.Logs,
+
+    /// Whether entry `i` is finished, and the plan is as of a day: it books
+    /// nothing more than was logged
+    fn finished(self: *const Placer, i: usize) bool {
+        return self.as_of != null and self.entries[i].work.done;
+    }
+
+    /// The slots logged on entry `i` before the plan's day
+    fn loggedSlots(self: *const Placer, i: usize) f64 {
+        return self.logs.hours[i] / self.book.slot;
+    }
+
+    /// The slots of effort entry `i` has left: as of the plan's day, its
+    /// `remaining`, else its estimate less what was logged
+    fn todo(self: *const Placer, i: usize) f64 {
+        const w = self.entries[i].work;
+        if (self.as_of != null) if (w.remaining) |r| return @floatFromInt(self.book.slotsOf(r.hours(self.calendar)));
+        const all: f64 = @floatFromInt(self.book.slotsOf(w.estimate.?.hours(self.calendar)));
+        return @max(0, all - self.loggedSlots(i));
+    }
+
+    /// `d`, or the plan's day when that is later
+    fn notBefore(self: *const Placer, d: day.Day) day.Day {
+        const a = self.as_of orelse return d;
+        return @max(d, self.calendar.atOrAfter(a));
+    }
 
     /// Who does the work of entry `i`, picked the first time it is asked
     /// and kept: one of each alternatives, none picked twice
@@ -157,17 +194,20 @@ const Placer = struct {
         return out.items;
     }
 
-    /// Books the people of entry `i` within its dates: up to its estimate
-    /// when it has one, else all they can give it
+    /// Books the people of entry `i` within its dates, from the plan's day
+    /// on: up to what is left of its estimate when it has one, else all
+    /// they can give it
     fn span(self: *Placer, i: usize) Error!void {
         const e = &self.entries[i];
         const w = e.work;
-        if (self.has_children[i] or w.assignees.len == 0) return;
-        const first = e.start orelse return;
+        self.wanted[i] = self.loggedSlots(i);
+        self.got[i] = self.loggedSlots(i);
+        if (self.has_children[i] or w.assignees.len == 0 or self.finished(i)) return;
+        const first = self.notBefore(e.start orelse return);
         const last = e.finish orelse return;
         var offer = try Offer.init(self.arena, &self.book, self.calendar, i, w, try self.who(i));
-        var left: ?f64 = if (w.estimate) |asked| @floatFromInt(self.book.slotsOf(asked.hours(self.calendar))) else null;
-        if (left) |n| self.wanted[i] = n else for (offer.people, 0..) |maybe, k| if (maybe) |p| {
+        var left: ?f64 = if (w.estimate != null) self.todo(i) else null;
+        if (left) |n| self.wanted[i] += n else for (offer.people, 0..) |maybe, k| if (maybe) |p| {
             const could: f64 = @floatFromInt(try self.book.capacity(p, first, last, offer.caps));
             self.wanted[i] += could * offer.efficiency(k);
         };
@@ -203,14 +243,22 @@ const Placer = struct {
         return done;
     }
 
-    /// Books the effort of entry `i` from `from` on, day by day, and gives
-    /// it its dates; false when it found no room, or none of its people
-    /// does work
-    fn effort(self: *Placer, i: usize, from: day.Day) Error!bool {
+    /// Books the effort of entry `i` left from `from` (or the plan's day)
+    /// on, day by day, and gives it its dates, from the first day logged;
+    /// false when it found no room, or none of its people does work
+    fn effort(self: *Placer, i: usize, start: day.Day) Error!bool {
         const e = &self.entries[i];
+        const logged = self.loggedSlots(i);
+        const all = self.todo(i);
+        self.wanted[i] = logged + all;
+        self.got[i] = logged;
+        const from = self.notBefore(start);
+        if (all <= 1e-9) {
+            e.start = self.logs.first[i] orelse from;
+            e.finish = self.logs.last[i] orelse from;
+            return true;
+        }
         var offer = try Offer.init(self.arena, &self.book, self.calendar, i, e.work, try self.who(i));
-        const all: f64 = @floatFromInt(self.book.slotsOf(e.work.estimate.?.hours(self.calendar)));
-        self.wanted[i] = all;
         if (!offer.works()) return false;
         var left = all;
         const mark = self.book.all.items.len;
@@ -226,8 +274,8 @@ const Placer = struct {
             self.book.undo(mark);
             return false;
         }
-        self.got[i] = all;
-        e.start = first orelse from;
+        self.got[i] = logged + all;
+        e.start = self.logs.first[i] orelse first orelse from;
         e.finish = last;
         return true;
     }
@@ -237,6 +285,13 @@ const Placer = struct {
         const e = &self.entries[i];
         const w = e.work;
         e.source = .computed;
+        if (self.finished(i)) {
+            // finished work keeps what was logged, and books nothing
+            e.start = self.logs.first[i] orelse start;
+            e.finish = self.logs.last[i] orelse self.calendar.finishOf(start, w.spanDays(self.calendar));
+            try self.span(i);
+            return;
+        }
         const by_effort = w.estimate != null and w.duration == null and w.assignees.len > 0 and !self.has_children[i];
         if (by_effort and !w.estimate.?.isZero()) {
             if (try self.effort(i, start)) return;
@@ -244,9 +299,10 @@ const Placer = struct {
             e.stuck = true;
             return;
         }
-        e.start = start;
+        // a span begun runs from its first day logged
+        e.start = self.logs.first[i] orelse self.notBefore(start);
         // work nobody is assigned takes its estimate in working days
-        e.finish = self.calendar.finishOf(start, w.spanDays(self.calendar));
+        e.finish = self.calendar.finishOf(e.start.?, w.spanDays(self.calendar));
         try self.span(i);
     }
 };
@@ -273,6 +329,8 @@ pub fn plan(arena: std.mem.Allocator, works: []const Work, resources: *const Res
         .resources = resources,
         .select = settings.select,
         .contention = &.{},
+        .as_of = settings.as_of,
+        .logs = undefined,
     };
     @memset(placer.wanted, 0);
     @memset(placer.got, 0);
@@ -294,12 +352,14 @@ pub fn plan(arena: std.mem.Allocator, works: []const Work, resources: *const Res
             first = s;
         };
     }
+    // what was logged before the plan's day has happened, and is booked first
+    placer.logs = try tracking.book(arena, works, settings.logged, settings.as_of, &placer.book);
     const contention = try criticalness.of(arena, works, resources, first, has_children);
     placer.contention = contention.people;
     // work with dates of its own is booked first, in the order of the plan
     for (entries, 0..) |*e, i| {
         const w = e.work;
-        const by_effort = e.mode == .fixed and e.start != null and w.finish == null and w.duration == null and w.estimate != null and !w.estimate.?.isZero() and w.assignees.len > 0 and !has_children[i];
+        const by_effort = e.mode == .fixed and e.start != null and w.finish == null and w.duration == null and w.estimate != null and !w.estimate.?.isZero() and w.assignees.len > 0 and !has_children[i] and !placer.finished(i);
         if (!by_effort) {
             try placer.span(i);
             continue;
@@ -351,6 +411,10 @@ pub fn plan(arena: std.mem.Allocator, works: []const Work, resources: *const Res
 
     // what each got, in hours, by person
     for (entries, 0..) |*e, i| {
+        e.logged = placer.logs.hours[i];
+        if (placer.finished(i) and e.mode == .fixed) if (placer.logs.last[i]) |l| if (e.finish) |f| {
+            e.finish = @max(f, l);
+        };
         e.wanted = placer.wanted[i] * placer.book.slot;
         e.hours = placer.got[i] * placer.book.slot;
         var shares: std.ArrayList(Share) = .empty;

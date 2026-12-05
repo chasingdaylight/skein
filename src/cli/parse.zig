@@ -75,6 +75,8 @@ const options = [_]struct { name: []const u8, takes_value: bool, repeatable: boo
     .{ .name = "--user-header", .takes_value = true },
     .{ .name = "--sign-in", .takes_value = true },
     .{ .name = "--listen", .takes_value = true },
+    .{ .name = "--as-of", .takes_value = true },
+    .{ .name = "--today", .takes_value = false },
 };
 
 /// The command `args` (without the program's name) ask for; help when
@@ -214,9 +216,10 @@ pub fn parse(arena: std.mem.Allocator, args: []const []const u8) std.mem.Allocat
         return .{ .misuse = "level is gone: 'skein schedule' now places work where its people have time, and 'skein load' shows it" };
     }
     if (eql(name, "schedule")) {
-        if (try p.allow(&.{ "--root", "--offline" })) |problem| return .{ .misuse = problem };
+        if (try p.allow(&.{ "--root", "--offline", "--as-of", "--today" })) |problem| return .{ .misuse = problem };
         if (words.len > 0) return .{ .misuse = "schedule takes no items" };
-        return .{ .schedule = .{ .common = common } };
+        if (p.flag("--today") and p.value("--as-of") != null) return .{ .misuse = "give --as-of DATE or --today, not both" };
+        return .{ .schedule = .{ .common = common, .as_of = p.value("--as-of"), .today = p.flag("--today") } };
     }
     if (eql(name, "load")) {
         if (try p.allow(&.{ "--root", "--json", "--offline" })) |problem| return .{ .misuse = problem };

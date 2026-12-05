@@ -10,6 +10,7 @@ const Resources = @import("../planning/Resources.zig");
 const Workspace = @import("Workspace.zig");
 const day = @import("../planning/day.zig");
 const planning_forge = @import("../planning/forge.zig");
+const tracking = @import("../planning/tracking.zig");
 const planning_load = @import("../planning/load.zig");
 
 pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Load) !Workspace.Outcome {
@@ -26,7 +27,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Load) !Workspace.Outco
     };
     if (ws.report.problems.items.len > before) return ws.problems();
     const works = (try planning_forge.collect(io, arena, ws.root, &ws.project, &ws.graph, options.common.offline)).works;
-    const loads = try planning_load.compute(arena, works, &resources, .of(&ws.project));
+    const loads = try planning_load.compute(arena, works, &resources, try tracking.settings(io, arena, ws.root, &ws.project));
 
     if (options.json) {
         var j: Json = .{ .arena = arena };

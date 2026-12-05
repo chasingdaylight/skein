@@ -16,9 +16,6 @@ What `docs/design.md` commits Skein to and the code does not do yet, in the orde
 
 The design is `docs/design.md`, section 10.6 (emanspeaks, 2026-12-05, #378).
 
-%req[planning.as-of planned]
-Work that has begun shall be scheduled from the day the plan is as of, a date the project's files give: the hours logged stay, and what is left is booked from that day on. (#386.)
-
 %req[planning.late planned]
 Work shall be able to be scheduled as late as possible, and to depend on other work start to start, finish to finish and start to finish. (#387.)
 

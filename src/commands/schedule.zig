@@ -6,11 +6,16 @@
 const std = @import("std");
 const Io = std.Io;
 
+const Project = @import("../Project.zig");
 const Resources = @import("../planning/Resources.zig");
 const Workspace = @import("Workspace.zig");
 const attribute = @import("../edit/attribute.zig");
+const approve = @import("approve.zig");
 const cli = @import("../cli.zig");
+const config_key = @import("../edit/config_key.zig");
+const day = @import("../planning/day.zig");
 const planning_forge = @import("../planning/forge.zig");
+const tracking = @import("../planning/tracking.zig");
 const schedule = @import("../planning/schedule.zig");
 const stored = @import("../planning/stored.zig");
 
@@ -21,6 +26,16 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Schedule) !Workspace.O
     };
     defer ws.close();
     if (!ws.items_read) return ws.problems();
+    var set_day: ?[]const u8 = null;
+    if (options.as_of != null or options.today) {
+        const date = if (options.as_of) |text| approve.parseDate(text) orelse return .{ .text = try arena.print("skein: '{s}' is no date; write it like 2027-03-01\n", .{text}), .status = .misuse } else approve.today(io);
+        const text = try arena.print("{d:0>4}-{d:0>2}-{d:0>2}", .{ date.year, date.month, date.day });
+        // a date in the configuration, so that the same files give the same schedule
+        const config = ws.root.readFileAlloc(io, Project.config_file, arena, .limited(1 << 24)) catch "";
+        try ws.root.writeFile(io, .{ .sub_path = Project.config_file, .data = try config_key.set(arena, config, "schedule", "as_of", text) });
+        ws.project.schedule_as_of = day.fromCivil(date.year, date.month, date.day);
+        set_day = text;
+    }
     const before = ws.report.problems.items.len;
     const resources = try Resources.of(io, arena, &ws, &ws.report);
     if (ws.report.problems.items.len > before) return ws.problems();
@@ -28,7 +43,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Schedule) !Workspace.O
 
     const works = (try planning_forge.collect(io, arena, ws.root, &ws.project, &ws.graph, options.common.offline)).works;
     if (works.len == 0) return .{ .text = try arena.print("skein: there are no work items: no item type has [planning]\n", .{}), .status = .misuse };
-    const entries = try schedule.compute(arena, works, all, .of(&ws.project));
+    const entries = try schedule.compute(arena, works, all, try tracking.settings(io, arena, ws.root, &ws.project));
 
     var out: std.ArrayList(u8) = .empty;
     // the mode, where the type has one and the item names none
@@ -72,6 +87,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Schedule) !Workspace.O
     if (unscheduled > 0) try out.print(arena, "; {d} cannot be scheduled", .{unscheduled});
     if (short > 0) try out.print(arena, "; {d} without the hours asked", .{short});
     try out.print(arena, "; wrote {s}\n", .{try std.mem.join(arena, ", ", files.items)});
+    if (set_day) |d| try out.print(arena, "skein: the plan is as of {s} ([schedule] as_of in {s})\n", .{ d, Project.config_file });
     if (marked > 0) try out.print(arena, "skein: wrote the mode float into {d} items that named none\n", .{marked});
     if (by_hand.items.len > 0) try out.print(arena, "skein: write the mode float by hand into {s}\n", .{try std.mem.join(arena, ", ", by_hand.items)});
     return .{ .text = out.items };

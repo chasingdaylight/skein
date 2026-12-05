@@ -440,6 +440,8 @@ Skein runs none of them: the project's test driver reads the index, compiles or 
 
 Schedules the work items (item types with `[planning]`, see [project files](project-files.md#work-planning)) and writes the schedule to `.skein/schedule.toml`, and to the formats `[schedule] also` names. It places the work where the people assigned to it have time ([how work is placed](project-files.md#the-schedule-skeinscheduletoml)), says how many items it scheduled, how many are on the critical path and how many did not get the hours they ask, and writes `float` into float items that name no mode. Run it after a change to the plan, and commit what it writes: `skein check` reports a stored schedule that is not the one the items give.
 
+`skein schedule --as-of DATE` (or `--today`) sets `[schedule] as_of` in `.skein/config.toml` and schedules as of that day: the hours logged before it with `skein time` stay where they were logged, and what is left of unfinished work is booked from that day on. It is a date in a file, so that the same files give the same schedule on any day; set it again to move the plan on.
+
 ## `skein overlay` and `skein apply`
 
 A what-if plan is a branch whose deviations from what the forge holds are kept as an overlay, in `.skein/overlay.toml`: only the fields that differ, each with the upstream value it was based on. For work items that are issues (the planning role `issue`):

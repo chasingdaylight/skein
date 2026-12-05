@@ -18,6 +18,7 @@ const planning_forge = @import("forge.zig");
 const day = @import("day.zig");
 const schedule = @import("schedule.zig");
 const stored = @import("stored.zig");
+const tracking = @import("tracking.zig");
 
 const Error = std.mem.Allocator.Error;
 
@@ -30,7 +31,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Proje
     for (works) |w| if (w.conflict) |what| {
         try report.warn(w.item.file, w.item.line, 1, "{s}: it writes {s} that its issue {s} on the forge says otherwise of; the forge's are the truth, so leave them out", .{ w.item.id, what, w.issue.? });
     };
-    const entries = try schedule.compute(arena, works, resources, .of(project));
+    const entries = try schedule.compute(arena, works, resources, try tracking.settings(io, arena, root, project));
     for (entries) |*e| {
         // what is wrong with another repository's work is for its own `check`
         if (e.work.repo != null) continue;
@@ -44,6 +45,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Proje
             continue;
         }
         if (e.short()) try report.warn(item.file, item.line, 1, "{s}: its people have {d:.1} of the {d:.1} hours it asks of them on its dates{s}", .{ item.id, e.hours, e.wanted, try bookedOf(arena, e) });
+        try tracked(e, project, calendar, report);
         if (e.source == .unscheduled) {
             try report.warn(item.file, item.line, 1, "{s}: it cannot be scheduled: it follows nothing with dates, and has no parent with a start", .{item.id});
             continue;
@@ -92,6 +94,20 @@ fn bookedOf(arena: std.mem.Allocator, e: *const schedule.Entry) Error![]const u8
     for (e.booked, 0..) |b, i| try out.print(arena, "{s}{s} {d:.1}", .{ if (i == 0) " (" else ", ", b.handle, b.hours });
     try out.append(arena, ')');
     return out.items;
+}
+
+/// Warns, when the plan is as of a day, of unfinished work that ends
+/// before it with nothing left to book, and of hours logged beyond the
+/// estimate
+fn tracked(e: *const schedule.Entry, project: *const Project, calendar: *const Calendar, report: *Report) Error!void {
+    const as_of = project.schedule_as_of orelse return;
+    const w = e.work;
+    if (w.estimate) |estimate| if (e.logged > estimate.hours(calendar) + 0.01) {
+        try report.warn(w.item.file, w.item.line, 1, "{s}: {d:.1} hours are logged on it, beyond its estimate of {d:.1}", .{ w.item.id, e.logged, estimate.hours(calendar) });
+    };
+    if (w.done) return;
+    const finish = e.finish orelse return;
+    if (finish < as_of) try report.warn(w.item.file, w.item.line, 1, "{s}: it is not done, and its dates end on {s}, before the plan's day ({s}): give what remains of it, or finish it", .{ w.item.id, &day.format(finish), &day.format(as_of) });
 }
 
 /// Whether all who are assigned the work do none
