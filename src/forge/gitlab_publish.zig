@@ -23,12 +23,27 @@ const requirements = @import("gitlab_requirements.zig");
 pub var call: *const fn (Io, std.mem.Allocator, *const Forge, []const u8, []const u8) anyerror!github.Reply = gitlab.graphql;
 
 pub const Wanted = struct {
-    item: *const Graph.Item,
-    /// removed: its requirement is to be closed
-    removed: bool,
+    id: []const u8,
+    /// its former IDs, which may start its requirement's title
+    aliases: []const []const u8 = &.{},
+    /// null for an item that is gone
+    item: ?*const Graph.Item,
+    state: State,
 };
 
-pub const Kind = enum { created, updated, reopened, archived, same, refused };
+pub const State = enum {
+    /// its requirement is kept to it
+    kept,
+    /// removed: its requirement is archived (#404)
+    removed,
+    /// no longer in the project (a deleted marker or file): its requirement,
+    /// which the map says Skein made, is archived (#404)
+    gone,
+    /// outside the profile: its requirement is left as it is, and said so
+    outside,
+};
+
+pub const Kind = enum { created, updated, reopened, archived, same, refused, outside };
 
 pub const Done = struct {
     id: []const u8,
@@ -39,6 +54,8 @@ pub const Done = struct {
     was: ?u64 = null,
     /// why an entry of the map was refused
     why: []const u8 = "",
+    /// whether its item is gone
+    gone: bool = false,
 };
 
 pub const Outcome = union(enum) {
@@ -56,13 +73,24 @@ pub fn publish(io: Io, arena: std.mem.Allocator, forge: *const Forge, wanted: []
     var actions: std.ArrayList(Done) = .empty;
     var type_id: ?[]const u8 = null;
     for (wanted) |w| {
-        const title = try requirements.title(arena, w.item);
-        const text = std.mem.trim(u8, w.item.text, " \r\n");
-        if (map.get(w.item.id)) |iid| {
-            const found = switch (try ctx.find(w.item, iid)) {
+        // an entry under a former ID is the item's now
+        if (map.get(w.id) == null) for (w.aliases) |a| if (map.fetchSwapRemove(a)) |kv| {
+            try map.put(arena, w.id, kv.value);
+            break;
+        };
+        const entry = map.get(w.id);
+        if (w.state == .outside) {
+            if (entry) |iid| try actions.append(arena, .{ .id = w.id, .kind = .outside, .iid = iid });
+            continue;
+        }
+        const title = if (w.item) |item| try requirements.title(arena, item) else "";
+        const text = if (w.item) |item| std.mem.trim(u8, item.text, " \r\n") else "";
+        const closing = w.state != .kept;
+        if (entry) |iid| {
+            const found = switch (try ctx.find(w.id, w.aliases, iid)) {
                 .found => |f| f,
                 .missing => {
-                    try actions.append(arena, .{ .id = w.item.id, .kind = .refused, .iid = iid, .why = try arena.print("neither REQ-{d} nor work item {d} is a requirement titled with its ID; the entry is left as it is", .{ iid, iid }) });
+                    try actions.append(arena, .{ .id = w.id, .kind = .refused, .iid = iid, .why = try arena.print("neither REQ-{d} nor work item {d} is a requirement titled with its ID; the entry is left as it is", .{ iid, iid }) });
                     continue;
                 },
                 .failed => |why| return .{ .failed = why },
@@ -70,7 +98,7 @@ pub fn publish(io: Io, arena: std.mem.Allocator, forge: *const Forge, wanted: []
             const now = found.work_item;
             const req_iid = found.iid;
             var kind: Kind = .same;
-            if (w.removed) {
+            if (closing) {
                 if (now.open) kind = .archived;
             } else if (!now.open) {
                 kind = .reopened;
@@ -78,19 +106,19 @@ pub fn publish(io: Io, arena: std.mem.Allocator, forge: *const Forge, wanted: []
                 kind = .updated;
             }
             if (kind != .same and !dry_run) {
-                if (try ctx.update(now.id, if (w.removed) null else title, if (w.removed) null else text, switch (kind) {
+                if (try ctx.update(now.id, if (closing) null else title, if (closing) null else text, switch (kind) {
                     .archived => "CLOSE",
                     .reopened => "REOPEN",
                     else => null,
-                })) |why| return .{ .failed = try arena.print("{s}: {s}", .{ w.item.id, why }) };
+                })) |why| return .{ .failed = try arena.print("{s}: {s}", .{ w.id, why }) };
             }
-            if (req_iid != iid) try map.put(arena, w.item.id, req_iid);
-            try actions.append(arena, .{ .id = w.item.id, .kind = kind, .iid = req_iid, .was = if (req_iid != iid) iid else null });
+            if (req_iid != iid) try map.put(arena, w.id, req_iid);
+            try actions.append(arena, .{ .id = w.id, .kind = kind, .iid = req_iid, .was = if (req_iid != iid) iid else null, .gone = w.state == .gone });
             continue;
         }
-        if (w.removed) continue;
+        if (closing) continue;
         if (dry_run) {
-            try actions.append(arena, .{ .id = w.item.id, .kind = .created, .iid = 0 });
+            try actions.append(arena, .{ .id = w.id, .kind = .created, .iid = 0 });
             continue;
         }
         if (type_id == null) type_id = switch (try ctx.requirementType()) {
@@ -101,10 +129,10 @@ pub fn publish(io: Io, arena: std.mem.Allocator, forge: *const Forge, wanted: []
         const iid = switch (try ctx.create(type_id.?, title, text)) {
             .found => |n| n,
             .missing => unreachable,
-            .failed => |why| return .{ .failed = try arena.print("{s}: {s}", .{ w.item.id, why }) },
+            .failed => |why| return .{ .failed = try arena.print("{s}: {s}", .{ w.id, why }) },
         };
-        try map.put(arena, w.item.id, iid);
-        try actions.append(arena, .{ .id = w.item.id, .kind = .created, .iid = iid });
+        try map.put(arena, w.id, iid);
+        try actions.append(arena, .{ .id = w.id, .kind = .created, .iid = iid });
     }
     var out: std.ArrayList(requirements.Entry) = .empty;
     for (map.keys(), map.values()) |id, iid| try out.append(arena, .{ .id = id, .iid = iid });
@@ -128,11 +156,11 @@ const WorkItem = struct {
 
     /// Whether it is a requirement whose title starts with the item's ID
     /// or a former one, as Skein titles them
-    fn isOf(self: WorkItem, item: *const Graph.Item) bool {
+    fn isOf(self: WorkItem, id: []const u8, aliases: []const []const u8) bool {
         if (!self.requirement) return false;
         const named = self.title[0 .. std.mem.find(u8, self.title, ": ") orelse self.title.len];
-        if (std.mem.eql(u8, named, item.id)) return true;
-        for (item.aliases) |a| if (std.mem.eql(u8, named, a)) return true;
+        if (std.mem.eql(u8, named, id)) return true;
+        for (aliases) |a| if (std.mem.eql(u8, named, a)) return true;
         return false;
     }
 };
@@ -181,9 +209,10 @@ const Ctx = struct {
         return .missing;
     }
 
-    /// The requirement of `item` that the map's `n` names: REQ-n, or, in a
-    /// map written before #402, the requirement whose work item IID is `n`
-    fn find(self: *Ctx, item: *const Graph.Item, n: u64) !Found(Requirement) {
+    /// The requirement of the item `id` (formerly `aliases`) that the map's
+    /// `n` names: REQ-n, or, in a map written before #402, the requirement
+    /// whose work item IID is `n`
+    fn find(self: *Ctx, id: []const u8, aliases: []const []const u8, n: u64) !Found(Requirement) {
         // the same number, as the two arguments' types differ
         const vars = try self.arena.print("{{\"p\":{f},\"r\":\"{d}\",\"i\":\"{d}\"}}", .{ std.json.fmt(self.forge.repository, .{}), n, n });
         const data = switch (try self.ask("query($p: ID!, $r: ID!, $i: String!) { project(fullPath: $p) { requirement(iid: $r) { workItemIid } } namespace(fullPath: $p) { workItem(iid: $i) { " ++ work_item_fields ++ " } } }", vars)) {
@@ -198,9 +227,9 @@ const Ctx = struct {
                 .missing => null,
                 .failed => |why| return .{ .failed = why },
             };
-            if (of_req) |r| if (r.isOf(item)) return .{ .found = .{ .iid = n, .work_item = r } };
+            if (of_req) |r| if (r.isOf(id, aliases)) return .{ .found = .{ .iid = n, .work_item = r } };
         }
-        if (by_number) |b| if (b.isOf(item)) if (b.legacy_iid) |legacy| return .{ .found = .{ .iid = legacy, .work_item = b } };
+        if (by_number) |b| if (b.isOf(id, aliases)) if (b.legacy_iid) |legacy| return .{ .found = .{ .iid = legacy, .work_item = b } };
         return .missing;
     }
 
