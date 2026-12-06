@@ -140,3 +140,6 @@ The extension's features shall be found without knowing their commands (emanspea
 
 %req[vscode.commands]
 Every action of the extension shall be a command in the command palette, and on the context menus where it belongs; its settings are under `skein.*`, each with a description.
+
+%req[vscode.tools]
+The extension shall also have **Show Version** (the version and path of the program it runs, or why there is none), **Restart the Language Server**, **Copy ID** (the tree's context menu), **Go to a Linked Item...** (a code lens's links: a choice of the items they lead to) and **Open the Documentation** (Skein's site); and the settings `skein.codeLens.enabled` (the code lenses above the items, on by default), `skein.statusBar.coverage` (the coverage in the status bar, on by default) and `skein.trace.server` (the messages with the language server in its output channel: `off`, `messages` or `verbose`). (#345.)

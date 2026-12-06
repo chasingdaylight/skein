@@ -88,7 +88,8 @@ pub const text =
     \\  version           Show skein's version
     \\
     \\Options:
-    \\  --root DIR        The project, or a directory inside it (default: here)
+    \\  --root DIR        The project, or a directory inside it (default: here);
+    \\                    init, import: the directory itself, where the project is
     \\  --json            trace, coverage, diff, impact, load, cost, time: as JSON
     \\  --markdown        coverage, diff, impact: as Markdown, for a pull request
     \\  --profile NAME    coverage, export, render, serve, jama, gitlab-requirements:
@@ -110,8 +111,19 @@ pub const text =
     \\  --from-pull-request N
     \\                    approve: the approvals merged pull request N had in review,
     \\                    of what it changed
+    \\  --template NAME   init: a template the project uses; may be given more than once
     \\  --option NAME=VALUE
     \\                    init: a template's option; may be given more than once
+    \\  --dry-run         apply, sync, publish, rewrite-refs, jama, gitlab-requirements:
+    \\                    say what would be written, and write nothing
+    \\  --force           apply, sync: write a field that changed on the forge too
+    \\  --remove          overlay: give the field back to the forge
+    \\  --as-of DATE, --today
+    \\                    schedule: schedule as of that day, or today, and keep it in
+    \\                    the configuration
+    \\  --skill           agents: write a skill file rather than agent instructions
+    \\  --file PATH       agents: the file of agent instructions to write
+    \\  --issuer URL      serve --sign-in oidc: the OpenID Connect provider
     \\  --as ROLE         approve: the role the approval is given in, where the type
     \\                    names the roles that must each approve
     \\  --sign            approve: commit the approval, signed with your key (git's
