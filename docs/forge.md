@@ -48,19 +48,49 @@ Everything above works the same: `#97` is issue 97 of the project, a merge reque
 GitLab Ultimate has requirements of its own, which a CI job can mark satisfied or failed. Skein keeps the items as the truth and gives GitLab a view of them, through the files GitLab reads and writes:
 
 1. `skein export gitlab-requirements --profile NAME > requirements.csv` writes the items (removed ones left out) as the CSV GitLab's requirements import takes: the title is the item's ID, a colon and its first sentence (or its `title` attribute), the description its text. Import it in GitLab under Plan > Requirements.
-2. Export the requirements from GitLab (it sends the CSV by email), then `skein import gitlab-requirements that-export.csv` records the requirement IID of each item in `.skein/gitlab-requirements.toml`, matched by the ID that starts the title; commit it. Archived requirements, and ones whose title names no item, are left out and listed.
-3. In CI, `skein coverage --results junit.xml --gitlab-requirements requirements.json` also writes the requirements report: an item's requirement fails when a result of any implementation failed, passes when one passed and none failed, and is left out when untested. Upload it as the job's report:
+2. Export the requirements from GitLab, then `skein import gitlab-requirements that-export.csv` records the requirement IID of each item in `.skein/gitlab-requirements.toml`, matched by the ID that starts the title; commit it. Archived requirements, and ones whose title names no item, are left out and listed. GitLab sends the export by email (its columns are `Requirement ID,Title,Description,Author,Author Username,Created At (UTC),State,State Updated At (UTC)`, with `State` empty for an open requirement), so this step cannot be scripted; the API route below can.
+3. In CI, `skein coverage --results junit.xml --gitlab-requirements requirements.json` also writes the requirements report: an item's requirement fails when a result of any implementation failed, passes when one passed and none failed, and is left out when untested. GitLab keys it by requirement IID (`REQ-N`), as the map holds them, and records `passed` or `failed` for each. Upload it as the job's `requirements` report (see the `requirements` job in [Skein in GitLab CI](#skein-in-gitlab-ci)).
+
+Run the first two steps again when items are added, or let the API do both: `skein gitlab-requirements [--profile NAME]` creates a requirement for each item that has none (recording its requirement IID, `REQ-N`, in the map), brings the title and description of the others back to their items, archives the requirements of removed items (under a profile too, whatever their status) and of items gone from the project, and reopens those of items that are back; the requirement of an item outside the profile is left as it is, and said so. `--dry-run` says what it would do. It works through `glab` when it is installed, else with the token in `GITLAB_TOKEN`, and needs work items with the Requirement type (Ultimate). Changes made in GitLab are undone by the next run: the items are the truth. It writes only to a requirement whose title starts with its item's ID (or a former one): an entry of the map that names anything else is refused and left as it is. A map written by Skein 0.2.1 or 0.2.2 may hold work item IIDs, which differ from requirement IIDs once the project has other work items; the first run finds each such entry by its work item, rewrites it as the requirement IID and says so (until then the requirements report names the wrong requirements).
+
+### Skein in GitLab CI
+
+On GitHub, Skein's action gets the program; on GitLab the job does, from a release. The Linux programs are linked statically, so they run on any image of their architecture (`alpine`, `debian`, `ubuntu`); the job checks the download against the release's `SHA256SUMS` (signed in `SHA256SUMS.asc`). Two jobs, the Code Quality report and the requirements report, as checked on gitlab.com:
 
 ```yaml
+# .gitlab-ci.yml
+variables:
+  SKEIN_VERSION: "0.3.0"
+
+.skein:
+  image: alpine:3.20
+  before_script:
+    - base="https://github.com/chasingdaylight/skein/releases/download/v$SKEIN_VERSION"
+    - wget -q "$base/skein-v$SKEIN_VERSION-x86_64-linux.tar.gz" "$base/SHA256SUMS"
+    - grep " skein-v$SKEIN_VERSION-x86_64-linux.tar.gz\$" SHA256SUMS | sha256sum -c -
+    - tar -xzf "skein-v$SKEIN_VERSION-x86_64-linux.tar.gz"
+    - export PATH="$PWD/skein-v$SKEIN_VERSION-x86_64-linux/bin:$PATH"
+
+skein:
+  extends: .skein
+  script:
+    - skein check --format gitlab > gl-code-quality-report.json
+  artifacts:
+    when: always  # skein check fails the job on problems; the report is kept all the same
+    reports:
+      codequality: gl-code-quality-report.json
+
 requirements:
+  extends: .skein
   script:
     - skein coverage --results junit.xml --gitlab-requirements requirements.json
   artifacts:
+    when: always
     reports:
-      requirements_v2: requirements.json  # requirements: on a project without work items
+      requirements: requirements.json
 ```
 
-Run the first two steps again when items are added, or let the API do both: `skein gitlab-requirements [--profile NAME]` creates a requirement for each item that has none (recording its requirement IID, `REQ-N`, in the map), brings the title and description of the others back to their items, archives the requirements of removed items (under a profile too, whatever their status) and of items gone from the project, and reopens those of items that are back; the requirement of an item outside the profile is left as it is, and said so. `--dry-run` says what it would do. It works through `glab` when it is installed, else with the token in `GITLAB_TOKEN`, and needs work items with the Requirement type (Ultimate). Changes made in GitLab are undone by the next run: the items are the truth. It writes only to a requirement whose title starts with its item's ID (or a former one): an entry of the map that names anything else is refused and left as it is. A map written by Skein 0.2.1 or 0.2.2 may hold work item IIDs, which differ from requirement IIDs once the project has other work items; the first run finds each such entry by its work item, rewrites it as the requirement IID and says so (until then the requirements report names the wrong requirements).
+GitLab shows each problem of the Code Quality report on its file and line in the merge request. For an `aarch64` runner, take `aarch64-linux`. A private project's references need `GITLAB_TOKEN` as a masked CI variable (above). A GitLab CI/CD component (`include: component:`) could one day do what the action does on GitHub; there is none yet.
 
 ## Jama Connect
 
