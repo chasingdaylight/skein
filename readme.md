@@ -46,6 +46,7 @@ skein coverage
 | [`docs/tutorial-existing-code.md`](docs/tutorial-existing-code.md) | A tutorial: Skein added to a program that exists, its requirements cited by its code and tests. |
 | [`docs/tutorial-planning.md`](docs/tutorial-planning.md) | A tutorial: a project planned before its code, from needs to a schedule. |
 | [`examples/`](examples/) | Small projects to copy from: software under NPR 7150.2D and a language specification, each from its template, and requirements as files. |
+| [`docs/software.md`](docs/software.md) | Skein's own repository as a worked example of a whole project under NPR 7150.2D, class C: its plans, requirements, design, traceability, tests, Requirements Mapping Matrix and assurance records, kept with its code. Start there. |
 | [`docs/writing-items.md`](docs/writing-items.md) | How items, references and citations are written. |
 | [`docs/project-files.md`](docs/project-files.md) | The files in `.skein/`: item types, link types, profiles. |
 | [`docs/commands.md`](docs/commands.md) | The commands. |
