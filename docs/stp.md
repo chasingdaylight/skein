@@ -28,7 +28,7 @@ GitHub Actions' hosted runners: Linux (x86-64 and ARM64), Windows, and macOS (AR
 
 ## Acceptance criteria and coverage
 
-A release is accepted when every test passes on every platform, the linters report nothing, `skein check` reports no problem on Skein's own project, and every implemented requirement is cited by a test, but those verified by inspection ([assurance analyses](sa-analyses.md)). The coverage measured is that of the requirements by tests; the coverage of the code is not measured (%[SWE-189], %[SWE-190]), a departure recorded in the Requirements Mapping Matrix.
+A release is accepted when every test passes on every platform, the linters report nothing, `skein check` reports no problem on Skein's own project, and every implemented requirement is cited by a test, but those verified by inspection ([assurance analyses](sa-analyses.md)). The coverage measured is that of the requirements by tests; the coverage of the code is not measured (%[SWE-189], %[SWE-190]), a departure recorded in the [Requirements Mapping Matrix](rmm.md).
 
 ## Witnessing, data and risks
 

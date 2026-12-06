@@ -13,7 +13,7 @@ How Skein is made, for its whole life cycle (%[SWE-013]), after handbook topic 5
 
 Skein is developed by one maintainer, emanspeaks, with coding agents. emanspeaks owns the repository and decides the design ([`docs/design.md`](design.md)), the requirements and what each release holds; he merges each release. The agents (Claude Code, acting on GitHub as the organization's app) do most of the changes: they take the issues in the order of the Roadmap, write the code, the tests and the documents, and land their changes on `dev`, by the rules of the repository's `CLAUDE.md`. Where the code and a requirement disagree, the requirement wins; what no requirement, decision or principle settles goes to emanspeaks as a question on an issue.
 
-There is no NASA Center, safety and mission assurance organization, IV&V provider or supplier. The roles the NPR gives them, and the requirements that need them, are recorded in the Requirements Mapping Matrix as held by emanspeaks, or as not met, with the reason.
+There is no NASA Center, safety and mission assurance organization, IV&V provider or supplier. The roles the NPR gives them, and the requirements that need them, are recorded in the [Requirements Mapping Matrix](rmm.md) as held by emanspeaks, or as not met, with the reason.
 
 ## Classification and tailoring
 
@@ -48,7 +48,7 @@ The milestones at which progress is reviewed (%[SWE-037]) are the releases, each
 - **Requirements:** each of `docs/requirements/` is cited by the tests that check it (`// req:`); `skein check` and `skein coverage` on Skein's own repository say whether they hold together.
 - **Tests:** `zig build test` on every platform, the extension's unit tests, and Skein checking itself, in CI and before every landing ([test plan](stp.md), [procedures](test-procedures.md), [report](test-report.md)).
 - **Peer review:** every change is a pull request; the release is reviewed as a whole by emanspeaks ([peer reviews](peer-reviews.md)).
-- **Validation:** Skein's own project, its examples and its tutorials are run on each release; projects that use Skein report what it gets wrong as issues.
+- **Validation:** Skein is used where it is meant to be: on its own project, on Cesium's specification, and on the example projects, which every build of the site renders; projects that use Skein report what it gets wrong as issues.
 
 ## Quality, safety, security and privacy
 

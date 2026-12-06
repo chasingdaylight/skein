@@ -30,7 +30,7 @@ Skein is class C ([classification](classification.md)) and not safety-critical (
 
 ## Software assurance requirements mapping matrix
 
-The tasks of NASA-STD-8739.8B for class C, and how each is carried out or why it is not, are the assurance organization's mapping matrix, built from the project's Requirements Mapping Matrix.
+The tasks of NASA-STD-8739.8B for class C, and how each is carried out or why it is not, are the [assurance mapping matrix](sa-rmm.md), built from the project's [Requirements Mapping Matrix](rmm.md).
 
 ## Metrics, issues and reporting
 

@@ -23,4 +23,4 @@ Recorded in the [safety-critical software determination](safety-criticality.md):
 
 ## Concurrence
 
-Classified by emanspeaks, the project's manager, on 2026-12-05 (#379). Skein has no software assurance organization independent of the project; the concurrence of assurance is the [assurance plan](sap.md)'s to record, and its absence is one of the project's departures from the NPR, recorded in its Requirements Mapping Matrix.
+Classified by emanspeaks, the project's manager, on 2026-12-05 (#379). Skein has no software assurance organization independent of the project; the concurrence of assurance is the [assurance plan](sap.md)'s to record, and its absence is one of the project's departures from the NPR, recorded in its [Requirements Mapping Matrix](rmm.md).

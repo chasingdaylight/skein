@@ -60,6 +60,8 @@ software Software documents
   metrics Metrics
   peer-reviews Peer reviews
   reviews Milestone reviews
+  rmm Requirements Mapping Matrix
+  sa-rmm Assurance mapping matrix
   risks Risks
   problem-reports Problem reports
   sa-analyses Assurance analyses
