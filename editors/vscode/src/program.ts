@@ -35,3 +35,8 @@ export function ensureExecutable(program: string): void {
     // starting it says what is wrong
   }
 }
+
+/** Whether the language server may start: in a trusted workspace whose first folder is a file folder */
+export function mayStart(trusted: boolean, firstFolderScheme: string | undefined): boolean {
+  return trusted && firstFolderScheme === "file";
+}

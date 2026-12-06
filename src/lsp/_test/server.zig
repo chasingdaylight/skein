@@ -10,6 +10,7 @@ const json = std.json;
 const Server = @import("../Server.zig");
 const jsonrpc = @import("../jsonrpc.zig");
 const uri_paths = @import("../uri.zig");
+const names = @import("../../schema/names.zig");
 
 fn write(dir: Io.Dir, path: []const u8, data: []const u8) !void {
     if (Io.Dir.path.dirname(path)) |parent| try dir.createDirPath(testing.io, parent);
@@ -248,6 +249,21 @@ test "completion: item types, IDs, and the words and values of a marker" {
     // and nothing where nothing of skein's is being written
     try expectLabels(&.{}, try labels(&s, "spec/lex.md", "Plain text"));
     try expectLabels(&.{}, try labels(&s, "spec/lex.md", "%rule[lex.new"));
+}
+
+test "completion: the link types an item may have, the statuses, and no removed item" {
+    var s: Session = undefined;
+    try s.init();
+    defer s.deinit();
+    try s.start();
+    try write(s.tmp.dir, ".skein/types/rule.toml", "tombstone = \"removed\"\n");
+    try write(s.tmp.dir, ".skein/links/verifies.toml", "from = [\"case\"]\nto = [\"rule\"]\n");
+    try write(s.tmp.dir, "spec/gone.md", "%rule[lex.gone removed]\n");
+
+    try testing.expect(names.contains(try labels(&s, "spec/lex.md", "%case[c.two "), "verifies"));
+    try expectLabels(&.{ "draft", "approved", "deprecated", "removed" }, try labels(&s, "spec/lex.md", "%rule[lex.new status="));
+    try testing.expect(!names.contains(try labels(&s, "spec/lex.md", "See %[lex."), "lex.gone"));
+    try testing.expect(!names.contains(try labels(&s, "spec/lex.md", "%case[c.two verifies="), "lex.gone"));
 }
 
 test "a completion replaces the word being written" {

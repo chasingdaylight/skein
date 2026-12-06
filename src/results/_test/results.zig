@@ -210,6 +210,42 @@ test "a result is refused for an item that is not there, a project that keeps no
     try expectContains(unkept.text, "the project keeps no results");
 }
 
+// req: results.recorded
+test "a recorded result: by git's user, today, at the commit; fail and skip; a first path that is a TOML file" {
+    var f: Fixture = undefined;
+    try f.init();
+    defer f.deinit();
+    const a = f.arena.allocator();
+    const git_program = @import("../../git.zig");
+    _ = try git_program.output(testing.io, a, f.tmp.dir, &.{ "init", "--quiet" });
+    _ = try git_program.output(testing.io, a, f.tmp.dir, &.{ "config", "user.name", "Default Tester" });
+    _ = try git_program.output(testing.io, a, f.tmp.dir, &.{ "add", "--all" });
+    _ = try git_program.output(testing.io, a, f.tmp.dir, &.{ "-c", "user.email=tester@example.invalid", "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "start" });
+    const head = std.mem.trim(u8, (try git_program.output(testing.io, a, f.tmp.dir, &.{ "rev-parse", "HEAD" })).?, " \r\n");
+    // the first path a TOML file of its own
+    const config = try f.tmp.dir.readFileAlloc(testing.io, ".skein/config.toml", a, .limited(1 << 16));
+    try write(f.tmp.dir, ".skein/config.toml", try std.mem.replaceOwned(u8, a, config, "paths = [\"verification/results\"]", "paths = [\"verification/mine.toml\", \"verification/results\"]"));
+
+    _ = try result_command.run(testing.io, a, .{ .common = .{ .root = f.root }, .id = "tp.inspect", .outcome = .fail });
+    _ = try result_command.run(testing.io, a, .{ .common = .{ .root = f.root }, .id = "tp.inspect", .outcome = .skip });
+    const text = try f.tmp.dir.readFileAlloc(testing.io, "verification/mine.toml", a, .limited(1 << 16));
+    const today = @import("../../commands/approve.zig").today(testing.io);
+    try expectContains(text, try a.print("item = \"tp.inspect\"\nresult = \"fail\"\nby = \"Default Tester\"\ndate = {d:0>4}-{d:0>2}-{d:0>2}\ncommit = \"{s}\"\n", .{ today.year, today.month, today.day, head }));
+    try expectContains(text, "result = \"skip\"\n");
+}
+
+// req: results.mapping
+test "a result that names an item by a former ID belongs to it" {
+    var f: Fixture = undefined;
+    try f.init();
+    defer f.deinit();
+    const a = f.arena.allocator();
+    try write(f.tmp.dir, "spec/more.md", "%rule[lex.renamed aliases=lex.former] Renamed.\n");
+    try write(f.tmp.dir, "verification/results/former.toml", "[[result]]\nitem = \"lex.former\"\nresult = \"pass\"\nimplementation = \"cesium0\"\n");
+    const traced = (try trace_command.run(testing.io, a, .{ .common = .{ .root = f.root }, .id = "lex.renamed" })).text;
+    try expectContains(traced, "\nResults:\n  cesium0 0.3.1: passed\n");
+}
+
 test "results given on the command line, of another implementation, in JSON and YAML" {
     var f: Fixture = undefined;
     try f.init();
