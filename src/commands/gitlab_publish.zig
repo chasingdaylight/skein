@@ -42,10 +42,18 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.GitlabRequirements) !W
 
     var out: std.ArrayList(u8) = .empty;
     var counts: std.EnumArray(publish.Kind, usize) = .initFill(0);
+    var rewritten: usize = 0;
     for (done.actions) |a| {
         counts.getPtr(a.kind).* += 1;
-        if (a.kind == .same) continue;
-        if (a.iid == 0) try out.print(arena, "{s}: {t}\n", .{ a.id, a.kind }) else try out.print(arena, "{s}: {t} (requirement {d})\n", .{ a.id, a.kind, a.iid });
+        if (a.was) |w| {
+            rewritten += 1;
+            try out.print(arena, "{s}: REQ-{d}, which the map had as its work item IID, {d}\n", .{ a.id, a.iid, w });
+        }
+        switch (a.kind) {
+            .same => {},
+            .refused => try out.print(arena, "{s}: {s}\n", .{ a.id, a.why }),
+            else => if (a.iid == 0) try out.print(arena, "{s}: {t}\n", .{ a.id, a.kind }) else try out.print(arena, "{s}: {t} (REQ-{d})\n", .{ a.id, a.kind, a.iid }),
+        }
     }
     if (!options.dry_run) try requirements.saveMap(io, arena, ws.root, done.entries);
     try out.print(arena, "skein: {s}{d} created, {d} updated, {d} reopened, {d} archived, {d} as they are", .{
@@ -56,8 +64,10 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.GitlabRequirements) !W
         counts.get(.archived),
         counts.get(.same),
     });
+    if (counts.get(.refused) > 0) try out.print(arena, ", {d} refused", .{counts.get(.refused)});
+    if (rewritten > 0) try out.print(arena, "; {d} {s} of the map held a work item IID, {s} the requirement IID", .{ rewritten, if (rewritten == 1) "entry" else "entries", if (options.dry_run) "to be rewritten as" else "rewritten as" });
     try out.appendSlice(arena, if (options.dry_run) "; nothing written\n" else try arena.print("; the map is in {s}\n", .{requirements.map_file}));
-    return .{ .text = out.items };
+    return .{ .text = out.items, .status = if (counts.get(.refused) > 0) .problems else .ok };
 }
 
 fn misuse(arena: std.mem.Allocator, comptime fmt: []const u8, args: anytype) !Workspace.Outcome {

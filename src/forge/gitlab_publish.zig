@@ -5,9 +5,10 @@
 //! and recorded in the map; one whose requirement says otherwise has it
 //! brought back to the item's; a removed item's requirement is closed
 //! (archived), and reopened when the item is back. Git stays the truth.
-//! The API calls are `workItemCreate` and `workItemUpdate`, as GitLab's
-//! GraphQL reference gives them (GitLab 19); the CI report keys on the work
-//! item's IID (`requirements_v2`).
+//! The map holds requirement IIDs (`REQ-N`), which the requirements report
+//! and the CSV export use; the work item, with its own IID, is found from
+//! one (#402). The API calls are `workItemCreate` and `workItemUpdate`, as
+//! GitLab's GraphQL reference gives them (GitLab 19).
 
 const std = @import("std");
 const Io = std.Io;
@@ -27,12 +28,17 @@ pub const Wanted = struct {
     removed: bool,
 };
 
-pub const Kind = enum { created, updated, reopened, archived, same };
+pub const Kind = enum { created, updated, reopened, archived, same, refused };
 
 pub const Done = struct {
     id: []const u8,
     kind: Kind,
+    /// the requirement IID; 0 for one a dry run would create
     iid: u64,
+    /// the work item IID the map had for it, rewritten as `iid` (#402)
+    was: ?u64 = null,
+    /// why an entry of the map was refused
+    why: []const u8 = "",
 };
 
 pub const Outcome = union(enum) {
@@ -41,7 +47,8 @@ pub const Outcome = union(enum) {
 };
 
 /// Brings GitLab's requirements to `wanted`, from the map `entries`; with
-/// `dry_run`, only says what it would do
+/// `dry_run`, only says what it would do. An entry of the map that names
+/// no requirement of its item is refused and left as it is.
 pub fn publish(io: Io, arena: std.mem.Allocator, forge: *const Forge, wanted: []const Wanted, entries: []const requirements.Entry, dry_run: bool, body_path: []const u8) !Outcome {
     var ctx: Ctx = .{ .io = io, .arena = arena, .forge = forge, .body_path = body_path };
     var map: std.StringArrayHashMapUnmanaged(u64) = .empty;
@@ -52,11 +59,16 @@ pub fn publish(io: Io, arena: std.mem.Allocator, forge: *const Forge, wanted: []
         const title = try requirements.title(arena, w.item);
         const text = std.mem.trim(u8, w.item.text, " \r\n");
         if (map.get(w.item.id)) |iid| {
-            const now = switch (try ctx.workItem(iid)) {
+            const found = switch (try ctx.find(w.item, iid)) {
                 .found => |f| f,
-                .missing => return .{ .failed = try arena.print("{s}: GitLab has no work item {d}; take it out of {s}", .{ w.item.id, iid, requirements.map_file }) },
+                .missing => {
+                    try actions.append(arena, .{ .id = w.item.id, .kind = .refused, .iid = iid, .why = try arena.print("neither REQ-{d} nor work item {d} is a requirement titled with its ID; the entry is left as it is", .{ iid, iid }) });
+                    continue;
+                },
                 .failed => |why| return .{ .failed = why },
             };
+            const now = found.work_item;
+            const req_iid = found.iid;
             var kind: Kind = .same;
             if (w.removed) {
                 if (now.open) kind = .archived;
@@ -72,7 +84,8 @@ pub fn publish(io: Io, arena: std.mem.Allocator, forge: *const Forge, wanted: []
                     else => null,
                 })) |why| return .{ .failed = try arena.print("{s}: {s}", .{ w.item.id, why }) };
             }
-            try actions.append(arena, .{ .id = w.item.id, .kind = kind, .iid = iid });
+            if (req_iid != iid) try map.put(arena, w.item.id, req_iid);
+            try actions.append(arena, .{ .id = w.item.id, .kind = kind, .iid = req_iid, .was = if (req_iid != iid) iid else null });
             continue;
         }
         if (w.removed) continue;
@@ -102,7 +115,31 @@ fn Found(comptime T: type) type {
     return union(enum) { found: T, missing, failed: []const u8 };
 }
 
-const WorkItem = struct { id: []const u8, title: []const u8, description: []const u8, open: bool };
+const WorkItem = struct {
+    id: []const u8,
+    iid: u64,
+    title: []const u8,
+    description: []const u8,
+    open: bool,
+    /// whether its type is Requirement
+    requirement: bool,
+    /// its requirement IID (`REQ-N`), from the legacy requirement widget
+    legacy_iid: ?u64,
+
+    /// Whether it is a requirement whose title starts with the item's ID
+    /// or a former one, as Skein titles them
+    fn isOf(self: WorkItem, item: *const Graph.Item) bool {
+        if (!self.requirement) return false;
+        const named = self.title[0 .. std.mem.find(u8, self.title, ": ") orelse self.title.len];
+        if (std.mem.eql(u8, named, item.id)) return true;
+        for (item.aliases) |a| if (std.mem.eql(u8, named, a)) return true;
+        return false;
+    }
+};
+
+const Requirement = struct { iid: u64, work_item: WorkItem };
+
+const work_item_fields = "id iid title state workItemType { name } widgets { ... on WorkItemWidgetDescription { description } ... on WorkItemWidgetRequirementLegacy { legacyIid } }";
 
 const Ctx = struct {
     io: Io,
@@ -144,39 +181,50 @@ const Ctx = struct {
         return .missing;
     }
 
-    fn workItem(self: *Ctx, iid: u64) !Found(WorkItem) {
-        const vars = try self.arena.print("{{\"p\":{f},\"i\":\"{d}\"}}", .{ std.json.fmt(self.forge.repository, .{}), iid });
-        const data = switch (try self.ask("query($p: ID!, $i: String!) { namespace(fullPath: $p) { workItem(iid: $i) { id title state widgets { ... on WorkItemWidgetDescription { description } } } } }", vars)) {
+    /// The requirement of `item` that the map's `n` names: REQ-n, or, in a
+    /// map written before #402, the requirement whose work item IID is `n`
+    fn find(self: *Ctx, item: *const Graph.Item, n: u64) !Found(Requirement) {
+        // the same number, as the two arguments' types differ
+        const vars = try self.arena.print("{{\"p\":{f},\"r\":\"{d}\",\"i\":\"{d}\"}}", .{ std.json.fmt(self.forge.repository, .{}), n, n });
+        const data = switch (try self.ask("query($p: ID!, $r: ID!, $i: String!) { project(fullPath: $p) { requirement(iid: $r) { workItemIid } } namespace(fullPath: $p) { workItem(iid: $i) { " ++ work_item_fields ++ " } } }", vars)) {
             .found => |d| d,
             .missing => return .missing,
             .failed => |why| return .{ .failed = why },
         };
-        const w = path(data, &.{ "namespace", "workItem" }) orelse return .missing;
-        if (w != .object) return .missing;
-        const id = path(w, &.{"id"}) orelse return .missing;
-        const title = path(w, &.{"title"}) orelse return .missing;
-        const state = path(w, &.{"state"}) orelse return .missing;
-        if (id != .string or title != .string or state != .string) return .missing;
-        var description: []const u8 = "";
-        if (path(w, &.{"widgets"})) |widgets| if (widgets == .array) for (widgets.array.items) |wd| {
-            if (path(wd, &.{"description"})) |d| if (d == .string) {
-                description = d.string;
+        const by_number = workItemOf(path(data, &.{ "namespace", "workItem" }));
+        if (numberOf(path(data, &.{ "project", "requirement", "workItemIid" }))) |w| {
+            const of_req = if (by_number != null and by_number.?.iid == w) by_number else switch (try self.workItem(w)) {
+                .found => |f| f,
+                .missing => null,
+                .failed => |why| return .{ .failed = why },
             };
-        };
-        return .{ .found = .{ .id = id.string, .title = title.string, .description = description, .open = std.mem.eql(u8, state.string, "OPEN") } };
+            if (of_req) |r| if (r.isOf(item)) return .{ .found = .{ .iid = n, .work_item = r } };
+        }
+        if (by_number) |b| if (b.isOf(item)) if (b.legacy_iid) |legacy| return .{ .found = .{ .iid = legacy, .work_item = b } };
+        return .missing;
     }
 
+    fn workItem(self: *Ctx, iid: u64) !Found(WorkItem) {
+        const vars = try self.arena.print("{{\"p\":{f},\"i\":\"{d}\"}}", .{ std.json.fmt(self.forge.repository, .{}), iid });
+        const data = switch (try self.ask("query($p: ID!, $i: String!) { namespace(fullPath: $p) { workItem(iid: $i) { " ++ work_item_fields ++ " } } }", vars)) {
+            .found => |d| d,
+            .missing => return .missing,
+            .failed => |why| return .{ .failed = why },
+        };
+        return if (workItemOf(path(data, &.{ "namespace", "workItem" }))) |w| .{ .found = w } else .missing;
+    }
+
+    /// Makes a requirement; its requirement IID
     fn create(self: *Ctx, type_id: []const u8, title: []const u8, text: []const u8) !Found(u64) {
         const vars = try self.arena.print("{{\"p\":{f},\"t\":{f},\"d\":{f},\"ty\":{f}}}", .{ std.json.fmt(self.forge.repository, .{}), std.json.fmt(title, .{}), std.json.fmt(text, .{}), std.json.fmt(type_id, .{}) });
-        const data = switch (try self.ask("mutation($p: ID!, $t: String!, $d: String!, $ty: WorkItemsTypeID!) { workItemCreate(input: {namespacePath: $p, title: $t, descriptionWidget: {description: $d}, workItemTypeId: $ty}) { workItem { iid } errors } }", vars)) {
+        const data = switch (try self.ask("mutation($p: ID!, $t: String!, $d: String!, $ty: WorkItemsTypeID!) { workItemCreate(input: {namespacePath: $p, title: $t, descriptionWidget: {description: $d}, workItemTypeId: $ty}) { workItem { " ++ work_item_fields ++ " } errors } }", vars)) {
             .found => |d| d,
             .missing => return .{ .failed = "GitLab has no such project" },
             .failed => |why| return .{ .failed = why },
         };
         if (try mutationErrors(self.arena, data, "workItemCreate")) |why| return .{ .failed = why };
-        const iid = path(data, &.{ "workItemCreate", "workItem", "iid" }) orelse return .{ .failed = "GitLab made no work item" };
-        if (iid != .string) return .{ .failed = "GitLab made no work item" };
-        return .{ .found = std.fmt.parseInt(u64, iid.string, 10) catch return .{ .failed = "GitLab gave a work item no IID" } };
+        const made = workItemOf(path(data, &.{ "workItemCreate", "workItem" })) orelse return .{ .failed = "GitLab made no work item" };
+        return .{ .found = made.legacy_iid orelse return .{ .failed = try self.arena.print("GitLab gave work item {d} no requirement IID", .{made.iid}) } };
     }
 
     /// null when it was written, else why not
@@ -195,6 +243,44 @@ const Ctx = struct {
         return mutationErrors(self.arena, data, "workItemUpdate");
     }
 };
+
+/// A work item as `work_item_fields` asks for it; null when it is none
+fn workItemOf(value: ?std.json.Value) ?WorkItem {
+    const w = value orelse return null;
+    if (w != .object) return null;
+    const id = path(w, &.{"id"}) orelse return null;
+    const title = path(w, &.{"title"}) orelse return null;
+    const state = path(w, &.{"state"}) orelse return null;
+    if (id != .string or title != .string or state != .string) return null;
+    var description: []const u8 = "";
+    var legacy: ?u64 = null;
+    if (path(w, &.{"widgets"})) |widgets| if (widgets == .array) for (widgets.array.items) |wd| {
+        if (path(wd, &.{"description"})) |d| if (d == .string) {
+            description = d.string;
+        };
+        if (numberOf(path(wd, &.{"legacyIid"}))) |n| legacy = n;
+    };
+    const type_name = path(w, &.{ "workItemType", "name" });
+    return .{
+        .id = id.string,
+        .iid = numberOf(path(w, &.{"iid"})) orelse 0,
+        .title = title.string,
+        .description = description,
+        .open = std.mem.eql(u8, state.string, "OPEN"),
+        .requirement = type_name != null and type_name.? == .string and std.ascii.eqlIgnoreCase(type_name.?.string, "Requirement"),
+        .legacy_iid = legacy,
+    };
+}
+
+/// An IID, which GitLab gives as a string or a number
+fn numberOf(value: ?std.json.Value) ?u64 {
+    const v = value orelse return null;
+    return switch (v) {
+        .integer => |n| if (n > 0) @intCast(n) else null,
+        .string => |s| std.fmt.parseInt(u64, s, 10) catch null,
+        else => null,
+    };
+}
 
 /// The first of a mutation's `errors`; null when there are none
 fn mutationErrors(arena: std.mem.Allocator, data: std.json.Value, name: []const u8) !?[]const u8 {
