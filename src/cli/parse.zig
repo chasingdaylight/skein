@@ -53,6 +53,7 @@ const options = [_]struct { name: []const u8, takes_value: bool, repeatable: boo
     .{ .name = "--controlled", .takes_value = false },
     .{ .name = "--edit", .takes_value = false },
     .{ .name = "--wasm", .takes_value = true },
+    // the former `skein level --write`, so that it hears that level is gone
     .{ .name = "--write", .takes_value = false },
     .{ .name = "--from-pull-request", .takes_value = true },
     .{ .name = "--evidence", .takes_value = true, .repeatable = true },

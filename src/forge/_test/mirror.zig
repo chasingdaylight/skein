@@ -118,6 +118,9 @@ test "the mirror holds all of the forge's data, and stands in for it offline" {
     const synced = (try sync_command.run(testing.io, a, .{ .common = .{ .root = root } })).text;
     try expectContains(synced, "nothing to write");
     try expectContains(synced, "mirrored 2 issues");
+    // a dry run writes nothing, and leaves the mirror as it is
+    const dry = (try sync_command.run(testing.io, a, .{ .common = .{ .root = root }, .dry_run = true })).text;
+    try testing.expect(std.mem.find(u8, dry, "mirrored") == null);
 
     // not offline, and a mirror needs a forge
     try testing.expectEqual(.misuse, (try mirror_command.run(testing.io, a, .{ .common = .{ .root = root, .offline = true } })).status);

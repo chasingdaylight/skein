@@ -69,6 +69,17 @@ test("Trace is on the editor's and the tree's context menus", () => {
   assert.ok(menus["view/item/context"].some((e: { command: string }) => e.command === "skein.trace"));
 });
 
+// req: vscode.tools
+test("the version, restart, copy, linked-item and documentation commands, and the lens, status and trace settings", () => {
+  const names = new Set((manifest.contributes.commands as { command: string }[]).map((c) => c.command));
+  for (const c of ["skein.showVersion", "skein.restartServer", "skein.copyId", "skein.pickLinked", "skein.openDocs"]) assert.ok(names.has(c), c);
+  assert.ok(manifest.contributes.menus["view/item/context"].some((e: { command: string }) => e.command === "skein.copyId"));
+  const properties = manifest.contributes.configuration.properties;
+  assert.equal(properties["skein.codeLens.enabled"].default, true);
+  assert.equal(properties["skein.statusBar.coverage"].default, true);
+  assert.deepEqual(properties["skein.trace.server"].enum, ["off", "messages", "verbose"]);
+});
+
 test("every setting is under skein.* and has a description", () => {
   const properties: Record<string, { markdownDescription?: string; description?: string }> = manifest.contributes.configuration.properties;
   for (const [name, p] of Object.entries(properties)) {
