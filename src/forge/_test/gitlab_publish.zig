@@ -193,3 +193,47 @@ test "under a profile: removed and gone items archived, others left and said so"
     try expectContains(map, "\"r.moved\" = 9\n");
     try testing.expect(std.mem.find(u8, map, "r.was") == null);
 }
+
+/// What GitLab answers every request in `unseenFake`
+var answer: []const u8 = "";
+
+fn unseenFake(io: std.Io, arena: std.mem.Allocator, forge: *const Forge, body: []const u8, body_path: []const u8) anyerror!github.Reply {
+    _ = .{ io, arena, forge, body, body_path };
+    return .{ .body = answer };
+}
+
+test "a project GitLab does not show, one without requirements, and a dry run that asks" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const dir = tmp.dir;
+    try write(dir, ".skein/config.toml", "[[sources]]\npath = \"spec\"\n\n[forge]\nkind = \"gitlab\"\nrepository = \"group/project\"\n");
+    try write(dir, ".skein/types/req.toml", "");
+    try write(dir, "spec/all.md", "%req[r.new] New.\n");
+    const root = try dir.realPathFileAlloc(testing.io, ".", a);
+
+    publish.call = unseenFake;
+    defer publish.call = @import("../gitlab.zig").graphql;
+    const unseen = "skein: GitLab shows no project group/project here: it does not exist, or it is private and needs glab signed in to gitlab.com or a token in GITLAB_TOKEN\n";
+
+    // a dry run of creations asks for the type, and fails as the run would
+    answer = "{\"data\":{\"namespace\":null}}";
+    const dry = try publish_command.run(testing.io, a, .{ .common = .{ .root = root }, .dry_run = true });
+    try testing.expectEqual(.problems, dry.status);
+    try testing.expectEqualStrings(unseen, dry.text);
+
+    // a project without the type
+    answer = "{\"data\":{\"namespace\":{\"workItemTypes\":{\"nodes\":[{\"id\":\"gid://gitlab/WorkItems::Type/1\",\"name\":\"Issue\"}]}}}}";
+    try testing.expectEqualStrings("skein: the project has no work item type 'Requirement' (GitLab Ultimate, with requirements)\n", (try publish_command.run(testing.io, a, .{ .common = .{ .root = root }, .dry_run = true })).text);
+
+    // an entry of the map, looked up in a project GitLab does not show
+    try write(dir, ".skein/gitlab-requirements.toml", "\"r.new\" = 1\n");
+    answer = "{\"data\":{\"project\":null,\"namespace\":null}}";
+    try testing.expectEqualStrings(unseen, (try publish_command.run(testing.io, a, .{ .common = .{ .root = root } })).text);
+
+    // and in one that is there, without such a requirement
+    answer = "{\"data\":{\"project\":{\"requirement\":null},\"namespace\":{\"workItem\":null}}}";
+    try expectContains((try publish_command.run(testing.io, a, .{ .common = .{ .root = root } })).text, "r.new: neither REQ-1 nor work item 1 is a requirement titled with its ID");
+}
