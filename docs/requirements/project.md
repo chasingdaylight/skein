@@ -23,7 +23,7 @@ A link type may count as another (`counts_as`) or excuse from it (`excuses`), no
 A standard the project must comply with shall be an item set of its own, read-only, which the project's items link to, with applicability by profile and with waivers and deviations as item types. (Design, section 4.7.) Built: `standards.read-only`, `standards.waivers`, profiles, and generated matrices.
 
 %req[project.files-by-name]
-Each item type, link type and profile shall be declared by one TOML file, in `.skein/types/`, `.skein/links/` and `.skein/profiles/`, and takes its name from the file name. A name is lowercase letters, digits, `-` and `_`, starting with a letter.
+Each item type, link type and profile shall be declared by one TOML file, in `.skein/types/`, `.skein/links/` and `.skein/profiles/`, and takes its name from the file name. A name is lowercase letters, digits, `-` and `_`, starting with a letter. Another file there, other than one whose name starts with `.` (`.gitkeep`), is not read and is reported as a warning.
 
 %req[project.unknown-keys]
 An unknown key, in the configuration or in a schema file, shall be reported with the file and the key.

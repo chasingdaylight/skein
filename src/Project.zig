@@ -362,7 +362,12 @@ fn loadEach(
         defer dir.close(io);
         var it = dir.iterate();
         while (it.next(io) catch null) |entry| {
-            if (entry.kind != .file or !std.mem.endsWith(u8, entry.name, ".toml")) continue;
+            if (entry.kind != .file) continue;
+            if (!std.mem.endsWith(u8, entry.name, ".toml")) {
+                // a misnamed declaration is not dropped silently; `.gitkeep` and the like are no declarations
+                if (entry.name.len > 0 and entry.name[0] != '.') try report.warn(try arena.print("{s}/{s}", .{ dir_path, entry.name }), 0, 0, "not read: what .skein/{s}/ declares is in .toml files", .{sub});
+                continue;
+            }
             const file = try arena.dupe(u8, entry.name);
             const name = file[0 .. file.len - ".toml".len];
             const own: Source_ = .{ .name = name, .path = try arena.print("{s}/{s}", .{ dir_path, file }), .text = null };
