@@ -26,7 +26,7 @@ const assets = [_][]const u8{ ".png", ".svg", ".jpg", ".jpeg", ".gif", ".webp", 
 /// Where the site goes: a directory, or memory, each file by its path
 /// (`skein serve`), kept in the arena the site is built in
 pub const Out = union(enum) { dir: Io.Dir, memory: *Files };
-pub const Files = std.StringArrayHashMapUnmanaged([]const u8);
+pub const Files = std.array_hash_map.String([]const u8);
 
 /// A page of a document or item file: where it is, and its HTML
 const Rendered = struct { file: []const u8, page: layout.Page, body: []const u8 };

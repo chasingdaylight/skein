@@ -13,7 +13,7 @@ const Rows = @import("../commands/import_csv.zig").Rows;
 const jama = @import("../forge/jama.zig");
 const text = @import("../forge/jama_text.zig");
 
-const Map = std.StringArrayHashMapUnmanaged([]const u8);
+const Map = std.array_hash_map.String([]const u8);
 
 pub fn rows(arena: std.mem.Allocator, client: *const jama.Client, project: i64, only: []const u8) !Rows {
     // the names of item types and relationship types, by id

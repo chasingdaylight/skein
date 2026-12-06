@@ -44,7 +44,7 @@ const Writer = struct {
     arena: std.mem.Allocator,
     in: Input,
     out: std.ArrayList(u8) = .empty,
-    notes: std.StringArrayHashMapUnmanaged(void) = .empty,
+    notes: std.array_hash_map.String(void) = .empty,
     /// each work item's full ID in TaskJuggler, by its place
     tj: []const []const u8 = &.{},
 

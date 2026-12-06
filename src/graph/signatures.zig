@@ -38,7 +38,7 @@ const toml = @import("../toml.zig");
 
 pub const signers_file = Project.dir_name ++ "/signers.toml";
 
-pub const Signers = std.StringArrayHashMapUnmanaged([]const []const u8);
+pub const Signers = std.array_hash_map.String([]const []const u8);
 
 /// The keys of each approver, from `.skein/signers.toml`; empty when there is none
 pub fn loadSigners(io: Io, a: Allocator, root: Io.Dir, report: *Report) !Signers {
