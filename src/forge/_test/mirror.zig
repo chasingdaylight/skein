@@ -2,7 +2,7 @@
 //! published to another forge: with a forge that the test stands in for.
 
 // req: forge.mirror, forge.sync, forge.publish, principle.forge-neutral
-// cspell:ignore Fnew
+// cspell:ignore Fnew Fproject
 const std = @import("std");
 const testing = std.testing;
 
@@ -204,4 +204,38 @@ test "publishing the mirror to another forge: what is created, and the map of re
 
     // a forge that cannot be named, and no mirror
     try testing.expectEqual(.misuse, (try publish_command.run(testing.io, a, .{ .common = .{ .root = root }, .to = "nowhere" })).status);
+}
+
+/// group/project on GitLab, whose issues API gives its requirements too
+fn fakeLab(_: std.Io, _: std.mem.Allocator, _: *const Forge, path: []const u8) anyerror!github.Reply {
+    if (std.mem.startsWith(u8, path, "projects/group%2Fproject/issues?state=all") and std.mem.endsWith(u8, path, "page=1")) return .{ .body =
+    \\[{"iid": 6, "issue_type": "requirement", "title": "r.a: A requirement.", "state": "opened", "author": {"username": "ann"}, "labels": [], "assignees": []},
+    \\ {"iid": 5, "issue_type": "test_case", "title": "A test case", "state": "opened", "author": {"username": "ann"}, "labels": [], "assignees": []},
+    \\ {"iid": 4, "issue_type": "issue", "title": "Parse", "state": "opened", "author": {"username": "ann"}, "labels": [], "assignees": []},
+    \\ {"iid": 3, "issue_type": "incident", "title": "Down", "state": "closed", "author": {"username": "bob"}, "labels": [], "assignees": []}]
+    };
+    return .{ .body = "[]" };
+}
+
+// req: forge.mirror
+test "GitLab's requirements and test cases are not mirrored as issues" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    _ = try git_program.output(testing.io, a, tmp.dir, &.{ "init", "--quiet" });
+    try write(tmp.dir, ".skein/config.toml", "[[sources]]\npath = \"spec\"\n\n[forge]\nkind = \"gitlab\"\nrepository = \"group/project\"\n");
+    try write(tmp.dir, ".skein/types/rule.toml", "");
+    try write(tmp.dir, "spec/lex.md", "%rule[lex.a] Fine.\n");
+    const root = try tmp.dir.realPathFileAlloc(testing.io, ".", a);
+    const saved = fetch.call;
+    defer fetch.call = saved;
+    fetch.call = fakeLab;
+
+    const said = (try mirror_command.run(testing.io, a, .{ .common = .{ .root = root } })).text;
+    try expectContains(said, "mirrored 2 issues, 0 pull or merge requests");
+    const data = (try Mirror.load(testing.io, a, tmp.dir)).?;
+    try testing.expectEqual(2, data.issues.len);
+    for (data.issues) |i| try testing.expect(i.number == 3 or i.number == 4);
 }
