@@ -3,6 +3,7 @@
 //! (`.skein/network.toml`), at the commit checked out there now
 //! (`--current`), or as its files are on disk (`--working`).
 
+// implements: DES-015
 const std = @import("std");
 const Io = std.Io;
 
@@ -261,4 +262,5 @@ test {
     _ = record;
     _ = fetch;
     _ = @import("_test/network.zig");
+    _ = @import("_test/refusals.zig");
 }

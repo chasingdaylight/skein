@@ -5,7 +5,7 @@
 
 import * as vscode from "vscode";
 import { LanguageClient, LanguageClientOptions, ServerOptions } from "vscode-languageclient/node";
-import { ensureExecutable, findProgram } from "./program";
+import { ensureExecutable, findProgram, mayStart } from "./program";
 
 export class Server {
   private client: LanguageClient | undefined;
@@ -75,9 +75,8 @@ export class Server {
   }
 
   private async startNow(): Promise<void> {
-    if (!vscode.workspace.isTrusted) return;
     const folder = vscode.workspace.workspaceFolders?.[0];
-    if (!folder || folder.uri.scheme !== "file") return;
+    if (!folder || !mayStart(vscode.workspace.isTrusted, folder.uri.scheme)) return;
     const configured = vscode.workspace.getConfiguration("skein").get<string>("path", "");
     const command = findProgram(configured, this.context.extensionPath);
     if (!command) {

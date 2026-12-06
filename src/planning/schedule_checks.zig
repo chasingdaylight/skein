@@ -8,19 +8,24 @@ const std = @import("std");
 const Io = std.Io;
 
 const Calendar = @import("Calendar.zig");
+const Resources = @import("Resources.zig");
 const Graph = @import("../graph/Graph.zig");
 const Project = @import("../Project.zig");
 const Report = @import("../Report.zig");
 const Work = @import("Work.zig");
+const assign = @import("assign.zig");
 const Overlay = @import("../forge/Overlay.zig");
 const planning_forge = @import("forge.zig");
 const day = @import("day.zig");
 const schedule = @import("schedule.zig");
 const stored = @import("stored.zig");
+const starts = @import("starts.zig");
+const tracking = @import("tracking.zig");
 
 const Error = std.mem.Allocator.Error;
 
-pub fn run(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Project, graph: *const Graph, calendar: *const Calendar, offline: bool, report: *Report) !void {
+pub fn run(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Project, graph: *const Graph, resources: *const Resources, offline: bool, report: *Report) !void {
+    const calendar = &resources.calendar;
     const collected = try planning_forge.collect(io, arena, root, project, graph, offline);
     const works = collected.works;
     if (works.len == 0) return;
@@ -28,11 +33,25 @@ pub fn run(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Proje
     for (works) |w| if (w.conflict) |what| {
         try report.warn(w.item.file, w.item.line, 1, "{s}: it writes {s} that its issue {s} on the forge says otherwise of; the forge's are the truth, so leave them out", .{ w.item.id, what, w.issue.? });
     };
-    const entries = try schedule.compute(arena, works, calendar);
+    const entries = try schedule.compute(arena, works, resources, try tracking.settings(io, arena, root, project));
     for (entries) |*e| {
         // what is wrong with another repository's work is for its own `check`
         if (e.work.repo != null) continue;
         const item = e.work.item;
+        if (e.stuck and idle(resources, e.assigned)) {
+            try report.warn(item.file, item.line, 1, "{s}: it cannot be scheduled: none of its people does work (an efficiency of 0)", .{item.id});
+            continue;
+        }
+        if (e.stuck and e.mode == .late) {
+            try report.warn(item.file, item.line, 1, "{s}: it cannot be scheduled late: its people have no room for its {d:.1} hours before what follows it{s}", .{ item.id, e.wanted, try lowerBefore(arena, entries, e) });
+            continue;
+        }
+        if (e.stuck) {
+            try report.warn(item.file, item.line, 1, "{s}: it cannot be scheduled: its people have no room for its {d:.1} hours within {d} days", .{ item.id, e.wanted, schedule.horizon });
+            continue;
+        }
+        if (e.short()) try report.warn(item.file, item.line, 1, "{s}: its people have {d:.1} of the {d:.1} hours it asks of them on its dates{s}", .{ item.id, e.hours, e.wanted, try bookedOf(arena, e) });
+        try tracked(e, project, calendar, report);
         if (e.source == .unscheduled) {
             try report.warn(item.file, item.line, 1, "{s}: it cannot be scheduled: it follows nothing with dates, and has no parent with a start", .{item.id});
             continue;
@@ -44,6 +63,14 @@ pub fn run(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Proje
                 try report.add(item.file, item.line, 1, "{s}: it starts on {s}, and its predecessors let it start on {s} at the earliest", .{ item.id, &day.format(start), &day.format(may) });
             };
         }
+        if (e.mode == .fixed) if (starts.floorsOf(entries, e.work)) |floors| {
+            if (floors.start) |may| if (start < may) {
+                try report.add(item.file, item.line, 1, "{s}: it starts on {s}, before what it starts with, on {s}", .{ item.id, &day.format(start), &day.format(may) });
+            };
+            if (floors.finish) |may| if (finish < may) {
+                try report.add(item.file, item.line, 1, "{s}: it finishes on {s}, and what it finishes with lets it finish on {s} at the earliest", .{ item.id, &day.format(finish), &day.format(may) });
+            };
+        };
         for (e.work.parents) |id| {
             const parent = find(entries, id) orelse continue;
             // a parent that spans its children holds them all
@@ -74,6 +101,55 @@ fn find(entries: []schedule.Entry, id: []const u8) ?*schedule.Entry {
     return null;
 }
 
+/// Who is booked to `e`, for a message: " (ann 4.0, ben 2.0)"
+fn bookedOf(arena: std.mem.Allocator, e: *const schedule.Entry) Error![]const u8 {
+    if (e.booked.len == 0) return "";
+    var out: std.ArrayList(u8) = .empty;
+    for (e.booked, 0..) |b, i| try out.print(arena, "{s}{s} {d:.1}", .{ if (i == 0) " (" else ", ", b.handle, b.hours });
+    try out.append(arena, ')');
+    return out.items;
+}
+
+/// Warns, when the plan is as of a day, of unfinished work that ends
+/// before it with nothing left to book, and of hours logged beyond the
+/// estimate
+fn tracked(e: *const schedule.Entry, project: *const Project, calendar: *const Calendar, report: *Report) Error!void {
+    const as_of = project.schedule_as_of orelse return;
+    const w = e.work;
+    if (w.estimate) |estimate| if (e.logged > estimate.hours(calendar) + 0.01) {
+        try report.warn(w.item.file, w.item.line, 1, "{s}: {d:.1} hours are logged on it, beyond its estimate of {d:.1}", .{ w.item.id, e.logged, estimate.hours(calendar) });
+    };
+    if (w.done) return;
+    const finish = e.finish orelse return;
+    if (finish < as_of) try report.warn(w.item.file, w.item.line, 1, "{s}: it is not done, and its dates end on {s}, before the plan's day ({s}): give what remains of it, or finish it", .{ w.item.id, &day.format(finish), &day.format(as_of) });
+}
+
+/// The late work of lower priority than `e`, placed before it (as it
+/// follows it) and sharing its people, as a clause; empty when there is none
+fn lowerBefore(arena: std.mem.Allocator, entries: []const schedule.Entry, e: *const schedule.Entry) Error![]const u8 {
+    const rank = e.late_rank orelse return "";
+    var out: std.ArrayList(u8) = .empty;
+    for (entries) |*other| {
+        const r = other.late_rank orelse continue;
+        if (r >= rank or other.work.priority >= e.work.priority) continue;
+        const shares = for (other.assigned) |h| {
+            if (assign.among(e.assigned, h)) break true;
+        } else false;
+        if (!shares) continue;
+        try out.print(arena, "{s}{s}", .{ if (out.items.len == 0) "; work of lower priority placed late before it took their time: " else ", ", other.work.id });
+    }
+    return out.items;
+}
+
+/// Whether all who are assigned the work do none
+fn idle(resources: *const Resources, assigned: []const []const u8) bool {
+    for (assigned) |handle| {
+        const p = resources.person(handle) orelse return false;
+        if (p.efficiency > 0) return false;
+    }
+    return true;
+}
+
 /// The first day the predecessors of `e` let it start; null when one has no dates
 fn earliest(entries: []schedule.Entry, e: *const schedule.Entry, calendar: *const Calendar) ?day.Day {
     var latest: ?day.Day = null;
@@ -81,7 +157,7 @@ fn earliest(entries: []schedule.Entry, e: *const schedule.Entry, calendar: *cons
         const f = (find(entries, id) orelse continue).finish orelse return null;
         if (latest == null or f > latest.?) latest = f;
     }
-    return calendar.forward(calendar.next(latest orelse return null), e.work.lag);
+    return calendar.forward(calendar.next(latest orelse return null), e.work.lag.wholeDays(calendar));
 }
 
 /// The value of the item's milestone role, when its type has one

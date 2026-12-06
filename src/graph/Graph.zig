@@ -1,5 +1,6 @@
 //! A project's items, and how to find one by its ID.
 
+// implements: DES-003
 const std = @import("std");
 const Io = std.Io;
 
@@ -164,6 +165,7 @@ pub fn load(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Proj
 test {
     _ = @import("_test/read.zig");
     _ = @import("_test/parts.zig");
+    _ = @import("_test/markers.zig");
     _ = @import("_test/checks.zig");
     _ = @import("_test/load.zig");
     _ = Reviews;

@@ -120,7 +120,7 @@ pub fn saveMap(io: Io, arena: std.mem.Allocator, root: Io.Dir, entries: []const 
     const sorted = try arena.dupe(Entry, entries);
     std.mem.sort(Entry, sorted, {}, byIid);
     var text: std.ArrayList(u8) = .empty;
-    try text.appendSlice(arena, "# The GitLab requirement of each item: written by skein import gitlab-requirements, committed.\n");
+    try text.appendSlice(arena, "# The GitLab requirement of each item, by its requirement IID (REQ-N): written by skein gitlab-requirements and skein import gitlab-requirements, committed.\n");
     for (sorted) |e| try text.print(arena, "{s} = {d}\n", .{ try write.string(arena, e.id), e.iid });
     try root.writeFile(io, .{ .sub_path = map_file, .data = text.items });
 }

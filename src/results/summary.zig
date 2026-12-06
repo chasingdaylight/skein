@@ -28,9 +28,10 @@ pub const ByMethod = struct {
 };
 
 /// Of the items that name a verification method, how many are verified as
-/// their method requires: `test` by a passing result of a test, in any
-/// implementation; any other method (analysis, inspection, demonstration)
-/// by a passing result that a person recorded and that is not stale. In
+/// their method requires: `test` by a passing result of a test run, in any
+/// implementation (a result recorded by hand does not count); any other
+/// method (analysis, inspection, demonstration) by the latest results a
+/// person recorded that are not stale, one passing and none failing. In
 /// the order the methods are first named.
 pub fn byMethod(arena: std.mem.Allocator, results: *const Results, idx: *const Results.Index, project: *const Project, graph: *const Graph, profile: ?*const Schema.Profile) ![]const ByMethod {
     var out: std.ArrayList(ByMethod) = .empty;
@@ -40,7 +41,7 @@ pub fn byMethod(arena: std.mem.Allocator, results: *const Results, idx: *const R
         const method = item.verification orelse continue;
         const item_type = project.schema.itemType(item.type_name) orelse continue;
         if (item.isTombstone(item_type)) continue;
-        if (profile) |p| if (!coverage.inProfile(p, item, item_type)) continue;
+        if (profile) |p| if (!coverage.inProfile(p, &project.schema, graph, item)) continue;
         const at = for (out.items, 0..) |m, i| {
             if (std.mem.eql(u8, m.method, method)) break i;
         } else blk: {
@@ -50,22 +51,24 @@ pub fn byMethod(arena: std.mem.Allocator, results: *const Results, idx: *const R
         };
         out.items[at].total += 1;
         const verified = if (std.mem.eql(u8, method, "test")) for (implementations) |impl| {
-            if (results.verdict(idx, item.id, impl) == .passed) break true;
-        } else false else recorded(results, idx, item.id);
+            if (results.verdictAmong(idx, item.id, impl, .runs) == .passed) break true;
+        } else false else recorded(results, idx, implementations, item.id);
         if (verified) out.items[at].verified += 1 else try unverified.items[at].append(arena, item.id);
     }
     for (out.items, unverified.items) |*m, list| m.unverified = list.items;
     return out.items;
 }
 
-/// Whether a person recorded a passing result of `id`
-fn recorded(results: *const Results, idx: *const Results.Index, id: []const u8) bool {
-    const list = idx.by_item.get(id) orelse return false;
-    for (list.items) |i| {
-        const r = results.all[i];
-        if (r.by != null and r.outcome == .pass) return true;
-    }
-    return false;
+/// Whether the results a person recorded of `id` verify it: the latest of
+/// each thing recorded, of which one passed and none failed
+fn recorded(results: *const Results, idx: *const Results.Index, implementations: []const []const u8, id: []const u8) bool {
+    var passed = false;
+    for (implementations) |impl| switch (results.verdictAmong(idx, id, impl, .recorded)) {
+        .failed => return false,
+        .passed => passed = true,
+        .untested => {},
+    };
+    return passed;
 }
 
 /// One summary per implementation, over the items that a citation set
@@ -76,9 +79,9 @@ pub fn compute(arena: std.mem.Allocator, results: *const Results, idx: *const Re
     for (graph.items) |*item| {
         const item_type = project.schema.itemType(item.type_name) orelse continue;
         if (item.isTombstone(item_type)) continue;
-        if (profile) |p| if (!coverage.inProfile(p, item, item_type)) continue;
+        if (profile) |p| if (!coverage.inProfile(p, &project.schema, graph, item)) continue;
         const expected = for (project.citations) |set| {
-            if (set.expected and (set.to.len == 0 or Schema.names.contains(set.to, item.type_name)) and coverage.expectedOf(set.expected_of, &project.schema, item, item_type)) break true;
+            if (set.expected and (set.to.len == 0 or Schema.names.contains(set.to, item.type_name)) and coverage.expectedOf(set.expected_of, &project.schema, graph, item, item_type)) break true;
         } else false;
         if (expected or idx.by_item.contains(item.id)) try counted.append(arena, item);
     }

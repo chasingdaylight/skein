@@ -1,3 +1,10 @@
++++
+document = "SW-SDD"
+revision = "A"
+item = "PRD-14"
+maturity = "B"
++++
+
 # Skein: design
 
 Status: draft for acceptance by emanspeaks. Merging the pull request that adds this document accepts it; later changes go through pull requests that change it.
@@ -30,7 +37,7 @@ Skein takes the parts that work: Doorstop's files in git and its suspect links; 
 4. **Prose-friendly.** An item can be a file of its own or a paragraph inside a document, so a specification reads as a document while every paragraph stays an item.
 5. **Cheap for people and agents.** Small text files, readable IDs, one obvious place for everything; no generated file is ever edited by hand.
 6. **Deterministic.** The same inputs (the files, and the forge data where it is used) give byte-identical outputs, so generated files diff cleanly and CI can check them.
-7. **One binary, one codebase.** Zig, built with the latest official release at the time of each Skein release (0.17.1 now), pinned per release (emanspeaks, 2026-11-21); no runtime dependencies, on Windows, Linux and macOS. Skein must be usable where outside dependencies need special approval, because a dependency that is downloaded and updated over the years is a supply-chain risk (emanspeaks, 2026-11-21). So nothing is fetched at build time or run time, and nothing is run as a separate tool: what Skein takes from other projects is copied into its repository as a fork that Skein maintains. Each piece is read before it goes in, recorded with its origin (project, commit) and license, and updated only on purpose, by a reviewed change.
+7. **One binary, one codebase.** Zig, built with the latest official release at the time of each Skein release (0.17.1 now), pinned per release (emanspeaks, 2026-11-21); no runtime dependencies, on Windows, Linux and macOS; the documentation site is a package of its own with Zine as its one fetched dependency, so that Skein itself fetches nothing (emanspeaks, 2026-11-27, #322). Skein must be usable where outside dependencies need special approval, because a dependency that is downloaded and updated over the years is a supply-chain risk (emanspeaks, 2026-11-21). So nothing is fetched at build time or run time, and nothing is run as a separate tool: what Skein takes from other projects is copied into its repository as a fork that Skein maintains. Each piece is read before it goes in, recorded with its origin (project, commit) and license, and updated only on purpose, by a reviewed change.
 
 ## 3. Concepts
 
@@ -325,13 +332,13 @@ Skein plans and tracks the work as well as describing the product, taking from O
 
 - Work is items of types the schema declares (for example `epic`, `task`, `milestone`), with planning attributes: status, start and finish dates or a duration, estimated and remaining effort, assignees, priority, and the version or milestone they belong to.
 - Work items link to each other (parent and child; `precedes`/`follows` with a lag; `blocks`) and to the product items they serve (`implements` a requirement, `verifies` a rule), so a Gantt bar can be traced to the requirements behind it, and a requirement's coverage can show the work still open on it.
-- **Scheduling:** an item is scheduled automatically from its predecessors and its duration, or by hand with fixed dates, as OpenProject's two modes are. Skein computes the schedule, the critical path and the slack, and `check` reports what cannot be met: a date before a predecessor's finish, a child outside its parent, a milestone the plan misses.
+- **Scheduling:** an item is scheduled automatically, or by hand with fixed dates, as OpenProject's two modes are. Automatic scheduling places the work where the people assigned to it have time, after its predecessors (section 10.6). Skein computes the schedule, the critical path and the slack, and `check` reports what cannot be met: a date before a predecessor's finish, a child outside its parent, a milestone the plan misses, work that does not get the hours it needs.
 - **Time spent:** effort logged against an item (who, when, how long) is kept in files beside it, for actual-versus-estimate reports.
 
 ### 10.2 Resources
 
 - A resources file lists the people (and, where wanted, roles or teams), each with a capacity (hours per week, or a share of full time) and a calendar of working days, holidays and absences. It lives in `.skein/`, in the planning repository when the project has several (section 10.5).
-- From assignments and effort Skein computes each person's load per week, shows it next to their capacity, and reports overallocation in `check` and as a chart.
+- The schedule books each person's hours to the work they are assigned (section 10.6), so nobody is planned for more than they can work. Skein shows each person's booked hours per week next to their capacity, and `check` reports the work that could not get its hours.
 - People are identified by a handle the project chooses (for example their forge user name), mapped per forge by the adapter, so a plan moves between forges unchanged.
 
 ### 10.3 Views
@@ -358,7 +365,7 @@ A branch of the plan can explore a different schedule: other priorities, assignm
 - `check` reports an overlay whose upstream value has since changed, as a merge would report a conflict.
 - Views and charts on the branch show the plan with the overlay applied, and can show it beside the current plan.
 - When the plan is adopted, `skein apply` writes the overlay's values to the forge through the adapter and removes them from `.skein/`; a plan that is not adopted is a branch that is never merged.
-- Releveling (`skein level`) proposes new dates to remove overallocation, written into the work items on a branch for review like any other change; reassignments are for a person to make, as an overlay.
+- The schedule itself levels the work (section 10.6): a change of priorities, people or estimates on the branch gives a new schedule, reviewed like any other change. Reassignments on the forge are for a person to make, as an overlay.
 
 #### Full mirror and moving between forges
 
@@ -381,6 +388,39 @@ A project spread over several repositories (a compiler, a website, an editor ext
 - Networks nest: a compiler can be the root of its own, a website of one that includes the compiler, and a workspace of one that includes both. A repository is known by an identity of its own, which it declares, not by the short name a network gives it, so the same repository reached by two paths is one; the root's record holds every repository reached, each once, at one commit, and the project Skein is run for decides. A member that is a git submodule of the root is recorded by git itself.
 - Repositories are found by a path (a checkout on disk) or a URL that Skein fetches with git into a cache under `.git/`. Fetching is the default; offline (`--offline`, or a fetch that times out) references into a repository that cannot be read are unresolved: a warning, not an error. A reference whose target does not exist at the recorded state is an error, and `render` shows an unresolved one as its words, marked as unresolved.
 
+### 10.6 Scheduling by availability
+
+Skein's first scheduler placed work by its duration and its predecessors, and leveled people's load afterward, as a proposal (`skein level`). [TaskJuggler](https://taskjuggler.org) schedules the other way round: the people's time decides the dates. That is the better model, and Skein takes it, with whatever else of TaskJuggler's is better than what Skein had, in place of the simpler feature (emanspeaks, 2026-12-05, #378).
+
+It is written anew, not ported (emanspeaks, 2026-12-05): TaskJuggler's code is under the GNU General Public License, version 2 only, and its manual under the GNU Free Documentation License, and Skein is MIT. Skein takes the model and the algorithms as TaskJuggler's manual and behavior show them, and its code, requirements and documentation are its own: no code is translated and no text is copied.
+
+**The model:**
+
+- **Time in slots.** The schedule counts in slots of working time, an hour by default (`[schedule] slot`, from 5 minutes to an hour), so that work of a few hours and people who share a day between two tasks are planned as they are. A working day is as many hours as the calendar says. Items and the stored schedule keep dates: Skein plans days and the hours in them, not appointments, so it has no times of day and no time zones.
+- **Three sizes of work.** An **estimate** is effort: the work is finished when its people have put in that many hours, so its dates follow from when they have time. A **duration** is a span of working days: it does not move with people's time, and the people assigned are booked in it where they are free. Both together are effort to be put in within a span, and `check` warns when it does not fit. Amounts are whole days, as before, or carry a unit: `6h`, `2d`, `1w`.
+- **Booking.** Each person has every slot once: a slot booked to one task is not free for another. Fixed work (dates written by hand) is booked first, on its dates. Then the scheduler takes the floating work in order and books each task slot by slot, from the first slot its predecessors and its lag allow, until its size is met. It never takes a booking back; it is a heuristic that gives a good plan fast and the same plan every time, not the best plan there is.
+- **The order of work.** The work with the higher **priority** goes first. Among equals, the work whose path is most contended: a person's criticalness is the effort asked of them against the time they have, a task's is its effort weighted by that of its people, and a path's is the sum along the longest chain of dependencies through the task. Then the order of the plan. So the scarce people's time goes to the work that matters most, and the `priority` role decides something.
+- **Capacity.** A person's `share` or `hours` a week become limits on what may be booked: so many hours a day and a week. A person may have further limits (a day, a week, a month), periods in which their week is another one (part time for a quarter), and an efficiency: more or less work done per hour booked, or none for a room or a machine that must be free but does no work.
+- **Who does it.** The assignees of a task all work on it. An assignee may be written as alternatives (`ann|ben`): the scheduler picks one, by default the one least asked for, and keeps them for the task. A team named in the resources file stands for its members.
+- **Tracking.** Hours logged with `skein time` are bookings that have happened. Work that has begun is scheduled from the day the plan is as of (`[schedule] as_of`, set by `skein schedule --as-of`; a date in a file, so that the same files give the same schedule on any day): what is logged stays, and the rest, the `remaining` role or the estimate less the hours logged, is booked from that day on.
+- **As late as possible.** A third mode beside `fixed` and `float`: `late`, work placed backward from what follows it or from its finish. As in TaskJuggler, it is for the exception: work scheduled late gets what earlier work left.
+- **Cost.** A person has a rate; the cost of work is its booked hours at the rates of those who do it, in the schedule and the reports. Accounts that costs and payments are charged to follow from that.
+
+**What stays Skein's:**
+
+- **Slack and the critical path**, which TaskJuggler does not compute: on the schedule the bookings give, how long each task could finish later before what follows it or the end of the plan moves.
+- **Fixed and float**, the forge's fields and due dates, milestones, overlays and baselines, as they are.
+- **Items and TOML**, not TaskJuggler's project files, as the source: its tasks have no place in documents, no typed links to requirements, no reviews or approvals, and its files are a language of their own with macros. Skein reads and writes them instead (`skein import taskjuggler`, `skein export tjp`), for those who want to use TaskJuggler itself beside Skein (emanspeaks, 2026-12-05).
+
+**What Skein does not take:**
+
+- **Scenarios.** A second plan beside the first is a branch in git, with overlays for what the forge holds (section 10.4); two schedules are compared as any two commits are.
+- **Time sheets, status sheets, the journal and the daemon.** `skein time`, the forge's issues and comments, and `skein serve` are Skein's.
+- **Kinds of leave.** A person is away or not; leave balances are not a plan's business.
+- **`skein level`** is gone: `skein schedule` does what it proposed.
+
+The stored schedule (`.skein/schedule.toml`) gains, for each task, its hours booked per person and its criticalness, and `skein load` shows the bookings.
+
 ## 11. Migration
 
 - **Doorstop:** `skein import doorstop` converts a Doorstop tree (items, links, reviewed fingerprints, `references`) into Skein items and a schema, so a project can switch without losing history or reviews.
@@ -396,6 +436,7 @@ A project spread over several repositories (a compiler, a website, an editor ext
 6. **Planning, second part:** resources, calendars and load, time spent, releveling, overlays and `skein apply`.
 7. **Wider:** GitLab and Forgejo adapters, the full mirror with `sync` and `publish` between forges, ReqIF export, tested examples, editions side by side, measurements over time.
 8. **The web interface and approvals (v0.2.0):** `skein serve` on one's own computer and for a team, the static site's edit mode, how saves reach git, signed approvals and their levels, electronic signatures in `skein serve` and on the forge, Jama Connect (section 9).
+9. **Scheduling by availability (v0.3.0):** the scheduler of section 10.6 in place of the first one and of `skein level`, amounts with units, limits and efficiency, alternatives and teams, tracking from a date, the late mode, rates and cost, TaskJuggler's project files in and out.
 
 ## 13. Open questions
 
@@ -404,3 +445,45 @@ Nothing is waiting on a decision. Left to settle with the first code, and to bri
 ## 14. Requirements of Skein itself
 
 Skein's requirements are written in Skein's own format, in `docs/requirements/`: what it does today, each requirement cited by the tests that check it, and, more coarsely, what this document commits it to and the code does not do yet (`status=planned`). `skein check` and `skein coverage --profile implemented`, run in Skein's repository, say whether they hold together; CI runs both. This document stays the description of where Skein is going and why; where the two disagree about what Skein does, the requirements are right and this document is to be brought in line.
+
+## 15. Components
+
+The architecture of section 5 as components (%[SWE-057], %[SWE-058]), which makes this document the software design description of NPR 7150.2D for Skein (see [Skein's software documents](software.md)). Each component is an item of the type `design`, linked by `satisfies` to the requirements it meets, and cited by its main source files (`// implements: DES-005`); `skein trace DES-005` shows both, and the [traceability](traceability.md) page has the matrix. Every requirement of `docs/requirements/` is satisfied by one component: the one its chapter, or its part of a chapter, is about.
+
+%design[DES-001 satisfies=principle.plain-text,principle.git-only,principle.forge-neutral,principle.schema-driven,principle.prose-friendly,principle.compatible,principle.deterministic,principle.one-codebase,principle.no-silent-mistakes] **The program.** One Zig program, `skein`, built with the pinned Zig release and nothing fetched (section 2). `src/__main__.zig` reads the command line (`src/cli/`) and hands each command to its entry in `src/commands/`, which returns its text and exit status; git is run as a program (`src/git.zig`), and the files are the only state.
+
+%design[DES-002 satisfies=project.root,project.config,project.paths,standards.read-only,standards.waivers,standards.external,project.files-by-name,project.unknown-keys,project.toml,project.toml.diagnostics,project.toml.places,schema.item-type,schema.categories,schema.statuses,schema.tombstone,schema.attributes,schema.attribute-lists,schema.verification,schema.link-type,schema.profile,schema.reserved-names,schema.cross-check] **Project and schema.** `src/Project.zig` finds the project from the working directory or `--root` and reads `.skein/config.toml`, with the templates it uses; `src/schema/` reads the item types, link types and profiles, and `src/toml/` is the TOML reader and writer (section 4.1).
+
+%design[DES-003 satisfies=markdown.blocks,markdown.line-ends,markdown.yaml-front-matter,items.marker,items.marker.inline,items.list-entries,items.marker.bold,items.marker.types-only,items.marker.words,items.marker.repeated,items.file,items.file.keys,items.file.not-items,items.sources,items.reference,items.reference.narrative,items.citation,items.citation.directory] **Items, references and citations.** `src/markdown/` reads markers, lists, fences and references in Markdown; `src/graph/` builds the graph of items, parts, links and citations from the sources (`Builder.zig`, `walk.zig`, `item_file.zig`, `Citations.zig`), with each item's fingerprint (sections 4.2 to 4.6).
+
+%design[DES-004 satisfies=examples.marked,examples.parts,examples.messages,examples.coverage,items.marker.mistakes,items.text-extent,items.parts,items.parts.names,items.parts.text,items.removed,items.aliases] **Tested examples.** Example blocks are read with the items (`src/schema/Example.zig`, `src/graph/`) and written out for a project's test driver by `skein examples` (`src/commands/examples.zig`).
+
+%design[DES-005 satisfies=check.report,check.exit-status,check.schema-first,check.ids,check.removed-ids,check.type-rules,check.attributes,check.links,check.references,check.citations,check.removed-exempt,check.aliases,check.other-repositories,check.warnings,check.formats] **Checking.** `skein check` (`src/commands/check.zig`) runs the checks of the graph (`src/graph/checks.zig`), of citations, approvals, documents' maturity, the network and planning, into one report (`src/Report.zig`).
+
+%design[DES-006 satisfies=fingerprint.content,fingerprint.normative,fingerprint.parts,fingerprint.layout,review.per-link-type,review.state,review.commands,review.records,review.records.stale,approval.record,approval.records,approval.current,approval.status,citations.review,approval.approvers,approval.roles,approval.signed,approval.e-signature,approval.in-order] **Reviews and approvals.** Fingerprints, reviewed links and approvals, kept as record files in `.skein/` (`src/graph/Reviews.zig`, `Approvals.zig`, `record_files.zig`, `signatures.zig`), written by `skein review`, `clear` and `approve` (section 6).
+
+%design[DES-007 satisfies=cli.commands,cli.options,cli.exclusive,trace.item,trace.closure,trace.json,coverage.expected,coverage.parts,coverage.expected-of,coverage.profile,coverage.reports,coverage.json,coverage.markdown,diff.changes,diff.history,impact.reach,diff.formats,baseline.tag,baseline.refusals,baselines,baseline.list,export.json,export.csv,export.profile,export.reqif] **Queries and exports.** `trace`, `coverage`, `diff`, `impact`, `baseline` and `export` (`src/commands/`), with the coverage counts in `src/graph/coverage.zig`, the changes between commits in `src/graph/changes.zig` and `src/history.zig`, and the JSON, CSV and ReqIF writers in `src/output/`.
+
+%design[DES-008 satisfies=html.blocks,html.headings,html.lists,html.code,html.tables,html.inline,examples.command,render.markdown,render.markdown.markers,render.markdown.references,render.markdown.item-files,render.controlled,ci.engineering-docs,render.editions,render.markdown.output,render.site.pages,render.site.index,render.site.relative,render.generated,render.generated.list,render.generated.matrix,render.generated.matrix-columns,render.generated.history,render.generated.coverage,render.burn,render.board,render.roadmap,render.gantt,control.maturity,control.gates,render.control,render.mermaid,render.documents,render.profiles,render.order] **Rendering.** `skein render` (`src/render/`, `src/html/`): Markdown with its markers made readable, HTML, the site, controlled documents with their control table, the pages generated from the graph (lists, matrices, coverage, plans, charts), and the order of the documents (section 8).
+
+%design[DES-009 satisfies=serve.site,serve.edit,serve.check,serve.save,serve.save.warnings,serve.team,serve.sign-in,serve.sessions,serve.approve-sign-in,serve.static-edit,serve.static-forge,serve.api,serve.local] **The web interface.** `skein serve` and `skein api` (`src/serve/`): the site live from a checkout, editing in a browser, saves reaching git through worktrees, signing in and approving; the static site's edit mode runs Skein built for WebAssembly (section 9).
+
+%design[DES-010 satisfies=move.everywhere,move.parts,move.item-files,move.records,move.refusals,move.aliases,new.numbered,new.named,new.file,new.marker,new.refusals,link.add,link.marker,link.front-matter,link.refusals] **Editing commands.** `new`, `move` and `link` (`src/commands/`, `src/edit/`) write markers, front matter and citations, so that no one edits IDs or fingerprints by hand; the editors' forms use the same code.
+
+%design[DES-011 satisfies=lsp.lifecycle,lsp.projects,lsp.diagnostics,lsp.definition,lsp.references,lsp.hover,lsp.completion,lsp.rename,lsp.lens,lsp.fixes,lsp.items,lsp.views,lsp.planning,lsp.preview,lsp.graph,lsp.forms] **The language server.** `skein lsp` (`src/lsp/`): diagnostics, definitions, references, hover, completion, rename, code lenses, quick fixes, and Skein's own requests for the editors' views, over JSON-RPC.
+
+%design[DES-012 satisfies=vscode.mcp,vscode.chat-context,vscode.agent-instructions,edit.vscode,vscode.server,vscode.projects,vscode.tree,vscode.views,vscode.status,vscode.planning,vscode.preview,vscode.graph,vscode.forms,vscode.discoverable,vscode.commands,vscode.tools] **The VS Code extension.** `editors/vscode/`, TypeScript bundled by esbuild: it starts `skein lsp` from the program it carries, gives the Items view, forms, trace, coverage, the plan and the graph, and offers `skein mcp` to VS Code's agents.
+
+%design[DES-013 satisfies=planning.work-items,planning.roles,planning.amounts,planning.link-roles,planning.modes,planning.checks,planning.schedule,planning.slots,planning.sizes,planning.booking,planning.order,planning.capacity,planning.limits,planning.critical-path,planning.as-of,planning.late,planning.stored,planning.schedule-checks,planning.repository,planning.span,planning.time,planning.time-report,planning.forge,planning.forge-fields,planning.overlay,planning.apply,planning.views,planning.burn,planning.resources,planning.people,planning.alternatives,planning.calendar,planning.load,planning.overallocation,planning.cost,planning.taskjuggler] **Planning.** Work items, resources and calendars, the scheduler by availability, cost, time spent, progress and what-if overlays (`src/planning/`), TaskJuggler's files in and out (`src/taskjuggler/`), and the commands that show and change them (section 10).
+
+%design[DES-014 satisfies=mcp.protocol,mcp.tools,agents.todo,agents.instructions] **Agents.** `skein mcp` (`src/mcp/`), Skein's commands as Model Context Protocol tools, and `skein agents` (`src/agents/`), which writes what coding agents should know of a project into `AGENTS.md`.
+
+%design[DES-015 satisfies=links.repositories,network.declared,network.record,pin.command,pin.refusals,network.identity,network.reached,network.submodules,network.reviews,network.site,network.fetched,network.offline,network.states] **Other repositories.** The network of repositories a project declares (`src/network/`): each read at its pinned commit, by path or by URL through a cache, `skein pin`, and `.skein/network.toml` (section 10.5).
+
+%design[DES-016 satisfies=results.import,results.formats,results.junit-tap,results.kept,results.mapping,results.verdicts,results.recorded,results.stale,results.rendered,verification.records,verification.coverage,results.unmatched] **Test results.** Results files read and recorded (`src/results/`: JUnit, TAP and Skein's own), `skein result`, and what the results say of the items (section 4.5).
+
+%design[DES-017 satisfies=forge.refs,forge.adapter,forge.check,forge.render,forge.approvals,forge.bot-approvals,forge.gitlab,forge.write.fallback,forge.gitlab-requirements-api,forge.jama,forge.forgejo,forge.gitlab-requirements,forge.mirror,forge.sync,forge.publish,forge.moved,forge.offline] **The forge.** The adapters for GitHub, GitLab, Forgejo and Jama Connect (`src/forge/`): issues and pull requests, the mirror, `sync` and `publish`, overlays applied, GitLab's requirements (sections 7 and 10.4).
+
+%design[DES-018 satisfies=templates.builtin,templates.use,templates.commands,templates.includes,templates.standards-provided,templates.init,templates.init-options,templates.npr,templates.nasa-std-8739.8b,templates.nasa-std-7009b,templates.nist-ai-rmf,templates.npr7150.2d-ai,templates.human-rating,templates.npr7123.1d,templates.npr7120.7a,templates.npr7120.5f,templates.eject] **Templates.** The built-in templates (`templates/`, listed in `templates/__root__.zig`), with their options, documents and standards (`src/template/`), and `skein init` and `skein template`.
+
+%design[DES-019 satisfies=import.place,import.doorstop.items,import.doorstop.type,import.doorstop.fields,import.doorstop.reviews,import.doorstop.refusals,import.doorstop.headings,import.doorstop.statuses,import.csv.rows,import.csv.reader,import.csv.type,import.csv.all-or-nothing,import.reqif,import.jama] **Importing.** `skein import` (`src/import/`, `src/commands/import_*.zig`): Doorstop, CSV, ReqIF, Jama Connect, GitLab's requirements and TaskJuggler (section 11).

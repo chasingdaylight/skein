@@ -32,12 +32,30 @@ pub fn cli(io: Io, arena: std.mem.Allocator, argv: []const []const u8, gitlab_ho
         else => return .{ .unreachable_ = try arena.print("{s} could not be run ({t})", .{ argv[0], e }) },
     };
     if (result.term.success()) return .{ .body = result.stdout };
-    if (std.mem.find(u8, result.stderr, "Not Found") != null or std.mem.find(u8, result.stdout, "Not Found") != null) return .missing;
+    if (notFound(result.stderr)) return .missing;
     // the forge's answer says why (`gh` prints only "Validation Failed" of an `already_exists`)
     const answer = std.mem.trim(u8, result.stdout, " \r\n");
-    const why = std.mem.trim(u8, result.stderr, " \r\n");
+    const why = try oneLine(arena, result.stderr);
     if (answer.len == 0) return .{ .unreachable_ = try arena.print("{s}: {s}", .{ argv[0], why }) };
     return .{ .unreachable_ = try arena.print("{s}: {s}: {s}", .{ argv[0], why, answer[0..@min(answer.len, 400)] }) };
+}
+
+/// `text` with each run of white space one space: `glab` boxes its errors
+/// over several lines
+fn oneLine(arena: std.mem.Allocator, text: []const u8) ![]const u8 {
+    var out: std.ArrayList(u8) = .empty;
+    var it = std.mem.tokenizeAny(u8, text, " \t\r\n");
+    while (it.next()) |word| {
+        if (out.items.len > 0) try out.append(arena, ' ');
+        try out.appendSlice(arena, word);
+    }
+    return out.items;
+}
+
+/// Whether a program's error says 404: `gh: Not Found (HTTP 404)`, `glab:
+/// 404 Not found (HTTP 404)` (#406)
+fn notFound(stderr: []const u8) bool {
+    return std.mem.find(u8, stderr, "(HTTP 404)") != null;
 }
 
 /// Sends `json` with `method` (POST, PUT, PATCH) to `path` through a forge's
@@ -54,6 +72,35 @@ pub fn send(io: Io, arena: std.mem.Allocator, program: []const u8, hostname: ?[]
     for (headers) |h| try argv.appendSlice(arena, &.{ "-H", h });
     if (hostname) |h| try argv.appendSlice(arena, &.{ "--hostname", h });
     return (try cli(io, arena, argv.items, gitlab_host)) orelse .{ .unreachable_ = try arena.print("{s} is not installed: writing to the forge needs it, signed in", .{program}) };
+}
+
+/// Where a write goes over HTTPS when the forge's program is not installed
+pub const Fallback = struct {
+    /// the full address of the request
+    url: []const u8,
+    /// the forge's headers, with its token when there is one
+    headers: []const std.http.Header,
+    /// whether there is a token among them: no sign-in otherwise
+    has_token: bool,
+    /// what to name the token in the reason
+    token_names: []const u8,
+    host: []const u8,
+    name: []const u8,
+};
+
+/// As `send`, and when the program is not installed, over HTTPS with the
+/// forge's token (`forge.write.fallback`); without one, the reason says what
+/// would do. Reads have the same fallback.
+pub fn sendOrHttps(io: Io, arena: std.mem.Allocator, program: []const u8, hostname: ?[]const u8, gitlab_host: ?[]const u8, headers: []const []const u8, method: []const u8, path: []const u8, json: []const u8, body_path: []const u8, fallback: Fallback) !github.Reply {
+    const reply = try send(io, arena, program, hostname, gitlab_host, headers, method, path, json, body_path);
+    const missing_program = switch (reply) {
+        .unreachable_ => |why| std.mem.startsWith(u8, why, try arena.print("{s} is not installed", .{program})),
+        else => false,
+    };
+    if (!missing_program) return reply;
+    if (!fallback.has_token) return .{ .unreachable_ = try arena.print("writing to {s} needs {s}, signed in, or a token in {s}", .{ fallback.name, program, fallback.token_names }) };
+    const verb = std.meta.stringToEnum(std.http.Method, method) orelse return .{ .unreachable_ = try arena.print("{s}: no such method '{s}'", .{ fallback.name, method }) };
+    return httpsSend(io, arena, verb, fallback.url, fallback.headers, json, fallback.host, fallback.name);
 }
 
 /// GET `url` with `headers`; `host` and `name` are for the reasons
@@ -78,11 +125,29 @@ pub fn httpsSendAs(io: Io, arena: std.mem.Allocator, method: std.http.Method, ur
         .payload = payload,
         .headers = .{ .content_type = if (payload != null) .{ .override = content_type } else .default },
         .response_writer = &body.writer,
-        .privileged_headers = headers,
+        // Zig 0.17.1 never sends privileged headers (#398): the token goes as an
+        // extra one, which a redirect to another domain keeps, so none is followed
+        .extra_headers = headers,
+        .redirect_behavior = .unhandled,
     }) catch |e| return .{ .unreachable_ = try arena.print("{s} could not be reached ({t})", .{ host, e }) };
     return switch (result.status) {
         .ok, .created, .no_content => .{ .body = body.written() },
         .not_found, .gone => .missing,
         else => .{ .unreachable_ = try arena.print("{s} answered {d}", .{ name, @backingInt(result.status) }) },
     };
+}
+
+// req: forge.check
+test "a 404 from gh or glab, as they print it, and nothing else" {
+    try std.testing.expect(notFound("gh: Not Found (HTTP 404)"));
+    try std.testing.expect(notFound("glab: 404 Not found (HTTP 404)"));
+    try std.testing.expect(!notFound("gh: Bad credentials (HTTP 401)"));
+    try std.testing.expect(!notFound("glab: 401 Unauthorized (HTTP 401)"));
+    try std.testing.expect(!notFound("ERROR  Unauthenticated."));
+}
+
+test "a program's error on one line" {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    try std.testing.expectEqualStrings("ERROR Unauthenticated.", try oneLine(arena.allocator(), "          \n   ERROR  \n          \n  Unauthenticated.   \n"));
 }

@@ -23,7 +23,7 @@ A link type may count as another (`counts_as`) or excuse from it (`excuses`), no
 A standard the project must comply with shall be an item set of its own, read-only, which the project's items link to, with applicability by profile and with waivers and deviations as item types. (Design, section 4.7.) Built: `standards.read-only`, `standards.waivers`, profiles, and generated matrices.
 
 %req[project.files-by-name]
-Each item type, link type and profile shall be declared by one TOML file, in `.skein/types/`, `.skein/links/` and `.skein/profiles/`, and takes its name from the file name. A name is lowercase letters, digits, `-` and `_`, starting with a letter.
+Each item type, link type and profile shall be declared by one TOML file, in `.skein/types/`, `.skein/links/` and `.skein/profiles/`, and takes its name from the file name. A name is lowercase letters, digits, `-` and `_`, starting with a letter. Another file there, other than one whose name starts with `.` (`.gitkeep`), is not read and is reported as a warning.
 
 %req[project.unknown-keys]
 An unknown key, in the configuration or in a schema file, shall be reported with the file and the key.
@@ -43,13 +43,13 @@ A problem with a key or a value of a file of `.skein/` or of the front matter of
 An item type shall declare its ID scheme: hierarchical (`lex.comment.line`), or numbered (`SRS-012`) with a prefix, a number of digits, a separator that may be empty, and whether a name may be used in place of the number. A numbered ID may go on with a part's name after a dot (`SRS-012.a`), in lowercase words as hierarchical IDs have. Every key of an item type's file has a default, so an empty file is a type; item types, link types and profiles may each say what they are for (`description`).
 
 %req[schema.categories]
-An item type may declare categories. An item of such a type has exactly one of them; an item of a type without categories has none.
+An item type may declare categories. An item of such a type has exactly one of them, except an item of a type of tested examples (`[example]`), which may have none; an item of a type without categories has none.
 
 %req[schema.statuses]
 An item type shall declare its statuses, or take the default ones (draft, approved, deprecated, removed). An item that names no status has the first one.
 
 %req[schema.tombstone]
-An item type may name one of its statuses as the status of a removed item. The ID of a removed item stays reserved.
+An item type may name one of its statuses as the status of a removed item. The ID of a removed item stays reserved. Without one named, the status `removed` is the tombstone when the type has it, and the type has none otherwise.
 
 %req[schema.attributes]
 An item type shall declare its attributes. Each attribute has a kind (string, integer, boolean, date), optionally a fixed set of allowed values if it is a string, whether every item must have it, and whether it is normative, that is, part of the content of an item.
@@ -64,10 +64,10 @@ An item type may declare the verification methods an item of the type may name.
 A link type shall declare which item types its links may start at and which they may point to, whether every item it may start at must have one, whether every item it may point to is expected to have one pointing to it, and whether its links are reviewed.
 
 %req[schema.profile]
-A profile shall select items by any of: item types, categories, statuses, and attributes that must have one of the given values. An item is in the profile when it meets every condition.
+A profile shall select items by any of: item types, categories, statuses, and attributes that must have one of the given values. An item is in the profile when it meets every condition, and so does every item it is a part of: a part of an item outside the profile is outside it too. Every command that takes a profile (`render`, `coverage`, `export`, `serve`, the generated pages, the results, the forge's publishing and the language server) holds to this one rule (#352).
 
 %req[schema.reserved-names]
-No attribute or link type shall have the name of a key that Skein itself reads (`id`, `type`, `status`, `category`, `verification`), and no attribute shall have the name of a link type.
+No attribute or link type shall have the name of a key that Skein itself reads (`id`, `type`, `status`, `category`, `verification`, `aliases`), and no attribute shall have the name of a link type.
 
 %req[schema.cross-check]
-References between parts of the schema shall be checked. A link type, a profile, a source or a citation set that names an item type the schema does not have is reported. So is a profile that names a category, status or attribute that none of its item types has.
+References between parts of the schema shall be checked. A link type, a profile, a source or a citation set that names an item type the schema does not have is reported. So is a profile that names a category, status or attribute that none of its item types has, a link type named by `example.link`, `counts_as` or `excuses` that does not exist, and an `expected` that names a profile the schema does not have.

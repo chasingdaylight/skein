@@ -3,7 +3,7 @@
 // req: vscode.tree, vscode.status
 import * as assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildTree, coverageText, describe, ItemInfo, Node } from "../../src/model";
+import { buildTree, commandList, coverageText, describe, ItemInfo, Node } from "../../src/model";
 
 function item(id: string, file: string, source: string, extra: Partial<ItemInfo> = {}): ItemInfo {
   return { id, type: "rule", status: "draft", uri: `file:///p/${file}`, file, line: 0, title: "", source, removed: false, ...extra };
@@ -57,4 +57,17 @@ test("describe and coverageText", () => {
   // with several projects, the name of the current one
   assert.equal(coverageText(2, 3, "inner").text, "$(checklist) inner 66%");
   assert.equal(coverageText(0, 0, "inner").text, "$(checklist) inner");
+});
+
+test("the list the status bar opens: Show Coverage first, then by title; Choose Project only with several projects", () => {
+  const commands = [
+    { command: "skein.trace", title: "Trace" },
+    { command: "skein.chooseProject", title: "Choose Project..." },
+    { command: "skein.showCoverage", title: "Show Coverage" },
+    { command: "skein.copyId", title: "Copy ID" },
+    { command: "skein.newItem", title: "New Item..." },
+  ];
+  const unlisted = new Set(["skein.copyId"]);
+  assert.deepEqual(commandList(commands, unlisted, false).map((c) => c.title), ["Show Coverage", "New Item...", "Trace"]);
+  assert.deepEqual(commandList(commands, unlisted, true).map((c) => c.title), ["Show Coverage", "Choose Project...", "New Item...", "Trace"]);
 });

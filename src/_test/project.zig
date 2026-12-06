@@ -31,7 +31,7 @@ test "a project's configuration and schema are loaded from its files" {
     );
     try write(tmp.dir, ".skein/types/srs.toml", "id = \"numbered\"\nprefix = \"SRS\"\n");
     try write(tmp.dir, ".skein/types/rule.toml", "categories = [\"syntax\", \"legality\"]\n");
-    try write(tmp.dir, ".skein/types/notes.txt", "not a type");
+    try write(tmp.dir, ".skein/types/.gitkeep", "");
     try write(tmp.dir, ".skein/links/refines.toml", "from = [\"srs\"]\nto = [\"srs\"]\n");
     try write(tmp.dir, ".skein/profiles/core.toml", "types = [\"rule\"]\n");
 
@@ -73,6 +73,7 @@ test "mistakes in a project's files are reported with their files" {
         \\type = "need"
     );
     try write(tmp.dir, ".skein/types/Rule.toml", "");
+    try write(tmp.dir, ".skein/types/task.tml", "");
     try write(tmp.dir, ".skein/types/srs.toml", "id = \"numbered\"\nprefix = \n");
     try write(tmp.dir, ".skein/links/verifies.toml", "to = [\"rule\"]\n");
 
@@ -86,6 +87,7 @@ test "mistakes in a project's files are reported with their files" {
         \\.skein/links/verifies.toml: error: to: there is no item type 'rule'
         \\.skein/types/Rule.toml: error: the file's name is the name it declares: a name is lowercase letters, digits, '-' and '_', starting with a letter
         \\.skein/types/srs.toml:2:10: error: expected a value
+        \\.skein/types/task.tml: warning: not read: what .skein/types/ declares is in .toml files
         \\
     , try report.render(a));
 }

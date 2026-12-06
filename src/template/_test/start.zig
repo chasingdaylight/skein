@@ -67,6 +67,12 @@ test "init without a template, and with one skein does not have" {
     try expectContains(plain.text, "with 0 documents");
     const config = try tmp.dir.readFileAlloc(testing.io, ".skein/config.toml", a, .limited(1 << 16));
     try testing.expect(std.mem.find(u8, config, "template") == null);
+
+    // --root is where the project starts, a directory inside another project too
+    try tmp.dir.createDirPath(testing.io, "sub");
+    const inner = try tmp.dir.realPathFileAlloc(testing.io, "sub", a);
+    try testing.expectEqual(.ok, (try init_command.run(testing.io, a, .{ .root = inner })).status);
+    try tmp.dir.access(testing.io, "sub/.skein/config.toml", .{});
 }
 
 // req: templates.npr

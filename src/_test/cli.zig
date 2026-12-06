@@ -39,6 +39,23 @@ test "help and version, as commands and as options" {
     try testing.expectEqual(Command.help, try f.run(&.{"-h"}));
     try testing.expectEqual(Command.version, try f.run(&.{"version"}));
     try testing.expectEqual(Command.version, try f.run(&.{"--version"}));
+    // anything after them would be ignored, so it is refused
+    try testing.expectEqualStrings("help takes no arguments", (try f.run(&.{ "help", "--bogus" })).misuse);
+    try testing.expectEqualStrings("help takes no arguments", (try f.run(&.{ "-h", "x" })).misuse);
+    // a command's own help, wherever --help or -h is among its arguments
+    try testing.expectEqualStrings("init", (try f.run(&.{ "init", "--help" })).command_help);
+    try testing.expectEqualStrings("serve", (try f.run(&.{ "serve", "--port", "9000", "-h" })).command_help);
+    try testing.expectEqualStrings("version takes no arguments", (try f.run(&.{ "version", "--bogus", "extra" })).misuse);
+}
+
+test "a forgotten value, a single-dash option and a value given twice are refused" {
+    var f: Fixture = .init();
+    defer f.deinit();
+    try testing.expectEqualStrings("--root needs a value after it, not the option --json", (try f.run(&.{ "check", "--root", "--json" })).misuse);
+    try testing.expectEqualStrings("unknown option -v", (try f.run(&.{ "coverage", "-v" })).misuse);
+    try testing.expectEqualStrings("--profile is given twice", (try f.run(&.{ "coverage", "--profile", "a", "--profile", "b" })).misuse);
+    // what may be given more than once still may
+    try testing.expectEqual(2, (try f.run(&.{ "coverage", "--results", "a.xml", "--results", "b.tap" })).coverage.results.files.len);
 }
 
 test "an unknown command is reported by name" {
@@ -125,7 +142,7 @@ test "export takes what to export" {
     const e = (try f.run(&.{ "export", "links", "--profile", "s0" })).exporting;
     try testing.expectEqual(.links, e.what);
     try testing.expectEqualStrings("s0", e.profile.?);
-    try testing.expectEqualStrings("export: json, items, links, citations, gitlab-requirements or reqif", (try f.run(&.{ "export", "everything" })).misuse);
+    try testing.expectEqualStrings("export: json, items, links, citations, gitlab-requirements, reqif or tjp", (try f.run(&.{ "export", "everything" })).misuse);
 }
 
 test "lsp takes nothing but the transport" {

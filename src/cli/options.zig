@@ -10,13 +10,16 @@ const guard = @import("../serve/guard.zig");
 
 pub const Command = union(enum) {
     help,
+    /// `skein CMD --help`: the help of the command named (#412)
+    command_help: []const u8,
     version,
     check: Check,
     trace: Trace,
     coverage: Coverage,
     load: Load,
+    /// `cost`, which takes what `load` takes
+    cost: Load,
     schedule: Schedule,
-    level: Level,
     gitlab_requirements: GitlabRequirements,
     jama: GitlabRequirements,
     time: TimeSpent,
@@ -144,14 +147,11 @@ pub const GitlabRequirements = struct {
     dry_run: bool = false,
 };
 
-pub const Level = struct {
-    common: Common = .{},
-    /// write the moves into the work items
-    write: bool = false,
-};
-
 pub const Schedule = struct {
     common: Common = .{},
+    /// the day to set as the plan's (`[schedule] as_of`), or today
+    as_of: ?[]const u8 = null,
+    today: bool = false,
 };
 
 pub const OverlayCommand = struct {
@@ -247,6 +247,8 @@ pub const Export = struct {
         @"gitlab-requirements",
         /// ReqIF 1.2, for DOORS and other requirements tools
         reqif,
+        /// a TaskJuggler project file of the plan
+        tjp,
     };
 };
 
@@ -338,8 +340,10 @@ pub const Serve = struct {
     pub const default_port = 8080;
 
     /// Whether `ip` is this computer's own address
+    /// Only the address `serve.local` answers for: another (127.0.0.2, ::1)
+    /// would start without a sign-in and then refuse every request
     pub fn loopback(ip: []const u8) bool {
-        return std.mem.startsWith(u8, ip, "127.") or std.mem.eql(u8, ip, "::1");
+        return std.mem.eql(u8, ip, "127.0.0.1");
     }
 
     pub const SignIn = enum {
@@ -387,7 +391,7 @@ pub const Import = struct {
     /// jama: the Jama Connect item type to take, by its key (`REQ`)
     jama_type: ?[]const u8 = null,
 
-    pub const Format = enum { doorstop, csv, reqif, @"gitlab-requirements", jama };
+    pub const Format = enum { doorstop, csv, reqif, @"gitlab-requirements", jama, taskjuggler };
 };
 
 pub const Review = struct {

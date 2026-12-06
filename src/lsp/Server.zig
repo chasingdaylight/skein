@@ -20,6 +20,7 @@
 //! message; nothing is kept between messages but the text of the open
 //! documents and the roots of the projects.
 
+// implements: DES-011
 const std = @import("std");
 const sysinfo = @import("builtin");
 const Io = std.Io;

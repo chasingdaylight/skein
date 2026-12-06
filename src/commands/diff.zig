@@ -3,6 +3,7 @@
 //! `skein impact [REV]`: the same, and what the changes reach in the
 //! project as it is now.
 
+// implements: DES-007
 const std = @import("std");
 const Io = std.Io;
 

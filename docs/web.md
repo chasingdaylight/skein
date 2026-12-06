@@ -107,7 +107,7 @@ skein serve --listen 0.0.0.0 --url https://reqs.example.com --sign-in proxy --pr
 
 | Option | What it does |
 | --- | --- |
-| `--listen ADDR` | The address it listens on; one other than this computer's own needs `--sign-in` and `--url`. |
+| `--listen ADDR` | The address it listens on; one other than this computer's own, `127.0.0.1` (`127.0.0.2` and `::1` included), needs `--sign-in` and `--url`. |
 | `--url URL` | The address people reach it at, behind the proxy: requests for that host are answered, and the forge sends people back to it. |
 | `--sign-in proxy` | A reverse proxy in front (one that signs people in to the organization's single sign-on, such as oauth2-proxy) names the person in a header, `X-Forwarded-User` (`--user-header`), with their email in `X-Forwarded-Email` (`--email-header`). The header is believed only from the proxy's addresses, `--proxy IP`, by default this computer's. The proxy also gives HTTPS, which `skein serve` does not. |
 | `--sign-in forge` | People sign in with the project's forge (`[forge]`): GitHub, GitLab or Forgejo, through an OAuth app made there, whose callback is `URL/_skein/oauth`. Its id and secret are in `SKEIN_OAUTH_CLIENT_ID` and `SKEIN_OAUTH_CLIENT_SECRET`. A session ends when it has not been used for 12 hours, and 7 days after its sign-in (`--session-hours N` and `--session-days N` give others); then the person signs in again. |

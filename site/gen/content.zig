@@ -121,10 +121,14 @@ fn ignored(path: []const u8) bool {
 }
 
 /// A page from its text: the first line `# Title` is its title, and the rest its body.
+/// A controlled document's TOML front matter (`+++` lines) is left out; `skein render`
+/// has put its identifier and revision under the title. So is a comment above the
+/// title, where a standard's text says where it comes from: the page's Markdown,
+/// beside it on the site, keeps both.
 pub fn parse(slug: []const u8, text: []const u8) Page {
     var page: Page = .{ .slug = slug, .title = slug, .nav_title = slug, .site = slug, .body = text };
-    var rest = text;
-    // a comment above the title (a generated page's note) stays in the body
+    var rest = withoutComment(withoutFrontMatter(text));
+    page.body = rest;
     if (std.mem.startsWith(u8, rest, "# ")) {
         const end = std.mem.findScalar(u8, rest, '\n') orelse rest.len;
         page.title = std.mem.trim(u8, rest[2..end], " ");
@@ -132,4 +136,17 @@ pub fn parse(slug: []const u8, text: []const u8) Page {
         page.body = std.mem.trimStart(u8, rest[@min(end + 1, rest.len)..], "\n");
     }
     return page;
+}
+
+fn withoutFrontMatter(text: []const u8) []const u8 {
+    const fence = "+++\n";
+    if (!std.mem.startsWith(u8, text, fence)) return text;
+    const close = std.mem.find(u8, text[fence.len..], "\n" ++ fence) orelse return text;
+    return std.mem.trimStart(u8, text[fence.len + close + 1 + fence.len ..], "\n");
+}
+
+fn withoutComment(text: []const u8) []const u8 {
+    if (!std.mem.startsWith(u8, text, "<!--")) return text;
+    const close = std.mem.find(u8, text, "-->") orelse return text;
+    return std.mem.trimStart(u8, text[close + 3 ..], " \n");
 }

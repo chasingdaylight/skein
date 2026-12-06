@@ -80,7 +80,7 @@ A project that keeps its results, for a test report it must file, names where:
 paths = ["verification/results"]
 ```
 
-Every results file under those paths (`.toml`, `.json`, `.yaml`, `.yml`, `.xml`, `.tap`) is read by `check`, `trace` and `coverage`. A CI run's results need not be kept: `skein coverage --results run.json` reads them for that command alone, and `--results` may be given more than once.
+Every result file under those paths (`.toml`, `.json`, `.yaml`, `.yml`, `.xml`, `.tap`) is read by `check`, `trace` and `coverage`. A CI run's results need not be kept: `skein coverage --results run.json` reads them for that command alone, and `--results` may be given more than once.
 
 The citations are read from the tests on every run, and a result finds the items its file cites at once: a project of 20,000 items, with 5,000 test files citing them and 20,000 results, is counted in well under a second (`tools/bench/large-project.sh` makes such a project), so nothing is cached between runs.
 
@@ -93,11 +93,13 @@ $ skein result tp.lex.inspect-comments pass --note "Checked the listing in secti
 skein: recorded that tp.lex.inspect-comments passed, by A. Tester, in verification/results/recorded.toml
 ```
 
-It goes into the results the project keeps (the first of `[results] paths`), with who (`--by`, default git's `user.name`), when (`--on`, default today), the commit checked out, and the fingerprints of the procedure and of what it verifies. As an approval does, it then goes stale once one of them changes: the result says nothing of the item any more, and `check` warns that it is to be recorded again.
+It goes into the results the project keeps (the first of `[results] paths`), with whom (`--by`, default git's `user.name`), when (`--on`, default today), the commit checked out, and the fingerprints of the procedure and of what it verifies. As an approval does, it then goes stale once one of them changes: the result says nothing of the item anymore, and `check` warns that it is to be recorded again.
 
 ## Verified as each item's method requires
 
-An item says how it is verified (`verification=inspection`, among the methods its type declares). `skein coverage` counts, per method, the items verified as that method requires: one verified by `test` by a passing result of a test; one verified by analysis, inspection or demonstration by a passing result a person recorded, of it or of a procedure that links to it, that is not stale.
+An item says how it is verified (`verification=inspection`, among the methods its type declares). `skein coverage` counts, per method, the items verified as that method requires: one verified by `test` by a passing result of a test run (a result recorded with `skein result` does not count for it); one verified by analysis, inspection or demonstration by a passing result a person recorded, of it or of a procedure that links to it, that is not stale.
+
+The latest recorded result wins: when a procedure is recorded again, its new result takes the place of the earlier one, so a later fail undoes a pass and a later pass clears a fail. A `skip` takes no result's place. An item with several procedures is verified when the latest result of one passed and none failed.
 
 ```text
 verified as their method requires:
@@ -131,4 +133,4 @@ results (cesium0 0.3.1): 40 of 47 passed, 2 failed, 5 untested
     ...
 ```
 
-The items counted are those of the types a citation set expects to be cited, and any that have results. A generated coverage page (a ```` ```skein ```` block with `coverage`) shows the same, with links to the items that failed; `Skein render --results FILE` gives it a run's results. `Skein trace ID` shows an item's verdict and its results per implementation. A result that belongs to no item (its file cites nothing, the items it names do not exist) is listed by `coverage`, and `check` warns about it for kept results.
+The items counted are those of the types a citation set expects to be cited, and any that have results. A generated coverage page (a ```` ```skein ```` block with `coverage`) shows the same, with links to the items that failed; `skein render --results FILE` gives it a run's results. `skein trace ID` shows an item's verdict and its results per implementation. A result that belongs to no item (its file cites nothing, the items it names do not exist) is listed by `coverage`, and `check` warns about it for kept results.

@@ -8,7 +8,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { test } from "node:test";
-import { findProgram, programName } from "../../src/program";
+import { findProgram, mayStart, programName } from "../../src/program";
 
 const root = path.join(__dirname, "..", "..");
 const manifest = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
@@ -69,6 +69,17 @@ test("Trace is on the editor's and the tree's context menus", () => {
   assert.ok(menus["view/item/context"].some((e: { command: string }) => e.command === "skein.trace"));
 });
 
+// req: vscode.tools
+test("the version, restart, copy, linked-item and documentation commands, and the lens, status and trace settings", () => {
+  const names = new Set((manifest.contributes.commands as { command: string }[]).map((c) => c.command));
+  for (const c of ["skein.showVersion", "skein.restartServer", "skein.copyId", "skein.pickLinked", "skein.openDocs"]) assert.ok(names.has(c), c);
+  assert.ok(manifest.contributes.menus["view/item/context"].some((e: { command: string }) => e.command === "skein.copyId"));
+  const properties = manifest.contributes.configuration.properties;
+  assert.equal(properties["skein.codeLens.enabled"].default, true);
+  assert.equal(properties["skein.statusBar.coverage"].default, true);
+  assert.deepEqual(properties["skein.trace.server"].enum, ["off", "messages", "verbose"]);
+});
+
 test("every setting is under skein.* and has a description", () => {
   const properties: Record<string, { markdownDescription?: string; description?: string }> = manifest.contributes.configuration.properties;
   for (const [name, p] of Object.entries(properties)) {
@@ -90,4 +101,15 @@ test("the program: the one skein.path names, else the one in bin/", () => {
   assert.equal(findProgram(` ${other} `, dir), other);
   assert.equal(programName("win32"), "skein.exe");
   assert.equal(programName("linux"), "skein");
+});
+
+test("the server starts only in a trusted workspace whose first folder is a file folder", () => {
+  assert.equal(mayStart(true, "file"), true);
+  assert.equal(mayStart(false, "file"), false);
+  assert.equal(mayStart(true, "vscode-vfs"), false);
+  assert.equal(mayStart(true, undefined), false);
+  // and it restarts when skein.path changes, when the workspace is trusted, and on the command
+  const extension = fs.readFileSync(path.join(root, "src", "extension.ts"), "utf8");
+  assert.ok(extension.includes("onDidGrantWorkspaceTrust(() => void server.restart())"));
+  assert.ok(/affectsConfiguration\("skein\.path"\)[\s\S]{0,200}server\.restart\(\)/.test(extension));
 });

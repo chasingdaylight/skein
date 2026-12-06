@@ -51,12 +51,12 @@ pub fn graph(s: *Server, a: Allocator, id: json.Value, params: json.Value) Serve
 
     var nodes: std.ArrayList(Node) = .empty;
     var edges: std.ArrayList(Edge) = .empty;
-    var others: std.StringArrayHashMapUnmanaged(void) = .empty;
+    var others: std.array_hash_map.String(void) = .empty;
     for (ws.graph.items) |*item| {
         const t = schema.itemType(item.type_name) orelse continue;
         if (item.isTombstone(t)) continue;
         var profiles: std.ArrayList([]const u8) = .empty;
-        for (schema.profiles) |*p| if (coverage.inProfile(p, item, t)) try profiles.append(a, p.name);
+        for (schema.profiles) |*p| if (coverage.inProfile(p, schema, &ws.graph, item)) try profiles.append(a, p.name);
         const first = generated.firstParagraph(item.text);
         try nodes.append(a, .{
             .id = item.id,

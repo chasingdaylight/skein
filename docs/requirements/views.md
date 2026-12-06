@@ -5,10 +5,10 @@ The user documentation is in `docs/commands.md`.
 ## The command line
 
 %req[cli.commands]
-Skein shall be one program that takes a command as its first argument. Without a command, and for `help`, `--help` or `-h`, it prints the commands and options; `version` and `--version` print Skein's version. An unknown command is reported by name.
+Skein shall be one program that takes a command as its first argument. Without a command, and for `help`, `--help` or `-h`, it prints the commands and options; `version` and `--version` print Skein's version. An unknown command is reported by name. `skein COMMAND --help` (or `-h`, among its other arguments or alone) prints that command's lines of the usage and the options that are for it, and does nothing else; for a command the usage has no line of, the whole usage (#412).
 
 %req[cli.options]
-An unknown option, an option that does not belong to the command, and an option that is missing its value shall each be reported by name, and the command shall do nothing.
+An unknown option, an option that does not belong to the command, and an option that is missing its value shall each be reported by name, and the command shall do nothing. So shall an option whose value is another option (`--root --json`), a single-dash option (`-v`; a word of its own such as `-` or `-2` is no option), and an option that takes one value given twice; `--results`, `--evidence`, `--template`, `--option` and `--proxy` may be given more than once (#353).
 
 %req[cli.exclusive]
 Options that cannot go together, and an option that would be ignored without another, shall be refused, and the command shall do nothing: `--current` with `--working`; `--json` with `--markdown`; `--alias` with `--no-alias`; `review` and `clear` with both IDs and `--all`, or neither; `baseline --message` without a name; `impact` with more than one commit; `render --controlled` without `--format document`; `render --edit` without `--format html` and `--wasm`, and `--wasm` without `--edit`; `approve --from-pull-request` with items, `--by`, `--on`, `--as` or `--sign` (the number may be written `#12`); `lsp` with anything but `--stdio`, which editors pass; `serve --sign-in forge` without `--url`, `--sign-in oidc` without `--issuer` and `--url`, and a `--listen` or `--port` that is not an address or a port. (`principle.no-silent-mistakes`.)
@@ -16,13 +16,13 @@ Options that cannot go together, and an option that would be ignored without ano
 ## Trace
 
 %req[trace.item]
-`skein trace` shall show one item: its type, category and status, its location, its fingerprint, its attributes, the item that contains it and its own parts, the links from it and to it with their review states, the items its text refers to, the items whose text refers to it, the places in narrative text that refer to it, its approvals, and its citations.
+`skein trace` shall show one item: its type, category and status, its location, its fingerprint, its attributes, the item that contains it and its own parts, the links from it and to it with their review states, the items its text refers to, the items whose text refers to it, the places in narrative text that refer to it, its approvals (each with its role, and the roles still to approve), its former IDs, and its citations.
 
 %req[trace.closure]
 `skein trace` shall also show everything above the item (the items its links lead to, through any number of links) and everything below it (the items that lead to it), each item once, nearest first, including when links form a loop.
 
 %req[trace.json]
-With `--json`, the same information shall be given as JSON, including the text of the item.
+With `--json`, the information shall be given as JSON, including the text of the item, the results of the item and its approvals with who gave them and when; the former IDs, the role of each approval and the roles still to approve are in the text only.
 
 ## Coverage
 
@@ -36,27 +36,27 @@ An item with parts shall also count as covered when every part that the expectat
 An expectation may apply to some of the items of its `to` types only: `expected = { where = { ATTRIBUTE = VALUE } }` to the items whose attribute has the value (one of several, given as an array; `verification`, `category` and `status` may be named too), and `expected = { profile = "P" }` to the items of a profile, which must exist. Coverage counts only the items it applies to; `expected = true` applies to all.
 
 %req[coverage.profile]
-With `--profile`, only the items of that profile shall be counted.
+With `--profile`, only the items of that profile shall be counted (a part only when its whole is in it, %[schema.profile]).
 
 %req[coverage.reports]
 Coverage shall report and not fail: the exit status is 0 whatever the numbers are.
 
 %req[coverage.json]
-With `--json`, `skein coverage` shall give its counts and lists as JSON, the same numbers its text gives: for each expectation, what is covered and what is not, for tools and agents (the MCP server's `coverage` tool gives it so).
+With `--json`, `skein coverage` shall give its counts and lists as JSON, the numbers its text gives, but for the results that belong to no item, of which it gives only how many: for each expectation, what is covered and what is not, for tools and agents (the MCP server's `coverage` tool gives it so).
 
 %req[coverage.markdown]
-With `--markdown`, `skein coverage` shall give the same counts as one Markdown table, followed for each expectation by the list of the items that are not covered, in a section that is folded until opened. It is meant for the summary of a CI job or a comment on a pull request.
+With `--markdown`, `skein coverage` shall give the same counts as one Markdown table, followed for each expectation by the list of the items that are not covered, in a section that is folded until opened, and, when there are results, a table of them and of what is verified as its method requires, the items that failed, and the review gate's text. It is meant for the summary of a CI job or a comment on a pull request.
 
 ## Changes
 
 %req[diff.changes]
-`skein diff` shall list the items added, removed and changed between a commit and the current files, or between two commits. The content of an item has changed when its fingerprint differs. A different status, different links, attributes or verification method are each named as that kind of change. An item that was given the status of a removed item is listed as removed.
+`skein diff` shall list the items added, removed and changed between a commit and the current files, or between two commits. The content of an item has changed when its fingerprint differs. A different type, status, different links, attributes or verification method are each named as that kind of change. An item that was given the status of a removed item is listed as removed.
 
 %req[diff.history]
 The project at a commit shall be read from git by the same code that reads the current files, without changing the working tree. A commit from before the project existed is an empty project, and a commit unknown to git is refused.
 
 %req[impact.reach]
-For the items removed or changed in content, `skein impact` shall list every item below them, every item whose text refers to them, the reviewed links to them that are now suspect, and their citations.
+For the items removed or changed in content, `skein impact` shall list every item below them that is not itself among the changes, every item whose text refers to them, the reviewed links to them that are now suspect, and their citations.
 
 %req[diff.formats]
 `diff` and `impact` shall give their result as text, as JSON, or as Markdown for a pull request.
@@ -137,7 +137,7 @@ With `--controlled`, `skein render --format document` shall write only the contr
 Skein shall have a GitHub Action (`action.yml` at the root of its repository) that gets a release of Skein (or a program it is given), runs `skein check` (failing the run on problems unless told not to) and `skein coverage`, renders the controlled documents (`render.controlled`), prints each to PDF with the runner's Chrome, and keeps them, with `documents.tsv` and the coverage as Markdown and JSON, in one archive (`engineering-docs.zip`) as an artifact of the run. `skein init` shall write a workflow that uses it (`.github/workflows/skein.yml` at the top of the repository) when the repository's `origin` is on GitHub and there is none yet. (Issue #266.)
 
 %req[render.editions]
-With `--editions`, `skein render` shall also render each baseline, from the files of its commit, into `DIR/editions/NAME/` in the same format, without results, and write a page there (`index.md`, or `index.html` for the HTML formats) that lists the files as they are now and then the baselines, newest first, with their dates and links; a baseline that cannot be rendered is said so and left out. (Issue #103; design section 8.)
+With `--editions`, `skein render` shall also render each baseline, from the files of its commit, into `DIR/editions/NAME/` in the same format, without results, and write a page there (`index.md`, or `index.html` for the HTML formats) that lists the files as they are now and then the baselines, newest first, with their dates and links; a baseline that cannot be rendered is said so and left out. An edition shows a baseline as it was, so it is not editable: with `--edit`, only the files as they are now get the edit mode. (Issue #103; design section 8.)
 
 %req[render.markdown.output]
 `skein render` shall create `DIR` when it does not exist, shall not change any file of the project, and shall say how many files or pages it wrote. Without `--out` it is refused. The formats are `markdown` (the default), `html` (`render.site.pages`) and `document` (`render.documents`).
@@ -170,7 +170,7 @@ None of the ways of saving can be enforced in a checkout, so `skein check` shall
 `skein serve` shall keep each change in a git worktree of its own, under the repository's git directory (`skein/changes/NAME`), so that the checkout that serves stays on the branch changes go to and several people's changes are edited at once, each person with their own open change, whose site the pages show. Commits and approvals made from its pages shall carry the name of the person signed in, or git's user on this computer alone. An item whose type asks for approvals shall be approved from its form, as `skein approve` approves it, and saved as an edit is. When the branch changes go to has an upstream, it shall be pulled before a change starts from it and pushed after a merge or a commit to it. (Issue #281.)
 
 %req[serve.sign-in]
-`skein serve --listen ADDR` on an address other than this computer's own shall be refused without `--sign-in` and `--url`. With `--sign-in proxy`, the person is the one a header names (`X-Forwarded-User` and `X-Forwarded-Email`, or the headers `--user-header` and `--email-header` name), believed only from the proxy's addresses (`--proxy`, this computer's by default). With `--sign-in forge`, people sign in with the project's forge (GitHub, GitLab, Forgejo) through OAuth's authorization code flow, coming back to `URL/_skein/oauth`, the app's id and secret taken from `SKEIN_OAUTH_CLIENT_ID` and `SKEIN_OAUTH_CLIENT_SECRET`, a `state` that only a sign-in begun there is accepted with, and a session kept in an HTTP-only cookie until it ends (%[serve.sessions]). Anyone shall read the pages; a request that changes or approves anything shall be refused unless someone is signed in, and the pages offer to sign in when nobody is (emanspeaks, 2026-11-27, #288). (Issue #281.)
+`skein serve --listen ADDR` on an address other than this computer's own, `127.0.0.1` (the one %[serve.local] answers for; not `127.0.0.2` or `::1`), shall be refused without `--sign-in` and `--url`. With `--sign-in proxy`, the person is the one a header names (`X-Forwarded-User` and `X-Forwarded-Email`, or the headers `--user-header` and `--email-header` name), believed only from the proxy's addresses (`--proxy`, this computer's by default). With `--sign-in forge`, people sign in with the project's forge (GitHub, GitLab, Forgejo) through OAuth's authorization code flow, coming back to `URL/_skein/oauth`, the app's id and secret taken from `SKEIN_OAUTH_CLIENT_ID` and `SKEIN_OAUTH_CLIENT_SECRET`, a `state` that only a sign-in begun there is accepted with, and a session kept in an HTTP-only cookie until it ends (%[serve.sessions]). Anyone shall read the pages; a request that changes or approves anything shall be refused unless someone is signed in, and the pages offer to sign in when nobody is (emanspeaks, 2026-11-27, #288). A sign-in that fails shall be said on the server's output, one line naming the provider, the step (`state`, `authorization`, `token exchange`, `user`, `sign-in again`) and why, never the code, a token or the secret; an `error` the provider sends back is repeated only when it is an error code (#408). (Issue #281.)
 
 %req[serve.sessions]
 A session of `--sign-in forge` or `oidc` shall end when it has not been used for 12 hours, or 7 days after its sign-in (`--session-hours` and `--session-days` give others); a request with an ended session is someone not signed in, who signs in again. A sign-in begun and not finished in 10 minutes shall be refused when it comes back, and no more than a thousand shall be under way at once, the oldest forgotten past that; what ends is freed, so that what the server holds for sign-ins stays bounded whoever reaches it. (emanspeaks, 2026-11-27, #303.)
@@ -203,13 +203,13 @@ A fenced code block of the language `skein` in a document shall be a request for
 `matrix LINKTYPE [conditions] columns=C,... from.columns=C,...` shall give, after the item, the columns `columns` of the item pointed to and, after the items that link to it, the columns `from.columns` of each, one row per item that links to it when those are asked for. A column is `id`, `type`, `category`, `status`, `text` (the first paragraph) or an attribute; each value that is the ID of an item is a link to it, and the values of an attribute with several are joined by commas.
 
 %req[render.generated.history]
-`history [type=TYPE]` shall give, at each baseline (oldest first) and now, the number of items of each type, removed ones left out, or with `type=` of each status of that type, and the coverage of each expectation in percent, as Mermaid charts and a table of the numbers; a baseline's numbers come from the files of its commit, the cited files included. (Issue #104; design sections 6 and 12.)
+`history [type=TYPE]` shall give, at each baseline (oldest first) and now, the number of items of each type, removed ones left out, or with `type=` of each status of that type, and the coverage of each expectation in percent (with `type=`, of the expectations of that type), as Mermaid charts and a table of the numbers; a baseline's numbers come from the files of its commit, the cited files included. (Issue #104; design sections 6 and 12.)
 
 %req[render.generated.coverage]
 `coverage [profile=P]` shall give what `skein coverage` counts, as a table, with links to the items that are not covered.
 
 %req[render.burn]
-`burndown MILESTONE [weight] [from=DATE] [to=DATE]` and `burnup ...` shall give a milestone's charts, as GitLab draws them, as `mermaid` blocks: over its days (from the first start of its work, else `from`, to its finish, else `to`) up to today, the burndown shows what remains beside a straight guideline from the starting total to none on the last day; the burnup shows the scope and what is done. Under each, a table of the days with the scope, what is done and what remains. A milestone whose days are not known is said so.
+`burndown MILESTONE [weight] [from=DATE] [to=DATE]` and `burnup ...` shall give a milestone's charts, as GitLab draws them, as `mermaid` blocks: over its days (from the first start of its work, else `from`, to its finish, else `to`; the dates of the work win, and `from` and `to` fill in only what it lacks, #351) up to today, the burndown shows what remains beside a straight guideline from the starting total to none on the last day; the burnup shows the scope and what is done. Under each, a table of the days with the scope, what is done and what remains. A milestone whose days are not known is said so.
 
 %req[render.board]
 `board [TYPE...] [conditions] [by=status|assignee|milestone]` shall give a board of the work items that pass the conditions, as a table with a column for each status (the work types' statuses in their order, the tombstone left out), assignee or milestone, headed with how many cards it has, and a card for each item in its column: its ID, linked, and the first line of its text. (Design, section 10.3.)

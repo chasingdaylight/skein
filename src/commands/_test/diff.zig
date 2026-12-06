@@ -6,6 +6,7 @@ const testing = std.testing;
 
 const diff = @import("../diff.zig");
 const git_program = @import("../../git.zig");
+const history = @import("../../history.zig");
 const review = @import("../review.zig");
 
 const Repo = struct {
@@ -233,4 +234,34 @@ test "a commit from before the project was one, and a commit that is none" {
     const text = try repo.run(.{ .revisions = &.{"HEAD~1"} });
     try testing.expect(std.mem.find(u8, text, "Added (6):") != null);
     try testing.expectEqualStrings("skein: git knows no commit 'no-such-tag'\n", try repo.run(.{ .revisions = &.{"no-such-tag"} }));
+}
+
+test "a project that cites from its root, and whose paths lie inside one another" {
+    var repo: Repo = undefined;
+    try repo.init();
+    defer repo.deinit();
+    try repo.first();
+    // "." holds .skein/ and spec/ again, and "./spec/" is spec: each is taken once
+    try repo.write(".skein/config.toml",
+        \\[[sources]]
+        \\path = "./spec/"
+        \\[[citations]]
+        \\name = "test"
+        \\path = "."
+        \\files = [".zig"]
+        \\marker = "// spec:"
+    );
+    try repo.commit("from the root");
+    try repo.second();
+    try testing.expect(std.mem.find(u8, try repo.run(.{ .revisions = &.{"HEAD"} }), "Added (1):\n  lex.new") != null);
+}
+
+test "the paths taken out of a commit: each once, none inside another" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try testing.expectEqualDeep(@as([]const []const u8, &.{"."}), try history.outermost(a, &.{ ".skein", "spec", "." }));
+    try testing.expectEqualDeep(@as([]const []const u8, &.{ ".skein", "spec", "tests" }), try history.outermost(a, &.{ ".skein", "spec", "spec/lex", "tests", "spec" }));
+    // a name that only starts with another's is not inside it
+    try testing.expectEqualDeep(@as([]const []const u8, &.{ ".skein", "spec", "specs" }), try history.outermost(a, &.{ ".skein", "spec", "specs" }));
 }

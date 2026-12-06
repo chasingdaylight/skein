@@ -79,6 +79,16 @@ test "an item named by hand, and one that goes in a document" {
     try testing.expectEqualStrings("%rule[lex.comment]\n", try run.new("rule", "lex.comment", null));
 }
 
+test "a former ID is not given out again" {
+    var run: Run = undefined;
+    try run.init();
+    defer run.deinit();
+    try write(run.tmp.dir, "requirements/SRS-001.md", "+++\nid = \"SRS-001\"\naliases = [\"SRS-012\"]\n+++\n\nOne.\n");
+    // it still names SRS-001, so it is neither taken by hand nor the next number
+    try testing.expectEqualStrings("skein: 'SRS-012' is a former ID of 'SRS-001'; take it out of its aliases first\n", try run.new("srs", "SRS-012", null));
+    try testing.expectEqualStrings("requirements/SRS-013.md\n", try run.new("srs", null, null));
+}
+
 test "what cannot be made is refused" {
     var run: Run = undefined;
     try run.init();

@@ -145,6 +145,7 @@ Writes the project's graph to standard output, for other tools.
 | `citations` | CSV, one row per citation: the citation set, file, line, the item and its type. |
 | `gitlab-requirements` | CSV for GitLab's requirements import, `title,description`: see [forges](forge.md#gitlabs-requirements). |
 | `reqif` | ReqIF 1.2, for DOORS and other requirements tools: a spec object per item (its ID, category, status, verification and attributes as strings, its text as XHTML, `ReqIF.Text`), a spec relation per link, and a specification per document with the items in order and their parts under them. Identifiers come from the IDs, so a later export updates the same objects; `LAST-CHANGE` is the time of the last commit of the item's file. |
+| `tjp` | The plan as a project file [TaskJuggler](https://taskjuggler.org) reads: the project's interval and calendar, the people with their rates, working time, leaves and limits, the accounts, the work items as tasks with their sizes, fixed dates, dependencies and lags, allocations (a team as its members, alternatives as TaskJuggler's), priorities, charges and limits, and one task report. Each task keeps its Skein ID in a text attribute `skein`, which `skein import taskjuggler` reads back, so a plan exported and imported again is the same work. What TaskJuggler has no place for is said in comments at the top. |
 
 `--profile NAME` exports only the items of that profile, with their links and citations.
 
@@ -177,7 +178,7 @@ The project itself is not changed. `DIR` is created when needed and is best kept
 
 `skein render --format html --out DIR` writes a static site that needs no site generator: each document and item file as an HTML page, with its markers as anchors and its references as links, the images beside them, a front page that lists the pages, and a page of all items with what links to each and what refers to it.
 
-Every link is relative and the styles are inside each page, so `DIR` can be served from any address (GitHub Pages, a file share) or opened straight from disk. The pages follow the reader's light or dark setting.
+Every link is relative, and the styles are inside each page, so `DIR` can be served from any address (GitHub Pages, a file share) or opened straight from disk. The pages follow the reader's light or dark setting.
 
 ### `--editions`: each baseline beside the files as they are
 
@@ -200,11 +201,11 @@ list term
 | `coverage [profile=P]` | The coverage table, with links to the items that are not covered. |
 | `documents` | The register of documents: each document that gives its identifier, with its title, revision and last change. |
 | `history [type=TYPE]` | Measurements over time, for the measurement reports a standard asks for: at each baseline and now, the items of each type (or, with `type=`, of each status of that type) and the coverage of each expectation in percent, as Mermaid charts with a table of the numbers. A baseline is read from the files of its commit. |
-| `burndown MILESTONE [weight] [from=DATE] [to=DATE]`, `burnup ...` | A milestone's burndown (what remains, beside a guideline to none) or burnup (scope and done), day by day up to today, from the project as committed each day; `weight` counts estimates in place of items. Work is done in the statuses of `[planning] done`, by default the type's last status. |
+| `burndown MILESTONE [weight] [from=DATE] [to=DATE]`, `burnup ...` | A milestone's burndown (what remains, beside a guideline to none) or burnup (scope and done), day by day up to today, from the project as committed each day; `weight` counts estimates in place of items. The days run from the first start of the milestone's work to its finish; `from=` and `to=` give only the day the work does not. Work is done in the statuses of `[planning] done`, by default the type's last status. |
 | `board [TYPE...] [conditions] [by=status\|assignee\|milestone]` | A board of the work items: a column for each status (or assignee, or milestone), a card for each item. |
 | `time [TYPE...] [conditions]` | Time spent on work items against their estimates, in hours, with who spent it: see `skein time`. |
 | `roadmap [MILESTONE...]` | The milestones by finish, each with its dates, how much of its work is done, and its work. |
-| `gantt [TYPE...] [conditions] [by=parent\|assignee] [baseline=NAME]` | The schedule as a Gantt chart (a Mermaid diagram): bars, milestones and the critical path, by parent or by assignee, with a baseline's bars under today's to show slippage; and a table of the dates, slack and predecessors. See `skein schedule`. |
+| `gantt [TYPE...] [conditions] [by=parent\|assignee] [baseline=NAME]` | The schedule as a Gantt chart (a Mermaid diagram): bars, milestones and the critical path, by parent or by assignee, with a baseline's bars under today's to show slippage; and a table of the dates, slack and predecessors, and the cost where anyone booked has a rate. See `skein schedule`. |
 
 ### Document control
 
@@ -286,7 +287,7 @@ skein: serving calc at http://127.0.0.1:8080/ until stopped (Ctrl+C)
 ```
 
 - The pages are rendered from the files as they are, committed or not, and rendered again when a file of the project changes: in an editor, by `git pull`, by another skein command. An open page loads itself again when that happens.
-- By default it answers only on this computer (127.0.0.1), with no sign-in. `--port N` picks another port.
+- By default, it answers only on this computer (127.0.0.1), with no sign-in. `--port N` picks another port.
 - For a team: `--listen ADDR` on another address, with `--url URL`, the address people reach it at, and `--sign-in proxy` (a reverse proxy names the person: `--user-header`, `--email-header`, `--proxy IP`), `--sign-in forge` (the project's forge, through OAuth), or `--sign-in oidc --issuer URL` (an OpenID Connect provider). Anyone reads; changing or approving needs someone signed in. See [for a team](web.md#for-a-team).
 - A save reaches git as `[serve] save` says: a pull request, a branch per change, or a commit ([how a save reaches git](web.md#how-a-save-reaches-git)).
 - A configuration or schema with problems is a page that says them, until they are fixed.
@@ -348,6 +349,10 @@ Makes an item file in `DIR` of each row of a CSV file; see [importing](importing
 
 Makes an item file in `DIR` of each spec object of a ReqIF file, as DOORS and other requirements tools write them; see [importing](importing.md#from-a-reqif-file).
 
+## `skein import taskjuggler FILE --type TYPE --to DIR`
+
+Makes a work item file in `DIR` of each task of a [TaskJuggler](https://taskjuggler.org) project file, and `.skein/resources.toml` of its calendar, resources and accounts (unless there is one; `--replace` writes over it and over item files). Macros and included files are read. A task's ID is its full ID in lowercase (`release.design`), or the Skein ID an export gave it; its parent and dependencies become links of the types whose planning role is `parent`, `follows` (or `precedes`) and `start-to-start`, made when the project has none, and the gap of its dependencies its lag. Its effort, length, milestone, start and end, priority, late scheduling, allocations with their alternatives, charge set and charges at its start and end, and limits go to the roles of `TYPE`; a type that is not there is made with an attribute for each role. A resource is a person, with its rate (a day's), efficiency, limits, leaves and working days, and a group a team of its members; the project's working hours, holidays, currency and `balance` give the calendar, the currency and the accounts of income. The project's start and `now` become `schedule.start` and `schedule.as_of`. Of scenarios, the first is taken. What Skein has no place for (other scenarios, reports, a task's `complete`, charges per day) is listed, with where it first is and how often, not dropped silently.
+
 ## `skein import jama PROJECT --jama-type KEY --type TYPE --to DIR`
 
 Makes an item file in `DIR` of each item of one item type of a Jama Connect project, read through Jama's REST API, with its relationships as links; see [importing](importing.md#through-jamas-rest-api).
@@ -358,7 +363,7 @@ Keeps a Jama Connect project to the items, as `.skein/jama.toml` says, through J
 
 ## `skein gitlab-requirements [--profile NAME] [--dry-run]`
 
-Keeps the GitLab requirements of the project (its forge is GitLab) to its items through GitLab's API: creates the missing ones, updates those that say otherwise, archives those of removed items, and keeps `.skein/gitlab-requirements.toml`; `--dry-run` says what it would do. See [forges](forge.md#gitlabs-requirements).
+Keeps the GitLab requirements of the project (its forge is GitLab) to its items through GitLab's API: creates the missing ones, updates those that say otherwise, archives those of removed items, and keeps `.skein/gitlab-requirements.toml`, which holds requirement IIDs (`REQ-N`); `--dry-run` says what it would do. An entry of the map that names no requirement of its item is refused and left as it is; one that holds a work item IID, as Skein 0.2.1 and 0.2.2 wrote, is rewritten. See [forges](forge.md#gitlabs-requirements).
 
 ## `skein import gitlab-requirements FILE`
 
@@ -366,7 +371,7 @@ Records the GitLab requirement of each item, from the CSV GitLab exports of a pr
 
 ## `skein review ID...` and `skein clear ID...`
 
-Record that links have been reviewed; see [reviewing](reviewing.md). `review` takes the items whose links you looked at, `clear` the items that changed. `--all` takes every link.
+Record that links have been reviewed; see [reviewing](reviewing.md). `review` takes the items whose links you looked at, `clear` the items that changed. `--all` takes every link. `review` also takes the files that cite items (`skein review tests/lex.zig`), which records their citations as reviewed, where the citation set asks for reviews.
 
 ## `skein approve ID...`
 
@@ -375,6 +380,16 @@ Records that someone approved these items as they are now; see [reviewing](revie
 ## `skein result ID pass|fail|skip`
 
 Records a result that a person obtained, such as a procedure of a test plan carried out by hand, in the results the project keeps, with `--note TEXT`, `--implementation NAME`, `--by` and `--on` as for `approve`. It is stale once the item or what it links to changes; see [test results](results.md).
+
+`--evidence PATH`, given more than once, names the files that show the result, a report or a log kept in the repository, and `check` warns when one is not in the project.
+
+## `skein init [--template NAME]... [--option NAME=VALUE]...`
+
+Starts a project in the current directory (or `--root DIR`): `.skein/config.toml` with the project's name, taken from the directory's, and a source of documents in `docs/`. With `--template NAME`, given once or more, the configuration uses those templates, each with its options at their defaults (an option without a default is written as a comment, to be given, or given here with `--option NAME=VALUE`); the standards a template carries are written under `standards/`, and its document skeletons under `docs/`. It also writes the CI workflow for a repository on GitHub, and the instructions for coding agents (`skein agents`), and ends with what is still to do to set the project up. A template Skein does not have, and a directory that is a project already, are reported and nothing is written. See [templates](templates.md).
+
+## `skein template list`, `show`, `eject` and `documents`
+
+`skein template list` names the templates built into Skein, each with its description. `skein template show NAME` gives a template's description, its options with their values and defaults, and its files by kind. `skein template eject NAME` writes the types, links and profiles of a template the project uses into `.skein/`, as the project's options make them, so that the project changes them freely; a file it has already is left as it is. `skein template documents` writes the document skeletons of the templates in use that are not in `docs/` yet, those brought along by options too.
 
 ## `skein new TYPE [ID]`
 
@@ -428,7 +443,9 @@ Skein runs none of them: the project's test driver reads the index, compiles or 
 
 ## `skein schedule`
 
-Schedules the work items (item types with `[planning]`, see [project files](project-files.md#work-planning)) and writes the schedule to `.skein/schedule.toml`, and to the formats `[schedule] also` names. It says how many items it scheduled and how many are on the critical path, and writes `float` into float items that name no mode. Run it after a change to the plan, and commit what it writes: `skein check` reports a stored schedule that is not the one the items give.
+Schedules the work items (item types with `[planning]`, see [project files](project-files.md#work-planning)) and writes the schedule to `.skein/schedule.toml`, and to the formats `[schedule] also` names. It places the work where the people assigned to it have time ([how work is placed](project-files.md#the-schedule-skeinscheduletoml)), says how many items it scheduled, how many are on the critical path and how many did not get the hours they ask, and writes `float` into float items that name no mode. Run it after a change to the plan, and commit what it writes: `skein check` reports a stored schedule that is not the one the items give.
+
+`skein schedule --as-of DATE` (or `--today`) sets `[schedule] as_of` in `.skein/config.toml` and schedules as of that day: the hours logged before it with `skein time` stay where they were logged, and what is left of unfinished work is booked from that day on. It is a date in a file, so that the same files give the same schedule on any day; set it again to move the plan on.
 
 ## `skein overlay` and `skein apply`
 
@@ -450,31 +467,40 @@ The plan's schedule, charts and `skein load` see the issue with the overlay appl
 
 ## `skein time`
 
-`skein time ITEM HOURS [--by NAME] [--on DATE] [--note TEXT]` logs time spent on a work item: by a person (default git's `user.name`) on a day (default today). It is kept in git under `.skein/time/`, one line per item, person and day, in the file of the item's document; logging the same day again adds to it. Without arguments, `skein time` sets what was spent against each work item's estimate (its estimate in days in the hours of the calendar's working day), with who spent it and the totals; `--json` gives the same as JSON. In a document, a `time [TYPE...] [conditions]` request gives it as a table.
+`skein time ITEM HOURS [--by NAME] [--on DATE] [--note TEXT]` logs time spent on a work item: by a person (default git's `user.name`) on a day (default today). It is kept in git under `.skein/time/`, one line per item, person and day, in the file of the item's document; logging the same day again adds to it. Without arguments, `skein time` sets what was spent against each work item's estimate (its estimate in days in the hours of the calendar's working day), with who spent it and the totals, and, where anyone has a rate, the cost planned (the schedule's) against the cost spent (the hours logged at the rates of those who logged them); `--json` gives the same as JSON. In a document, a `time [TYPE...] [conditions]` request gives it as a table.
 
 ## `skein load`
 
-Each person of `.skein/resources.toml` with their work week by week (ISO weeks) and the hours they can work that week:
+Each person of `.skein/resources.toml` with the hours the schedule books them week by week (ISO weeks) and the hours they can work that week:
 
 ```text
 ann (Ann Example)
-  2027-W09  2027-03-01    64.0 h of  32.0 h  over by 32.0 h
-  2027-W10  2027-03-08    24.0 h of  40.0 h
+  2027-W09  2027-03-01    32.0 h of  32.0 h
+  2027-W10  2027-03-08    16.0 h of  40.0 h
 ```
 
-The work of an item is its estimate (else its duration) in days of the calendar's hours, spread evenly over its working days and shared evenly among its assignees. What a person can work is their share of the calendar's hours (or their hours a week) on their working days, less holidays and absences. Work without dates counts once it is scheduled. `--json` gives the same as JSON.
+The schedule books each person's time once, so nobody has more hours than they can work; work that does not get the hours it asks is what `skein check` warns of. What a person can work is their share of the calendar's hours (or their hours a week) on their working days, less holidays and absences. Work without dates books nobody until it is scheduled. A person with a rate has what the week's hours cost after them (`1280.00 EUR`). `--json` gives the same as JSON.
 
-## `skein level [--write]`
+## `skein cost`
 
-Proposes moving work later so that nobody has more work in a week than hours to work, and lists the moves:
+What the plan costs and brings in, for each account of `.skein/resources.toml` in the order of its tree, month by month, with what names no account and the totals:
 
 ```text
-t.a: 2027-03-08 to 2027-03-12, from 2027-03-01 (start = 2027-03-08)
-t.c: 2027-03-15 to 2027-03-16, from 2027-03-08 (lag = 5)
-skein: nothing written; --write writes these moves into the work items
+dev (Development)
+  2027-03  cost 1680.00 EUR
+
+  web
+    2027-03  cost 1280.00 EUR
+
+sales
+  2027-03  cost 0.00 EUR, revenue 5000.50 EUR
+
+In all: cost 1680.00 EUR, revenue 5000.50 EUR, balance 3320.50 EUR
 ```
 
-The work is taken in the order of its start, critical work first; each item starts no earlier than its predecessors' new finishes, and on the first working day from which its hours, counted as `skein load` counts them, fit beside what its assignees have already. Finished work stays where it is. With `--write`, the moves go into the work items, to be reviewed as any change on a branch: fixed work gets its new start (and finish, when it gives one), float work that follows other work a longer lag, and float work that follows none a start (and the mode `fixed`, when it names `float`). Then `skein schedule` writes the new plan. Work that finds no room within two years is left where it is and listed.
+An account's amounts include those of the accounts under it. The cost of work is charged on the days its hours are booked, and a charge (`start_charge`, `finish_charge`) on the day the work starts or finishes: as income to an account of income, as cost to any other. See [resources](project-files.md#skeinresourcestoml-people-and-the-calendar). `--json` gives the same as JSON.
+
+`skein level`, which proposed moving work later to relieve people, is gone since 0.3.0: `skein schedule` places the work where its people have time.
 
 ## `skein lsp`
 
@@ -488,7 +514,7 @@ A language server for editors, on standard input and output. It works in the Mar
 - **Rename:** renaming an item does what `skein move` does. Save your files first; the rename is made in them, and the editor shows them again.
 - **Quick fixes:** a problem whose mending Skein knows is offered as a fix: the ID an item has now in place of a former one, and the closest ID, category, status, attribute, link type or verification method in place of a misspelled one.
 - **Code lenses:** above each item, its links, those it has and those that point to it, and "Trace". The commands they run (`skein.pickLinked`, `skein.trace`) are the VS Code extension's; another editor shows them as text.
-- **Skein's own requests**, for an editor's views: `skein/items` (every item with its place), `skein/itemAt` (the item under a position), `skein/trace` (`{ "id": ID }`, the item's trace as HTML), `skein/coverage` (the coverage page as HTML, with how much is covered), `skein/render` (`{ "uri": URI }`, the file as `skein render` writes it, for a Markdown preview), `skein/graph` (the network of items and links, with the review state of each link), `skein/form` and `skein/saveItem` (an item form, and writing it), `skein/schedule` (the work items as scheduled, with the calendar) and `skein/plan` (`{ "id": ID }` with a `start`, `finish` or `status` to write into the item). Their links are `skein:item/ID` and `skein:file/PATH#LINE`.
+- **Skein's own requests**, for an editor's views: `skein/items` (every item with its place), `skein/itemAt` (the item under a position), `skein/trace` (`{ "id": ID }`, the item's trace as HTML), `skein/coverage` (the coverage page as HTML, with how much is covered), `skein/render` (`{ "uri": URI }`, the file as `skein render` writes it, for a Markdown preview), `skein/graph` (the network of items and links, with the review state of each link), `skein/form` and `skein/saveItem` (an item form, and writing it), `skein/schedule` (the work items as scheduled, with the calendar, and the cost of each where it has one) and `skein/plan` (`{ "id": ID }` with a `start`, `finish` or `status` to write into the item) and `skein/projects` (the projects it serves). `skein/coverage` takes an optional `profile`, and `skein/saveItem` and `skein/plan` refuse to write into a document that the editor holds with changes that are not saved. Their links are `skein:item/ID` and `skein:file/PATH#LINE`.
 
 Any editor with a Language Server Protocol client can use it. Tell the editor to start `skein lsp` for Markdown files (and for the source files that hold citations) with the project's directory as the root. For example, in Neovim:
 
@@ -513,7 +539,7 @@ The VS Code extension starts the server itself, and adds the item tree, the trac
 
 ## `skein mcp`
 
-A Model Context Protocol server for AI agents, on standard input and output, on the project it is started in (or `--root DIR`). Its tools are Skein's commands, answering in JSON: `items` (find items by type or words), `trace`, `check`, `coverage`, `impact`, and `new`, `link`, `move`, `result` and `approve`. An agent that speaks MCP is pointed at it with its own configuration, for example Claude Code's:
+A Model Context Protocol server for AI agents, on standard input and output, on the project it is started in (or `--root DIR`). Its tools are Skein's commands, answering in JSON: `items` (find items by type or words), `trace`, `check`, `coverage`, `impact`, and `new`, `link`, `move` and `result`; not `approve`, since approvals are people's. An agent that speaks MCP is pointed at it with its own configuration, for example Claude Code's:
 
 ```sh
 claude mcp add skein -- skein mcp
@@ -533,7 +559,7 @@ Writes what a coding agent should know of the project's Skein documents into its
 
 ## `skein help`, `skein version`
 
-The usage text, and Skein's version.
+The usage text, and Skein's version. `skein COMMAND --help` (or `-h`) prints that command's part of the usage and the options it takes.
 
 ## In continuous integration
 
@@ -550,7 +576,7 @@ A CI job needs three lines: get Skein, check, and report coverage.
 - **`skein check` fails the job** when the project has problems (exit status 1). With `--format github` it writes each problem and warning as an annotation, which GitHub shows on its line in the pull request; without it, as `file:line:column: error: message`. The paths are from the project's root, so the project is to be at the root of the repository.
 - **`skein coverage` never fails the job:** it reports. `--markdown` puts the table in the job's summary.
 
-On GitLab, `--format gitlab` writes a Code Quality report, which the job keeps as an artifact so that GitLab shows the problems on the merge request:
+On GitLab, `--format gitlab` writes a Code Quality report, which the job keeps as an artifact so that GitLab shows the problems on the merge request (the job gets Skein from a release: [Skein in GitLab CI](forge.md#skein-in-gitlab-ci) has the whole `.gitlab-ci.yml`):
 
 ```yaml
 # GitLab CI
@@ -574,7 +600,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      - uses: chasingdaylight/skein@v0.2.2
+      - uses: chasingdaylight/skein@v0.3.0
         with:
           root: .        # the project's directory
 ```

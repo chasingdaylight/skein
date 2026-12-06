@@ -36,7 +36,11 @@ pub fn fetch(io: Io, arena: std.mem.Allocator, forge: *const Forge) !Fetched {
 
     var issues: std.ArrayList(Mirror.Issue) = .empty;
     for (raw_issues) |v| {
-        if (!lab and v == .object and v.object.get("pull_request") != null) {
+        // GitLab's requirements and test cases are no issues: Skein's own items' copies (#407)
+        if (lab and github.otherOf(v) != null) continue;
+        // Forgejo gives `"pull_request": null` for an issue, as github.parse knows
+        const pull = if (v == .object) v.object.get("pull_request") else null;
+        if (!lab and pull != null and pull.? != .null) {
             try issues.append(arena, try issueOf(arena, v, true, false));
         } else try issues.append(arena, try issueOf(arena, v, false, lab));
     }

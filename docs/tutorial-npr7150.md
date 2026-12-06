@@ -314,6 +314,7 @@ The design, the procedure and the test that rest on it are the ones to look at a
 
 ## Where next
 
+- [Skein's software documents](software.md): Skein's own repository, a whole project under the template, past its requirements review.
 - [Templates](templates.md): every option of `npr7150.2d`, and what it brings along.
 - [Reviewing](reviewing.md): approvals by role, for tailoring and for the documents.
 - [Test results](results.md): JUnit XML and TAP from the test runner.

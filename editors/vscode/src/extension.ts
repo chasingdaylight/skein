@@ -6,6 +6,7 @@
 // references in the Markdown preview (preview.ts). The highlighting needs
 // none of this; it is the grammar's.
 
+// implements: DES-012
 import * as path from "node:path";
 import * as vscode from "vscode";
 import * as agents from "./agents";
@@ -18,6 +19,7 @@ import { Projects } from "./projects";
 import { MarkdownIt } from "./previewplugin";
 import { initProject } from "./init";
 import { typeOfDocument } from "./formmodel";
+import { commandList } from "./model";
 import { findProgram } from "./program";
 import { setRoot } from "./run";
 import { Status } from "./status";
@@ -140,8 +142,7 @@ const unlisted = new Set(["skein.copyId", "skein.pickLinked", "skein.showCommand
 
 /** A list of Skein's commands, Show Coverage first, to run one; Choose Project only where there are several */
 async function showCommands(context: vscode.ExtensionContext, several: boolean): Promise<void> {
-  const all = (context.extension.packageJSON.contributes.commands as { command: string; title: string }[]).filter((c) => !unlisted.has(c.command) && (several || c.command !== "skein.chooseProject"));
-  all.sort((a, b) => (a.command === "skein.showCoverage" ? -1 : b.command === "skein.showCoverage" ? 1 : a.title.localeCompare(b.title)));
+  const all = commandList(context.extension.packageJSON.contributes.commands as { command: string; title: string }[], unlisted, several);
   const picked = await vscode.window.showQuickPick(
     all.map((c) => ({ label: c.title, command: c.command })),
     { placeHolder: "Skein" },

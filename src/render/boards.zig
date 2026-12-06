@@ -118,7 +118,7 @@ pub fn timeTable(ctx: generated.Context, args: []const []const u8) Error![]const
     var estimate: f64 = 0;
     var spent: f64 = 0;
     var rows: usize = 0;
-    for (try Time.summarize(a, plan.works, plan.spent, plan.hours_a_day)) |r| {
+    for (try Time.summarize(a, plan.works, plan.spent, plan.calendar)) |r| {
         if (!generated.passesWork(&filter, &ctx.project.schema, ctx.graph, r.work)) continue;
         rows += 1;
         try out.appendSlice(a, "| ");

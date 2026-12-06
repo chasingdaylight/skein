@@ -9,6 +9,8 @@
 const std = @import("std");
 const Io = std.Io;
 
+const Amount = @import("amount.zig").Amount;
+const Calendar = @import("Calendar.zig");
 const Work = @import("Work.zig");
 const day = @import("day.zig");
 const git = @import("../git.zig");
@@ -27,7 +29,8 @@ pub fn measure(works: []const Work, milestone: []const u8, count: Count) struct 
         if (!std.mem.eql(u8, m, milestone)) continue;
         const weight: f64 = switch (count) {
             .items => 1,
-            .weight => @floatFromInt(w.estimate orelse w.duration orelse 1),
+            // in days of 8 hours and weeks of 5: no calendar is at hand in history
+            .weight => weightOf(w),
         };
         total += weight;
         if (w.done) done += weight;
@@ -85,4 +88,10 @@ fn commitsOf(io: Io, arena: std.mem.Allocator, root: Io.Dir) ![]const Commit {
         try out.append(arena, .{ .hash = line[0..space], .day = d });
     }
     return out.items;
+}
+
+/// The weight of work: its estimate, else its duration, else a day
+fn weightOf(w: *const Work) f64 {
+    const size: Amount = w.estimate orelse w.duration orelse .days(1);
+    return size.inDays(&Calendar.nominal);
 }

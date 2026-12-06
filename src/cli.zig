@@ -2,9 +2,11 @@
 //! in cli/usage.zig, what each command takes in cli/options.zig, and the
 //! parser in cli/parse.zig.
 
+// implements: DES-001
 const options = @import("cli/options.zig");
 
 pub const usage = @import("cli/usage.zig").text;
+pub const helpOf = @import("cli/help.zig").of;
 pub const parse = @import("cli/parse.zig").parse;
 
 pub const Command = options.Command;
@@ -17,7 +19,6 @@ pub const Trace = options.Trace;
 pub const Coverage = options.Coverage;
 pub const Load = options.Load;
 pub const GitlabRequirements = options.GitlabRequirements;
-pub const Level = options.Level;
 pub const Schedule = options.Schedule;
 pub const OverlayCommand = options.OverlayCommand;
 pub const Apply = options.Apply;
@@ -44,4 +45,5 @@ pub const Result = options.Result;
 
 test {
     _ = @import("_test/cli.zig");
+    _ = @import("cli/help.zig");
 }

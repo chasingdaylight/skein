@@ -25,7 +25,7 @@ A rename is not a change to the content of anything. The review and approval rec
 ## Starting an item
 
 %req[new.numbered]
-`skein new TYPE` shall give a new item of a numbered type the next free number: one more than the highest number of an item of that type, removed items included, with at least the type's number of digits. A name in the number's place is no number.
+`skein new TYPE` shall give a new item of a numbered type the next free number: one more than the highest number of an item of that type, removed items and former IDs (`aliases`) included, with at least the type's number of digits. A name in the number's place is no number.
 
 %req[new.named]
 `skein new TYPE ID` shall start an item with the ID given, for a type of any ID scheme; a type whose IDs are joined by dots needs it.
@@ -37,7 +37,7 @@ Where the type has one source of item files, or `--to DIR` names one, the new it
 Where the type has no source of item files, the marker to start a paragraph or list entry with shall be printed, and nothing written.
 
 %req[new.refusals]
-`skein new` shall refuse, and write nothing, when the type does not exist, when the ID is taken (also by a removed item) or is not spelled as the type's IDs are, when `--to` names no source of item files, and when the type has more than one source of item files and `--to` names none of them.
+`skein new` shall refuse, and write nothing, when the type does not exist, when the ID is taken (also by a removed item) or is a former ID of an item (its `aliases`), or is not spelled as the type's IDs are, when `--to` names no source of item files, and when the type has more than one source of item files and `--to` names none of them.
 
 ## Adding a link
 
@@ -56,7 +56,7 @@ For an item file, the link shall be added to its front matter: to the key's arra
 ## The language server
 
 %req[lsp.lifecycle]
-`skein lsp` shall serve the Language Server Protocol on standard input and output: it answers `initialize` with what it can do, refuses requests before that, answers a request it does not know with an error and no more, and ends with status 0 after `shutdown` and `exit`. The projects it serves are those of %[lsp.projects].
+`skein lsp` (or `skein lsp --stdio`, which editors pass to name the only transport there is) shall serve the Language Server Protocol on standard input and output: it answers `initialize` with what it can do, refuses requests before that, answers a request it does not know with an error and no more, and ends with status 0 after `shutdown` and `exit`. The projects it serves are those of %[lsp.projects].
 
 %req[lsp.projects]
 The server shall serve every project of the editor's folders: the project a folder is in, and the projects inside it, four levels down (not entering directories whose names start with a dot, nor build outputs); and the project of each document opened, the nearest `.skein/` above it, from then on. A request about a document is about the document's project; one that names no document is about the project it names (`project`, the URI of its root), else the first project found. `skein/projects` shall give each project's name and the URI of its root. When the editor adds or removes folders, the projects are found again. (emanspeaks, 2026-11-27, #307.)
@@ -89,7 +89,7 @@ A problem that names what would mend it shall be offered as a quick fix that wri
 The request `skein/items` shall give every item of the project with its type, category, status, file, line, the item it is a part of, the first line of its text, its source and whether it is removed, and the project's name and sources; `skein/itemAt` gives the ID of the item under a position.
 
 %req[lsp.views]
-The request `skein/trace` shall give the trace of an item, found also by a former ID, as HTML: what `skein trace` prints, with each item and place a link that the editor opens (`skein:item/ID`, `skein:file/PATH#LINE`). `skein/coverage` shall give the coverage page that a document's `coverage` request renders, as HTML with the same links, and how many items of all that are expected are covered.
+The request `skein/trace` shall give the trace of an item, found also by a former ID, as HTML: what `skein trace` prints, with each item and place a link that the editor opens (`skein:item/ID`, `skein:file/PATH#LINE`). `skein/coverage` (with an optional `profile`) shall give the coverage page that a document's `coverage` request renders, as HTML with the same links, and how many items of all that are expected are covered.
 
 %req[lsp.planning]
 The request `skein/schedule` shall give the work items as `skein schedule` schedules them, with their status, mode, slack, predecessors, parents and assignees, the statuses of the work types, and the calendar. `skein/plan` (`{ "id": ID }` with `start`, `finish` or `status`) shall write the change into the item's marker or front matter: a start moves the item, and makes a float item fixed; a finish sets its duration in working days (and its finish, where one is written); a status replaces its status. Then the stored schedule is written again, as `skein schedule` writes it. It is refused, with its reason, for an item that is no work or is in a read-only source, a status its type does not have, and while the item's file has changes that the editor has not saved.
@@ -101,7 +101,7 @@ The request `skein/render` (`{ "uri": URI }`) shall give a file of the project's
 The request `skein/graph` shall give the network of items: each item that is not removed with its type, status, first line of text, place, source and the profiles it is in; each link with its type and, where links of its type are reviewed, whether it is reviewed, suspect or never reviewed, a link by a former ID leading to the item now; an item of another repository that a link points to as a node of its own; and the project's item types, link types, profiles and sources.
 
 %req[lsp.forms]
-The request `skein/form` (`{ "id": ID }` or `{ "type": TYPE }`) shall give what an item form shows: the item's category, status, verification method, attributes, links and text, and what its type allows (categories, statuses, attributes with their kinds and values, the link types it may have with the items each may point to, whether its IDs are numbered), and where a new item goes (a source of item files, or the project's documents). `skein/saveItem` shall write a form: each value that differs from the item's into its marker or front matter, an empty one taken out; a new item started as `skein new` starts it, in a file of its own or at the end of the document chosen, with its text. It refuses, with the reason, a category, status, verification method, attribute or link type the type does not have, a link to an item there is not, and an item in a read-only source.
+The request `skein/form` (`{ "id": ID }` or `{ "type": TYPE }`) shall give what an item form shows: the item's category, status, verification method, attributes, links and text, and what its type allows (categories, statuses, attributes with their kinds and values, the link types it may have with the items each may point to, whether its IDs are numbered), and where a new item goes (a source of item files, or the project's documents). `skein/saveItem` shall write a form: each value that differs from the item's into its marker or front matter, an empty one taken out; a new item started as `skein new` starts it, in a file of its own or at the end of the document chosen, with its text. It refuses, with the reason, a category, status, verification method, attribute or link type the type does not have, a link to an item there is not, and an item in a read-only source; and, as `skein/plan` and rename do, a document that the editor holds with changes that are not saved: it is told to save first, and nothing is written.
 
 ## The VS Code extension
 
@@ -109,10 +109,10 @@ The request `skein/form` (`{ "id": ID }` or `{ "type": TYPE }`) shall give what 
 A VS Code extension on the language server shall be Skein's graphical interface, with the item tree, trace and coverage views, forms for items, and interactive planning views. (Design, section 9.)
 
 %req[vscode.server]
-The VS Code extension shall start `skein lsp` itself, the program it carries or the one `skein.path` names, and restart it when that setting changes or on the command; diagnostics, go to definition, references, hover, completion and rename then work with nothing to configure.
+The VS Code extension shall start `skein lsp` itself, the program it carries or the one `skein.path` names, and restart it when that setting changes, when the workspace is trusted, or on the command; it does not start it in a workspace that is not trusted, or whose first folder is not a file folder; diagnostics, go to definition, references, hover, completion and rename then work with nothing to configure.
 
 %req[vscode.projects]
-The extension shall work in a workspace any of whose folders is in a project or has one inside it, not only one whose first folder is a project. Where the workspace has several projects, the views, the status bar and the commands are about the project of the active editor's file, else the one last chosen with **Skein: Choose Project...** (the command palette, the Items view's title bar), and the Items view names it. (emanspeaks, 2026-11-27, #307.)
+The extension shall work in a workspace any of whose folders is in a project or has one inside it, not only one whose first folder is a project. Where the workspace has several projects, the views, the status bar and the commands are about the project of the active editor's file, else the one last chosen with **Skein: Choose Project...** or last active, and the first project found when there is none (the command palette, the Items view's title bar), and the Items view names it. (emanspeaks, 2026-11-27, #307.)
 
 %req[vscode.tree]
 The extension shall show the items in a tree in a Skein view of the activity bar, by source and file, with each item's ID, type and status and its parts under it; choosing an item opens it at its marker. The tree is read again when a file of the project is saved, created or deleted.
@@ -130,7 +130,7 @@ The status bar shall show how much of what is expected is covered, with the proj
 VS Code's Markdown preview shall show a saved document of the project as `skein render` writes it, from `skein/render`: markers as the item's anchor and ID with its category and status, references as links to the items (which open their files), unresolved references marked in the theme's error color, and generated pages in place. While a document has changes that are not saved, the preview shows it as written; it is rendered again when it is saved, and when the project changes. (emanspeaks, 2026-11-22, #158.)
 
 %req[vscode.graph]
-"Show Graph" shall open a view of the network of items, modeled on the Git Graph extension (#130): items in layers, each above the items that link to it, colored by type in the theme's colors, suspect and never-reviewed links drawn as such, items of other repositories set apart; panned by dragging and zoomed with the wheel or a touchpad's pinch, and, without either, with buttons and keys to zoom in and out, fit the graph to the panel and show it at its size; a search that brings the items it finds into view and dims the rest; filters by item type, link type, profile, source and other repositories, kept between sessions; a chosen item's trace beside the graph, whose links choose other items; and, there and on a node's context menu, the actions on an item: open it, trace it, copy its ID, review its links, approve it.
+"Show Graph" shall open a view of the network of items, modeled on the Git Graph extension (#130): items in layers, each above the items that link to it, colored by type in the theme's colors, suspect and never-reviewed links drawn as such, items of other repositories set apart; panned by dragging and zoomed with the wheel or a touchpad's pinch, and, without either, with buttons and keys to zoom in and out, fit the graph to the panel and show it at its size; a search that brings the items it finds into view and dims the rest; filters by item type, link type, profile, source and other repositories, kept between sessions (in the workspace's state, so they are there when the panel is opened again, also after VS Code restarts, #355); a chosen item's trace beside the graph, whose links choose other items; and, there and on a node's context menu, the actions on an item: open it, trace it, copy its ID, review its links, approve it.
 
 %req[vscode.forms]
 "New Item" (the command palette, the Items view's title bar) and "Edit Item" (the editor's and the tree's context menus) shall open a form of an item's type, ID (for a new one; empty for the next number of a numbered type), category, status, verification method, attributes (a choice where the attribute has values, a number, a date) and links (with the items they may point to offered), and, for a new item, the document it goes in and its text. A required attribute left empty, and a new item with no ID or place, are said before anything is sent; saving writes the form (`lsp.forms`), says why when it is refused, and opens the item.
@@ -140,3 +140,6 @@ The extension's features shall be found without knowing their commands (emanspea
 
 %req[vscode.commands]
 Every action of the extension shall be a command in the command palette, and on the context menus where it belongs; its settings are under `skein.*`, each with a description.
+
+%req[vscode.tools]
+The extension shall also have **Show Version** (the version and path of the program it runs, or why there is none), **Restart the Language Server**, **Copy ID** (the tree's context menu), **Go to a Linked Item...** (a code lens's links: a choice of the items they lead to) and **Open the Documentation** (Skein's site); and the settings `skein.codeLens.enabled` (the code lenses above the items, on by default), `skein.statusBar.coverage` (the coverage in the status bar, on by default) and `skein.trace.server` (the messages with the language server in its output channel: `off`, `messages` or `verbose`). (#345.)

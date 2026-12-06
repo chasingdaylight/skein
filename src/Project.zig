@@ -7,10 +7,13 @@
 //! - `.skein/network.toml`: the recorded state of the other repositories
 //!   (`network/record.zig`)
 
+// implements: DES-002
 const std = @import("std");
 const Io = std.Io;
 
 const Report = @import("Report.zig");
+const planning_assign = @import("planning/assign.zig");
+const planning_day = @import("planning/day.zig");
 const Schema = @import("schema/Schema.zig");
 const Workflow = @import("serve/Workflow.zig");
 const toml = @import("toml.zig");
@@ -45,6 +48,14 @@ planning_span: bool = false,
 /// the formats the schedule is also written in (`[schedule] also`), besides
 /// `.skein/schedule.toml`
 schedule_also: []const []const u8 = &.{},
+/// the minutes of a slot of the schedule (`[schedule] slot`)
+schedule_slot: u16 = 60,
+/// where float work with nothing else to place it starts (`[schedule] start`), in days since 1970
+schedule_start: ?i32 = null,
+/// how the schedule picks one of alternatives (`[schedule] select`)
+schedule_select: planning_assign.Select = .least_asked,
+/// the day the plan is as of (`[schedule] as_of`): logged hours before it are bookings, and what is left is booked from it on
+schedule_as_of: ?i32 = null,
 schema: Schema = .{},
 /// `[serve]`: how a save from `skein serve` reaches git
 workflow: Workflow = .{},
@@ -223,7 +234,22 @@ fn readConfig(self: *Project, r: Schema.Reader) Schema.Reader.Error!void {
         }
     }
     if (try r.child("schedule")) |s| {
-        try s.known(&.{"also"});
+        try s.known(&.{ "also", "slot", "start", "select", "as_of" });
+        if (s.table.get("as_of")) |v| {
+            const date = if (v == .datetime and v.datetime.time == null) v.datetime.date else null;
+            if (date) |d| self.schedule_as_of = planning_day.fromCivil(d.year, d.month, d.day) else try s.complain("as_of", "a date, like 2027-03-01: the day the plan is as of", .{});
+        }
+        if (try s.string("select")) |text| {
+            if (planning_assign.Select.parse(text)) |sel| self.schedule_select = sel else try s.complain("select", "how one of alternatives is picked: " ++ planning_assign.Select.expected, .{});
+        }
+        if (try s.integer("slot")) |minutes| switch (minutes) {
+            5, 10, 15, 30, 60 => self.schedule_slot = @intCast(minutes),
+            else => try s.complain("slot", "the minutes of a slot of the schedule: 5, 10, 15, 30 or 60", .{}),
+        };
+        if (s.table.get("start")) |v| {
+            const date = if (v == .datetime and v.datetime.time == null) v.datetime.date else null;
+            if (date) |d| self.schedule_start = planning_day.fromCivil(d.year, d.month, d.day) else try s.complain("start", "a date, like 2027-03-01: where work with nothing else to place it starts", .{});
+        }
         self.schedule_also = try s.strings("also");
         for (self.schedule_also) |f| {
             if (!std.mem.eql(u8, f, "json") and !std.mem.eql(u8, f, "csv")) try s.complain("also", "'{s}' is no format skein writes the schedule in: \"json\" or \"csv\"", .{f});
@@ -320,6 +346,9 @@ fn loadEach(
 ) std.mem.Allocator.Error![]const T {
     const Source_ = struct { name: []const u8, path: []const u8, text: ?[]const u8 };
     var sources: std.ArrayList(Source_) = .empty;
+    // a name two templates declare: reported unless the project declares it itself
+    const Clash = struct { name: []const u8, first: []const u8, second: []const u8 };
+    var clashes: std.ArrayList(Clash) = .empty;
     for (templates) |use| {
         for (try Template.filesOf(arena, use.name, sub ++ "/")) |f| {
             if (!std.mem.endsWith(u8, f.path, ".toml") or std.mem.findScalar(u8, f.path[sub.len + 1 ..], '/') != null) continue;
@@ -327,7 +356,10 @@ fn loadEach(
             const path = try arena.print("template {s}: {s}", .{ use.name, f.path });
             const text = try Template.substitute(arena, f.data, use.options);
             for (sources.items) |s| {
-                if (std.mem.eql(u8, s.name, name)) try report.add(config_file, 0, 0, "template: '{s}' is declared by two templates ({s}, and {s}); declare it in .skein/{s}/ to choose", .{ name, s.path, path, sub });
+                if (std.mem.eql(u8, s.name, name)) {
+                    try clashes.append(arena, .{ .name = name, .first = s.path, .second = path });
+                    break;
+                }
             } else try sources.append(arena, .{ .name = name, .path = path, .text = text });
         }
     }
@@ -337,7 +369,12 @@ fn loadEach(
         defer dir.close(io);
         var it = dir.iterate();
         while (it.next(io) catch null) |entry| {
-            if (entry.kind != .file or !std.mem.endsWith(u8, entry.name, ".toml")) continue;
+            if (entry.kind != .file) continue;
+            if (!std.mem.endsWith(u8, entry.name, ".toml")) {
+                // a misnamed declaration is not dropped silently; `.gitkeep` and the like are no declarations
+                if (entry.name.len > 0 and entry.name[0] != '.') try report.warn(try arena.print("{s}/{s}", .{ dir_path, entry.name }), 0, 0, "not read: what .skein/{s}/ declares is in .toml files", .{sub});
+                continue;
+            }
             const file = try arena.dupe(u8, entry.name);
             const name = file[0 .. file.len - ".toml".len];
             const own: Source_ = .{ .name = name, .path = try arena.print("{s}/{s}", .{ dir_path, file }), .text = null };
@@ -350,6 +387,12 @@ fn loadEach(
             } else try sources.append(arena, own);
         }
     } else |_| {}
+    for (clashes.items) |c| {
+        const own = for (sources.items) |s| {
+            if (std.mem.eql(u8, s.name, c.name)) break s.text == null;
+        } else false;
+        if (!own) try report.add(config_file, 0, 0, "template: '{s}' is declared by two templates ({s}, and {s}); declare it in .skein/{s}/ to choose", .{ c.name, c.first, c.second, sub });
+    }
     // the same order everywhere
     std.mem.sort(Source_, sources.items, {}, struct {
         fn lt(_: void, a: Source_, b: Source_) bool {

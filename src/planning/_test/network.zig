@@ -118,7 +118,7 @@ test "a planning repository: work ordered across repositories, shared people, vi
     // the site's people are the plan's: ann is there (its float work has no dates of its
     // own, the plan places it)
     const load = (try load_command.run(testing.io, a, .{ .common = site })).text;
-    try expectContains(load, "ann (Ann)\n  no work with dates\n");
+    try expectContains(load, "ann (Ann)\n  nothing booked\n");
     // ann is known to the site's check, though the site has no schedule of its own
     const site_check = (try check_command.run(testing.io, a, site)).text;
     try testing.expect(std.mem.find(u8, site_check, "is not among the people") == null);

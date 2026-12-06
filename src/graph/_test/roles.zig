@@ -62,3 +62,55 @@ test "an item is approved once every role has approved it as it is" {
     try write(tmp.dir, "spec/rmm.md", "%tailoring[t.cost approved] No cost estimate in dollars, nor in hours.\n");
     try expectContains((try check_command.run(testing.io, a, .{ .root = root })).text, "as engineering-ta, sma-ta");
 }
+
+// req: approval.records
+test "one person approves an item in two roles, each with a record of its own" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    try write(tmp.dir, ".skein/config.toml", "[[sources]]\npath = \"spec\"\n");
+    try write(tmp.dir, ".skein/types/tailoring.toml",
+        \\statuses = ["draft", "approved"]
+        \\
+        \\[approval]
+        \\statuses = ["approved"]
+        \\roles = ["engineering-ta", "sma-ta"]
+        \\
+    );
+    try write(tmp.dir, "spec/rmm.md", "%tailoring[t.cost approved] No cost estimate in dollars.\n");
+    const root = try tmp.dir.realPathFileAlloc(testing.io, ".", a);
+    const approve = struct {
+        fn run(al: std.mem.Allocator, r: []const u8, as: []const u8, on: []const u8) ![]const u8 {
+            return (try approve_command.run(testing.io, al, .{ .common = .{ .root = r }, .ids = &.{"t.cost"}, .by = "A. Both", .on = on, .as = as })).text;
+        }
+    }.run;
+    const file = ".skein/approvals/spec/rmm.md.toml";
+
+    // with one role, the record is the line it always was
+    _ = try approve(a, root, "engineering-ta", "2026-11-22");
+    try expectContains(try tmp.dir.readFileAlloc(testing.io, file, a, .limited(1 << 16)), "\"t.cost\".\"A. Both\" = { on = 2026-11-22, fingerprint = \"");
+    try expectContains((try check_command.run(testing.io, a, .{ .root = root })).text, "needs an approval of what the item says now as sma-ta");
+
+    // the second role is added, not written over the first
+    _ = try approve(a, root, "sma-ta", "2026-11-23");
+    const both = try tmp.dir.readFileAlloc(testing.io, file, a, .limited(1 << 16));
+    try expectContains(both, "\"t.cost\".\"A. Both\".\"engineering-ta\" = { on = 2026-11-22, fingerprint = \"");
+    try expectContains(both, "\"t.cost\".\"A. Both\".\"sma-ta\" = { on = 2026-11-23, fingerprint = \"");
+    try testing.expect(std.mem.find(u8, both, "as = ") == null);
+    try expectContains((try check_command.run(testing.io, a, .{ .root = root })).text, "no problems");
+    const traced = (try trace_command.run(testing.io, a, .{ .common = .{ .root = root }, .id = "t.cost" })).text;
+    try expectContains(traced, "Approved by:\n  A. Both on 2026-11-22 as engineering-ta\n  A. Both on 2026-11-23 as sma-ta\n");
+
+    // approving again in a role replaces that role's record only
+    _ = try approve(a, root, "sma-ta", "2026-11-24");
+    const again = try tmp.dir.readFileAlloc(testing.io, file, a, .limited(1 << 16));
+    try expectContains(again, "\"engineering-ta\" = { on = 2026-11-22");
+    try expectContains(again, "\"sma-ta\" = { on = 2026-11-24");
+    try testing.expect(std.mem.find(u8, again, "2026-11-23") == null);
+
+    // a record that names its role twice is no record
+    try write(tmp.dir, file, "\"t.cost\".\"A. Both\".\"sma-ta\" = { on = 2026-11-24, fingerprint = \"00\", as = \"sma-ta\" }\n");
+    try expectContains((try check_command.run(testing.io, a, .{ .root = root })).text, "this is no file of approvals");
+}

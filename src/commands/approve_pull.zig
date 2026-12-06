@@ -17,15 +17,23 @@ const pulls = @import("../forge/pulls.zig");
 
 pub fn run(io: Io, arena: std.mem.Allocator, ws: *Workspace, number: u64) !Workspace.Outcome {
     const forge = ws.project.forge orelse return misuse(arena, "the project names no forge ([forge] in .skein/config.toml)", .{});
-    const pull = switch (try pulls.get(io, arena, &forge, number)) {
+    var pull = switch (try pulls.get(io, arena, &forge, number)) {
         .pull => |p| p,
         .missing => return misuse(arena, "{s} has no pull request {d}", .{ forge.repository, number }),
         .unreachable_ => |why| return misuse(arena, "the forge could not be asked: {s}", .{why}),
     };
     const merged_on = pull.merged_on orelse return misuse(arena, "pull request {d} is not merged", .{number});
+    // the address is the approval's record on the forge: without it, it would not count as an electronic signature
+    const address = pull.url orelse return misuse(arena, "the forge gave no address of pull request {d}, which an approval keeps (approval.e-signature)", .{number});
+    // a bot's approval is taken only when the project says so; said, never dropped silently (#410)
+    var people: std.ArrayList([]const u8) = .empty;
+    for (pull.approvers) |by| if (forge.bot_approvals or !Schema.names.contains(pull.bots, by)) try people.append(arena, by);
+    const bots_left = pull.approvers.len - people.items.len;
+    const bots_note = if (bots_left == 0) "" else try arena.print("skein: not recorded, as the project takes no approvals of bots ([forge] bot_approvals = true would): {s}\n", .{try std.mem.join(arena, ", ", pull.bots)});
+    pull.approvers = people.items;
     const merge = pull.merge orelse return misuse(arena, "pull request {d} has no merge commit", .{number});
     const on = approve.parseDate(merged_on) orelse return misuse(arena, "pull request {d} gives no date of its merge", .{number});
-    if (pull.approvers.len == 0) return .{ .text = try arena.print("skein: no one approved pull request {d} in review; nothing recorded\n", .{number}) };
+    if (pull.approvers.len == 0) return .{ .text = try arena.print("{s}skein: no one approved pull request {d} in review; nothing recorded\n", .{ bots_note, number }) };
 
     // both ends must be in the repository
     for ([_][]const u8{ pull.base, merge }) |commit| {
@@ -43,7 +51,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, ws: *Workspace, number: u64) !Works
     var approvals = try Approvals.load(io, arena, ws.root, &ws.report);
     if (ws.report.problems.items.len > count) return ws.problems();
     // where the forge keeps its record of the approvals, and whether it asked for a sign-in again
-    const evidence: Approvals.Evidence = .{ .pull = pull.url, .reauth = pull.reauth };
+    const evidence: Approvals.Evidence = .{ .pull = address, .reauth = pull.reauth };
     var files: std.ArrayList([]const u8) = .empty;
     var approved: usize = 0;
     // reviewers whose approval some item's type does not accept
@@ -74,6 +82,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, ws: *Workspace, number: u64) !Works
     var text: std.ArrayList(u8) = .empty;
     try text.print(arena, "skein: pull request {d}, merged {s}: {d} item{s} approved by {s}\n", .{ number, merged_on, approved, if (approved == 1) "" else "s", try std.mem.join(arena, ", ", pull.approvers) });
     if (left_out.items.len > 0) try text.print(arena, "skein: not recorded for items whose type does not let them approve: {s}\n", .{try std.mem.join(arena, ", ", left_out.items)});
+    try text.appendSlice(arena, bots_note);
     return .{ .text = text.items };
 }
 

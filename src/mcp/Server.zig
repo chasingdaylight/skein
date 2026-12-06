@@ -7,6 +7,7 @@
 //! - notifications (`notifications/initialized` and others) are taken in
 //!   silence
 
+// implements: DES-014
 const std = @import("std");
 const Io = std.Io;
 const Allocator = std.mem.Allocator;

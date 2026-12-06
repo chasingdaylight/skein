@@ -8,8 +8,10 @@ const cli = @import("../cli.zig");
 const Json = @import("../output/Json.zig");
 const Resources = @import("../planning/Resources.zig");
 const Workspace = @import("Workspace.zig");
+const cost = @import("../planning/cost.zig");
 const day = @import("../planning/day.zig");
 const planning_forge = @import("../planning/forge.zig");
+const tracking = @import("../planning/tracking.zig");
 const planning_load = @import("../planning/load.zig");
 
 pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Load) !Workspace.Outcome {
@@ -26,7 +28,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Load) !Workspace.Outco
     };
     if (ws.report.problems.items.len > before) return ws.problems();
     const works = (try planning_forge.collect(io, arena, ws.root, &ws.project, &ws.graph, options.common.offline)).works;
-    const loads = try planning_load.compute(arena, works, &resources);
+    const loads = try planning_load.compute(arena, works, &resources, try tracking.settings(io, arena, ws.root, &ws.project));
 
     if (options.json) {
         var j: Json = .{ .arena = arena };
@@ -51,6 +53,10 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Load) !Workspace.Outco
                 try j.tenths(w.hours);
                 try j.key("capacity");
                 try j.tenths(w.capacity);
+                if (w.cost) |c| {
+                    try j.key("cost");
+                    try j.hundredths(c);
+                }
                 try j.endObject();
             }
             try j.endArray();
@@ -66,10 +72,10 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Load) !Workspace.Outco
         try out.print(arena, "{s}", .{l.person.handle});
         if (l.person.name.len > 0) try out.print(arena, " ({s})", .{l.person.name});
         try out.append(arena, '\n');
-        if (l.weeks.len == 0) try out.appendSlice(arena, "  no work with dates\n");
+        if (l.weeks.len == 0) try out.appendSlice(arena, "  nothing booked\n");
         for (l.weeks) |w| {
             try out.print(arena, "  {s}  {s}  {d:>6.1} h of {d:>5.1} h", .{ &day.isoWeek(w.monday), &day.format(w.monday), w.hours, w.capacity });
-            if (w.over()) try out.print(arena, "  over by {d:.1} h", .{w.hours - w.capacity});
+            if (w.cost) |c| try out.print(arena, "  {s}", .{try cost.format(arena, c, resources.currency)});
             try out.append(arena, '\n');
         }
     }
