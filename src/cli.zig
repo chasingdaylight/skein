@@ -5,6 +5,7 @@
 const options = @import("cli/options.zig");
 
 pub const usage = @import("cli/usage.zig").text;
+pub const helpOf = @import("cli/help.zig").of;
 pub const parse = @import("cli/parse.zig").parse;
 
 pub const Command = options.Command;
@@ -43,4 +44,5 @@ pub const Result = options.Result;
 
 test {
     _ = @import("_test/cli.zig");
+    _ = @import("cli/help.zig");
 }

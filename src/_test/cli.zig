@@ -42,6 +42,9 @@ test "help and version, as commands and as options" {
     // anything after them would be ignored, so it is refused
     try testing.expectEqualStrings("help takes no arguments", (try f.run(&.{ "help", "--bogus" })).misuse);
     try testing.expectEqualStrings("help takes no arguments", (try f.run(&.{ "-h", "x" })).misuse);
+    // a command's own help, wherever --help or -h is among its arguments
+    try testing.expectEqualStrings("init", (try f.run(&.{ "init", "--help" })).command_help);
+    try testing.expectEqualStrings("serve", (try f.run(&.{ "serve", "--port", "9000", "-h" })).command_help);
     try testing.expectEqualStrings("version takes no arguments", (try f.run(&.{ "version", "--bogus", "extra" })).misuse);
 }
 

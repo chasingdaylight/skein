@@ -55,6 +55,7 @@ pub fn main(init: std.process.Init) !void {
 
     const outcome: Workspace.Outcome = switch (try cli.parse(arena, argv[1..])) {
         .help => .{ .text = cli.usage },
+        .command_help => |name| .{ .text = try cli.helpOf(arena, name) },
         .version => .{ .text = version ++ "\n" },
         .check => |options| try check.runFormatted(io, arena, options),
         .review => |options| try review.run(io, arena, options, .from),

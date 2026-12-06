@@ -10,6 +10,8 @@ const guard = @import("../serve/guard.zig");
 
 pub const Command = union(enum) {
     help,
+    /// `skein CMD --help`: the help of the command named (#412)
+    command_help: []const u8,
     version,
     check: Check,
     trace: Trace,

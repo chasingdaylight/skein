@@ -5,7 +5,7 @@ The user documentation is in `docs/commands.md`.
 ## The command line
 
 %req[cli.commands]
-Skein shall be one program that takes a command as its first argument. Without a command, and for `help`, `--help` or `-h`, it prints the commands and options; `version` and `--version` print Skein's version. An unknown command is reported by name.
+Skein shall be one program that takes a command as its first argument. Without a command, and for `help`, `--help` or `-h`, it prints the commands and options; `version` and `--version` print Skein's version. An unknown command is reported by name. `skein COMMAND --help` (or `-h`, among its other arguments or alone) prints that command's lines of the usage and the options that are for it, and does nothing else; for a command the usage has no line of, the whole usage (#412).
 
 %req[cli.options]
 An unknown option, an option that does not belong to the command, and an option that is missing its value shall each be reported by name, and the command shall do nothing. So shall an option whose value is another option (`--root --json`), a single-dash option (`-v`; a word of its own such as `-` or `-2` is no option), and an option that takes one value given twice; `--results`, `--evidence`, `--template`, `--option` and `--proxy` may be given more than once (#353).

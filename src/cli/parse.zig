@@ -88,6 +88,8 @@ pub fn parse(arena: std.mem.Allocator, args: []const []const u8) std.mem.Allocat
     // nothing may follow them: an argument would be ignored (cli.options)
     if (eql(name, "help") or eql(name, "--help") or eql(name, "-h")) return if (args.len > 1) .{ .misuse = "help takes no arguments" } else .help;
     if (eql(name, "version") or eql(name, "--version")) return if (args.len > 1) .{ .misuse = "version takes no arguments" } else .version;
+    // `skein CMD --help`, wherever it is among the arguments (#412)
+    for (args[1..]) |arg| if (eql(arg, "--help") or eql(arg, "-h")) return .{ .command_help = name };
     if (eql(name, "lsp")) {
         // `--stdio` is what editors pass to pick the only transport there is
         for (args[1..]) |arg| {
