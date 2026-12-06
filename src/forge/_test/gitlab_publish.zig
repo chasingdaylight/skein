@@ -57,6 +57,12 @@ const answers = [_]struct { []const u8, []const u8 }{
     .{ "\"i\":\"15\"}", one(item("15", "r.other: Another.", "Requirement", "{\"legacyIid\":5}")) },
     // 6 is no requirement, and work item 6 an issue with the item's ID
     .{ "\"i\":\"6\"}", lookup("null", item("6", "r.issue: Not one.", "Issue", "")) },
+    // REQ-7 is work item 17, of an item that is gone
+    .{ "\"i\":\"7\"}", lookup("{\"workItemIid\":\"17\"}", item("7", "A bug", "Issue", "")) },
+    .{ "\"i\":\"17\"}", one(item("17", "r.deleted: Deleted.", "Requirement", "{\"legacyIid\":7}")) },
+    // REQ-9 is work item 19, titled with the item's former ID
+    .{ "\"i\":\"9\"}", lookup("{\"workItemIid\":\"19\"}", item("9", "A task", "Task", "")) },
+    .{ "\"i\":\"19\"}", one(item("19", "r.was: Moved.", "Requirement", "{\"description\":\"Moved.\"},{\"legacyIid\":9}")) },
 };
 
 fn fake(io: std.Io, arena: std.mem.Allocator, forge: *const Forge, body: []const u8, body_path: []const u8) anyerror!github.Reply {
@@ -101,7 +107,10 @@ test "requirements created, updated and archived through the API, and the map ke
 
     publish.call = fake;
     defer publish.call = @import("../gitlab.zig").graphql;
-    defer sent.deinit(testing.allocator);
+    defer {
+        sent.deinit(testing.allocator);
+        sent = .empty;
+    }
 
     // a dry run asks, and changes nothing
     const dry = try publish_command.run(testing.io, a, .{ .common = .{ .root = root }, .dry_run = true });
@@ -135,4 +144,52 @@ test "requirements created, updated and archived through the API, and the map ke
     // the forge must be GitLab
     try write(dir, ".skein/config.toml", "[[sources]]\npath = \"spec\"\n");
     try testing.expectEqual(.misuse, (try publish_command.run(testing.io, a, .{ .common = .{ .root = root } })).status);
+}
+
+test "under a profile: removed and gone items archived, others left and said so" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const dir = tmp.dir;
+    try write(dir, ".skein/config.toml", "[[sources]]\npath = \"spec\"\n\n[forge]\nkind = \"gitlab\"\nrepository = \"group/project\"\n");
+    try write(dir, ".skein/types/req.toml", "statuses = [\"draft\", \"implemented\", \"removed\"]\ntombstone = \"removed\"\n");
+    try write(dir, ".skein/profiles/done.toml", "types = [\"req\"]\nstatuses = [\"implemented\"]\n");
+    try write(dir, "spec/all.md",
+        \\%req[r.same implemented] As it is.
+        \\
+        \\%req[r.gone removed] Gone.
+        \\
+        \\%req[r.plan draft] Planned.
+        \\
+        \\%req[r.moved implemented aliases=r.was] Moved.
+        \\
+    );
+    try write(dir, ".skein/gitlab-requirements.toml", "\"r.same\" = 2\n\"r.gone\" = 3\n\"r.deleted\" = 7\n\"r.plan\" = 8\n\"r.was\" = 9\n");
+    const root = try dir.realPathFileAlloc(testing.io, ".", a);
+
+    publish.call = fake;
+    defer publish.call = @import("../gitlab.zig").graphql;
+    defer {
+        sent.deinit(testing.allocator);
+        sent = .empty;
+    }
+
+    const run = try publish_command.run(testing.io, a, .{ .common = .{ .root = root }, .profile = "done" });
+    try testing.expectEqualStrings(
+        \\r.gone: archived (REQ-3)
+        \\r.plan: REQ-8 left as it is: the item is not in the profile
+        \\r.moved: updated (REQ-9)
+        \\r.deleted: archived (REQ-7): the item is gone
+        \\skein: 0 created, 1 updated, 0 reopened, 2 archived, 1 as they are, 1 left as it is, not in the profile; the map is in .skein/gitlab-requirements.toml
+        \\
+    , run.text);
+    try expectContains(sent.items, "\"in\":{\"id\":\"gid://gitlab/WorkItem/913\",\"stateEvent\":\"CLOSE\"}");
+    try expectContains(sent.items, "\"in\":{\"id\":\"gid://gitlab/WorkItem/917\",\"stateEvent\":\"CLOSE\"}");
+    try expectContains(sent.items, "\"in\":{\"id\":\"gid://gitlab/WorkItem/919\",\"title\":\"r.moved: Moved.\"");
+    // the entry under the former ID is the item's now
+    const map = try dir.readFileAlloc(testing.io, ".skein/gitlab-requirements.toml", a, .limited(1 << 16));
+    try expectContains(map, "\"r.moved\" = 9\n");
+    try testing.expect(std.mem.find(u8, map, "r.was") == null);
 }
