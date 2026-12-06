@@ -140,6 +140,23 @@ test "into a project: its type is kept, and a column named after a link type is 
     , try read(a, tmp.dir, ".skein/config.toml"));
 }
 
+test "with --root a directory inside a project: a project of its own there, not the one above" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    try write(tmp.dir, ".skein/config.toml", "[project]\nname = \"outer\"\n");
+    try write(tmp.dir, "sub/standard.csv", standard);
+    var sub = try tmp.dir.openDir(testing.io, "sub", .{});
+    defer sub.close(testing.io);
+    // standard.csv and standard/ are read and written from sub
+    try testing.expect(std.mem.startsWith(u8, try run(a, sub, .{}), "skein: imported 2 items"));
+    try sub.access(testing.io, "standard/SWE-013.md", .{});
+    try testing.expect(std.mem.find(u8, try read(a, sub, ".skein/config.toml"), "path = \"standard\"") != null);
+    try testing.expectEqualStrings("[project]\nname = \"outer\"\n", try read(a, tmp.dir, ".skein/config.toml"));
+}
+
 test "files that cannot be imported, and why" {
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();

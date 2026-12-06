@@ -261,4 +261,5 @@ test {
     _ = record;
     _ = fetch;
     _ = @import("_test/network.zig");
+    _ = @import("_test/refusals.zig");
 }

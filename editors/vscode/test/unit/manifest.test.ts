@@ -8,7 +8,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { test } from "node:test";
-import { findProgram, programName } from "../../src/program";
+import { findProgram, mayStart, programName } from "../../src/program";
 
 const root = path.join(__dirname, "..", "..");
 const manifest = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
@@ -101,4 +101,15 @@ test("the program: the one skein.path names, else the one in bin/", () => {
   assert.equal(findProgram(` ${other} `, dir), other);
   assert.equal(programName("win32"), "skein.exe");
   assert.equal(programName("linux"), "skein");
+});
+
+test("the server starts only in a trusted workspace whose first folder is a file folder", () => {
+  assert.equal(mayStart(true, "file"), true);
+  assert.equal(mayStart(false, "file"), false);
+  assert.equal(mayStart(true, "vscode-vfs"), false);
+  assert.equal(mayStart(true, undefined), false);
+  // and it restarts when skein.path changes, when the workspace is trusted, and on the command
+  const extension = fs.readFileSync(path.join(root, "src", "extension.ts"), "utf8");
+  assert.ok(extension.includes("onDidGrantWorkspaceTrust(() => void server.restart())"));
+  assert.ok(/affectsConfiguration\("skein\.path"\)[\s\S]{0,200}server\.restart\(\)/.test(extension));
 });
