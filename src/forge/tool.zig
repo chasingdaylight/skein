@@ -32,12 +32,30 @@ pub fn cli(io: Io, arena: std.mem.Allocator, argv: []const []const u8, gitlab_ho
         else => return .{ .unreachable_ = try arena.print("{s} could not be run ({t})", .{ argv[0], e }) },
     };
     if (result.term.success()) return .{ .body = result.stdout };
-    if (std.mem.find(u8, result.stderr, "Not Found") != null or std.mem.find(u8, result.stdout, "Not Found") != null) return .missing;
+    if (notFound(result.stderr)) return .missing;
     // the forge's answer says why (`gh` prints only "Validation Failed" of an `already_exists`)
     const answer = std.mem.trim(u8, result.stdout, " \r\n");
-    const why = std.mem.trim(u8, result.stderr, " \r\n");
+    const why = try oneLine(arena, result.stderr);
     if (answer.len == 0) return .{ .unreachable_ = try arena.print("{s}: {s}", .{ argv[0], why }) };
     return .{ .unreachable_ = try arena.print("{s}: {s}: {s}", .{ argv[0], why, answer[0..@min(answer.len, 400)] }) };
+}
+
+/// `text` with each run of white space one space: `glab` boxes its errors
+/// over several lines
+fn oneLine(arena: std.mem.Allocator, text: []const u8) ![]const u8 {
+    var out: std.ArrayList(u8) = .empty;
+    var it = std.mem.tokenizeAny(u8, text, " \t\r\n");
+    while (it.next()) |word| {
+        if (out.items.len > 0) try out.append(arena, ' ');
+        try out.appendSlice(arena, word);
+    }
+    return out.items;
+}
+
+/// Whether a program's error says 404: `gh: Not Found (HTTP 404)`, `glab:
+/// 404 Not found (HTTP 404)` (#406)
+fn notFound(stderr: []const u8) bool {
+    return std.mem.find(u8, stderr, "(HTTP 404)") != null;
 }
 
 /// Sends `json` with `method` (POST, PUT, PATCH) to `path` through a forge's
@@ -117,4 +135,19 @@ pub fn httpsSendAs(io: Io, arena: std.mem.Allocator, method: std.http.Method, ur
         .not_found, .gone => .missing,
         else => .{ .unreachable_ = try arena.print("{s} answered {d}", .{ name, @backingInt(result.status) }) },
     };
+}
+
+// req: forge.check
+test "a 404 from gh or glab, as they print it, and nothing else" {
+    try std.testing.expect(notFound("gh: Not Found (HTTP 404)"));
+    try std.testing.expect(notFound("glab: 404 Not found (HTTP 404)"));
+    try std.testing.expect(!notFound("gh: Bad credentials (HTTP 401)"));
+    try std.testing.expect(!notFound("glab: 401 Unauthorized (HTTP 401)"));
+    try std.testing.expect(!notFound("ERROR  Unauthenticated."));
+}
+
+test "a program's error on one line" {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    try std.testing.expectEqualStrings("ERROR Unauthenticated.", try oneLine(arena.allocator(), "          \n   ERROR  \n          \n  Unauthenticated.   \n"));
 }
