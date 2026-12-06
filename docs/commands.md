@@ -576,7 +576,7 @@ A CI job needs three lines: get Skein, check, and report coverage.
 - **`skein check` fails the job** when the project has problems (exit status 1). With `--format github` it writes each problem and warning as an annotation, which GitHub shows on its line in the pull request; without it, as `file:line:column: error: message`. The paths are from the project's root, so the project is to be at the root of the repository.
 - **`skein coverage` never fails the job:** it reports. `--markdown` puts the table in the job's summary.
 
-On GitLab, `--format gitlab` writes a Code Quality report, which the job keeps as an artifact so that GitLab shows the problems on the merge request:
+On GitLab, `--format gitlab` writes a Code Quality report, which the job keeps as an artifact so that GitLab shows the problems on the merge request (the job gets Skein from a release: [Skein in GitLab CI](forge.md#skein-in-gitlab-ci) has the whole `.gitlab-ci.yml`):
 
 ```yaml
 # GitLab CI
