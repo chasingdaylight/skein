@@ -43,6 +43,44 @@ fn fakeUpdate(_: std.Io, _: std.mem.Allocator, _: *const Forge, _: Forge.Ref, ch
     return null;
 }
 
+test "apply: what the forge says already is taken out, also when the write is refused; not offline" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const dir = tmp.dir;
+    _ = try git_program.output(testing.io, a, dir, &.{ "init", "--quiet" });
+    try write(dir, ".skein/config.toml", "[[sources]]\npath = \"plan\"\n\n[forge]\nrepository = \"example/plan\"\n");
+    try write(dir, ".skein/types/task.toml", "[attributes.owner]\n[attributes.due]\n[attributes.issue]\n[planning]\nassignees = \"owner\"\nmilestone = \"due\"\nissue = \"issue\"\n");
+    try write(dir, "plan/plan.md", "%task[t.parser issue=#1] The parser.\n");
+    // bob for ann, which the forge has not taken; v1 for v0, which it has
+    try write(dir, ".skein/overlay.toml", "\"example/plan#1\".assignees = { base = \"ann\", value = \"bob\" }\n\"example/plan#1\".milestone = { base = \"v0\", value = \"v1\" }\n");
+    const root = try dir.realPathFileAlloc(testing.io, ".", a);
+    const saved_lookup = checks.lookup;
+    const saved_update = checks.update;
+    defer {
+        checks.lookup = saved_lookup;
+        checks.update = saved_update;
+        fail_write = false;
+    }
+    checks.lookup = fake;
+    checks.update = fakeUpdate;
+    assignees = &.{"ann"};
+
+    try expectContains((try apply_command.run(testing.io, a, .{ .common = .{ .root = root, .offline = true } })).text, "not with --offline");
+    fail_write = true;
+    const refused = try apply_command.run(testing.io, a, .{ .common = .{ .root = root } });
+    try expectContains(refused.text, "example/plan#1 milestone: the forge says 'v1' already; taken out of the overlay");
+    try expectContains(refused.text, "not written: denied; left in the overlay");
+    try expectContains(refused.text, "skein: 0 deviations written to the forge, 1 left in the overlay");
+    try testing.expectEqual(.problems, refused.status);
+    // the refused deviation is still there, the other is not
+    const file = try dir.readFileAlloc(testing.io, ".skein/overlay.toml", a, .limited(1 << 16));
+    try expectContains(file, "\"example/plan#1\".assignees = { base = \"ann\", value = \"bob\" }");
+    try testing.expect(std.mem.find(u8, file, "milestone") == null);
+}
+
 test "a what-if plan: deviations recorded, applied in views, checked, and written to the forge" {
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();

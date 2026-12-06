@@ -23,6 +23,8 @@ pub fn run(io: Io, arena: std.mem.Allocator, ws: *Workspace, number: u64) !Works
         .unreachable_ => |why| return misuse(arena, "the forge could not be asked: {s}", .{why}),
     };
     const merged_on = pull.merged_on orelse return misuse(arena, "pull request {d} is not merged", .{number});
+    // the address is the approval's record on the forge: without it, it would not count as an electronic signature
+    const address = pull.url orelse return misuse(arena, "the forge gave no address of pull request {d}, which an approval keeps (approval.e-signature)", .{number});
     // a bot's approval is taken only when the project says so; said, never dropped silently (#410)
     var people: std.ArrayList([]const u8) = .empty;
     for (pull.approvers) |by| if (forge.bot_approvals or !Schema.names.contains(pull.bots, by)) try people.append(arena, by);
@@ -49,7 +51,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, ws: *Workspace, number: u64) !Works
     var approvals = try Approvals.load(io, arena, ws.root, &ws.report);
     if (ws.report.problems.items.len > count) return ws.problems();
     // where the forge keeps its record of the approvals, and whether it asked for a sign-in again
-    const evidence: Approvals.Evidence = .{ .pull = pull.url, .reauth = pull.reauth };
+    const evidence: Approvals.Evidence = .{ .pull = address, .reauth = pull.reauth };
     var files: std.ArrayList([]const u8) = .empty;
     var approved: usize = 0;
     // reviewers whose approval some item's type does not accept

@@ -33,7 +33,7 @@ The marker is a percent sign, the item type, and in brackets the ID and then opt
 
 A marker may be wrapped in bold, so that it stands out on a forge or in an editor's preview, where Skein does not render it: `**%rule[lex.space syntax]** White space separates tokens.` It is never needed. The bold may also go on into the text, `**%rule[lex.space syntax] White space separates tokens.**`, and then it is the text's. Either way `skein render` writes the marker bold once, not bold inside bold.
 
-A marker is recognized only at the start of a paragraph or of a list entry, as a percent sign, a lowercase name and an opening bracket. Anywhere else in a line, and inside a code block, the same characters are text. A marker that names an item type the project does not have is reported, so a misspelled type is not silently treated as prose.
+A marker is recognized only at the start of a line that is not indented, or of a list entry, as a percent sign, a lowercase name and an opening bracket; a marker at the start of a line ends the paragraph above it. Anywhere else in a line, and inside a code block, the same characters are text. A marker that names an item type the project does not have is reported, so a misspelled type is not silently treated as prose.
 
 The marker reads as plain text wherever Markdown is shown without Skein, and `grep '%rule\['` finds every rule.
 

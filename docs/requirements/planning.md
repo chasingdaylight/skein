@@ -20,7 +20,7 @@ A link type shall take part in the schedule by its `[planning] role`: `precedes`
 A work item shall be scheduled in one of three modes, the value of its `mode` attribute: `fixed`, which keeps the dates written for it; `float`, which is scheduled from its predecessors and its parent; or `late`, scheduled as late as possible (`planning.late`). Without the attribute, an item with a start is fixed and one without is float.
 
 %req[planning.checks]
-`skein check` shall report, for work items: a value of the mode that is none of `fixed`, `float` and `late`; a fixed item without a start; a finish before the start; a start, duration and finish that do not agree (the finish is the last of as many working days as the duration, from the start); a loop of predecessors or of parents; a work item that others follow and whose length is not known (no duration, no estimate, nor a start and a finish); and a `precedes`, `follows` or `parent` link to an item that is not work.
+`skein check` shall report, for work items: a value of the mode that is none of `fixed`, `float` and `late`; a fixed item without a start; a finish before the start; a start, duration and finish that do not agree (the finish is the last of as many working days as the duration, from the start); a loop of predecessors or of parents; a work item that others follow and whose length is not known (no duration, no estimate, nor a start and a finish); and a link of a planning role that schedules (`precedes`, `follows`, `start-to-start`, `finish-to-finish`, `start-to-finish` or `parent`; `planning.link-roles`) to an item that is not work.
 
 ## The schedule
 
