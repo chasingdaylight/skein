@@ -70,3 +70,49 @@ test "a merged pull request's approvals are recorded for what it changed" {
     const missing = try approve_command.run(testing.io, a, .{ .common = .{ .root = root }, .ids = &.{}, .from_pull_request = 7 });
     try testing.expectEqualStrings("skein: example/spec has no pull request 7\n", missing.text);
 }
+
+fn fakeWithBot(_: std.Io, arena: std.mem.Allocator, _: *const Forge, path: []const u8) anyerror!github.Reply {
+    if (std.mem.endsWith(u8, path, "pulls/8")) return .{ .body = try arena.print("{{\"merged_at\": \"2026-11-21T20:15:00Z\", \"merge_commit_sha\": \"{s}\", \"base\": {{\"sha\": \"{s}\"}}}}", .{ merge, base }) };
+    if (std.mem.endsWith(u8, path, "pulls/8/reviews?per_page=100")) return .{ .body = "[{\"user\": {\"login\": \"ann\", \"type\": \"User\"}, \"state\": \"APPROVED\"}, {\"user\": {\"login\": \"lint[bot]\", \"type\": \"Bot\"}, \"state\": \"APPROVED\"}]" };
+    if (std.mem.endsWith(u8, path, "pulls/9")) return .{ .body = try arena.print("{{\"merged_at\": \"2026-11-22T10:00:00Z\", \"merge_commit_sha\": \"{s}\", \"base\": {{\"sha\": \"{s}\"}}}}", .{ merge, base }) };
+    if (std.mem.endsWith(u8, path, "pulls/9/reviews?per_page=100")) return .{ .body = "[{\"user\": {\"login\": \"lint[bot]\"}, \"state\": \"APPROVED\"}]" };
+    return .missing;
+}
+
+// req: forge.bot-approvals
+test "a bot's approval is taken only when the project allows it, and said" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    _ = try git_program.output(testing.io, a, tmp.dir, &.{ "init", "--quiet" });
+    try write(tmp.dir, ".skein/config.toml", "[[sources]]\npath = \"spec\"\n\n[forge]\nrepository = \"example/spec\"\n");
+    try write(tmp.dir, ".skein/types/rule.toml", "");
+    try write(tmp.dir, "spec/lex.md", "%rule[lex.a] First.\n");
+    base = try commit(a, tmp.dir);
+    try write(tmp.dir, "spec/lex.md", "%rule[lex.a] First, changed.\n");
+    merge = try commit(a, tmp.dir);
+    const root = try tmp.dir.realPathFileAlloc(testing.io, ".", a);
+
+    const saved = pulls.call;
+    defer pulls.call = saved;
+    pulls.call = fakeWithBot;
+    // by default: the person's approval, and the bot's left out and said
+    try testing.expectEqualStrings(
+        "skein: pull request 8, merged 2026-11-21: 1 item approved by ann\nskein: not recorded, as the project takes no approvals of bots ([forge] bot_approvals = true would): lint[bot]\n",
+        (try approve_command.run(testing.io, a, .{ .common = .{ .root = root }, .ids = &.{}, .from_pull_request = 8 })).text,
+    );
+    try testing.expectEqualStrings(
+        "skein: not recorded, as the project takes no approvals of bots ([forge] bot_approvals = true would): lint[bot]\nskein: no one approved pull request 9 in review; nothing recorded\n",
+        (try approve_command.run(testing.io, a, .{ .common = .{ .root = root }, .ids = &.{}, .from_pull_request = 9 })).text,
+    );
+
+    // allowed: a bot approves as anyone does, within what a type's approvers allow
+    try write(tmp.dir, ".skein/config.toml", "[[sources]]\npath = \"spec\"\n\n[forge]\nrepository = \"example/spec\"\nbot_approvals = true\n");
+    try testing.expectEqualStrings(
+        "skein: pull request 9, merged 2026-11-22: 1 item approved by lint[bot]\n",
+        (try approve_command.run(testing.io, a, .{ .common = .{ .root = root }, .ids = &.{}, .from_pull_request = 9 })).text,
+    );
+    try expectContains((try trace_command.run(testing.io, a, .{ .common = .{ .root = root }, .id = "lex.a" })).text, "lint[bot] on 2026-11-22");
+}

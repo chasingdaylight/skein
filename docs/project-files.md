@@ -29,6 +29,7 @@ type = "srs"
 | `forge.kind`, `forge.repository`, `forge.url` | Where the project's issues and pull requests are: `"github"`, `"gitlab"` or `"forgejo"`, `"owner/repo"`, and a server other than the public one. See [the forge](forge.md). |
 | `forge.formerly` | The forges the project was on, `["github:example/spec"]`: references with their numbers resolve through `.skein/forge-map.toml`. See [the forge](forge.md#a-full-mirror-working-offline-for-long-and-moving-between-forges). |
 | `forge.mirror` | `"local"` (the default) for a full mirror that is per checkout and ignored by git, or `"committed"`. See [the forge](forge.md#a-full-mirror-working-offline-for-long-and-moving-between-forges). |
+| `forge.bot_approvals` | `true` to take approvals that bots and service accounts give in review (`skein approve --from-pull-request`); by default (`false`) they are left out and said. See [reviewing](reviewing.md#approvals-given-in-skein-serve-or-on-the-forge). |
 | `results.paths` | The test results files the project keeps, or directories of them: see [test results](results.md). |
 | `repositories` | The other repositories whose items this project's items refer to: see [other repositories](repositories.md). |
 | `repositories.name` | The short name targets use before the colon: `compiler` in `%[compiler:lex.token]`. |

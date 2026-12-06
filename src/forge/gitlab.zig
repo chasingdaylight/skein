@@ -195,12 +195,47 @@ pub fn pull(io: Io, arena: std.mem.Allocator, forge: *const Forge, number: u64) 
         .unreachable_ => |why| return .{ .unreachable_ = why },
     };
     var got = parsePull(arena, json, approvals) orelse return .{ .unreachable_ = "the forge gave an answer skein cannot read" };
+    // an approver's user says whether it is a bot or a service account (#410)
+    var bots: std.ArrayList([]const u8) = .empty;
+    for (approverIds(arena, approvals)) |a| switch (try api(io, arena, forge, try arena.print("users/{d}", .{a.id}))) {
+        .body => |b| if (isBotUser(arena, b)) try bots.append(arena, a.username),
+        .missing => {},
+        .unreachable_ => |why| return .{ .unreachable_ = why },
+    };
+    got.bots = bots.items;
     // whether the project asks a reviewer to sign in again to approve
     switch (try api(io, arena, forge, try arena.print("projects/{s}/approvals", .{proj}))) {
         .body => |b| got.reauth = asksReauth(arena, b),
         .missing, .unreachable_ => {},
     }
     return .{ .pull = got };
+}
+
+const Approver = struct { id: u64, username: []const u8 };
+
+/// The approvers of a merge request, with their user ids
+fn approverIds(arena: std.mem.Allocator, approvals_json: []const u8) []const Approver {
+    var out: std.ArrayList(Approver) = .empty;
+    const a = std.json.parseFromSliceLeaky(std.json.Value, arena, approvals_json, .{}) catch return &.{};
+    const list = if (a == .object) a.object.get("approved_by") orelse return &.{} else return &.{};
+    if (list != .array) return &.{};
+    for (list.array.items) |entry| {
+        const user = if (entry == .object) entry.object.get("user") orelse continue else continue;
+        if (user != .object) continue;
+        const id = user.object.get("id") orelse continue;
+        const name = user.object.get("username") orelse continue;
+        if (id != .integer or id.integer <= 0 or name != .string) continue;
+        out.append(arena, .{ .id = @intCast(id.integer), .username = name.string }) catch return &.{};
+    }
+    return out.items;
+}
+
+/// Whether a user, as `GET /users/:id` gives one, is a bot or a service
+/// account: `"bot": true`
+fn isBotUser(arena: std.mem.Allocator, json: []const u8) bool {
+    const v = std.json.parseFromSliceLeaky(std.json.Value, arena, json, .{}) catch return false;
+    const bot = if (v == .object) v.object.get("bot") orelse return false else return false;
+    return bot == .bool and bot.bool;
 }
 
 /// A merge request and its approvals as GitLab's API gives them
@@ -291,6 +326,23 @@ test "who approved a merge request" {
     try std.testing.expectEqualStrings("m1", merged.merge.?);
     try std.testing.expectEqualStrings("ann", merged.approvers[0]);
     try std.testing.expectEqualStrings("carol", merged.approvers[1]);
+}
+
+// req: forge.bot-approvals
+test "an approver's id, and whether the user is a bot, as GitLab gives them" {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const ids = approverIds(a,
+        \\{"approved_by": [{"user": {"id": 4481365, "username": "ann"}}, {"user": {"id": 21826781, "username": "GitLabDuo"}}]}
+    );
+    try std.testing.expectEqual(2, ids.len);
+    try std.testing.expectEqual(21826781, ids[1].id);
+    try std.testing.expectEqualStrings("GitLabDuo", ids[1].username);
+    // as `GET /users/21826781` answers for GitLab Duo, and for a person
+    try std.testing.expect(isBotUser(a, "{\"id\":21826781,\"username\":\"GitLabDuo\",\"bot\":true}"));
+    try std.testing.expect(!isBotUser(a, "{\"id\":4481365,\"username\":\"ann\",\"bot\":false}"));
+    try std.testing.expect(!isBotUser(a, "{\"id\":1,\"username\":\"old\"}"));
 }
 
 test "a project path as one segment" {

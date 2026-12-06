@@ -41,7 +41,7 @@ repository = "group/sub/project"
 # url = "https://gitlab.example.com"   # for a self-managed server
 ```
 
-Everything above works the same: `#97` is issue 97 of the project, a merge request's approvals are read for `skein approve --from-pull-request`, and the planning fields (assignees, milestone and its due date, closed) are read and written back by `skein apply`. Skein asks through `glab` when it is installed, so its sign-in is used; it tells `glab` which server to use (the `url`, else gitlab.com), so `glab`'s default host does not matter. Without it, it calls GitLab's API with the token in `GITLAB_TOKEN` when one is set (public projects need none).
+Everything above works the same: `#97` is issue 97 of the project, a merge request's approvals are read for `skein approve --from-pull-request` (a bot's, GitLab Duo's or a service account's, only with `bot_approvals = true` in `[forge]`: [reviewing](reviewing.md#approvals-given-in-skein-serve-or-on-the-forge)), and the planning fields (assignees, milestone and its due date, closed) are read and written back by `skein apply`. Skein asks through `glab` when it is installed, so its sign-in is used; it tells `glab` which server to use (the `url`, else gitlab.com), so `glab`'s default host does not matter. Without it, it calls GitLab's API with the token in `GITLAB_TOKEN` when one is set (public projects need none).
 
 ### GitLab's requirements
 

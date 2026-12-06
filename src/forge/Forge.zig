@@ -20,6 +20,9 @@ mirror_committed: bool = false,
 formerly: []const []const u8 = &.{},
 /// where the issues of a former forge went (`.skein/forge-map.toml`); set when the project is read
 moved: []const Moved = &.{},
+/// whether approvals given in review by bots and service accounts are taken
+/// (`bot_approvals`); by default they are not (#410)
+bot_approvals: bool = false,
 
 pub const Kind = enum { github, gitlab, forgejo };
 
@@ -29,7 +32,7 @@ pub const Moved = struct { from: []const u8, to: []const u8 };
 /// The `[forge]` table of the configuration `r`; null when it has none
 pub fn read(r: Schema.Reader) Schema.Reader.Error!?Forge {
     const f = try r.child("forge") orelse return null;
-    try f.known(&.{ "kind", "repository", "url", "mirror", "formerly" });
+    try f.known(&.{ "kind", "repository", "url", "mirror", "formerly", "bot_approvals" });
     const kind_name = try f.string("kind") orelse "github";
     const kind = std.meta.stringToEnum(Kind, kind_name) orelse {
         try f.complain("kind", "expected \"github\", \"gitlab\" or \"forgejo\"", .{});
@@ -61,6 +64,7 @@ pub fn read(r: Schema.Reader) Schema.Reader.Error!?Forge {
         .url = if (try f.string("url")) |u| std.mem.trimEnd(u8, u, "/") else null,
         .mirror_committed = std.mem.eql(u8, mirror, "committed"),
         .formerly = formerly,
+        .bot_approvals = try f.boolean("bot_approvals", false),
     };
 }
 
