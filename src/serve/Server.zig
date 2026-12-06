@@ -14,6 +14,7 @@ const answer = @import("answer.zig");
 const edit_api = @import("edit_api.zig");
 const guard = @import("guard.zig");
 const sign_in = @import("sign_in.zig");
+const stdio = @import("../stdio.zig");
 
 const Server = @This();
 
@@ -90,6 +91,7 @@ fn connection(self: *Server, arena: std.mem.Allocator, stream: Io.net.Stream) !v
         if (allowed.api) break :blk try edit_api.handle(arena, &c, allowed.method, path[guard.api_prefix.len..], seen.query, body);
         break :blk try answer.get(arena, c.site, target);
     };
+    if (a.log) |line| stdio.stderr().writeStreamingAll(io, try arena.print("skein serve: {s}\n", .{line})) catch {};
     var headers: std.ArrayList(std.http.Header) = .empty;
     try headers.append(arena, .{ .name = "content-type", .value = a.content_type });
     try headers.append(arena, .{ .name = "cache-control", .value = "no-store" });
