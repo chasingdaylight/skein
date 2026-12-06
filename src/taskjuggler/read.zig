@@ -65,7 +65,7 @@ pub const Reader = struct {
     revenue: std.ArrayList([]const u8) = .empty,
     /// `precedes`: dependencies of other tasks, which may come later
     pending_precedes: std.ArrayList(struct { task: []const u8, dependency: Model.Dependency }) = .empty,
-    skips: std.StringArrayHashMapUnmanaged(Model.Skip) = .empty,
+    skips: std.array_hash_map.String(Model.Skip) = .empty,
     /// the first scenario: its values are taken, others' are not
     scenario: []const u8 = "plan",
 

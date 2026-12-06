@@ -138,7 +138,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Import) !Workspace.Out
     };
 
     // the items
-    var unwritten: std.StringArrayHashMapUnmanaged(void) = .empty;
+    var unwritten: std.array_hash_map.String(void) = .empty;
     for (m.tasks) |*t| {
         var w: Item = .{ .arena = arena, .roles = &roles, .unwritten = &unwritten };
         try w.out.print(arena, "+++\nid = {s}\n", .{try write.string(arena, ids.get(t.id).?)});
@@ -217,7 +217,7 @@ const Item = struct {
     arena: std.mem.Allocator,
     out: std.ArrayList(u8) = .empty,
     roles: *const Planning,
-    unwritten: *std.StringArrayHashMapUnmanaged(void),
+    unwritten: *std.array_hash_map.String(void),
 
     fn raw(self: *Item, role: Role, value: []const u8) !void {
         const attr = self.roles.attribute(role) orelse {

@@ -68,7 +68,7 @@ pub const Outcome = union(enum) {
 /// no requirement of its item is refused and left as it is.
 pub fn publish(io: Io, arena: std.mem.Allocator, forge: *const Forge, wanted: []const Wanted, entries: []const requirements.Entry, dry_run: bool, body_path: []const u8) !Outcome {
     var ctx: Ctx = .{ .io = io, .arena = arena, .forge = forge, .body_path = body_path };
-    var map: std.StringArrayHashMapUnmanaged(u64) = .empty;
+    var map: std.array_hash_map.String(u64) = .empty;
     for (entries) |e| try map.put(arena, e.id, e.iid);
     var actions: std.ArrayList(Done) = .empty;
     var type_id: ?[]const u8 = null;
