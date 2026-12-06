@@ -23,7 +23,21 @@ pub const Issue = struct {
     /// the title of its milestone, and when it is due (`YYYY-MM-DD`)
     milestone: ?[]const u8 = null,
     due: ?[]const u8 = null,
+    /// what it is when it is no issue: GitLab gives every work item from
+    /// its issues API, a requirement or a test case too (#407)
+    other: ?[]const u8 = null,
 };
+
+/// What a GitLab work item that is no issue is, by its `issue_type`:
+/// "requirement" or "test case"; null for an issue, an incident or a task
+pub fn otherOf(v: std.json.Value) ?[]const u8 {
+    if (v != .object) return null;
+    const t = v.object.get("issue_type") orelse return null;
+    if (t != .string) return null;
+    if (std.mem.eql(u8, t.string, "requirement")) return "requirement";
+    if (std.mem.eql(u8, t.string, "test_case")) return "test case";
+    return null;
+}
 
 pub const Answer = union(enum) {
     found: Issue,
@@ -175,7 +189,8 @@ pub fn parse(arena: std.mem.Allocator, json: []const u8) ?Issue {
     if (title != .string or state != .string) return null;
     // Forgejo gives `"pull_request": null` for an issue
     const pull_request = v.object.get("pull_request");
-    var out: Issue = .{ .title = title.string, .open = std.mem.eql(u8, state.string, "open"), .pull = pull_request != null and pull_request.? != .null };
+    // the cache writes `issue_type` of a GitLab work item that is no issue
+    var out: Issue = .{ .title = title.string, .open = std.mem.eql(u8, state.string, "open"), .pull = pull_request != null and pull_request.? != .null, .other = otherOf(v) };
     if (v.object.get("assignees")) |list| if (list == .array) {
         var logins: std.ArrayList([]const u8) = .empty;
         for (list.array.items) |a| {

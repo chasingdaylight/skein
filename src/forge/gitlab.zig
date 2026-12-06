@@ -56,7 +56,7 @@ pub fn parse(arena: std.mem.Allocator, json: []const u8) ?github.Issue {
     const title = v.object.get("title") orelse return null;
     const state = v.object.get("state") orelse return null;
     if (title != .string or state != .string) return null;
-    var out: github.Issue = .{ .title = title.string, .open = std.mem.eql(u8, state.string, "opened"), .pull = false };
+    var out: github.Issue = .{ .title = title.string, .open = std.mem.eql(u8, state.string, "opened"), .pull = false, .other = github.otherOf(v) };
     if (v.object.get("assignees")) |list| if (list == .array) {
         var logins: std.ArrayList([]const u8) = .empty;
         for (list.array.items) |a| {

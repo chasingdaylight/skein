@@ -39,6 +39,7 @@ fn issueJson(arena: std.mem.Allocator, i: github.Issue) ![]const u8 {
     var out: std.ArrayList(u8) = .empty;
     try out.print(arena, "{{\"title\": {s}, \"state\": \"{s}\"", .{ try jsonString(arena, i.title), if (i.open) "open" else "closed" });
     if (i.pull) try out.appendSlice(arena, ", \"pull_request\": {}");
+    if (i.other) |o| try out.print(arena, ", \"issue_type\": \"{s}\"", .{if (std.mem.eql(u8, o, "test case")) "test_case" else o});
     try out.appendSlice(arena, ", \"assignees\": [");
     for (i.assignees, 0..) |login, n| try out.print(arena, "{s}{{\"login\": {s}}}", .{ if (n > 0) ", " else "", try jsonString(arena, login) });
     try out.append(arena, ']');

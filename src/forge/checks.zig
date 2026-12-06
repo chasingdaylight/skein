@@ -120,7 +120,10 @@ pub fn run(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Proje
         };
         switch (a) {
             .missing => try report.add(p.file, p.line, p.column, "{s} '{s}', and {s} has no such issue or pull request", .{ p.what, p.target, r.repository }),
-            .found => |issue| if (p.must_be_open and !issue.open) try report.add(p.file, p.line, p.column, "{s} '{s}', which is closed", .{ p.what, p.target }),
+            .found => |issue| if (issue.other) |what| {
+                // a requirement is one whatever its state: an issue it is not (#407)
+                try report.add(p.file, p.line, p.column, "{s} '{s}', which is a {s} in {s}, not an issue", .{ p.what, p.target, what, r.repository });
+            } else if (p.must_be_open and !issue.open) try report.add(p.file, p.line, p.column, "{s} '{s}', which is closed", .{ p.what, p.target }),
             .unreachable_ => unreachable,
         }
     }
