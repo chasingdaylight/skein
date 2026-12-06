@@ -9,9 +9,12 @@ name = "npr7150.2d"
 class = "C"
 safety-critical = "false"
 
-# what skein is required to do: paragraphs with markers in these documents
+# the documents: the software documents the NPR asks for (docs/software.md),
+# among them the requirements (docs/requirements/) and the design, whose
+# components are items of the type design; the rest of docs/ is the user
+# manual, which has no items
 [[sources]]
-path = "docs/requirements"
+path = "docs"
 
 # the tests say which requirements they check: skein's, and the VS Code
 # extension's (editors/vscode/test)
@@ -21,4 +24,14 @@ path = "."
 files = [".zig", ".ts"]
 marker = "// req:"
 to = ["req"]
+expected = true
+
+# the main files of each design component say which it is (SWE-052: the
+# design traced to the code)
+[[citations]]
+name = "code"
+path = "."
+files = [".zig", ".ts"]
+marker = "// implements:"
+to = ["design"]
 expected = true

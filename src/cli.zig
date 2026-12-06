@@ -2,6 +2,7 @@
 //! in cli/usage.zig, what each command takes in cli/options.zig, and the
 //! parser in cli/parse.zig.
 
+// implements: DES-001
 const options = @import("cli/options.zig");
 
 pub const usage = @import("cli/usage.zig").text;

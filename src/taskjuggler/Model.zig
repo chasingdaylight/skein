@@ -2,6 +2,7 @@
 //! days are whole and inclusive, amounts are written as Skein writes them
 //! (`2.5d`), rates are a day's, as TaskJuggler gives them.
 
+// implements: DES-013
 // cspell:ignore alap onend
 const std = @import("std");
 

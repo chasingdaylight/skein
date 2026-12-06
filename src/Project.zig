@@ -7,6 +7,7 @@
 //! - `.skein/network.toml`: the recorded state of the other repositories
 //!   (`network/record.zig`)
 
+// implements: DES-002
 const std = @import("std");
 const Io = std.Io;
 

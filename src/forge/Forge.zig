@@ -2,6 +2,7 @@
 //! `.skein/config.toml` gives it, and references to them: `#97` in the
 //! project's own repository, `owner/repo#12` in another.
 
+// implements: DES-017
 const std = @import("std");
 
 const Schema = @import("../schema/Schema.zig");

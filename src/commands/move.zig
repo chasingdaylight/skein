@@ -6,6 +6,7 @@
 //! A rename is not a change to what anything says: the reviews and the
 //! approvals that were current before it are current after it.
 
+// implements: DES-010
 const std = @import("std");
 const Io = std.Io;
 

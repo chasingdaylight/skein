@@ -3,6 +3,7 @@
 //! (serve/sign_in.zig), then their site's page or an editing request,
 //! one at a time behind one lock.
 
+// implements: DES-009
 const std = @import("std");
 const Io = std.Io;
 

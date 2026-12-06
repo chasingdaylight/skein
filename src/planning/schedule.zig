@@ -22,6 +22,7 @@
 //! A parent with neither predecessors nor a parent's start spans its
 //! children. Then the slack of each and the critical path (slack.zig).
 
+// implements: DES-013
 const std = @import("std");
 
 const Book = @import("Book.zig");

@@ -3,6 +3,7 @@
 //! driver, named after its ID with its language's extension, and an index
 //! of them, `examples.json`. skein runs none of them.
 
+// implements: DES-004
 const std = @import("std");
 const Io = std.Io;
 

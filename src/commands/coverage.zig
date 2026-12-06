@@ -1,6 +1,7 @@
 //! `skein coverage`: of the items that should be linked to or cited, how
 //! many are, and which are not.
 
+// implements: DES-007
 const std = @import("std");
 const Io = std.Io;
 

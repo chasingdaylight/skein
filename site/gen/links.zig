@@ -33,7 +33,9 @@ pub fn at(pages: []const Page, from: Page, text: []const u8, i: usize) ?Link {
 }
 
 /// The page that `path`, without its extension and relative to the
-/// directory of `from`, names.
+/// directory of `from`, names. A path that climbs above docs/ (or above
+/// an edition's directory) stays at it: what `skein render` writes beside
+/// docs/, the standards, tools/site.sh puts there too.
 pub fn resolve(pages: []const Page, from: Page, path: []const u8) ?Page {
     var parts: [32][]const u8 = undefined;
     var n: usize = 0;
@@ -43,12 +45,12 @@ pub fn resolve(pages: []const Page, from: Page, path: []const u8) ?Page {
         parts[n] = segment;
         n += 1;
     }
+    const root: usize = if (from.edition() == null) 0 else 1;
     var rest = std.mem.tokenizeScalar(u8, path, '/');
     while (rest.next()) |segment| {
         if (std.mem.eql(u8, segment, ".")) continue;
         if (std.mem.eql(u8, segment, "..")) {
-            if (n == 0) return null;
-            n -= 1;
+            if (n > root) n -= 1;
             continue;
         }
         if (n == parts.len) return null;

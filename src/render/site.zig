@@ -4,6 +4,7 @@
 //! them, a front page that lists the documents, and an index of all the
 //! items with what links to them and refers to them.
 
+// implements: DES-008
 const std = @import("std");
 const Io = std.Io;
 

@@ -5,6 +5,7 @@
 //! `editions/NAME/`, with a page that lists them, so that readers can pick
 //! the edition that matches a release.
 
+// implements: DES-008
 const std = @import("std");
 const Io = std.Io;
 

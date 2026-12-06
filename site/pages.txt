@@ -39,3 +39,39 @@ skein Skein itself
   requirements/templates Templates
   requirements/importing Importing
   requirements/planned What is to come
+software Software documents
+  software Under NPR 7150.2D
+  sdp Development plan
+  scmp Configuration management plan
+  sap Assurance plan
+  maintenance-plan Maintenance plan
+  classification Classification
+  safety-criticality Safety-criticality
+  hazards Hazards
+  srs Requirements specification
+  traceability Traceability
+  stp Test plan
+  test-procedures Test procedures
+  test-report Test report
+  vdd Version description
+  user-manual User manual
+  data-dictionary Data dictionary
+  estimates Cost and schedule
+  metrics Metrics
+  peer-reviews Peer reviews
+  reviews Milestone reviews
+  risks Risks
+  problem-reports Problem reports
+  sa-analyses Assurance analyses
+  sa-status Assurance status
+  safety-plan Safety plan
+  ivv-plan IV&V plan
+  standards/npr7150.2d/chapter-2 NPR 7150.2D, chapter 2
+  standards/npr7150.2d/chapter-3 NPR 7150.2D, chapter 3
+  standards/npr7150.2d/chapter-4 NPR 7150.2D, chapter 4
+  standards/npr7150.2d/chapter-5 NPR 7150.2D, chapter 5
+  standards/npr7150.2d/guidance The handbook's reading
+  standards/npr7150.2d/maturity Maturity of the products
+  standards/npr7150.2d/review-checklists Review criteria
+  standards/nasa-std-8739.8b/tasks NASA-STD-8739.8B tasks
+  standards/nasa-std-8739.8b/ivv NASA-STD-8739.8B IV&V

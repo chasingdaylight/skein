@@ -1,5 +1,6 @@
 //! `skein check`: what is wrong with the project.
 
+// implements: DES-005
 const std = @import("std");
 const Io = std.Io;
 
