@@ -15,6 +15,9 @@ pub const Answer = struct {
     location: ?[]const u8 = null,
     /// a cookie to set: the session of someone who signed in
     set_cookie: ?[]const u8 = null,
+    /// a line for the server's output: what an operator needs to know, as
+    /// of a failed sign-in (#408); never a code, a token or a secret
+    log: ?[]const u8 = null,
 };
 
 /// Where a page asks whether the files changed

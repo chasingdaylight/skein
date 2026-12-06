@@ -99,16 +99,25 @@ pub fn gate(io: Io, arena: std.mem.Allocator, setup: Setup, people: *People, see
 /// and the page they began on
 fn comeBack(io: Io, arena: std.mem.Allocator, setup: Setup, people: *People, seen: Seen) !answer.Answer {
     const state = try query.param(arena, seen.query, "state") orelse "";
-    const pending = try people.finish(arena, state, seen.now) orelse return failed(arena, "this sign-in was not begun here, was used already, or was begun more than ten minutes ago; sign in again");
-    const code = try query.param(arena, seen.query, "code") orelse return failed(arena, "the provider gave no code (was access refused?)");
+    const provider = setup.provider.?.name;
+    const pending = try people.finish(arena, state, seen.now) orelse return failed(arena, provider, "state", "this sign-in was not begun here, was used already, or was begun more than ten minutes ago; sign in again");
+    const code = try query.param(arena, seen.query, "code") orelse {
+        // the provider says why in `error` (`access_denied`), which is no secret
+        const raw = try query.param(arena, seen.query, "error") orelse "";
+        // an error code, `access_denied`; anything else in a link is not repeated
+        const said = for (raw) |c| {
+            if (!std.ascii.isAlphanumeric(c) and c != '_') break "";
+        } else raw[0..@min(raw.len, 64)];
+        return failed(arena, provider, "authorization", if (said.len > 0) try arena.print("the provider gave no code ({s})", .{said}) else "the provider gave no code (was access refused?)");
+    };
     const now = seen.now;
     return switch (try oauth.exchange(io, arena, setup.provider.?, setup.app.?, try backUrl(arena, setup), code, now)) {
-        .failed => |why| failed(arena, why),
+        .failed => |f| failed(arena, provider, f.step, f.why),
         .user => |signed| blk: {
             var u = signed;
             // asked for again: the provider must say it was just now
             if (pending.again) {
-                if (u.at_unix < now - fresh_seconds) break :blk failed(arena, "the provider did not ask you to sign in again (its sign-in is older than five minutes)");
+                if (u.at_unix < now - fresh_seconds) break :blk failed(arena, provider, "sign-in again", "the provider did not ask you to sign in again (its sign-in is older than five minutes)");
                 u.again = true;
             }
             break :blk .{
@@ -121,12 +130,19 @@ fn comeBack(io: Io, arena: std.mem.Allocator, setup: Setup, people: *People, see
     };
 }
 
-fn failed(arena: std.mem.Allocator, why: []const u8) !answer.Answer {
+/// The page of a failed sign-in, and its line for the server's output:
+/// the provider, the step and why, never the code or a token (#408)
+fn failed(arena: std.mem.Allocator, provider: []const u8, step: []const u8, why: []const u8) !answer.Answer {
     var page: std.ArrayList(u8) = .empty;
     try page.appendSlice(arena, "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Not signed in</title>\n</head>\n<body>\n<h1>Not signed in</h1>\n<p>");
     try inline_html.escape(arena, &page, why);
     try page.print(arena, "</p>\n<p><a href=\"{s}\">Sign in again</a>.</p>\n</body>\n</html>\n", .{sign_in_path});
-    return .{ .status = .unauthorized, .body = page.items };
+    const log = try arena.print("sign-in failed: {s}, {s}: {s}", .{ provider, step, why });
+    // one line: what a provider answered may span several
+    for (log) |*c| if (c.* < ' ') {
+        c.* = ' ';
+    };
+    return .{ .status = .unauthorized, .body = page.items, .log = log };
 }
 
 fn backUrl(arena: std.mem.Allocator, setup: Setup) ![]const u8 {
