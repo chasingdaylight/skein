@@ -326,6 +326,22 @@ pub const Placer = struct {
     }
 };
 
+/// Gives each float parent that follows nothing the days of its children,
+/// once all have dates; whether any got them
+fn spanParents(entries: []Entry) bool {
+    var changed = false;
+    for (entries) |*e| {
+        if (e.mode == .fixed or e.source != .unscheduled or e.stuck or e.work.after.len > 0) continue;
+        if (starts.children(entries, e)) |s| {
+            e.start = s.first;
+            e.finish = s.last;
+            e.source = .computed;
+            changed = true;
+        }
+    }
+    return changed;
+}
+
 pub fn plan(arena: std.mem.Allocator, works: []const Work, resources: *const Resources, settings: Settings) Error!Plan {
     const calendar = &resources.calendar;
     const entries = try arena.alloc(Entry, works.len);
@@ -415,20 +431,12 @@ pub fn plan(arena: std.mem.Allocator, works: []const Work, resources: *const Res
             try placer.place(n[0], n[1]);
             continue;
         }
-        var changed = false;
-        for (entries) |*e| {
-            if (e.mode == .fixed or e.source != .unscheduled or e.stuck or e.work.after.len > 0) continue;
-            if (starts.children(entries, e)) |s| {
-                e.start = s.first;
-                e.finish = s.last;
-                e.source = .computed;
-                changed = true;
-            }
-        }
-        if (!changed) break;
+        if (!spanParents(entries)) break;
     }
-    // then late work, backward from what follows it, with what is left
+    // then late work, backward from what follows it, with what is left;
+    // and the parents of late work span it
     try late.placeAll(&placer, order);
+    while (spanParents(entries)) {}
 
     // what each got, in hours, by person
     for (entries, 0..) |*e, i| {

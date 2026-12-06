@@ -7,6 +7,7 @@ const exporter = @import("commands/export.zig");
 const import_csv = @import("commands/import_csv.zig");
 const import_gitlab = @import("commands/import_gitlab.zig");
 const import_jama = @import("commands/import_jama.zig");
+const import_taskjuggler = @import("commands/import_taskjuggler.zig");
 const jama_publish = @import("commands/jama.zig");
 const import_reqif = @import("import/reqif.zig");
 const lsp = @import("commands/lsp.zig");
@@ -82,6 +83,7 @@ pub fn main(init: std.process.Init) !void {
             .reqif => try import_csv.importRows(io, arena, options, "reqif", import_reqif.rows),
             .@"gitlab-requirements" => try import_gitlab.run(io, arena, options),
             .jama => try import_jama.run(io, arena, options),
+            .taskjuggler => try import_taskjuggler.run(io, arena, options),
         },
         .trace => |options| try trace.run(io, arena, options),
         .coverage => |options| try coverage.run(io, arena, options),

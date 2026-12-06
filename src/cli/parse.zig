@@ -239,7 +239,7 @@ pub fn parse(arena: std.mem.Allocator, args: []const []const u8) std.mem.Allocat
         if (try p.allow(&.{ "--root", "--profile", "--current", "--working", "--offline" })) |problem| return .{ .misuse = problem };
         if (words.len > 1) return .{ .misuse = "export takes one thing to export" };
         const what = if (words.len == 0) .json else std.meta.stringToEnum(Export.What, words[0]) orelse
-            return .{ .misuse = "export: json, items, links, citations, gitlab-requirements or reqif" };
+            return .{ .misuse = "export: json, items, links, citations, gitlab-requirements, reqif or tjp" };
         return .{ .exporting = .{ .common = common, .what = what, .profile = p.value("--profile") } };
     }
     if (eql(name, "baseline")) {
@@ -305,7 +305,7 @@ pub fn parse(arena: std.mem.Allocator, args: []const []const u8) std.mem.Allocat
         return .{ .serve = o };
     }
     if (eql(name, "import")) {
-        const forms = "import: doorstop DIR..., csv FILE, reqif FILE or jama PROJECT with --type TYPE --to DIR, or gitlab-requirements FILE";
+        const forms = "import: doorstop DIR..., csv FILE, reqif FILE, taskjuggler FILE or jama PROJECT with --type TYPE --to DIR, or gitlab-requirements FILE";
         if (words.len == 0) return .{ .misuse = forms };
         const format = std.meta.stringToEnum(Import.Format, words[0]) orelse return .{ .misuse = forms };
         switch (format) {
@@ -344,6 +344,11 @@ pub fn parse(arena: std.mem.Allocator, args: []const []const u8) std.mem.Allocat
                 if (try p.allow(&.{ "--root", "--type", "--to", "--replace", "--jama-type" })) |problem| return .{ .misuse = problem };
                 if (words.len != 2) return .{ .misuse = "import jama: name the Jama project by its id" };
                 return .{ .import = .{ .common = common, .format = format, .paths = words[1..], .item_type = p.value("--type"), .to = p.value("--to"), .replace = p.flag("--replace"), .jama_type = p.value("--jama-type") } };
+            },
+            .taskjuggler => {
+                if (try p.allow(&.{ "--root", "--type", "--to", "--replace" })) |problem| return .{ .misuse = problem };
+                if (words.len != 2) return .{ .misuse = "import taskjuggler: name one TaskJuggler project file" };
+                return .{ .import = .{ .common = common, .format = format, .paths = words[1..], .item_type = p.value("--type"), .to = p.value("--to"), .replace = p.flag("--replace") } };
             },
             .@"gitlab-requirements" => {
                 if (try p.allow(&.{"--root"})) |problem| return .{ .misuse = problem };

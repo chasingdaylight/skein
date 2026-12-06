@@ -11,7 +11,8 @@ pub const text =
     \\  impact [REV]      Show what the changes since a commit reach
     \\  export [WHAT]     Write the graph as JSON, or items, links or citations as CSV,
     \\                    gitlab-requirements: a CSV for GitLab's requirements import,
-    \\                    or reqif: ReqIF 1.2, for DOORS and other requirements tools
+    \\                    or reqif: ReqIF 1.2, for DOORS and other requirements tools,
+    \\                    or tjp: the plan as a TaskJuggler project file
     \\  render --out DIR  Write the documents as Markdown for a site generator
     \\  serve [--port N]  Serve the site, rendered as the files change, and edit it
     \\                    there: on this computer, or for a team with --sign-in
@@ -43,6 +44,9 @@ pub const text =
     \\  import jama PROJECT --jama-type KEY --type TYPE --to DIR
     \\                    Make an item file in DIR of each item of a Jama Connect
     \\                    project, through its REST API
+    \\  import taskjuggler FILE --type TYPE --to DIR
+    \\                    Make a work item file in DIR of each task of a TaskJuggler
+    \\                    project, and .skein/resources.toml of its resources
     \\  import gitlab-requirements FILE
     \\                    Record the GitLab requirement of each item, from the CSV
     \\                    GitLab exports of a project's requirements
@@ -124,12 +128,12 @@ pub const text =
     \\  --gitlab-requirements FILE
     \\                    coverage: also write GitLab's requirements report, for a CI
     \\                    job's artifacts
-    \\  --type TYPE       import csv, reqif, jama: the item type of the rows
-    \\  --to DIR          import csv, reqif, jama: where the item files go
+    \\  --type TYPE       import csv, reqif, jama, taskjuggler: the item type of the rows
+    \\  --to DIR          import csv, reqif, jama, taskjuggler: where the item files go
     \\  --id-column NAME, --text-column NAME
     \\                    import csv: the columns of the IDs and the text
     \\                    (default: id, text)
-    \\  --replace         import csv, reqif, jama: write over item files that are there
+    \\  --replace         import csv, reqif, jama, taskjuggler: write over item files that are there
     \\  --jama-type KEY   import jama: the Jama item type to take (REQ)
     \\  --headings-as-text
     \\                    import doorstop: non-normative items as plain Markdown
