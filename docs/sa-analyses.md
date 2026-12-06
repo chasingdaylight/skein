@@ -22,7 +22,7 @@ The analyses of requirements, design, source code and testing (handbook topics 5
 ## Source code quality analysis
 
 - **What:** all code, on every change: the Zig compiler with its safety checks in the test build, `zig fmt`, and for the VS Code extension the TypeScript compiler and `npm audit`.
-- **Not done:** no static analysis tool beyond the compilers, no measure of complexity or of code coverage. These are recorded as departures in the Requirements Mapping Matrix.
+- **Not done:** no static analysis tool beyond the compilers, no measure of complexity or of code coverage. These are recorded as departures in the [Requirements Mapping Matrix](rmm.md).
 
 ## Test analysis
 

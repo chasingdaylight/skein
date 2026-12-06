@@ -15,4 +15,4 @@ Requirements, plans, design, code and tests are reviewed together, since one pul
 
 ## Checklists and criteria
 
-The entry criteria of a review are the checks of the [test plan](stp.md), which pass before a change lands. The rules a change is held to are the repository's `CLAUDE.md` (requirements and tests, code style, commits) and the pull request's own sections. No time spent, participants or defects by type are recorded per review beyond what the pull request shows (%[SWE-089]): a departure recorded in the Requirements Mapping Matrix.
+The entry criteria of a review are the checks of the [test plan](stp.md), which pass before a change lands. The rules a change is held to are the repository's `CLAUDE.md` (requirements and tests, code style, commits) and the pull request's own sections. No time spent, participants or defects by type are recorded per review beyond what the pull request shows (%[SWE-089]): a departure recorded in the [Requirements Mapping Matrix](rmm.md).

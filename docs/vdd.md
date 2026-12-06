@@ -32,4 +32,4 @@ The release's notes, generated from the titles and labels of its pull requests (
 
 ## Checks
 
-The release passed every test procedure ([test report](test-report.md)). It is not scanned for security defects or checked against a coding standard by a static analysis tool (%[SWE-135], %[SWE-185]); the compilers, the coding rules of the repository's `CLAUDE.md` and `npm audit` stand in, a departure recorded in the Requirements Mapping Matrix.
+The release passed every test procedure ([test report](test-report.md)). It is not scanned for security defects or checked against a coding standard by a static analysis tool (%[SWE-135], %[SWE-185]); the compilers, the coding rules of the repository's `CLAUDE.md` and `npm audit` stand in, a departure recorded in the [Requirements Mapping Matrix](rmm.md).
