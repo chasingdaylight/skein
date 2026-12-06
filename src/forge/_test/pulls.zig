@@ -1,7 +1,7 @@
 //! `skein approve --from-pull-request`, on a repository made for the test
 //! and a forge the test stands in for.
 
-// req: forge.approvals, forge.adapter
+// req: forge.approvals, forge.adapter, approval.e-signature
 const std = @import("std");
 const testing = std.testing;
 
@@ -28,8 +28,11 @@ var base: []const u8 = "";
 var merge: []const u8 = "";
 
 fn fake(_: std.Io, arena: std.mem.Allocator, _: *const Forge, path: []const u8) anyerror!github.Reply {
-    if (std.mem.endsWith(u8, path, "pulls/5")) return .{ .body = try arena.print("{{\"merged_at\": \"2026-11-21T20:15:00Z\", \"merge_commit_sha\": \"{s}\", \"base\": {{\"sha\": \"{s}\"}}}}", .{ merge, base }) };
+    if (std.mem.endsWith(u8, path, "pulls/5")) return .{ .body = try arena.print("{{\"html_url\": \"https://github.com/example/spec/pull/5\", \"merged_at\": \"2026-11-21T20:15:00Z\", \"merge_commit_sha\": \"{s}\", \"base\": {{\"sha\": \"{s}\"}}}}", .{ merge, base }) };
     if (std.mem.endsWith(u8, path, "pulls/5/reviews?per_page=100")) return .{ .body = "[{\"user\": {\"login\": \"ann\"}, \"state\": \"APPROVED\"}, {\"user\": {\"login\": \"bob\"}, \"state\": \"COMMENTED\"}]" };
+    // a forge's answer without the pull request's address
+    if (std.mem.endsWith(u8, path, "pulls/10")) return .{ .body = try arena.print("{{\"merged_at\": \"2026-11-21T20:15:00Z\", \"merge_commit_sha\": \"{s}\", \"base\": {{\"sha\": \"{s}\"}}}}", .{ merge, base }) };
+    if (std.mem.endsWith(u8, path, "pulls/10/reviews?per_page=100")) return .{ .body = "[{\"user\": {\"login\": \"ann\"}, \"state\": \"APPROVED\"}]" };
     if (std.mem.endsWith(u8, path, "pulls/6")) return .{ .body = "{\"merged_at\": null, \"merge_commit_sha\": null, \"base\": {\"sha\": \"x\"}}" };
     if (std.mem.endsWith(u8, path, "pulls/6/reviews?per_page=100")) return .{ .body = "[]" };
     return .missing;
@@ -64,6 +67,20 @@ test "a merged pull request's approvals are recorded for what it changed" {
     try expectContains((try trace_command.run(testing.io, a, .{ .common = .{ .root = root }, .id = "lex.b" })).text, "Approved by:\n  ann on 2026-11-21\n");
     const c = (try trace_command.run(testing.io, a, .{ .common = .{ .root = root }, .id = "lex.c" })).text;
     try testing.expect(std.mem.find(u8, c, "Approved by") == null);
+    // each approval keeps the pull request's address (approval.e-signature)
+    var records = try tmp.dir.openDir(testing.io, ".skein/approvals", .{ .iterate = true });
+    defer records.close(testing.io);
+    var walker = try records.walk(a);
+    defer walker.deinit();
+    var kept: usize = 0;
+    while (try walker.next(testing.io)) |entry| {
+        if (entry.kind != .file) continue;
+        const text = try records.readFileAlloc(testing.io, entry.path, a, .limited(1 << 16));
+        kept += std.mem.count(u8, text, "pull = \"https://github.com/example/spec/pull/5\", reauth = false");
+    }
+    try testing.expectEqual(2, kept);
+    // and one the forge gives no address of is refused
+    try expectContains((try approve_command.run(testing.io, a, .{ .common = .{ .root = root }, .ids = &.{}, .from_pull_request = 10 })).text, "the forge gave no address of pull request 10");
 
     const unmerged = try approve_command.run(testing.io, a, .{ .common = .{ .root = root }, .ids = &.{}, .from_pull_request = 6 });
     try testing.expectEqualStrings("skein: pull request 6 is not merged\n", unmerged.text);
@@ -72,9 +89,9 @@ test "a merged pull request's approvals are recorded for what it changed" {
 }
 
 fn fakeWithBot(_: std.Io, arena: std.mem.Allocator, _: *const Forge, path: []const u8) anyerror!github.Reply {
-    if (std.mem.endsWith(u8, path, "pulls/8")) return .{ .body = try arena.print("{{\"merged_at\": \"2026-11-21T20:15:00Z\", \"merge_commit_sha\": \"{s}\", \"base\": {{\"sha\": \"{s}\"}}}}", .{ merge, base }) };
+    if (std.mem.endsWith(u8, path, "pulls/8")) return .{ .body = try arena.print("{{\"html_url\": \"https://github.com/example/spec/pull/8\", \"merged_at\": \"2026-11-21T20:15:00Z\", \"merge_commit_sha\": \"{s}\", \"base\": {{\"sha\": \"{s}\"}}}}", .{ merge, base }) };
     if (std.mem.endsWith(u8, path, "pulls/8/reviews?per_page=100")) return .{ .body = "[{\"user\": {\"login\": \"ann\", \"type\": \"User\"}, \"state\": \"APPROVED\"}, {\"user\": {\"login\": \"lint[bot]\", \"type\": \"Bot\"}, \"state\": \"APPROVED\"}]" };
-    if (std.mem.endsWith(u8, path, "pulls/9")) return .{ .body = try arena.print("{{\"merged_at\": \"2026-11-22T10:00:00Z\", \"merge_commit_sha\": \"{s}\", \"base\": {{\"sha\": \"{s}\"}}}}", .{ merge, base }) };
+    if (std.mem.endsWith(u8, path, "pulls/9")) return .{ .body = try arena.print("{{\"html_url\": \"https://github.com/example/spec/pull/9\", \"merged_at\": \"2026-11-22T10:00:00Z\", \"merge_commit_sha\": \"{s}\", \"base\": {{\"sha\": \"{s}\"}}}}", .{ merge, base }) };
     if (std.mem.endsWith(u8, path, "pulls/9/reviews?per_page=100")) return .{ .body = "[{\"user\": {\"login\": \"lint[bot]\"}, \"state\": \"APPROVED\"}]" };
     return .missing;
 }

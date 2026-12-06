@@ -116,3 +116,5 @@ vscodeignore
 magick
 PIV
 MkDocs
+
+TaskJuggler

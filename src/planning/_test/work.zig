@@ -100,6 +100,48 @@ test "check: dates against the duration, modes, loops, and what has no length" {
     try expectContains(out, "t.g: precedes: 'r.one' is not a work item");
 }
 
+test "check: a mode that is none, a loop of parents, any scheduling link to what is not work" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    try write(tmp.dir, ".skein/config.toml", "[[sources]]\npath = \"plan\"\n");
+    // a mode attribute that takes any value, so that check of the mode is the one that speaks
+    try write(tmp.dir, ".skein/types/task.toml", "[attributes.days]\ntype = \"integer\"\n[attributes.effort]\ntype = \"integer\"\n[attributes.schedule]\n[planning]\nduration = \"days\"\nestimate = \"effort\"\nmode = \"schedule\"\n");
+    try write(tmp.dir, ".skein/types/req.toml", "");
+    try write(tmp.dir, ".skein/links/precedes.toml", "from = [\"task\"]\n[planning]\nrole = \"precedes\"\n");
+    try write(tmp.dir, ".skein/links/part_of.toml", "from = [\"task\"]\n[planning]\nrole = \"parent\"\n");
+    try write(tmp.dir, ".skein/links/with.toml", "from = [\"task\"]\n[planning]\nrole = \"start-to-start\"\n");
+    try write(tmp.dir, ".skein/links/after.toml", "from = [\"task\"]\n[planning]\nrole = \"follows\"\n");
+    try write(tmp.dir, "plan/plan.md",
+        \\%task[t.a days=1 schedule=soon] A mode that is none.
+        \\
+        \\%task[t.b days=1 part_of=t.c] One part.
+        \\
+        \\%task[t.c days=1 part_of=t.b] The other.
+        \\
+        \\%task[t.d days=1 with=r.one after=r.one part_of=r.one] Scheduled against a requirement.
+        \\
+        \\%task[t.e effort=3 precedes=t.f] A length from its estimate.
+        \\
+        \\%task[t.f days=1] After it.
+        \\
+        \\%req[r.one] A requirement.
+        \\
+    );
+    const root = try tmp.dir.realPathFileAlloc(testing.io, ".", a);
+    _ = try schedule_command.run(testing.io, a, .{ .common = .{ .root = root } });
+    const out = (try check_command.run(testing.io, a, .{ .root = root })).text;
+    try expectContains(out, "t.a: 'soon' is no scheduling mode");
+    try expectContains(out, "a loop of parents");
+    try expectContains(out, "t.d: with: 'r.one' is not a work item");
+    try expectContains(out, "t.d: after: 'r.one' is not a work item");
+    try expectContains(out, "t.d: part_of: 'r.one' is not a work item");
+    // followed, with an estimate and no duration: its length is known
+    try testing.expect(std.mem.find(u8, out, "t.e: 't.f' follows it") == null);
+}
+
 test "the schema: roles name attributes of the right kind, link roles are known" {
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();

@@ -345,6 +345,9 @@ fn loadEach(
 ) std.mem.Allocator.Error![]const T {
     const Source_ = struct { name: []const u8, path: []const u8, text: ?[]const u8 };
     var sources: std.ArrayList(Source_) = .empty;
+    // a name two templates declare: reported unless the project declares it itself
+    const Clash = struct { name: []const u8, first: []const u8, second: []const u8 };
+    var clashes: std.ArrayList(Clash) = .empty;
     for (templates) |use| {
         for (try Template.filesOf(arena, use.name, sub ++ "/")) |f| {
             if (!std.mem.endsWith(u8, f.path, ".toml") or std.mem.findScalar(u8, f.path[sub.len + 1 ..], '/') != null) continue;
@@ -352,7 +355,10 @@ fn loadEach(
             const path = try arena.print("template {s}: {s}", .{ use.name, f.path });
             const text = try Template.substitute(arena, f.data, use.options);
             for (sources.items) |s| {
-                if (std.mem.eql(u8, s.name, name)) try report.add(config_file, 0, 0, "template: '{s}' is declared by two templates ({s}, and {s}); declare it in .skein/{s}/ to choose", .{ name, s.path, path, sub });
+                if (std.mem.eql(u8, s.name, name)) {
+                    try clashes.append(arena, .{ .name = name, .first = s.path, .second = path });
+                    break;
+                }
             } else try sources.append(arena, .{ .name = name, .path = path, .text = text });
         }
     }
@@ -380,6 +386,12 @@ fn loadEach(
             } else try sources.append(arena, own);
         }
     } else |_| {}
+    for (clashes.items) |c| {
+        const own = for (sources.items) |s| {
+            if (std.mem.eql(u8, s.name, c.name)) break s.text == null;
+        } else false;
+        if (!own) try report.add(config_file, 0, 0, "template: '{s}' is declared by two templates ({s}, and {s}); declare it in .skein/{s}/ to choose", .{ c.name, c.first, c.second, sub });
+    }
     // the same order everywhere
     std.mem.sort(Source_, sources.items, {}, struct {
         fn lt(_: void, a: Source_, b: Source_) bool {

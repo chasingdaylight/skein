@@ -59,12 +59,15 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Apply) !Workspace.Outc
         };
         var changes: github.Changes = .{};
         var done: std.ArrayList(Overlay.Field) = .empty;
+        // fields the forge says already: taken out whether or not the rest is written
+        var already: std.ArrayList(Overlay.Field) = .empty;
         for (overlay.entries.items) |e| {
             if (!std.mem.eql(u8, e.issue, key)) continue;
             const now = try Overlay.upstream(arena, issue, e.field);
             if (std.mem.eql(u8, now, e.value)) {
                 // the forge says it already
-                try done.append(arena, e.field);
+                try already.append(arena, e.field);
+                try out.print(arena, "{s} {t}: the forge says '{s}' already; taken out of the overlay\n", .{ key, e.field, now });
                 continue;
             }
             if (!std.mem.eql(u8, now, e.base) and !options.force) {
@@ -85,12 +88,16 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Apply) !Workspace.Outc
             if (try checks.update(io, arena, &forge, r, changes, body_path)) |why| {
                 try out.print(arena, "{s}: not written: {s}; left in the overlay\n", .{ key, why });
                 left += done.items.len;
+                for (already.items) |f| _ = overlay.remove(key, f);
                 continue;
             }
         }
-        // a dry run counts what it would write
+        // a dry run counts what it would write; what the forge says already is not written
         written += done.items.len;
         if (!options.dry_run) for (done.items) |f| {
+            _ = overlay.remove(key, f);
+        };
+        if (!options.dry_run) for (already.items) |f| {
             _ = overlay.remove(key, f);
         };
     }
