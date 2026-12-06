@@ -403,7 +403,7 @@ It is written anew, not ported (emanspeaks, 2026-12-05): TaskJuggler's code is u
 
 - **Slack and the critical path**, which TaskJuggler does not compute: on the schedule the bookings give, how long each task could finish later before what follows it or the end of the plan moves.
 - **Fixed and float**, the forge's fields and due dates, milestones, overlays and baselines, as they are.
-- **Items and TOML**, not TaskJuggler's project files, as the source: its tasks have no place in documents, no typed links to requirements, no reviews or approvals, and its files are a language of their own with macros. Skein reads and writes them instead (`skein import taskjuggler`, `skein export --format tjp`), for those who want to use TaskJuggler itself beside Skein (emanspeaks, 2026-12-05).
+- **Items and TOML**, not TaskJuggler's project files, as the source: its tasks have no place in documents, no typed links to requirements, no reviews or approvals, and its files are a language of their own with macros. Skein reads and writes them instead (`skein import taskjuggler`, `skein export tjp`), for those who want to use TaskJuggler itself beside Skein (emanspeaks, 2026-12-05).
 
 **What Skein does not take:**
 

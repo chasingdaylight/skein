@@ -159,21 +159,22 @@ pub fn importFrom(io: Io, arena: std.mem.Allocator, options: cli.Import, format:
         try dir.writeFile(io, .{ .sub_path = try arena.print("{s}.md", .{id}), .data = out.items });
     }
 
-    // the source
-    const is_source = for (project.sources) |source| {
-        if (std.mem.eql(u8, source.path, to)) break true;
-    } else false;
-    if (!is_source) {
-        const before = root.readFileAlloc(io, Project.config_file, arena, .limited(1 << 24)) catch "";
-        const gap: []const u8 = if (before.len == 0 or std.mem.endsWith(u8, before, "\n\n")) "" else if (std.mem.endsWith(u8, before, "\n")) "\n" else "\n\n";
-        try root.createDirPath(io, Project.dir_name);
-        try root.writeFile(io, .{
-            .sub_path = Project.config_file,
-            .data = try arena.print("{s}{s}[[sources]]\npath = \"{s}\"\nkind = \"items\"\ntype = \"{s}\"\n", .{ before, gap, to, type_name }),
-        });
-    }
+    try addSource(io, arena, root, &project, to, type_name);
     const n = ids.items.len;
     return .{ .text = try arena.print("skein: imported {d} item{s} of type {s} into {s}\n       Run 'skein check'.\n", .{ n, if (n == 1) "" else "s", type_name, to }) };
+}
+
+/// Adds `to`, a directory of item files of `type_name`, to the project's
+/// sources unless it is one
+pub fn addSource(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Project, to: []const u8, type_name: []const u8) !void {
+    for (project.sources) |source| if (std.mem.eql(u8, source.path, to)) return;
+    const before = root.readFileAlloc(io, Project.config_file, arena, .limited(1 << 24)) catch "";
+    const gap: []const u8 = if (before.len == 0 or std.mem.endsWith(u8, before, "\n\n")) "" else if (std.mem.endsWith(u8, before, "\n")) "\n" else "\n\n";
+    try root.createDirPath(io, Project.dir_name);
+    try root.writeFile(io, .{
+        .sub_path = Project.config_file,
+        .data = try arena.print("{s}{s}[[sources]]\npath = \"{s}\"\nkind = \"items\"\ntype = \"{s}\"\n", .{ before, gap, to, type_name }),
+    });
 }
 
 fn fail(arena: std.mem.Allocator, comptime fmt: []const u8, args: anytype) !Workspace.Outcome {

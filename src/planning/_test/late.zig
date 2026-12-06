@@ -116,3 +116,19 @@ test "start to start, finish to finish and start to finish" {
     try expectContains(said, "t.fx: it starts on 2027-03-01, before what it starts with, on 2027-03-04");
     try expectContains(said, "t.fy: it finishes on 2027-03-01, and what it finishes with lets it finish on 2027-03-05 at the earliest");
 }
+
+test "a float parent spans its late children too" {
+    var r: Run = undefined;
+    try setUp(&r,
+        \\%task[t.p] The parent.
+        \\
+        \\%task[t.a effort=2 owner=ann part_of=t.p] First.
+        \\
+        \\%task[t.z days=1 mode=late follows=t.a part_of=t.p] Last, placed late.
+        \\
+    );
+    defer r.deinit();
+    try write(r.tmp.dir, ".skein/links/part_of.toml", "[planning]\nrole = \"parent\"\n");
+    const out = try r.stored();
+    try expectContains(out, "[items.\"t.p\"]\nstart = 2027-03-01\nfinish = 2027-03-03\nmode = \"float\"\nsource = \"computed\"\n");
+}

@@ -11,10 +11,3 @@ What `docs/design.md` commits Skein to and the code does not do yet, in the orde
 %req[edit.commands removed]
 
 %req[edit.lsp removed]
-
-## Scheduling by availability
-
-The design is `docs/design.md`, section 10.6 (emanspeaks, 2026-12-05, #378).
-
-%req[planning.taskjuggler planned]
-Skein shall read TaskJuggler's project files into work items and resources, and write a plan as one. (#389.)

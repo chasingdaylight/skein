@@ -145,6 +145,7 @@ Writes the project's graph to standard output, for other tools.
 | `citations` | CSV, one row per citation: the citation set, file, line, the item and its type. |
 | `gitlab-requirements` | CSV for GitLab's requirements import, `title,description`: see [forges](forge.md#gitlabs-requirements). |
 | `reqif` | ReqIF 1.2, for DOORS and other requirements tools: a spec object per item (its ID, category, status, verification and attributes as strings, its text as XHTML, `ReqIF.Text`), a spec relation per link, and a specification per document with the items in order and their parts under them. Identifiers come from the IDs, so a later export updates the same objects; `LAST-CHANGE` is the time of the last commit of the item's file. |
+| `tjp` | The plan as a project file [TaskJuggler](https://taskjuggler.org) reads: the project's interval and calendar, the people with their rates, working time, leaves and limits, the accounts, the work items as tasks with their sizes, fixed dates, dependencies and lags, allocations (a team as its members, alternatives as TaskJuggler's), priorities, charges and limits, and one task report. Each task keeps its Skein ID in a text attribute `skein`, which `skein import taskjuggler` reads back, so a plan exported and imported again is the same work. What TaskJuggler has no place for is said in comments at the top. |
 
 `--profile NAME` exports only the items of that profile, with their links and citations.
 
@@ -347,6 +348,10 @@ Makes an item file in `DIR` of each row of a CSV file; see [importing](importing
 ## `skein import reqif FILE --type TYPE --to DIR`
 
 Makes an item file in `DIR` of each spec object of a ReqIF file, as DOORS and other requirements tools write them; see [importing](importing.md#from-a-reqif-file).
+
+## `skein import taskjuggler FILE --type TYPE --to DIR`
+
+Makes a work item file in `DIR` of each task of a [TaskJuggler](https://taskjuggler.org) project file, and `.skein/resources.toml` of its calendar, resources and accounts (unless there is one; `--replace` writes over it and over item files). Macros and included files are read. A task's ID is its full ID in lowercase (`release.design`), or the Skein ID an export gave it; its parent and dependencies become links of the types whose planning role is `parent`, `follows` (or `precedes`) and `start-to-start`, made when the project has none, and the gap of its dependencies its lag. Its effort, length, milestone, start and end, priority, late scheduling, allocations with their alternatives, charge set and charges at its start and end, and limits go to the roles of `TYPE`; a type that is not there is made with an attribute for each role. A resource is a person, with its rate (a day's), efficiency, limits, leaves and working days, and a group a team of its members; the project's working hours, holidays, currency and `balance` give the calendar, the currency and the accounts of income. The project's start and `now` become `schedule.start` and `schedule.as_of`. Of scenarios, the first is taken. What Skein has no place for (other scenarios, reports, a task's `complete`, charges per day) is listed, with where it first is and how often, not dropped silently.
 
 ## `skein import jama PROJECT --jama-type KEY --type TYPE --to DIR`
 

@@ -19,6 +19,11 @@ const fingerprint = @import("../graph/fingerprint.zig");
 const git = @import("../git.zig");
 const gitlab_requirements = @import("../forge/gitlab_requirements.zig");
 const reqif_output = @import("../output/reqif.zig");
+const Resources = @import("../planning/Resources.zig");
+const planning_forge = @import("../planning/forge.zig");
+const schedule = @import("../planning/schedule.zig");
+const tjp_write = @import("../taskjuggler/write.zig");
+const tracking = @import("../planning/tracking.zig");
 
 pub const What = cli.Export.What;
 
@@ -53,7 +58,23 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Export) !Workspace.Out
         .citations => try exporter.citations(),
         .@"gitlab-requirements" => try exporter.gitlabRequirements(),
         .reqif => try exporter.reqif(io, ws.root),
+        .tjp => try tjp(io, arena, &ws, options.common.offline),
     } };
+}
+
+/// The plan as a TaskJuggler project file (taskjuggler/write.zig)
+fn tjp(io: Io, arena: std.mem.Allocator, ws: *const Workspace, offline: bool) ![]const u8 {
+    var ignored: @import("../Report.zig") = .{ .arena = arena };
+    const resources = try Resources.of(io, arena, ws, &ignored) orelse Resources.none;
+    const works = (try planning_forge.collect(io, arena, ws.root, &ws.project, &ws.graph, offline)).works;
+    const settings = try tracking.settings(io, arena, ws.root, &ws.project);
+    return tjp_write.project(arena, .{
+        .name = ws.project.name,
+        .works = works,
+        .resources = &resources,
+        .settings = settings,
+        .entries = try schedule.compute(arena, works, &resources, settings),
+    });
 }
 
 /// The time of the last commit of each file of `items`, and of the last

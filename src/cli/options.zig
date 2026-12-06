@@ -245,6 +245,8 @@ pub const Export = struct {
         @"gitlab-requirements",
         /// ReqIF 1.2, for DOORS and other requirements tools
         reqif,
+        /// a TaskJuggler project file of the plan
+        tjp,
     };
 };
 
@@ -387,7 +389,7 @@ pub const Import = struct {
     /// jama: the Jama Connect item type to take, by its key (`REQ`)
     jama_type: ?[]const u8 = null,
 
-    pub const Format = enum { doorstop, csv, reqif, @"gitlab-requirements", jama };
+    pub const Format = enum { doorstop, csv, reqif, @"gitlab-requirements", jama, taskjuggler };
 };
 
 pub const Review = struct {
