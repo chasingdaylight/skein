@@ -117,15 +117,16 @@ pub fn publish(io: Io, arena: std.mem.Allocator, forge: *const Forge, wanted: []
             continue;
         }
         if (closing) continue;
-        if (dry_run) {
-            try actions.append(arena, .{ .id = w.id, .kind = .created, .iid = 0 });
-            continue;
-        }
+        // asked in a dry run too, which fails as the run would (#405)
         if (type_id == null) type_id = switch (try ctx.requirementType()) {
             .found => |id| id,
             .missing => return .{ .failed = "the project has no work item type 'Requirement' (GitLab Ultimate, with requirements)" },
             .failed => |why| return .{ .failed = why },
         };
+        if (dry_run) {
+            try actions.append(arena, .{ .id = w.id, .kind = .created, .iid = 0 });
+            continue;
+        }
         const iid = switch (try ctx.create(type_id.?, title, text)) {
             .found => |n| n,
             .missing => unreachable,
@@ -193,12 +194,22 @@ const Ctx = struct {
         return .{ .found = v.object.get("data") orelse return .{ .failed = "GitLab gave no data" } };
     }
 
+    /// Why the project cannot be seen, when GitLab answers `namespace:
+    /// null`: it does not exist, or it is private and no one is signed in
+    /// (#405); null when it is there
+    fn unseen(self: *Ctx, data: std.json.Value) !?[]const u8 {
+        const ns = path(data, &.{"namespace"});
+        if (ns != null and ns.? == .object) return null;
+        return try self.arena.print("GitLab shows no project {s} here: it does not exist, or it is private and needs glab signed in to {s} or a token in GITLAB_TOKEN", .{ self.forge.repository, self.forge.host() });
+    }
+
     fn requirementType(self: *Ctx) !Found([]const u8) {
         const data = switch (try self.ask("query($p: ID!) { namespace(fullPath: $p) { workItemTypes { nodes { id name } } } }", try self.arena.print("{{\"p\":{f}}}", .{std.json.fmt(self.forge.repository, .{})}))) {
             .found => |d| d,
             .missing => return .missing,
             .failed => |why| return .{ .failed = why },
         };
+        if (try self.unseen(data)) |why| return .{ .failed = why };
         const nodes = path(data, &.{ "namespace", "workItemTypes", "nodes" }) orelse return .missing;
         if (nodes != .array) return .missing;
         for (nodes.array.items) |n| {
@@ -220,6 +231,7 @@ const Ctx = struct {
             .missing => return .missing,
             .failed => |why| return .{ .failed = why },
         };
+        if (try self.unseen(data)) |why| return .{ .failed = why };
         const by_number = workItemOf(path(data, &.{ "namespace", "workItem" }));
         if (numberOf(path(data, &.{ "project", "requirement", "workItemIid" }))) |w| {
             const of_req = if (by_number != null and by_number.?.iid == w) by_number else switch (try self.workItem(w)) {
@@ -240,6 +252,7 @@ const Ctx = struct {
             .missing => return .missing,
             .failed => |why| return .{ .failed = why },
         };
+        if (try self.unseen(data)) |why| return .{ .failed = why };
         return if (workItemOf(path(data, &.{ "namespace", "workItem" }))) |w| .{ .found = w } else .missing;
     }
 
