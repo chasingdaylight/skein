@@ -28,12 +28,19 @@ pub fn lookup(io: Io, arena: std.mem.Allocator, forge: *const Forge, r: Forge.Re
     };
 }
 
+/// The server `glab` is sent to, always named (`GITLAB_HOST`): else it
+/// goes to its own default host, whichever server it last signed in to
+/// (#403)
+pub fn glabHost(forge: *const Forge) []const u8 {
+    return forge.url orelse "https://gitlab.com";
+}
+
 /// GET `path` (`projects/...`) of the forge's REST API: through `glab api`
 /// when it is installed, else over HTTPS
 pub fn api(io: Io, arena: std.mem.Allocator, forge: *const Forge, path: []const u8) !github.Reply {
     var argv: std.ArrayList([]const u8) = .empty;
     try argv.appendSlice(arena, &.{ "glab", "api", path });
-    if (try tool.cli(io, arena, argv.items, forge.url)) |reply| return reply;
+    if (try tool.cli(io, arena, argv.items, glabHost(forge))) |reply| return reply;
     const base = forge.url orelse try arena.print("https://{s}", .{forge.host()});
     var headers: std.ArrayList(std.http.Header) = .empty;
     try headers.append(arena, .{ .name = "User-Agent", .value = "skein" });
@@ -119,7 +126,7 @@ pub fn graphql(io: Io, arena: std.mem.Allocator, forge: *const Forge, json: []co
     // GraphQL takes the token as a bearer
     const token = env.get("GITLAB_TOKEN");
     if (token) |t| try headers.append(arena, .{ .name = "Authorization", .value = try arena.print("Bearer {s}", .{t}) });
-    return tool.sendOrHttps(io, arena, "glab", null, forge.url, &.{"Content-Type: application/json"}, "POST", "graphql", json, body_path, .{
+    return tool.sendOrHttps(io, arena, "glab", null, glabHost(forge), &.{"Content-Type: application/json"}, "POST", "graphql", json, body_path, .{
         .url = try arena.print("{s}/api/graphql", .{base}),
         .headers = headers.items,
         .has_token = token != null,
@@ -137,7 +144,7 @@ pub fn send(io: Io, arena: std.mem.Allocator, forge: *const Forge, method: []con
     try headers.append(arena, .{ .name = "User-Agent", .value = "skein" });
     const token = env.get("GITLAB_TOKEN");
     if (token) |t| try headers.append(arena, .{ .name = "PRIVATE-TOKEN", .value = t });
-    return tool.sendOrHttps(io, arena, "glab", null, forge.url, &.{"Content-Type: application/json"}, method, path, json, body_path, .{
+    return tool.sendOrHttps(io, arena, "glab", null, glabHost(forge), &.{"Content-Type: application/json"}, method, path, json, body_path, .{
         .url = try arena.print("{s}/api/v4/{s}", .{ base, path }),
         .headers = headers.items,
         .has_token = token != null,
@@ -290,4 +297,9 @@ test "a project path as one segment" {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
     try std.testing.expectEqualStrings("group%2Fsub%2Fproject", try project(arena.allocator(), "group/sub/project"));
+}
+
+test "glab is told the server: gitlab.com, or the forge's own" {
+    try std.testing.expectEqualStrings("https://gitlab.com", glabHost(&.{ .kind = .gitlab, .repository = "g/p" }));
+    try std.testing.expectEqualStrings("https://gitlab.example.com:8443", glabHost(&.{ .kind = .gitlab, .repository = "g/p", .url = "https://gitlab.example.com:8443" }));
 }
