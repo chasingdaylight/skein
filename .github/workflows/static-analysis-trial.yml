@@ -1,0 +1,107 @@
+# A trial of static analyzers for Skein's Zig code (TLR-001 and TLR-003 on
+# #441): zwanzig, ziglint and zlint, pinned, beside Skein's own codestyle
+# checker. Runs on pushes to its branch only; never merged.
+name: Static analysis trial
+
+on:
+  push:
+    branches: [trial/static-analysis]
+
+permissions:
+  contents: read
+  security-events: write
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  ZIG_VERSION: 0.17.1
+  ZWANZIG_VERSION: v0.18.0
+  ZIGLINT_VERSION: v0.9.0
+  ZLINT_COMMIT: 9e309c868b25ac7a795a2697f838ea3fd1d414d0
+  ZLINT_RELEASE: v0.10.0
+  # what each tool reads: the program, the tools, the build script and the site's generator
+  PATHS: src tools build site/gen
+
+jobs:
+  trial:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: randyos-org/setup-zig@node24  # v2.2.1 on Node.js 24, until upstream releases it
+        with:
+          version: ${{ env.ZIG_VERSION }}
+
+      - name: Skein's codestyle checker
+        continue-on-error: true
+        run: |
+          mkdir -p out
+          zig build codestyle -- $PATHS > out/codestyle.txt 2>&1 || true
+          tail -1 out/codestyle.txt
+
+      - name: zwanzig
+        continue-on-error: true
+        run: |
+          archive="zwanzig-${ZWANZIG_VERSION}-zig-${ZIG_VERSION}-linux-x86_64.tar.gz"
+          curl -fsSL "https://github.com/forketyfork/zwanzig/releases/download/${ZWANZIG_VERSION}/${archive}" -o "$RUNNER_TEMP/$archive"
+          mkdir -p "$RUNNER_TEMP/zwanzig" && tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP/zwanzig"
+          z=$(find "$RUNNER_TEMP/zwanzig" -type f -name zwanzig | head -1)
+          "$z" --version
+          "$z" $PATHS > out/zwanzig.txt 2>&1 || true
+          "$z" --format sarif $PATHS > out/zwanzig.sarif 2> /dev/null || true
+          wc -l out/zwanzig.txt
+
+      - name: Upload zwanzig's SARIF to code scanning (this branch only)
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: out/zwanzig.sarif
+          category: zwanzig-trial
+
+      - name: ziglint, its attestation checked
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          archive="ziglint-${ZIGLINT_VERSION}-linux-x64.tar.gz"
+          curl -fsSL "https://github.com/baskingspot/ziglint/releases/download/${ZIGLINT_VERSION}/${archive}" -o "$RUNNER_TEMP/$archive"
+          gh attestation verify "$RUNNER_TEMP/$archive" -R baskingspot/ziglint --signer-repo baskingspot/gh-actions > out/ziglint-attestation.txt 2>&1 \
+            && echo "attestation verified" || { echo "::warning::ziglint's attestation did not verify"; cat out/ziglint-attestation.txt; }
+          mkdir -p "$RUNNER_TEMP/ziglint" && tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP/ziglint"
+          z=$(find "$RUNNER_TEMP/ziglint" -type f -name ziglint | head -1)
+          "$z" --version || true
+          "$z" $PATHS > out/ziglint.txt 2>&1 || true
+          wc -l out/ziglint.txt
+
+      - name: zlint, built from a pinned commit (its release if that fails)
+        continue-on-error: true
+        run: |
+          git clone -q https://github.com/DonIsaac/zlint "$RUNNER_TEMP/zlint-src"
+          git -C "$RUNNER_TEMP/zlint-src" checkout -q "$ZLINT_COMMIT"
+          if (cd "$RUNNER_TEMP/zlint-src" && zig build -Doptimize=fast) > out/zlint-build.txt 2>&1; then
+            z="$RUNNER_TEMP/zlint-src/zig-out/bin/zlint"
+            echo "zlint built from $ZLINT_COMMIT" | tee out/zlint-which.txt
+          else
+            tail -20 out/zlint-build.txt
+            curl -fsSL "https://github.com/DonIsaac/zlint/releases/download/${ZLINT_RELEASE}/zlint-linux-x86_64" -o "$RUNNER_TEMP/zlint"
+            chmod +x "$RUNNER_TEMP/zlint"
+            z="$RUNNER_TEMP/zlint"
+            echo "zlint's build failed; its release $ZLINT_RELEASE used" | tee out/zlint-which.txt
+          fi
+          "$z" --version || true
+          "$z" $PATHS > out/zlint.txt 2>&1 || true
+          wc -l out/zlint.txt
+
+      - name: Summary
+        if: always()
+        run: |
+          for f in out/*.txt; do echo "== $f: $(wc -l < "$f") lines"; head -5 "$f"; done
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: static-analysis-trial
+          path: out/

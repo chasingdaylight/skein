@@ -70,6 +70,18 @@ pub fn build(b: *std.Build) void {
     pdf_run.addPassthruArgs();
     b.step("pdftext", "Write the text of a PDF: -- FILE.pdf OUT.txt").dependOn(&pdf_run.step);
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = pdf })).step);
+
+    // the rules of the coding standard that the compiler and the linters leave
+    const codestyle = b.createModule(.{
+        .root_source_file = b.path("tools/codestyle/__main__.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    codestyle.addImport("skein", mod);
+    const codestyle_run = b.addRunArtifact(b.addExecutable(.{ .name = "codestyle", .root_module = codestyle }));
+    codestyle_run.addPassthruArgs();
+    b.step("codestyle", "Check Zig files against the coding standard: -- PATH...").dependOn(&codestyle_run.step);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = codestyle })).step);
 }
 
 /// The skein program's module, for `target`

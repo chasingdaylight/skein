@@ -2,6 +2,7 @@
 
 pub const cli = @import("cli.zig");
 pub const csv = @import("import/csv.zig");
+pub const files = @import("files.zig");
 pub const Graph = @import("graph/Graph.zig");
 pub const Json = @import("output/Json.zig");
 pub const markdown = @import("markdown.zig");
