@@ -30,6 +30,8 @@ Then three tutorials, each a small project from nothing to a working setup, ever
 
 The [examples](examples.md) are small projects to read and copy from, each rendered as a site.
 
+For a whole project, Skein's own repository is the worked example: Skein is documented as class C software under NPR 7150.2D, with its own `npr7150.2d` template, its code citing its design and its tests citing its requirements. Start at [Skein's software documents](software.md), then its [development plan](sdp.md).
+
 ## The documentation
 
 These pages are of the release their menu names, the latest by default; the menu also lists the documentation of each earlier release, for a project that has not moved to the latest.

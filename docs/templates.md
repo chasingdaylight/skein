@@ -91,6 +91,8 @@ So a project of class A to E always has the safety-critical software determinati
 
 The project's records are items of the template's types: `compliance` (a row of the matrix: FC, T, PC, NC or NA, linked by `complies` to a requirement, per component if need be), `tailoring` (a deviation or waiver, linked by `tailors`, in force once the Technical Authorities approve it), `requirement` (`SRS-001`), `system`, `hazard`, `design`, `procedure` and `nonconformance`. The option `class` makes `skein coverage` expect a row of the matrix for each requirement the class invokes (the profile `class`), and the traces of SWE-052 the class requires: higher-level requirements, hazards, design, verifications and non-conformances. `safety-critical = true` adds the requirements of safety-critical software (SWE-023, SWE-134, SWE-219, SWE-220).
 
+The [example](examples.md) `npr7150.2d` is a small project at its requirements review; Skein's own repository is a whole one, documented as class C software with this template ([Skein's software documents](software.md)).
+
 ## NASA-STD-8739.8B
 
 An overlay on `npr7150.2d`, for the software assurance organization's side of the same project:
