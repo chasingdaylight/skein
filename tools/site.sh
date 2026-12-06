@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Builds the documentation site with Zine (#322): docs/ as it is, skein's
-# own requirements as `skein render` writes them, and the example projects'
+# own documents as `skein render` writes them, with the standards they
+# refer to, and the example projects'
 # sites, put together in .site/md; then site/ (a Zig package of its own,
 # since skein itself fetches nothing) turns them into pages. An edition of
 # each earlier release (#260): the docs and requirements of its tag, under
@@ -37,6 +38,9 @@ pages() {
   temps+=("$rendered")
   "$2" render --root "$3" --out "$rendered" > /dev/null
   cp -R "$rendered/docs/." "$4/"
+  # the standards the documents refer to, which skein renders beside docs/;
+  # site/gen reads a link above docs/ from here
+  if [ -d "$rendered/standards" ]; then cp -R "$rendered/standards" "$4/standards"; fi
   rm -rf "$rendered"
   # each example project as a site of its own, as `skein render` makes it
   local example

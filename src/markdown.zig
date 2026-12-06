@@ -1,6 +1,7 @@
 //! What skein reads of Markdown: the blocks of a file, and the markers
 //! that make blocks items. Not a renderer.
 
+// implements: DES-003
 const blocks = @import("markdown/blocks.zig");
 
 pub const Block = blocks.Block;

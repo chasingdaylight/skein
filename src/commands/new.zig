@@ -4,6 +4,7 @@
 //! its front matter and no text yet. Otherwise the marker to start the
 //! paragraph or list entry with is printed.
 
+// implements: DES-010
 const std = @import("std");
 const Io = std.Io;
 

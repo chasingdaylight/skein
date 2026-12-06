@@ -4,6 +4,7 @@
 //!
 //!     "t.lex.comment".verifies."lex.comment.line" = "9f2c..."
 
+// implements: DES-006
 const std = @import("std");
 const Io = std.Io;
 

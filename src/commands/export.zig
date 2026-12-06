@@ -2,6 +2,7 @@
 //! default) is everything; `items`, `links` and `citations` are lists as
 //! CSV, for a spreadsheet.
 
+// implements: DES-007
 const std = @import("std");
 const Io = std.Io;
 

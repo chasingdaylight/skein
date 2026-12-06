@@ -2,6 +2,7 @@
 //! another, in the marker or the front matter of FROM, refusing what
 //! `check` would report.
 
+// implements: DES-010
 const std = @import("std");
 const Io = std.Io;
 

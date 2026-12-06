@@ -148,10 +148,11 @@ fn indented(w: *std.Io.Writer, lead: []const u8, block: []const u8) Error!void {
     }
 }
 
-/// Whether a line opens an HTML block: a tag, `<picture>` or `</div>`, but
-/// not an autolink (`<https://...>`) nor the anchor of an item (`<a id=`),
-/// which `skeinAnchors` writes.
+/// Whether a line opens an HTML block: a tag, `<picture>` or `</div>`, or a
+/// comment, but not an autolink (`<https://...>`) nor the anchor of an item
+/// (`<a id=`), which `skeinAnchors` writes.
 pub fn startsHtml(text: []const u8) bool {
+    if (std.mem.startsWith(u8, text, "<!--")) return true;
     if (text.len < 2 or text[0] != '<') return false;
     if (std.mem.startsWith(u8, text, "<a id=\"")) return false;
     var n: usize = 1;

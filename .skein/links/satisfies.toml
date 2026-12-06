@@ -1,0 +1,5 @@
+description = "A design component satisfies a requirement of Skein's (SWE-052): in place of the template's, which links to numbered software requirements, Skein's are the type req"
+from = ["design"]
+to = ["req"]
+# every requirement is traced to design, as class C requires
+expected = true

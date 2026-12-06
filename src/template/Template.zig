@@ -1,6 +1,7 @@
 //! The templates built into skein (`templates/` of its repository): what
 //! each holds, and the options it takes.
 
+// implements: DES-018
 const std = @import("std");
 
 const embedded = @import("templates");

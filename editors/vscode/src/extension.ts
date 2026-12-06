@@ -6,6 +6,7 @@
 // references in the Markdown preview (preview.ts). The highlighting needs
 // none of this; it is the grammar's.
 
+// implements: DES-012
 import * as path from "node:path";
 import * as vscode from "vscode";
 import * as agents from "./agents";

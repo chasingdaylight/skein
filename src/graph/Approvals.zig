@@ -13,6 +13,7 @@
 //! change to the item leaves the record, which then shows what was
 //! approved, and the item is no longer approved.
 
+// implements: DES-006
 const std = @import("std");
 const Io = std.Io;
 
