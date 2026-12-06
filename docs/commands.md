@@ -559,7 +559,7 @@ Writes what a coding agent should know of the project's Skein documents into its
 
 ## `skein help`, `skein version`
 
-The usage text, and Skein's version.
+The usage text, and Skein's version. `skein COMMAND --help` (or `-h`) prints that command's part of the usage and the options it takes.
 
 ## In continuous integration
 
