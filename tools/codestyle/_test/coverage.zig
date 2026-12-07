@@ -1,0 +1,52 @@
+const std = @import("std");
+const coverage = @import("../coverage.zig");
+
+const report =
+    \\<?xml version="1.0" ?>
+    \\<coverage line-rate="0.5">
+    \\  <sources><source>/home/runner/work/skein/skein/</source></sources>
+    \\  <packages><package name="skein"><classes>
+    \\    <class name="a" filename="src/a.zig">
+    \\      <methods/>
+    \\      <lines><line number="2" hits="1"/><line number="9" hits="0"/></lines>
+    \\    </class>
+    \\  </classes></package></packages>
+    \\</coverage>
+;
+
+test "a report's lines, found by the project's path" {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const r = try coverage.read(arena.allocator(), report);
+    const lines = r.find("src/a.zig") orelse return error.TestUnexpectedNull;
+    try std.testing.expectEqualSlices(u32, &.{ 2, 9 }, lines);
+    try std.testing.expectEqual(null, r.find("b/a.zig"));
+    try std.testing.expectEqual(null, r.find("src/b.zig"));
+}
+
+test "a function with no reported line, and a file with none" {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const source =
+        \\fn hit() void {
+        \\    _ = 1;
+        \\}
+        \\fn missed() void {
+        \\    _ = 1;
+        \\}
+        \\fn List(comptime T: type) type {
+        \\    return []T;
+        \\}
+        \\fn zero() void {}
+        \\
+    ;
+    const found = try coverage.gaps(a, source, &.{ 2, 10 });
+    try std.testing.expectEqual(1, found.len);
+    try std.testing.expectEqualStrings("missed", found[0].name);
+    try std.testing.expectEqual(4, found[0].line);
+
+    const whole = try coverage.gaps(a, source, null);
+    try std.testing.expectEqual(1, whole.len);
+    try std.testing.expectEqual(.file, whole[0].kind);
+}

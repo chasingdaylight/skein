@@ -1,0 +1,117 @@
+# A trial of code coverage for Skein's Zig code (TLR-004 on #441): kcov and
+# zig-cov, pinned, each report checked by `codestyle --coverage` for the files
+# and functions never compiled into the tests. Runs on pushes to its branch
+# only; never merged.
+name: Coverage trial
+
+on:
+  push:
+    branches: [trial/coverage]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  ZIG_VERSION: 0.17.1
+  ZCOV_COMMIT: d5b606ab43b31fbf4ba88b6484be95cb03747de2
+  KCOV_TAG: v43
+
+jobs:
+  trial:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      code-quality: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: randyos-org/setup-zig@node24  # v2.2.1 on Node.js 24, until upstream releases it
+        with:
+          version: ${{ env.ZIG_VERSION }}
+
+      - name: kcov, from Ubuntu (built from its pinned tag if Ubuntu has none)
+        run: |
+          if sudo apt-get update -q && sudo apt-get install -y -q kcov; then
+            echo "kcov from Ubuntu: $(kcov --version)"
+          else
+            sudo apt-get install -y -q cmake g++ libdw-dev libcurl4-openssl-dev zlib1g-dev binutils-dev libiberty-dev
+            git clone -q --depth 1 --branch "$KCOV_TAG" https://github.com/SimonKagstrom/kcov.git "$RUNNER_TEMP/kcov"
+            cmake -S "$RUNNER_TEMP/kcov" -B "$RUNNER_TEMP/kcov/build" -DCMAKE_BUILD_TYPE=Release
+            cmake --build "$RUNNER_TEMP/kcov/build" -j "$(nproc)"
+            sudo cmake --install "$RUNNER_TEMP/kcov/build"
+            echo "kcov built from $KCOV_TAG: $(kcov --version)"
+          fi
+
+      - name: kcov
+        continue-on-error: true
+        run: |
+          mkdir -p out
+          zig build -Dkcov=true
+          start=$(date +%s)
+          kcov --include-path="$PWD/src" out/kcov zig-out/bin/skein-test 2>&1 | tail -5
+          echo "kcov run: $(( $(date +%s) - start )) s"
+          ls out/kcov
+          find out/kcov -name cobertura.xml
+
+      - name: zig-cov, built from its pinned commit
+        continue-on-error: true
+        run: |
+          git clone -q https://github.com/ericsssan/zcov.git "$RUNNER_TEMP/zcov"
+          git -C "$RUNNER_TEMP/zcov" checkout -q "$ZCOV_COMMIT"
+          (cd "$RUNNER_TEMP/zcov" && zig build -Doptimize=ReleaseSafe)
+          mkdir -p "$RUNNER_TEMP/zcov-bin"
+          cp "$RUNNER_TEMP/zcov/zig-out/bin/zig-cov" "$RUNNER_TEMP/zcov/zig-out/lib/zig-cov-rt.o" "$RUNNER_TEMP/zcov-bin/"
+          echo "$RUNNER_TEMP/zcov-bin" >> "$GITHUB_PATH"
+
+      - name: zig-cov
+        continue-on-error: true
+        run: |
+          mkdir -p out/zcov
+          start=$(date +%s)
+          zig-cov test --format=cobertura --output=out/zcov/coverage.xml --include=src/
+          echo "zig-cov run: $(( $(date +%s) - start )) s"
+          zig-cov test --format=html --output=out/zcov/coverage.html --include=src/
+          zig-cov test --format=summary --color=off --include=src/ | tail -20
+
+      - name: zig-cov's annotations on the diff
+        continue-on-error: true
+        run: zig-cov test --format=github --include=src/
+
+      - name: codestyle --coverage, on each report
+        continue-on-error: true
+        run: |
+          k=$(find out/kcov -path '*kcov-merged*' -name cobertura.xml | head -1)
+          [ -n "$k" ] || k=$(find out/kcov -name cobertura.xml | head -1)
+          echo "kcov report: $k"
+          if [ -n "$k" ]; then
+            cp "$k" out/kcov-cobertura.xml
+            zig build codestyle -- --coverage out/kcov-cobertura.xml src > out/gaps-kcov.txt || true
+            tail -1 out/gaps-kcov.txt
+          fi
+          if [ -f out/zcov/coverage.xml ]; then
+            zig build codestyle -- --coverage out/zcov/coverage.xml src > out/gaps-zcov.txt || true
+            tail -1 out/gaps-zcov.txt
+          fi
+
+      - name: codestyle --coverage's annotations, from kcov's report
+        continue-on-error: true
+        run: zig build codestyle -- --coverage out/kcov-cobertura.xml --github src
+
+      - name: GitHub's code coverage, from kcov's report
+        continue-on-error: true
+        uses: actions/upload-code-coverage@v1
+        with:
+          file: out/kcov-cobertura.xml
+          language: Zig
+          label: code-coverage/kcov
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: coverage-trial
+          path: out
