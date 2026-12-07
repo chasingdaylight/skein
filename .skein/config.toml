@@ -1,7 +1,5 @@
 [project]
 name = "skein"
-# the template's documents are with the rest of docs/swe/
-documents = "docs/swe"
 
 # Skein documents itself as software under NPR 7150.2D, class C, not
 # safety-critical (#379): the NPR's requirements are provided read-only in

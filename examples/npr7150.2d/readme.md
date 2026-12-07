@@ -23,13 +23,13 @@ skein render --format document --controlled --out delivered
 | File | What it shows |
 | --- | --- |
 | `.skein/config.toml` | The template with its options, the maturity milestone, citation sets for the tests and the code, and where the results are. |
-| `docs/classification.md`, `docs/safety-criticality.md` | The class, and the safety-critical software determination that NASA-STD-8739.8B's template brings: not safety-critical, and why. |
-| `docs/system-requirements.md`, `docs/srs.md` | The rover's requirements, and the software requirements that come from them (`derives`), each with its verification method. |
-| `docs/design.md`, `src/` | Design components that satisfy the requirements, and the code that cites them (`// implements: DES-001`). |
-| `docs/test-procedures.md`, `tests/` | Procedures that verify the requirements, and unit tests that cite them (`// verifies: SRS-001`). |
+| `docs/swe/classification.md`, `docs/swe/safety-criticality.md` | The class, and the safety-critical software determination that NASA-STD-8739.8B's template brings: not safety-critical, and why. |
+| `docs/swe/system-requirements.md`, `docs/swe/srs.md` | The rover's requirements, and the software requirements that come from them (`derives`), each with its verification method. |
+| `docs/swe/design.md`, `src/` | Design components that satisfy the requirements, and the code that cites them (`// implements: DES-001`). |
+| `docs/swe/test-procedures.md`, `tests/` | Procedures that verify the requirements, and unit tests that cite them (`// verifies: SRS-001`). |
 | `verification/results/` | A test run's results, for the test report. |
-| `docs/rmm.md` | The first rows of the Requirements Mapping Matrix. |
-| `docs/sdp.md`, `docs/scmp.md`, `docs/estimates.md`, `docs/risks.md` | The plans, at the maturity SRR expects. |
-| `docs/traceability.md`, `docs/hazards.md` | Pages generated from the links: the traces of SWE-052. |
+| `docs/swe/rmm.md` | The first rows of the Requirements Mapping Matrix. |
+| `docs/swe/sdp.md`, `docs/swe/scmp.md`, `docs/swe/estimates.md`, `docs/swe/risks.md` | The plans, at the maturity SRR expects. |
+| `docs/swe/traceability.md`, `docs/swe/hazards.md` | Pages generated from the links: the traces of SWE-052. |
 
 The other documents are still the template's skeletons, as a project at SRR has them. `standards/` is written by Skein, from the text it carries, and kept out of git.

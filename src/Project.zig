@@ -23,13 +23,15 @@ const Project = @This();
 pub const dir_name = ".skein";
 pub const config_file = dir_name ++ "/config.toml";
 /// where the templates' documents are, when `[project] documents` names no other place
-pub const default_documents = "docs";
+pub const default_documents = "docs/swe";
 
 name: []const u8 = "",
 /// what other projects know this one by, whatever short name they give it
 id: ?[]const u8 = null,
 /// the directory the templates' documents are written in and looked for in
 documents: []const u8 = default_documents,
+/// whether `[project] documents` names the place (else the default is used)
+documents_given: bool = false,
 sources: []const Source = &.{},
 citations: []const CitationSet = &.{},
 /// the other repositories its items refer to (`name:id`)
@@ -273,7 +275,10 @@ fn readConfig(self: *Project, r: Schema.Reader) Schema.Reader.Error!void {
         try project.known(&.{ "name", "id", "documents" });
         self.name = try project.string("name") orelse "";
         self.id = try project.string("id");
-        if (try project.string("documents")) |d| self.documents = std.mem.trimEnd(u8, d, "/");
+        if (try project.string("documents")) |d| {
+            self.documents = std.mem.trimEnd(u8, d, "/");
+            self.documents_given = true;
+        }
     }
     self.repositories = try Repository.readAll(r);
     var sources: std.ArrayList(Source) = .empty;

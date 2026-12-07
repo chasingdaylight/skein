@@ -84,7 +84,7 @@ fn eject(io: std.Io, arena: std.mem.Allocator, options: cli.TemplateCommand) !Wo
 }
 
 /// Writes the document skeletons of every template in use, brought along
-/// ones too, that are not in `docs/` yet
+/// ones too, that are not in the project's documents yet
 fn documents(io: std.Io, arena: std.mem.Allocator, options: cli.TemplateCommand) !Workspace.Outcome {
     var ws = switch (try Workspace.open(io, arena, options.common)) {
         .ok => |ws| ws,
@@ -95,11 +95,11 @@ fn documents(io: std.Io, arena: std.mem.Allocator, options: cli.TemplateCommand)
     var out: std.ArrayList(u8) = .empty;
     var total: usize = 0;
     for (ws.project.templates) |u| {
-        const n = try template_documents.write(io, arena, ws.root, ws.project.documents, u);
+        const n = try template_documents.write(io, arena, ws.root, &ws.project, u);
         total += n;
         if (n > 0) try out.print(arena, "skein: {d} document{s} of {s}{s}\n", .{ n, if (n == 1) "" else "s", u.name, if (u.brought_by) |b| try arena.print(", which {s} brings along", .{b}) else "" });
     }
-    if (total == 0) try out.appendSlice(arena, "skein: every document of the templates in use is in docs/ already\n");
+    if (total == 0) try out.print(arena, "skein: every document of the templates in use is in {s}/ already\n", .{ws.project.documents});
     return .{ .text = out.items };
 }
 

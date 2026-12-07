@@ -26,7 +26,7 @@ type = "srs"
 | `project.name` | The project's name, for reports. |
 | `template` | The templates the project uses: `"langspec"`, a list of names, or `[template.KEY]` tables with a `name` and options. See [templates](templates.md). |
 | `project.id` | What other projects know this one by, whatever short name they give it: `"cesiumlang/cesium"`. |
-| `project.documents` | The directory the templates' documents are written in and looked for in: `"docs/swe"`, to keep them apart from user documentation in `docs/`. Without it, `docs/`. See [templates](templates.md). |
+| `project.documents` | The directory the templates' documents are written in and looked for in. Without it, `docs/swe/`, apart from any user documentation in `docs/`; a language specification may keep them with its chapters (`"spec"`). A project that gives none and still has a template's documents in `docs/`, where Skein wrote them before v0.3.0, and none of that template's in `docs/swe/`, has them used there, with a warning, until it moves them or gives `"docs"`. See [templates](templates.md). |
 | `forge.kind`, `forge.repository`, `forge.url` | Where the project's issues and pull requests are: `"github"`, `"gitlab"` or `"forgejo"`, `"owner/repo"`, and a server other than the public one. See [the forge](forge.md). |
 | `forge.formerly` | The forges the project was on, `["github:example/spec"]`: references with their numbers resolve through `.skein/forge-map.toml`. See [the forge](forge.md#a-full-mirror-working-offline-for-long-and-moving-between-forges). |
 | `forge.mirror` | `"local"` (the default) for a full mirror that is per checkout and ignored by git, or `"committed"`. See [the forge](forge.md#a-full-mirror-working-offline-for-long-and-moving-between-forges). |

@@ -31,13 +31,13 @@ export const rover = [
       await skeinView(v);
       await v.click(".pane-body .monaco-list-row", "srs.md");
       await v.sleep(800);
-      await open(v, "docs/srs.md", 20);
+      await open(v, "docs/swe/srs.md", 20);
     },
   },
   {
     name: "editor-menu",
     async run(v) {
-      await open(v, "docs/srs.md", 20);
+      await open(v, "docs/swe/srs.md", 20);
       await v.click(".editor-actions .action-item a", "Skein");
       await v.sleep(800);
       return { x: 640, y: 30, width: 640, height: 330 };
@@ -46,7 +46,7 @@ export const rover = [
   {
     name: "hover",
     async run(v) {
-      await open(v, "docs/srs.md", 20);
+      await open(v, "docs/swe/srs.md", 20);
       // the ID in SRS-001's marker, not the mention in the narrative above
       const at = await v.evaluate(`(() => {
         const line = [...document.querySelectorAll(".view-line")].find((l) => l.textContent.includes("%requirement[SRS-001"));
@@ -63,7 +63,7 @@ export const rover = [
     name: "completion",
     async run(v) {
       // the blank line after SRS-002
-      await open(v, "docs/srs.md", 23);
+      await open(v, "docs/swe/srs.md", 23);
       await v.key("Enter");
       await v.type("%requirement[SRS-003 ");
       await v.key(" ", 2); // ctrl+space
@@ -78,28 +78,28 @@ export const rover = [
   {
     name: "preview",
     async run(v) {
-      await open(v, "docs/srs.md", 16);
+      await open(v, "docs/swe/srs.md", 16);
       await v.command("Markdown: Open Preview to the Side", 4000);
     },
   },
   {
     name: "form-new",
     async run(v) {
-      await open(v, "docs/srs.md", 22);
+      await open(v, "docs/swe/srs.md", 22);
       await v.command("Skein: New Item in This Document", 3000);
     },
   },
   {
     name: "form-edit",
     async run(v) {
-      await open(v, "docs/srs.md", 20);
+      await open(v, "docs/swe/srs.md", 20);
       await v.command("Skein: Edit Item", 3000);
     },
   },
   {
     name: "trace",
     async run(v) {
-      await open(v, "docs/srs.md", 20);
+      await open(v, "docs/swe/srs.md", 20);
       await v.command("Skein: Trace", 3000);
     },
   },
@@ -128,7 +128,7 @@ export const rover = [
   {
     name: "commands",
     async run(v) {
-      await open(v, "docs/srs.md", 20);
+      await open(v, "docs/swe/srs.md", 20);
       await v.click(".statusbar-item", "%");
       await v.sleep(900);
     },
@@ -143,7 +143,7 @@ export const rover = [
     name: "problems",
     async run(v) {
       // a reference to an item there is not, in SRS-002's paragraph
-      await open(v, "docs/srs.md", 23);
+      await open(v, "docs/swe/srs.md", 23);
       await v.type("See %[SRS-099] for the brakes.");
       await v.key("s", 2); // ctrl+s
       await v.sleep(2500);

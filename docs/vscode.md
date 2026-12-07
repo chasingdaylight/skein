@@ -38,7 +38,7 @@ The Skein icon in the activity bar opens the **Items** view: every item of the p
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="img/vscode/items-dark.png">
-  <img src="img/vscode/items-light.png" alt="The Items view beside docs/srs.md, with SRS-001 and SRS-002 under srs.md and code lenses above them in the editor.">
+  <img src="img/vscode/items-light.png" alt="The Items view beside docs/swe/srs.md, with SRS-001 and SRS-002 under srs.md and code lenses above them in the editor.">
 </picture>
 
 A Markdown editor of a project has a **Skein** menu on its title bar, the Skein icon beside VS Code's own buttons:
@@ -77,7 +77,7 @@ VS Code's Markdown preview (**Open Preview to the Side**, the button at the top 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="img/vscode/preview-dark.png">
-  <img src="img/vscode/preview-light.png" alt="docs/srs.md beside its preview, where SRS-001 and SRS-002 are shown with their IDs and categories.">
+  <img src="img/vscode/preview-light.png" alt="docs/swe/srs.md beside its preview, where SRS-001 and SRS-002 are shown with their IDs and categories.">
 </picture>
 
 ## Forms
@@ -86,7 +86,7 @@ VS Code's Markdown preview (**Open Preview to the Side**, the button at the top 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="img/vscode/form-new-dark.png">
-  <img src="img/vscode/form-new-light.png" alt="The New item form beside docs/srs.md: type requirement, document docs/srs.md, category, status, verification, rationale, links and text.">
+  <img src="img/vscode/form-new-light.png" alt="The New item form beside docs/swe/srs.md: type requirement, document docs/swe/srs.md, category, status, verification, rationale, links and text.">
 </picture>
 
 **Edit Item...**, on an item, opens the same form with its values; **Save** writes each change into its marker or front matter.

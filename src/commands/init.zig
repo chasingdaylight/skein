@@ -1,7 +1,7 @@
 //! `skein init [--template NAME]...`: starts a project here: `.skein/` with
 //! its configuration, and, from each template, what the template's
 //! `config.toml` adds to it, its document skeletons (`documents/`) under
-//! `docs/`, and its standards (`project/standards/`, which skein provides and
+//! `docs/swe/`, and its standards (`project/standards/`, which skein provides and
 //! git leaves out: template/standards.zig); and what coding agents
 //! should know of Skein, in the project's agent instructions (agents.zig).
 
@@ -60,7 +60,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Init) !Workspace.Outco
             defer ws.close();
             // the documents of the templates the options bring along
             for (ws.project.templates) |u| if (u.brought_by != null) {
-                written += try template_documents.write(io, arena, ws.root, ws.project.documents, u);
+                written += try template_documents.write(io, arena, ws.root, &ws.project, u);
             };
             agents_file = try agents.write(io, arena, &ws, false, null);
             still = try todo.list(io, arena, &ws);

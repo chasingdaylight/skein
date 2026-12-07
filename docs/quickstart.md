@@ -25,13 +25,13 @@ skein: a project in ., from the template npr7150.2d, with 29 documents to start 
 Still to do:
 - Say where the tests and the code are (`[[citations]]` in `.skein/config.toml`, often there as comments to fill in), so that `skein coverage` counts what cites the requirements.
 - Set `[maturity] milestone` to the review the project is at next, so that `skein check` holds the documents to the maturity it expects.
-- Fill in the documents that are still the template's skeletons (29: docs/classification.md, docs/data-dictionary.md, docs/design.md, docs/estimates.md, docs/hazards.md, docs/index.md, ...), or remove those the project's tailoring leaves out.
+- Fill in the documents that are still the template's skeletons (29: docs/swe/classification.md, docs/swe/data-dictionary.md, docs/swe/design.md, docs/swe/estimates.md, docs/swe/hazards.md, docs/swe/index.md, ...), or remove those the project's tailoring leaves out.
 ```
 
 What it wrote:
 
 - `.skein/config.toml`: the project's name, the template with its options (`class = "C"`; the others at their defaults, each with what it means), and settings to fill in, commented out.
-- `docs/`: a skeleton of each document the project delivers: the plans, the requirements, the design, the test documents, the Requirements Mapping Matrix. A class C project also gets NASA-STD-8739.8B's software assurance documents, with the safety-criticality determination, since NPR 7150.2D defers to that standard.
+- `docs/swe/`: a skeleton of each document the project delivers: the plans, the requirements, the design, the test documents, the Requirements Mapping Matrix. A class C project also gets NASA-STD-8739.8B's software assurance documents, with the safety-criticality determination, since NPR 7150.2D defers to that standard.
 - `standards/`: the text of NPR 7150.2D and NASA-STD-8739.8B, which the documents refer to. Skein provides it; a `.gitignore` there keeps it out of git.
 - `AGENTS.md`, for coding agents; `.github/workflows/skein.yml`, since the repository is on GitHub.
 
@@ -54,12 +54,12 @@ Most of those items are the standards' requirements, read-only. Run `skein check
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="img/vscode/problems-dark.png">
-  <img src="img/vscode/problems-light.png" alt="A reference to SRS-099, which does not exist, underlined in docs/srs.md and listed in the Problems panel.">
+  <img src="img/vscode/problems-light.png" alt="A reference to SRS-099, which does not exist, underlined in docs/swe/srs.md and listed in the Problems panel.">
 </picture>
 
 ## 4. Write a requirement
 
-Requirements are paragraphs of Markdown that start with a marker. In `docs/srs.md`, replace the example requirement with the project's:
+Requirements are paragraphs of Markdown that start with a marker. In `docs/swe/srs.md`, replace the example requirement with the project's:
 
 ```markdown
 %requirement[SRS-001 functional verification=test] The rover shall stop within 2 seconds of losing contact with the ground station.
@@ -69,7 +69,7 @@ Requirements are paragraphs of Markdown that start with a marker. In `docs/srs.m
 
 The rest of the document is narrative, which explains. [Writing items](writing-items.md) has everything a marker can say.
 
-**In VS Code:** open `docs/srs.md` from the Skein view (the Skein icon in the activity bar) and type the markers: the editor completes the item types, categories, statuses and link types as you go.
+**In VS Code:** open `docs/swe/srs.md` from the Skein view (the Skein icon in the activity bar) and type the markers: the editor completes the item types, categories, statuses and link types as you go.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="img/vscode/completion-dark.png">
@@ -80,14 +80,14 @@ Or use the **Skein** menu on the editor's title bar, **New Item in This Document
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="img/vscode/form-new-dark.png">
-  <img src="img/vscode/form-new-light.png" alt="The New item form beside docs/srs.md: type requirement, document docs/srs.md, ID the next free number.">
+  <img src="img/vscode/form-new-light.png" alt="The New item form beside docs/swe/srs.md: type requirement, document docs/swe/srs.md, ID the next free number.">
 </picture>
 
 Save, and **Open Preview to the Side** (the button at the top right of the editor) shows the document as Skein renders it, each requirement with its ID and category:
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="img/vscode/preview-dark.png">
-  <img src="img/vscode/preview-light.png" alt="docs/srs.md beside its preview, SRS-001 and SRS-002 shown with their IDs and categories.">
+  <img src="img/vscode/preview-light.png" alt="docs/swe/srs.md beside its preview, SRS-001 and SRS-002 shown with their IDs and categories.">
 </picture>
 
 ## 5. Cite it from a test
@@ -115,7 +115,7 @@ Now Skein knows what verifies the requirement:
 ```text
 $ skein trace SRS-001
 SRS-001  (requirement, functional, draft)
-  docs/srs.md:20
+  docs/swe/srs.md:20
   fingerprint 7318d7e16d19b275ab098e760a35e002
   verification = test
 
@@ -128,13 +128,13 @@ Cited by:
 Below (all that rests on it): TST-001
 ```
 
-(`TST-001` is the example procedure in `docs/test-procedures.md`, to replace in turn.)
+(`TST-001` is the example procedure in `docs/swe/test-procedures.md`, to replace in turn.)
 
 **In VS Code:** above each requirement, a code lens lists its links (`verifies from TST-001`) and **Trace**, which opens the same trace beside the editor; its links open the items and the test.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="img/vscode/trace-dark.png">
-  <img src="img/vscode/trace-light.png" alt="The trace of SRS-001 beside docs/srs.md: verified by TST-001, cited by tests/test_drive.c line 3.">
+  <img src="img/vscode/trace-light.png" alt="The trace of SRS-001 beside docs/swe/srs.md: verified by TST-001, cited by tests/test_drive.c line 3.">
 </picture>
 
 ## 6. See what is missing
