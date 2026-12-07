@@ -1,6 +1,6 @@
 # Planning
 
-Work as items: their planning attributes, the links that order them, and their schedule. The design is `docs/design.md`, section 10; the user documentation is in `docs/project-files.md`.
+Work as items: their planning attributes, the links that order them, and their schedule. The design is `docs/swe/design.md`, section 10; the user documentation is in `docs/project-files.md`.
 
 ## Work items
 
@@ -95,7 +95,7 @@ A branch of the plan shall be able to deviate from what the forge holds without 
 ## Progress
 
 %req[planning.views]
-Skein shall draw Gantt charts, burndown and burnup charts, boards and a roadmap, as static pages: `render.gantt`, `render.burn`, `render.board` and `render.roadmap` in `docs/requirements/views.md`. (Design, section 10.3.)
+Skein shall draw Gantt charts, burndown and burnup charts, boards and a roadmap, as static pages: `render.gantt`, `render.burn`, `render.board` and `render.roadmap` in `docs/swe/requirements/views.md`. (Design, section 10.3.)
 
 %req[planning.burn]
 Skein shall count, for a milestone (the work item a work item's `milestone` role names) and each day of a span, the work in it (its scope) and the work done: in items, or in weight (an item's estimate, else its duration). Work is done when its status is one of `[planning] done` of its type, by default the type's last status before its tombstone. Each past day is the project as committed at the end of that day on the first-parent history of the checkout; today is the files as they are, with what the forge says (closed issues, a forge milestone's due day), which past days do not have; so work added to or taken out of the milestone is a change of scope, and nothing is recorded by hand. (Design, section 10.3; emanspeaks, 2026-11-21.)

@@ -1,6 +1,6 @@
 # Principles
 
-What holds for all of Skein. The reasons are in `docs/design.md`, section 2.
+What holds for all of Skein. The reasons are in `docs/swe/design.md`, section 2.
 
 %req[principle.plain-text]
 Everything Skein stores about a project shall be in plain text files in the repository of the project: the schema, the items, the review records and the approvals. Skein shall keep no database, and reading those files shall not depend on anything Skein derives from them.

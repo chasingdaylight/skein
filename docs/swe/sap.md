@@ -13,7 +13,7 @@ Skein has no software assurance organization: a project of one maintainer cannot
 
 ## Activities and methods
 
-- **Requirements:** `skein check` holds every requirement to its schema, its links and its references, and `skein coverage` lists those without a test (`docs/requirements/`); both run before every landing and in CI. A requirement changes in the pull request that changes the behavior.
+- **Requirements:** `skein check` holds every requirement to its schema, its links and its references, and `skein coverage` lists those without a test (`docs/swe/requirements/`); both run before every landing and in CI. A requirement changes in the pull request that changes the behavior.
 - **Design:** every requirement is satisfied by a component of the [design](design.md), and every component cited by its code; `skein coverage` counts both.
 - **Code:** the Zig compiler's checks, with the tests built in its safety-checked mode (overflow, bounds, use of undefined values); `zig fmt`; the coding rules of the repository's `CLAUDE.md`; `npm audit` and the TypeScript compiler for the VS Code extension.
 - **Tests:** each release's tests on every platform, and their results in CI ([test report](test-report.md)).

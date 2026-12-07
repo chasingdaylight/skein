@@ -91,7 +91,7 @@ matrix complies profile=class columns=section,title from.columns=category,eviden
 
 %compliance[rmm.swe-052 PC complies=SWE-052 evidence="Traceability" rationale="Requirements are traced to design, design to code and requirements to tests, each counted; there are no higher-level requirements or hazards; non-conformances are issues, traced to the requirement only through the test their fix changes (TLR-010)." risk="Low."] The traces are on the [traceability](traceability.md) page.
 
-%compliance[rmm.swe-050 FC complies=SWE-050 evidence="SRS; docs/requirements/"] The requirements are established, recorded and approved by merge ([requirements](srs.md)).
+%compliance[rmm.swe-050 FC complies=SWE-050 evidence="SRS; docs/swe/requirements/"] The requirements are established, recorded and approved by merge ([requirements](srs.md)).
 
 %compliance[rmm.swe-051 FC complies=SWE-051 evidence="SRS; design"] The requirements are derived from the [design](design.md) and emanspeaks's decisions; there are no system, safety or hardware requirements to flow down ([requirements](srs.md)).
 

@@ -9,6 +9,7 @@ const Io = std.Io;
 
 const Template = @import("../template/Template.zig");
 const git = @import("../git.zig");
+const template_documents = @import("../template/documents.zig");
 const Workspace = @import("../commands/Workspace.zig");
 
 /// A line each, without a list marker; none when the project is set up
@@ -24,7 +25,7 @@ pub fn list(io: Io, arena: std.mem.Allocator, ws: *const Workspace) ![]const []c
     for (project.templates) |u| {
         var any = false;
         for (try Template.filesOf(arena, u.name, "documents/")) |f| {
-            const path = try arena.print("docs/{s}", .{f.path["documents/".len..]});
+            const path = try template_documents.pathOf(arena, project.documents, f);
             const have = ws.root.readFileAlloc(io, path, arena, .limited(1 << 24)) catch continue;
             any = true;
             if (std.mem.eql(u8, have, try Template.substitute(arena, f.data, u.options))) try skeletons.append(arena, path);

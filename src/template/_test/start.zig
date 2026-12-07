@@ -1,7 +1,7 @@
 //! Starting a project from a template, and taking a template's files into
 //! the project to change them.
 
-// req: templates.init, templates.eject
+// req: templates.init, templates.eject, templates.documents
 const std = @import("std");
 const testing = std.testing;
 
@@ -351,6 +351,26 @@ test "NPR 7150.2D brings along the standards it defers to, by its options" {
 
     const shown = (try template_command.run(testing.io, a, .{ .what = .show, .name = "npr7150.2d" })).text;
     try expectContains(shown, "Brings along:\n  nasa-std-8739.8b, when class is A or B or C or D or E: SWE-022");
+}
+
+test "the templates' documents in the directory [project] documents names" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const root = try rootOf(a, tmp);
+    try testing.expectEqual(.ok, (try init_command.run(testing.io, a, .{ .root = root, .templates = &.{"npr7150.2d"} })).status);
+    var config = try tmp.dir.readFileAlloc(testing.io, ".skein/config.toml", a, .limited(1 << 16));
+    config = try std.mem.replaceOwned(u8, a, config, "# \"class\" = \"\"", "\"class\" = \"C\"");
+    config = try std.mem.replaceOwned(u8, a, config, "[project]\n", "[project]\ndocuments = \"docs/swe/\"\n");
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = ".skein/config.toml", .data = config });
+
+    try expectContains((try check_command.run(testing.io, a, .{ .root = root })).text, "the template nasa-std-8739.8b, which npr7150.2d brings along, has none of its 6 documents in docs/swe/");
+    try expectContains((try template_command.run(testing.io, a, .{ .common = .{ .root = root }, .what = .documents })).text, "documents of nasa-std-8739.8b, which npr7150.2d brings along");
+    _ = try tmp.dir.readFileAlloc(testing.io, "docs/swe/safety-criticality.md", a, .limited(1 << 16));
+    try testing.expectError(error.FileNotFound, tmp.dir.readFileAlloc(testing.io, "docs/safety-criticality.md", a, .limited(1 << 16)));
+    try testing.expect(std.mem.find(u8, (try check_command.run(testing.io, a, .{ .root = root })).text, "brings along") == null);
 }
 
 // req: templates.standards-provided

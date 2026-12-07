@@ -11,7 +11,7 @@ const tree =
     \\# a comment
     \\guides Guides
     \\  quickstart Quickstart
-    \\skein Skein itself
+    \\skein swe/ Skein itself
     \\  requirements/readme Requirements
     \\  requirements/items Items
     \\
@@ -24,12 +24,14 @@ test "pages.txt gives groups and their pages" {
     try testing.expectEqual(2, groups.len);
     try testing.expectEqualStrings("skein", groups[1].dir);
     try testing.expectEqualStrings("Skein itself", groups[1].title);
+    try testing.expectEqualStrings("swe/", groups[1].folder);
+    try testing.expectEqualStrings("", groups[0].folder);
     try testing.expectEqualStrings("requirements/items", groups[1].pages[1].path);
     try testing.expectEqualStrings("Items", groups[1].pages[1].title);
     try testing.expectError(error.PageOutsideGroup, pages.parse(arena.allocator(), "  quickstart Quickstart\n"));
 }
 
-test "a page goes to its group, a readme is its directory's front page, each edition has its own" {
+test "a page goes to its group, in its folder or (in an older edition) not, a readme is its directory's front page, each edition has its own" {
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
@@ -37,9 +39,10 @@ test "a page goes to its group, a readme is its directory's front page, each edi
     var found = [_]content.Page{
         content.parse("index", "# Skein\n\nHome.\n"),
         content.parse("quickstart", "# Quickstart\n\nFrom nothing to a project. Then more.\n"),
-        content.parse("requirements/readme", "# The requirements of Skein\n\nWhat Skein does.\n"),
-        content.parse("requirements/items", "# Items\n\nText.\n"),
+        content.parse("swe/requirements/readme", "# The requirements of Skein\n\nWhat Skein does.\n"),
+        content.parse("swe/requirements/items", "# Items\n\nText.\n"),
         content.parse("v0.2.0/quickstart", "# Quickstart\n\nOlder.\n"),
+        content.parse("v0.2.0/requirements/items", "# Items\n\nOlder, before the folder.\n"),
         content.parse("stray", "# Stray\n\nNot listed.\n"),
     };
     const placed = try pages.place(a, groups, &found);
@@ -53,12 +56,14 @@ test "a page goes to its group, a readme is its directory's front page, each edi
     try testing.expectEqualStrings("guides/quickstart", at.site(placed, "quickstart").?.site);
     try testing.expectEqualStrings("Quickstart", at.site(placed, "quickstart").?.title);
     try testing.expectEqualStrings("quickstart.html", at.site(placed, "quickstart").?.former.?);
-    try testing.expectEqualStrings("skein/requirements/index", at.site(placed, "requirements/readme").?.site);
-    try testing.expectEqualStrings("skein/requirements", portable.siteSlug(at.site(placed, "requirements/readme").?));
-    try testing.expectEqualStrings("Requirements", at.site(placed, "requirements/readme").?.nav_title);
-    try testing.expectEqualStrings("requirements/index.html", at.site(placed, "requirements/readme").?.former.?);
+    try testing.expectEqualStrings("skein/requirements/index", at.site(placed, "swe/requirements/readme").?.site);
+    try testing.expectEqualStrings("skein/requirements", portable.siteSlug(at.site(placed, "swe/requirements/readme").?));
+    try testing.expectEqualStrings("Requirements", at.site(placed, "swe/requirements/readme").?.nav_title);
+    try testing.expectEqualStrings("requirements/index.html", at.site(placed, "swe/requirements/readme").?.former.?);
     try testing.expectEqualStrings("v0.2.0/guides/quickstart", at.site(placed, "v0.2.0/quickstart").?.site);
     try testing.expectEqual(null, at.site(placed, "v0.2.0/quickstart").?.former);
+    try testing.expectEqualStrings("skein/requirements/items", at.site(placed, "swe/requirements/items").?.site);
+    try testing.expectEqualStrings("v0.2.0/skein/requirements/items", at.site(placed, "v0.2.0/requirements/items").?.site);
     try testing.expectEqualStrings("stray", at.site(placed, "stray").?.site);
 
     // the front pages: the group's pages at the top of docs/ and the front pages of directories
@@ -66,7 +71,7 @@ test "a page goes to its group, a readme is its directory's front page, each edi
     try testing.expectEqualStrings("Guides", guides.title);
     try testing.expectEqualStrings("- [Quickstart](../quickstart.md): From nothing to a project.\n", guides.body);
     const skein = at.site(placed, "skein/index").?;
-    try testing.expectEqualStrings("- [Requirements](../requirements/readme.md): What Skein does.\n", skein.body);
+    try testing.expectEqualStrings("- [Requirements](../swe/requirements/readme.md): What Skein does.\n", skein.body);
     try testing.expect(at.site(placed, "v0.2.0/guides/index") != null);
     try testing.expect(at.site(placed, "v0.2.0/skein/index") == null);
     // in the order of pages.txt: a group before its pages

@@ -11,7 +11,7 @@ How Skein is made, for its whole life cycle (%[SWE-013]), after handbook topic 5
 
 ## Organization and authority
 
-Skein is developed by one maintainer, emanspeaks, with coding agents. emanspeaks owns the repository and decides the design ([`docs/design.md`](design.md)), the requirements and what each release holds; he merges each release. The agents (Claude Code, acting on GitHub as the organization's app) do most of the changes: they take the issues in the order of the Roadmap, write the code, the tests and the documents, and land their changes on `dev`, by the rules of the repository's `CLAUDE.md`. Where the code and a requirement disagree, the requirement wins; what no requirement, decision or principle settles goes to emanspeaks as a question on an issue.
+Skein is developed by one maintainer, emanspeaks, with coding agents. emanspeaks owns the repository and decides the design ([`docs/swe/design.md`](design.md)), the requirements and what each release holds; he merges each release. The agents (Claude Code, acting on GitHub as the organization's app) do most of the changes: they take the issues in the order of the Roadmap, write the code, the tests and the documents, and land their changes on `dev`, by the rules of the repository's `CLAUDE.md`. Where the code and a requirement disagree, the requirement wins; what no requirement, decision or principle settles goes to emanspeaks as a question on an issue.
 
 There is no NASA Center, safety and mission assurance organization, IV&V provider or supplier. The roles the NPR gives them, and the requirements that need them, are recorded in the [Requirements Mapping Matrix](rmm.md) as held by emanspeaks, or as not met, with the reason.
 
@@ -36,7 +36,7 @@ The work is the repository's issues, each one task landed in one pull request, i
 
 Incremental: each release is an increment, built from issues.
 
-1. An issue states the task; a design question goes to emanspeaks first, and a change to the design is a pull request that changes `docs/design.md`.
+1. An issue states the task; a design question goes to emanspeaks first, and a change to the design is a pull request that changes `docs/swe/design.md`.
 2. The change is made on a branch from `dev`, with its requirement, its tests and its documents in the same pull request, and lands on `dev` once the checks pass on it ([test plan](stp.md)).
 3. The standing pull request from `dev` to `main` gathers the release; each merge into `dev` reruns CI on it.
 4. emanspeaks reviews and merges it; CI then tags, publishes and begins the next version ([configuration management](scmp.md)).
@@ -45,7 +45,7 @@ The milestones at which progress is reviewed (%[SWE-037]) are the releases, each
 
 ## Verification and validation
 
-- **Requirements:** each of `docs/requirements/` is cited by the tests that check it (`// req:`); `skein check` and `skein coverage` on Skein's own repository say whether they hold together.
+- **Requirements:** each of `docs/swe/requirements/` is cited by the tests that check it (`// req:`); `skein check` and `skein coverage` on Skein's own repository say whether they hold together.
 - **Tests:** `zig build test` on every platform, the extension's unit tests, and Skein checking itself, in CI and before every landing ([test plan](stp.md), [procedures](test-procedures.md), [report](test-report.md)).
 - **Peer review:** every change is a pull request; the release is reviewed as a whole by emanspeaks ([peer reviews](peer-reviews.md)).
 - **Validation:** Skein is used where it is meant to be: on its own project, on Cesium's specification, and on the example projects, which every build of the site renders; projects that use Skein report what it gets wrong as issues.
