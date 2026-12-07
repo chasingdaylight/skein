@@ -38,9 +38,9 @@ Reference, each feature in full:
 
 Skein itself:
 
-- [Design](design.md): how Skein is built, and why
-- [Requirements](requirements/): Skein's own requirements, kept with Skein
-- [Software documents](software.md): Skein documented as class C software under NPR 7150.2D, with its own template: its plans, requirements, design, traceability, tests and assurance records, a worked example of a project that uses Skein
+- [Design](swe/design.md): how Skein is built, and why
+- [Requirements](swe/requirements/): Skein's own requirements, kept with Skein
+- [Software documents](swe/software.md): Skein documented as class C software under NPR 7150.2D, with its own template: its plans, requirements, design, traceability, tests and assurance records, a worked example of a project that uses Skein
 
 ## Tools for agents
 

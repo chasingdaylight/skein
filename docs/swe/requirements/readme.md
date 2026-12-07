@@ -10,7 +10,7 @@ skein trace check.links
 
 run in this repository say whether the requirements are well formed, which of them have a test, and where a given one is tested.
 
-A requirement that names no status is implemented, and is cited by a test. One marked `planned` describes something `docs/design.md` commits Skein to that the code does not do yet; it is here so that the plan is traced too, and needs no test (one may already check the part that is built).
+A requirement that names no status is implemented, and is cited by a test. One marked `planned` describes something `docs/swe/design.md` commits Skein to that the code does not do yet; it is here so that the plan is traced too, and needs no test (one may already check the part that is built).
 
 | Document | Requirements of |
 | --- | --- |

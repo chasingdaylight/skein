@@ -8,7 +8,7 @@ Where to start: the [development plan](sdp.md) says how Skein is made and where 
 documents
 ```
 
-The rest of the documentation, from the [overview](index.md) on, is the [user manual](user-manual.md).
+The rest of the documentation, from the [overview](../index.md) on, is the [user manual](user-manual.md).
 
 ## Combined and left out
 

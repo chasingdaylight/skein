@@ -7,7 +7,7 @@ maturity = "B"
 
 # Software requirements specification
 
-Skein's software requirements (%[SWE-050]), after handbook topic 5.09. They are the chapters of [`docs/requirements/`](requirements/readme.md), written in Skein's own format: each paragraph with a `%req[...]` marker is a requirement, specific and testable, with an ID that never changes or is used again. This page is the specification's front page; the chapters are its body.
+Skein's software requirements (%[SWE-050]), after handbook topic 5.09. They are the chapters of [`docs/swe/requirements/`](requirements/readme.md), written in Skein's own format: each paragraph with a `%req[...]` marker is a requirement, specific and testable, with an ID that never changes or is used again. This page is the specification's front page; the chapters are its body.
 
 ## Introduction
 
@@ -27,7 +27,7 @@ The chapters do not separate requirements by kind; each chapter holds what one p
 
 ## Design and implementation constraints
 
-The principles (`docs/requirements/principles.md`): plain text in git as the only source of truth, no dependence on one forge, one codebase in Zig with nothing fetched, compatibility for existing projects since v0.2.2, and no silent mistakes (%[SWE-184]). Skein has no hardware, operator or safety constraints: it is not safety-critical ([determination](safety-criticality.md)).
+The principles (`docs/swe/requirements/principles.md`): plain text in git as the only source of truth, no dependence on one forge, one codebase in Zig with nothing fetched, compatibility for existing projects since v0.2.2, and no silent mistakes (%[SWE-184]). Skein has no hardware, operator or safety constraints: it is not safety-critical ([determination](safety-criticality.md)).
 
 ## Qualification provisions
 

@@ -7,7 +7,7 @@
 #
 # Runs on every push to main, and by hand (Actions > Documentation site > Run
 # workflow). A mirror with its own domain builds the same site from this
-# repository with the same workflow (site.yml); see docs/design.md, section 8.
+# repository with the same workflow (site.yml); see docs/swe/design.md, section 8.
 name: Documentation site
 
 on:

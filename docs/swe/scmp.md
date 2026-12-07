@@ -29,7 +29,7 @@ A release is named by its version, `MAJOR.MINOR.PATCH`, stated in `build.zig.zon
 Every change is requested and tracked as an issue (%[SWE-080]) and made in a pull request:
 
 1. A branch from `dev`, for one issue.
-2. The change, with the requirement it changes (`docs/requirements/`), its tests and its documents, in the same pull request; a change to the design changes `docs/design.md`.
+2. The change, with the requirement it changes (`docs/swe/requirements/`), its tests and its documents, in the same pull request; a change to the design changes `docs/swe/design.md`.
 3. The checks of the [test plan](stp.md), run before the change lands; the pull request says which were run, lists the choices made without guidance, and takes the label its release notes go under.
 4. The merge into `dev` (%[SWE-082]): by the agent once the checks pass, since nothing blocks `dev`; what needs a decision waits on emanspeaks.
 5. The standing pull request from `dev` to `main`, where CI runs on every platform, is reviewed and merged by emanspeaks: that authorizes the release.

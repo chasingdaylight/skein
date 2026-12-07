@@ -41,7 +41,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Init) !Workspace.Outco
     var written: usize = 0;
     for (options.templates, config.values) |name, values| {
         for (try Template.filesOf(arena, name, "documents/")) |f| {
-            const path = try arena.print("docs/{s}", .{f.path["documents/".len..]});
+            const path = try template_documents.pathOf(arena, Project.default_documents, f);
             if (try files.writeNew(io, root, path, try Template.substitute(arena, f.data, values))) written += 1;
         }
         // the standards it carries, which skein provides, kept out of git
@@ -60,7 +60,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Init) !Workspace.Outco
             defer ws.close();
             // the documents of the templates the options bring along
             for (ws.project.templates) |u| if (u.brought_by != null) {
-                written += try template_documents.write(io, arena, ws.root, u);
+                written += try template_documents.write(io, arena, ws.root, ws.project.documents, u);
             };
             agents_file = try agents.write(io, arena, &ws, false, null);
             still = try todo.list(io, arena, &ws);

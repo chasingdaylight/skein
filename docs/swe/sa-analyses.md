@@ -9,7 +9,7 @@ The analyses of requirements, design, source code and testing (handbook topics 5
 
 ## Requirements analysis
 
-- **What:** the requirements of `docs/requirements/`, on every change, with `skein check` and `skein coverage` (Skein, the version being built).
+- **What:** the requirements of `docs/swe/requirements/`, on every change, with `skein check` and `skein coverage` (Skein, the version being built).
 - **Techniques:** each requirement held to its schema (its ID, status and links), every reference and link checked to lead to an item, every removed requirement kept as a tombstone; traceability gaps counted both ways (requirements without a test, requirements without a design component, components without code).
 - **Assessment:** every requirement is well formed and traced to the design; all but two are cited by a test.
 - **Findings:** `principle.compatible` and `principle.one-codebase` have no test that cites them. Both are properties of the way Skein is changed and built rather than of what it does, and are verified by inspection: the first by the review of each release's notes for breaking changes, the second by CI's builds, which fetch nothing. Status: accepted, verified by inspection.
@@ -17,7 +17,7 @@ The analyses of requirements, design, source code and testing (handbook topics 5
 ## Design analysis
 
 - **What:** the [design](design.md): its components, each with the requirements it satisfies and the code that implements it.
-- **Assessment:** every requirement is satisfied by a component and every component cited by its main source files; the design is reviewed when a pull request changes `docs/design.md`.
+- **Assessment:** every requirement is satisfied by a component and every component cited by its main source files; the design is reviewed when a pull request changes `docs/swe/design.md`.
 
 ## Source code quality analysis
 

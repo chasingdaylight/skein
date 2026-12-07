@@ -11,7 +11,11 @@ pub const Group = struct {
     /// Its directory on the site: `guides`.
     dir: []const u8,
     title: []const u8,
-    /// The pages, by their path under docs/: `quickstart`, `requirements/items`.
+    /// The folder under docs/ its pages are in, `swe/`; empty for docs/ itself.
+    /// A page not in it is looked for where it is: the standards beside
+    /// docs/, and the editions from before the folder.
+    folder: []const u8 = "",
+    /// The pages, by their path under the folder: `quickstart`, `requirements/items`.
     pages: []const Entry,
 };
 
@@ -19,8 +23,9 @@ pub const Entry = struct { path: []const u8, title: []const u8 };
 
 pub const ParseError = error{ OutOfMemory, PageOutsideGroup, EntryWithoutTitle };
 
-/// pages.txt: `DIR TITLE` at the left starts a group, `  PATH TITLE`
-/// indented is a page of it; `#` starts a comment line. Allocated from `arena`.
+/// pages.txt: `DIR TITLE` at the left starts a group (`DIR FOLDER/ TITLE`
+/// for one whose pages are in a folder of docs/), `  PATH TITLE` indented
+/// is a page of it; `#` starts a comment line. Allocated from `arena`.
 pub fn parse(arena: std.mem.Allocator, text: []const u8) ParseError![]const Group {
     var groups: std.ArrayList(Group) = .empty;
     var entries: std.ArrayList(Entry) = .empty;
@@ -31,10 +36,15 @@ pub fn parse(arena: std.mem.Allocator, text: []const u8) ParseError![]const Grou
         if (trimmed.len == 0 or trimmed[0] == '#') continue;
         const space = std.mem.findScalar(u8, trimmed, ' ') orelse return error.EntryWithoutTitle;
         const name = trimmed[0..space];
-        const title = std.mem.trim(u8, trimmed[space..], " ");
+        var title = std.mem.trim(u8, trimmed[space..], " ");
         if (line.len == trimmed.len) {
             if (groups.items.len > 0) groups.items[groups.items.len - 1].pages = try entries.toOwnedSlice(arena);
-            try groups.append(arena, .{ .dir = name, .title = title, .pages = &.{} });
+            var folder: []const u8 = "";
+            if (std.mem.cutScalar(u8, title, ' ')) |cut| if (std.mem.endsWith(u8, cut[0], "/")) {
+                folder = cut[0];
+                title = std.mem.trim(u8, cut[1], " ");
+            };
+            try groups.append(arena, .{ .dir = name, .title = title, .folder = folder, .pages = &.{} });
         } else {
             if (groups.items.len == 0) return error.PageOutsideGroup;
             try entries.append(arena, .{ .path = name, .title = title });
@@ -57,18 +67,20 @@ pub fn place(arena: std.mem.Allocator, groups: []const Group, pages: []Page) err
         order += 1;
         for (group.pages) |entry| {
             order += 1;
-            try orders.put(arena, entry.path, order);
+            try orders.put(arena, try key(arena, group, entry), order);
         }
     }
     for (pages) |*page| {
         const within = page.withinEdition();
         const prefix = editionPrefix(page.*);
-        const source = try indexed(arena, within);
+        // its path under its group's folder: its place on the site
+        var source = try indexed(arena, within);
         page.site = try std.fmt.allocPrint(arena, "{s}{s}", .{ prefix, source });
         if (find(groups, within)) |found| {
+            source = try indexed(arena, found.entry.path);
             page.site = try std.fmt.allocPrint(arena, "{s}{s}/{s}", .{ prefix, found.group.dir, source });
             page.nav_title = found.entry.title;
-            page.sortorder = orders.get(within).?;
+            page.sortorder = orders.get(try key(arena, found.group, found.entry)) orelse 0;
         } else if (!std.mem.eql(u8, within, "index")) {
             std.debug.print("warning: {s}: not in pages.txt\n", .{page.slug});
         }
@@ -85,13 +97,21 @@ pub fn place(arena: std.mem.Allocator, groups: []const Group, pages: []Page) err
 
 const Found = struct { group: Group, entry: Entry };
 
+/// The entry of the page at `path` under docs/, in its group's folder or
+/// where it is
 fn find(groups: []const Group, path: []const u8) ?Found {
     for (groups) |group| {
+        const within = if (group.folder.len > 0 and std.mem.startsWith(u8, path, group.folder)) path[group.folder.len..] else path;
         for (group.pages) |entry| {
-            if (std.mem.eql(u8, entry.path, path)) return .{ .group = group, .entry = entry };
+            if (std.mem.eql(u8, entry.path, within)) return .{ .group = group, .entry = entry };
         }
     }
     return null;
+}
+
+// an entry's key in the order: two groups may list the same path
+fn key(arena: std.mem.Allocator, group: Group, entry: Entry) error{OutOfMemory}![]const u8 {
+    return std.fmt.allocPrint(arena, "{s}/{s}", .{ group.dir, entry.path });
 }
 
 // `requirements/readme` as `requirements/index`: a directory's front page
@@ -128,8 +148,8 @@ fn addFronts(arena: std.mem.Allocator, groups: []const Group, all: *std.ArrayLis
                 order += 1;
                 const slash = std.mem.findScalar(u8, entry.path, '/');
                 if (slash != null and !content.isIndexName(entry.path[slash.? + 1 ..])) continue;
-                const page = pageAt(all.items[0..listed], prefix, entry.path) orelse continue;
-                try body.print(arena, "- [{s}](../{s}.md)", .{ entry.title, entry.path });
+                const page = pageAt(all.items[0..listed], prefix, group, entry) orelse continue;
+                try body.print(arena, "- [{s}](../{s}.md)", .{ entry.title, page.withinEdition() });
                 const words = try describe(arena, page);
                 if (words.len > 0) try body.print(arena, ": {s}", .{words});
                 try body.append(arena, '\n');
@@ -148,9 +168,13 @@ fn addFronts(arena: std.mem.Allocator, groups: []const Group, all: *std.ArrayLis
     }
 }
 
-fn pageAt(pages: []const Page, prefix: []const u8, path: []const u8) ?Page {
+// the page of `entry` in the edition of `prefix`
+fn pageAt(pages: []const Page, prefix: []const u8, group: Group, entry: Entry) ?Page {
     for (pages) |page| {
-        if (std.mem.startsWith(u8, page.slug, prefix) and std.mem.eql(u8, page.slug[prefix.len..], path)) return page;
+        if (!std.mem.startsWith(u8, page.slug, prefix)) continue;
+        const path = page.slug[prefix.len..];
+        if (std.mem.eql(u8, path, entry.path)) return page;
+        if (std.mem.startsWith(u8, path, group.folder) and std.mem.eql(u8, path[group.folder.len..], entry.path)) return page;
     }
     return null;
 }
