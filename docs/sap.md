@@ -9,7 +9,7 @@ maturity = "B"
 
 The plan of software assurance and software safety for Skein (%[SWE-022]), after handbook topics 5.17 and 8.51.
 
-Skein has no software assurance organization: a project of one maintainer cannot have one independent of its development. Assurance is therefore built into the way changes are made and checked, and done by the same people who make them, emanspeaks and the coding agents. That it is not independent is the project's main departure from NASA-STD-8739.8B; the assurance organization's own mapping matrix records, task by task, what is done in its place.
+Skein has no software assurance organization: a project of one maintainer cannot have one independent of its development. Assurance is therefore built into the way changes are made and checked, and done by cross-review between the two who make them: at each release, emanspeaks reviews the changes the coding agents made, and an agent reviews the changes emanspeaks made, so that no change is reviewed only by its author. An agent's review files its findings as issues; it records no review or approval in Skein, which are emanspeaks's (%[agents.instructions]). That the assurance is not independent of the project is its main departure from NASA-STD-8739.8B (TLR-001 in the [Requirements Mapping Matrix](rmm.md)); the assurance organization's own mapping matrix records, task by task, what is done in its place.
 
 ## Activities and methods
 
@@ -17,7 +17,7 @@ Skein has no software assurance organization: a project of one maintainer cannot
 - **Design:** every requirement is satisfied by a component of the [design](design.md), and every component cited by its code; `skein coverage` counts both.
 - **Code:** the Zig compiler's checks, with the tests built in its safety-checked mode (overflow, bounds, use of undefined values); `zig fmt`; the coding rules of the repository's `CLAUDE.md`; `npm audit` and the TypeScript compiler for the VS Code extension.
 - **Tests:** each release's tests on every platform, and their results in CI ([test report](test-report.md)).
-- **Reviews:** each pull request into `dev` by its author, against the checks; each release, as a whole, by emanspeaks ([peer reviews](peer-reviews.md)).
+- **Reviews:** each pull request into `dev` by its author, against the checks; each release by cross-review: the agents' changes by emanspeaks, emanspeaks's by an agent; GitHub Copilot reviews the pull requests emanspeaks asks it to ([peer reviews](peer-reviews.md)).
 - **Audits:** the release checks of the [configuration management plan](scmp.md).
 
 ## Roles, resources and organization
