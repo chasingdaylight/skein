@@ -19,4 +19,27 @@ Requirements, plans, design, code and tests are reviewed together, since one pul
 
 ## Checklists and criteria
 
-The entry criteria of a review are the checks of the [test plan](stp.md), which pass before a change lands. The rules a change is held to are the repository's `CLAUDE.md` (requirements and tests, code style, commits) and the pull request's own sections. No time spent, participants or defects by type are recorded per review beyond what the pull request shows (%[SWE-089]): a departure recorded in the [Requirements Mapping Matrix](rmm.md).
+Each change's own review is its checks: those of the [test plan](stp.md) pass before it lands, and it is held to the repository's `CLAUDE.md` (requirements and tests, code style, commits) and its pull request's own sections. The review by another person is the release's, held to the checklist below (%[SWE-088]).
+
+**Participants:** emanspeaks reviews the changes the coding agents made; an agent reviews the changes emanspeaks made; GitHub Copilot reviews a pull request when emanspeaks requests it.
+
+**Entry criteria:** the milestone's issues are done, or moved to the next milestone by emanspeaks; CI of the pull request from `dev` to `main` passes; the agent's review of emanspeaks's changes is posted on it, its findings filed.
+
+**The checklist**, for the changes of the release:
+
+1. **Requirements:** every change to what Skein does changed its requirement in the same pull request; every new requirement is cited by a test; `skein coverage --profile implemented` lists only the known exceptions.
+2. **Design:** what changed how Skein is built is in the [design](design.md), and every new requirement is satisfied by a component.
+3. **Code:** the static analysis and the coding standard's checks pass; code no test reaches, or no test compiles, has an issue or a reason.
+4. **Tests:** each fixed defect has a test that would have found it; the coverage is not lower than the last release's without a reason.
+5. **Choices made without guidance:** each listed in the release's pull requests is accepted, or becomes an issue.
+6. **Exposure:** a change to sign-in, signing, releases or records had a second look (Copilot's review, or the reviewer's own close reading).
+7. **Documents:** the user documentation and these documents say what the release does; the rows of the [Requirements Mapping Matrix](rmm.md) and the deviations still describe the practice.
+
+**Exit criteria:** every finding is an issue, fixed before the release or moved to the next milestone by emanspeaks; then the pull request is merged.
+
+## Measurements
+
+Each release review records one row here (%[SWE-089]): the agent adds it, with emanspeaks's own figures from him. The time is a rough estimate, in hours; the findings are the issues filed by the review, and those closed before the release.
+
+| Release | Reviewers | Pull requests | Time (hours) | Findings filed | Closed before the release |
+| --- | --- | --- | --- | --- | --- |
