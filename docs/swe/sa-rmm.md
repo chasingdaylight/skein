@@ -57,7 +57,7 @@ matrix performs profile=assured from.columns=category,component,evidence
 
 %assurance[sa.risks PC component=skein performs=SA-086 evidence="Risks" rationale="Performed by the project (TLR-001)." risk="Low: the risks are few and reviewed at each release."] The [risks](risks.md) are reviewed at each release.
 
-%assurance[sa.peer-reviews PC component=skein performs=SA-087,SA-088,SA-089 evidence="Peer reviews; TLR-005" rationale="Peer review is the release review and the checks of each pull request, without inspections or their measurements (TLR-001, TLR-005)." risk="Medium: a change is reviewed as part of its release, not by itself."] The [peer reviews](peer-reviews.md) are confirmed by the release pull requests and their reviews.
+%assurance[sa.peer-reviews PC component=skein performs=SA-087,SA-088,SA-089 evidence="Peer reviews; TLR-005" rationale="Peer review is the release review, to a checklist and with its measurements, and the checks of each pull request; not an inspection of each change (TLR-001, TLR-005)." risk="Low: a change is reviewed as part of its release, not by itself."] The [peer reviews](peer-reviews.md) are confirmed by the release pull requests, their reviews and their measurements.
 
 %assurance[sa.measurements PC component=skein performs=SA-090,SA-093,SA-094,SA-199 evidence="Metrics" rationale="Performed by the project; the measurements are read, not analyzed by a procedure (TLR-001, TLR-002)." risk="Low: the measurements are produced by skein coverage and the forge on every release."] The [metrics](metrics.md) are reviewed at each release.
 

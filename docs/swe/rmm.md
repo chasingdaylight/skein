@@ -179,11 +179,11 @@ matrix complies profile=class columns=section,title from.columns=category,eviden
 
 %compliance[rmm.swe-086 FC complies=SWE-086 evidence="Risks"] The [risks](risks.md), reviewed with each release.
 
-%compliance[rmm.swe-087 PC complies=SWE-087 evidence="Peer reviews" rationale="Each change lands on dev after its checks, reviewed by its author; the review by another person is the release's, of all its changes at once (TLR-005)." risk="Medium: a change is reviewed by a second person only with the rest of its release."] Peer review is the release's ([peer reviews](peer-reviews.md)).
+%compliance[rmm.swe-087 PC complies=SWE-087 evidence="Peer reviews" rationale="Each change lands on dev after its checks; the review by another person is the release's, of all its changes, to a checklist (TLR-005)." risk="Low: a change is reviewed by a second person only with the rest of its release, but every change is, to a checklist."] Peer review is the release's ([peer reviews](peer-reviews.md)).
 
-%compliance[rmm.swe-088 PC complies=SWE-088 evidence="Peer reviews, checklists and criteria" rationale="The criteria are the checks and CLAUDE.md, and actions are issues; no checklist is used and no participants are named (TLR-005)." risk="Low."] Reviews have criteria but no checklist.
+%compliance[rmm.swe-088 FC complies=SWE-088 evidence="Peer reviews, checklists and criteria" rationale="The release review has its participants, entry and exit criteria and a checklist; its findings are issues."] Reviews have their checklist and criteria.
 
-%compliance[rmm.swe-089 NC complies=SWE-089 evidence="Peer reviews" rationale="No measurements of reviews are recorded beyond what the pull requests show (TLR-005)." risk="Low."] No review measurements.
+%compliance[rmm.swe-089 FC complies=SWE-089 evidence="Peer reviews, measurements" rationale="Each release review records its reviewers, pull requests, time and findings."] Review measurements, one row a release.
 
 %compliance[rmm.swe-090 FC complies=SWE-090 evidence="Metrics"] The [metrics](metrics.md), read from the records the project keeps.
 
@@ -211,7 +211,7 @@ Deviations, each an item of the type `tailoring` linked by `tailors` to the requ
 
 %tailoring[TLR-004 deviation submitted tailors=SWE-189,SWE-190,SWE-135 risk="Low: code that no requirement needs may go untested." mitigation="Every behavior has a requirement, and every implemented requirement a test that cites it."] **No code coverage.** The coverage of the requirements by tests is measured; the coverage of the code is not.
 
-%tailoring[TLR-005 deviation submitted tailors=SWE-087,SWE-088,SWE-089 risk="Medium: a change is seen by a second person only with the rest of its release." mitigation="Each change passes every check before it lands; its pull request lists the choices made without guidance for the reviewer; the release is reviewed as a whole."] **Peer review by the release.** Changes land on `dev` reviewed by their author's checks; the review by another person is emanspeaks's of each release, without checklists or measurements ([peer reviews](peer-reviews.md)).
+%tailoring[TLR-005 deviation submitted tailors=SWE-087 risk="Low: a change is seen by a second person only with the rest of its release." mitigation="Each change passes every check before it lands; its pull request lists the choices made without guidance for the reviewer; the release is reviewed as a whole, to a checklist, with its measurements recorded."] **Peer review by the release.** Changes land on `dev` reviewed by their author's checks; the review by another person is the release's, to the checklist of the [peer reviews](peer-reviews.md), which records its measurements.
 
 %tailoring[TLR-006 deviation submitted tailors=SWE-084 risk="Low." mitigation="CI checks every package and every statement of the version, and sums, signs and attests the release files."] **No separate configuration audits.** The release's automated checks stand for the functional and physical configuration audits ([configuration management plan](scmp.md)).
 
