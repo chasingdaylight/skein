@@ -2,6 +2,8 @@
 # it as the Pages artifact. Called by pages.yml here, and by the mirror's
 # workflow (emanspeaks/skein-docs), so that both sites are built the same
 # way from one definition; a change to the build is made here alone.
+# Never call it for pull requests: it builds and runs the code it checks out
+# with the cache (CodeQL's cache poisoning alert, dismissed on that ground).
 name: Build the documentation site
 
 on:

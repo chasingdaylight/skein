@@ -11,7 +11,7 @@ The software cost estimates (%[SWE-015], %[SWE-151], %[SWE-174]) and schedule (%
 
 ## Cost estimate
 
-Skein has no budget and no paid staff: it is built by its maintainer and coding agents, and the only costs are their time and the agents' use, which no one funds by estimate. So no cost model is used and no estimate is kept; there is no Center measurement repository to submit planning parameters to. This is a departure from %[SWE-015], %[SWE-151] and %[SWE-174], recorded in the [Requirements Mapping Matrix](rmm.md) with its reason. The size of the work is still visible: each release is a milestone of issues, and the [metrics](metrics.md) count them.
+Skein has no budget and no paid staff: it is built by its maintainer and coding agents, and the only costs are their time and the agents' use, which no one funds by estimate. So no cost model is used and no estimate is kept; there is no Center measurement repository to submit planning parameters to. This is a departure from %[SWE-015] and %[SWE-151], recorded in the [Requirements Mapping Matrix](rmm.md) with its reason (TLR-002); %[SWE-174] does not apply, since Skein belongs to no NASA Center. The size of the work is still visible: each release is a milestone of issues, and the [metrics](metrics.md) count them.
 
 ## Schedule
 
