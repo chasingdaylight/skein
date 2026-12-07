@@ -18,7 +18,7 @@ skein: a project in ., from the template npr7150.2d, with 29 documents to start 
 Still to do:
 - Say where the tests and the code are (`[[citations]]` in `.skein/config.toml`, often there as comments to fill in), so that `skein coverage` counts what cites the requirements.
 - Set `[maturity] milestone` to the review the project is at next, so that `skein check` holds the documents to the maturity it expects.
-- Fill in the documents that are still the template's skeletons (29: docs/classification.md, docs/data-dictionary.md, docs/design.md, docs/estimates.md, docs/hazards.md, docs/index.md, ...), or remove those the project's tailoring leaves out.
+- Fill in the documents that are still the template's skeletons (29: docs/swe/classification.md, docs/swe/data-dictionary.md, docs/swe/design.md, docs/swe/estimates.md, docs/swe/hazards.md, docs/swe/index.md, ...), or remove those the project's tailoring leaves out.
 $ skein check
 skein: rover: no problems (848 items of 16 types, 11 link types, 2 profiles, 0 citations)
 ```
@@ -26,7 +26,7 @@ skein: rover: no problems (848 items of 16 types, 11 link types, 2 profiles, 0 c
 The "still to do" list is this tutorial's plan. What `init` wrote:
 
 - `.skein/config.toml`: the template and its options. `class = "C"`; `safety-critical`, `program`, `models-and-simulations` and `crewed` at their defaults, each with a comment that says what it means and what it brings along. A space flight project would set `program = "space-flight"`, which brings NPR 7120.5F and NPR 7123.1D; a crewed one `crewed = true`, which brings the human-rating standards. None applies here.
-- `docs/`: a skeleton of each document of the handbook's topics 5.01 to 5.24, with document control (`document = "SW-SRS"`, `revision`, its product and maturity), and, since NPR 7150.2D defers to NASA-STD-8739.8B for software assurance in classes A to E, that standard's documents too, among them the safety-critical software determination.
+- `docs/swe/`: a skeleton of each document of the handbook's topics 5.01 to 5.24, with document control (`document = "SW-SRS"`, `revision`, its product and maturity), and, since NPR 7150.2D defers to NASA-STD-8739.8B for software assurance in classes A to E, that standard's documents too, among them the safety-critical software determination.
 - `standards/`: the text of NPR 7150.2D, the handbook's reading of each requirement, and NASA-STD-8739.8B's tasks, as read-only items (`SWE-050`). Skein provides them and a `.gitignore` there keeps them out of git: never copy them into the repository.
 - `AGENTS.md` for coding agents, and `.github/workflows/skein.yml`, which step 8 comes back to.
 
@@ -34,7 +34,7 @@ Most of the 848 items are the standards' requirements. The documents refer to th
 
 ## 2. Classification and safety-criticality
 
-Two records come first, since the rest follows from them. `docs/classification.md` gives the class and the reasons (SWE-020):
+Two records come first, since the rest follows from them. `docs/swe/classification.md` gives the class and the reasons (SWE-020):
 
 ```markdown
 | Software | Class | Reasons |
@@ -42,23 +42,23 @@ Two records come first, since the rest follows from them. `docs/classification.m
 | Rover drive software | C | It drives a rover prototype in field tests at a research facility on Earth: mission support and research facility software (NPR 7150.2D, Appendix D). It flies on no vehicle, carries no crew, and no mission depends on it. |
 ```
 
-`docs/safety-criticality.md` is the safety-critical software determination (SWE-205, with NASA-STD-8739.8B, section 4.2). Every project of class A to E has one, even when the answer is no: it goes through the standard's five criteria against the system's hazard analysis. Here every hazard is controlled by hardware the software cannot override (a mechanical speed governor and a hardware emergency stop), so the software meets none of them:
+`docs/swe/safety-criticality.md` is the safety-critical software determination (SWE-205, with NASA-STD-8739.8B, section 4.2). Every project of class A to E has one, even when the answer is no: it goes through the standard's five criteria against the system's hazard analysis. Here every hazard is controlled by hardware the software cannot override (a mechanical speed governor and a hardware emergency stop), so the software meets none of them:
 
 ```markdown
 | a. Causes or contributes to a system hazardous condition/event | No | Hazard analysis HA-R-01: the drive motors are limited by a mechanical governor to 0.6 m/s whatever the software commands. |
 ```
 
-So `safety-critical` stays `false`, and `docs/hazards.md` says that no hazard has software in it. Had the answer been yes, `safety-critical = true` would add the requirements of safety-critical software (SWE-023, SWE-134, SWE-219, SWE-220) to what `skein coverage` expects, and each hazard would be an item that software requirements `address`.
+So `safety-critical` stays `false`, and `docs/swe/hazards.md` says that no hazard has software in it. Had the answer been yes, `safety-critical = true` would add the requirements of safety-critical software (SWE-023, SWE-134, SWE-219, SWE-220) to what `skein coverage` expects, and each hazard would be an item that software requirements `address`.
 
 ## 3. Requirements, traced up
 
-The software's requirements come from the rover's. Those belong to the rover's systems engineering and usually live in another repository; here they are in `docs/system-requirements.md`, as items of the template's type `system`:
+The software's requirements come from the rover's. Those belong to the rover's systems engineering and usually live in another repository; here they are in `docs/swe/system-requirements.md`, as items of the template's type `system`:
 
 ```markdown
 %system[SYS-001] The rover shall come to rest when it loses its link to the ground station.
 ```
 
-In `docs/srs.md`, the example requirement gives way to the software's own, each with its category, its verification method and the requirement it comes from:
+In `docs/swe/srs.md`, the example requirement gives way to the software's own, each with its category, its verification method and the requirement it comes from:
 
 ```markdown
 %requirement[SRS-001 functional verification=test derives=SYS-001] The software shall command zero speed within 2 seconds of receiving the last valid drive command.
@@ -66,7 +66,7 @@ In `docs/srs.md`, the example requirement gives way to the software's own, each 
 %requirement[SRS-002 functional verification=test derives=SYS-002] The software shall not command a speed above 0.5 meters per second.
 ```
 
-Two more, an interface requirement and one verified by inspection, are in the example's `docs/srs.md`. Coverage now says that every system requirement is traced to the software, and what is not yet traced down:
+Two more, an interface requirement and one verified by inspection, are in the example's `docs/swe/srs.md`. Coverage now says that every system requirement is traced to the software, and what is not yet traced down:
 
 ```text
 $ skein coverage
@@ -84,7 +84,7 @@ These are the traces of SWE-052 that a class C project keeps: the `class` option
 
 ## 4. Design and code
 
-Each component of `docs/design.md` is a `design` item that `satisfies` the requirements it meets:
+Each component of `docs/swe/design.md` is a `design` item that `satisfies` the requirements it meets:
 
 ```markdown
 %design[DES-001 satisfies=SRS-001 satisfies=SRS-003] Link monitor (`src/link.c`): decodes each drive command from the radio, and reports the link lost when no valid command has come for 2 seconds.
@@ -191,7 +191,7 @@ verified as their method requires:
 ```text
 $ skein trace SRS-001
 SRS-001  (requirement, functional, draft)
-  docs/srs.md:18
+  docs/swe/srs.md:18
   fingerprint e8a7600fe4070e4fe09fe4b9ba4865e8
   verification = test
 
@@ -216,11 +216,11 @@ Results:
     pass  TST-001  (verification/results/2027-02-03.toml, result 3)
 ```
 
-`docs/traceability.md` and `docs/hazards.md` need no writing: they are generated from these links (`matrix satisfies`, `matrix verifies`), both ways, whenever the project is rendered.
+`docs/swe/traceability.md` and `docs/swe/hazards.md` need no writing: they are generated from these links (`matrix satisfies`, `matrix verifies`), both ways, whenever the project is rendered.
 
 ## 6. The Requirements Mapping Matrix
 
-The matrix says how the project meets each requirement its class invokes (SWE-125). A row is a `compliance` item in `docs/rmm.md`, FC, T, PC, NC or NA, linked to the requirement by `complies`, with its evidence:
+The matrix says how the project meets each requirement its class invokes (SWE-125). A row is a `compliance` item in `docs/swe/rmm.md`, FC, T, PC, NC or NA, linked to the requirement by `complies`, with its evidence:
 
 ```markdown
 %compliance[rmm.swe-020 FC complies=SWE-020 evidence="SW-CLASS"] The software is classified as class C, with software assurance's concurrence.
@@ -238,7 +238,7 @@ complies links to swe items: 6 of 88 (6%)
     ...
 ```
 
-Class C invokes 88 of the NPR's requirements, and the list is what is left to account for. A requirement the project is relieved of gets a `tailoring` item (`tailors=SWE-...`), in force once the Technical Authorities approve it (`skein approve --as ROLE`). Software assurance keeps its own matrix of NASA-STD-8739.8B's tasks for the same requirements (`docs/sa-rmm.md`; the `performs` line of coverage).
+Class C invokes 88 of the NPR's requirements, and the list is what is left to account for. A requirement the project is relieved of gets a `tailoring` item (`tailors=SWE-...`), in force once the Technical Authorities approve it (`skein approve --as ROLE`). Software assurance keeps its own matrix of NASA-STD-8739.8B's tasks for the same requirements (`docs/swe/sa-rmm.md`; the `performs` line of coverage).
 
 ## 7. Ready for SRR
 
@@ -252,11 +252,11 @@ milestone = "srr"
 
 ```text
 $ skein check
-docs/estimates.md:1:1: warning: document SW-EST is at D; at srr, PRD-03 is expected to be at P
-docs/risks.md:1:1: warning: document SW-RISK is at D; at srr, PRD-21 is expected to be at U
-docs/scmp.md:1:1: warning: document SW-SCMP is at D; at srr, PRD-05 is expected to be at P
-docs/sdp.md:1:1: warning: document SW-SDP is at D; at srr, PRD-01 is expected to be at P
-docs/traceability.md:1:1: warning: document SW-RTM is at D; at srr, PRD-12 is expected to be at P
+docs/swe/estimates.md:1:1: warning: document SW-EST is at D; at srr, PRD-03 is expected to be at P
+docs/swe/risks.md:1:1: warning: document SW-RISK is at D; at srr, PRD-21 is expected to be at U
+docs/swe/scmp.md:1:1: warning: document SW-SCMP is at D; at srr, PRD-05 is expected to be at P
+docs/swe/sdp.md:1:1: warning: document SW-SDP is at D; at srr, PRD-01 is expected to be at P
+docs/swe/traceability.md:1:1: warning: document SW-RTM is at D; at srr, PRD-12 is expected to be at P
 skein: rover: no problems, 5 warnings (865 items of 16 types, 11 link types, 2 profiles, 6 citations)
 ```
 
@@ -295,11 +295,11 @@ $ skein impact
 Impact of the changes from HEAD to the working tree
 
 Changed (1):
-  SRS-002  (requirement)  content  docs/srs.md:20
+  SRS-002  (requirement)  content  docs/swe/srs.md:20
 
 Look again at (2):
-  DES-002  (design)  rests on SRS-002  docs/design.md:24
-  TST-003  (procedure)  rests on SRS-002  docs/test-procedures.md:20
+  DES-002  (design)  rests on SRS-002  docs/swe/design.md:24
+  TST-003  (procedure)  rests on SRS-002  docs/swe/test-procedures.md:20
 
 Cited in (1):
   tests/test_speed.c:4  (test)  SRS-002
@@ -307,7 +307,7 @@ $ skein diff srr
 Changes from srr to the working tree
 
 Changed (1):
-  SRS-002  (requirement)  content  docs/srs.md:20
+  SRS-002  (requirement)  content  docs/swe/srs.md:20
 ```
 
 The design, the procedure and the test that rest on it are the ones to look at again, and `skein diff` gives the changes since the review, for the next one.
