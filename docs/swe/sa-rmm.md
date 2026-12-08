@@ -51,7 +51,7 @@ matrix performs profile=assured from.columns=category,component,evidence
 
 %assurance[sa.release PC component=skein performs=SA-063,SA-075,SA-077,SA-194,SA-195,SA-196 evidence="VDD; maintenance plan; release workflow" rationale="Performed by the project (TLR-001)." risk="Low: a release is built, summed, signed and attested by CI from a reviewed commit."] Each release is confirmed by its [version description](vdd.md), its attested files and emanspeaks's review of the release pull request; maintenance and retirement are in the [maintenance plan](maintenance-plan.md).
 
-%assurance[sa.cm PC component=skein performs=SA-079,SA-080,SA-081,SA-082,SA-083,SA-084,SA-085 evidence="SCMP; git; forge; TLR-006" rationale="Performed by the project; there are no separate configuration audits (TLR-001, TLR-006)." risk="Low: git and the forge record every change and who made it."] Configuration management is confirmed by the [configuration management plan](scmp.md), git's history and the protected branches.
+%assurance[sa.cm PC component=skein performs=SA-079,SA-080,SA-081,SA-082,SA-083,SA-084,SA-085 evidence="SCMP; git; forge; the audit records" rationale="Performed by the project; the configuration audits of each release are held by the release review's reviewers, none auditing their own changes, and their records confirmed in that review; there is no separate assurance organization (TLR-001)." risk="Low: git and the forge record every change and who made it."] Configuration management is confirmed by the [configuration management plan](scmp.md), its audit records, git's history and the protected branches.
 
 ## Risks, reviews, measurements and problems
 
