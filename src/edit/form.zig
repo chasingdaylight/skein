@@ -12,7 +12,7 @@ const json = std.json;
 const Item = @import("../graph/Item.zig");
 const Schema = @import("../schema/Schema.zig");
 const Workspace = @import("../commands/Workspace.zig");
-const files = @import("../files.zig");
+const source_files = @import("../sources.zig");
 
 pub const Attribute = struct { name: []const u8, kind: []const u8, values: []const []const u8, required: bool, list: bool };
 pub const LinkType = struct { name: []const u8, targets: []const []const u8 };
@@ -73,13 +73,13 @@ pub fn build(io: Io, a: Allocator, ws: *Workspace, want_id: ?[]const u8, want_ty
     // where a new item goes: a source of item files, or a document
     var documents: std.ArrayList([]const u8) = .empty;
     var item_files = false;
-    for (ws.project.sources) |src| {
+    for (ws.project.sources, 0..) |src, i| {
         if (src.read_only) continue;
         if (src.kind == .items) {
             if (src.item_type == null or std.mem.eql(u8, src.item_type.?, t.name)) item_files = true;
             continue;
         }
-        const found = files.list(io, a, ws.root, src.path, &.{".md"}) catch continue;
+        const found = source_files.filesOf(io, a, ws.root, &ws.project, i) catch continue;
         try documents.appendSlice(a, found);
     }
     return .{ .ok = .{

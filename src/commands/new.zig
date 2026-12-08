@@ -94,7 +94,8 @@ fn sourceFor(arena: std.mem.Allocator, project: *const Project, type_name: []con
     }
     var found: ?Project.Source = null;
     for (project.sources) |s| {
-        if (s.kind != .items) continue;
+        // one file is no place for a new one
+        if (s.kind != .items or std.mem.endsWith(u8, s.path, ".md")) continue;
         const t = s.item_type orelse continue;
         if (!std.mem.eql(u8, t, type_name)) continue;
         if (found != null) return .{ .refused = try arena.print("skein: a '{s}' has more than one source of item files: say which, with --to DIR\n", .{type_name}) };

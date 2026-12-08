@@ -39,7 +39,7 @@ type = "srs"
 | `repositories.ref` | For a `url`: the branch or tag `--current` follows. |
 | `repositories.site` | The address of its site, as `skein render --format html` writes it: references to its items link there. |
 | `sources` | The places that hold items. |
-| `sources.path` | A directory, from the project's root, with forward slashes. |
+| `sources.path` | A directory, or one Markdown file, from the project's root, with forward slashes. A source inside another holds its own files: the outer one does not read them, so a specification in `spec/` may keep its proposals in `spec/proposals/` as item files. |
 | `sources.kind` | `"documents"` (the default) or `"items"`. |
 | `sources.type` | For `"items"`: the item type of a file that names none. |
 | `sources.order_by` | For `"items"`: the attribute whose values give the order its files are rendered in, compared as dotted numbers, such as Doorstop's `level`. Without it, by path. |

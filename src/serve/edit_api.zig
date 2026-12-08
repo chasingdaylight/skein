@@ -32,7 +32,7 @@ const answer = @import("answer.zig");
 const guard = @import("guard.zig");
 const check = @import("../commands/check.zig");
 const edit_form = @import("../edit/form.zig");
-const files = @import("../files.zig");
+const source_files = @import("../sources.zig");
 const item_form = @import("../edit/item_form.zig");
 const saving = @import("saving.zig");
 const sign_in = @import("sign_in.zig");
@@ -221,8 +221,8 @@ fn writable(arena: Allocator, s: *Site, ws: *Workspace, file: []const u8) !?[]co
 /// Whether `file` is a Markdown file of one of the project's sources
 fn isSource(ws: *Workspace, file: []const u8) bool {
     if (file.len == 0 or file[0] == '/' or std.mem.find(u8, file, "..") != null or std.mem.findScalar(u8, file, '\\') != null) return false;
-    for (ws.project.sources) |src| {
-        const listed = files.list(ws.io, ws.arena, ws.root, src.path, &.{".md"}) catch continue;
+    for (ws.project.sources, 0..) |_, i| {
+        const listed = source_files.filesOf(ws.io, ws.arena, ws.root, &ws.project, i) catch continue;
         for (listed) |f| if (eql(f, file)) return true;
     }
     return false;

@@ -26,6 +26,7 @@ const html = @import("../html/blocks.zig");
 const protocol = @import("protocol.zig");
 const trace_page = @import("trace_page.zig");
 const context = @import("../render/context.zig");
+const source_files = @import("../sources.zig");
 const markdown = @import("../render/markdown.zig");
 
 /// The longest title of an item in the tree
@@ -87,10 +88,7 @@ fn titleOf(text: []const u8) []const u8 {
 
 /// The source the file is in: its path, or empty for none
 pub fn sourceOf(ws: *const Workspace, file: []const u8) []const u8 {
-    for (ws.project.sources) |src| {
-        if (std.mem.startsWith(u8, file, src.path) and (file.len == src.path.len or file[src.path.len] == '/')) return src.path;
-    }
-    return "";
+    return ws.project.sources[source_files.holding(&ws.project, file) orelse return ""].path;
 }
 
 pub fn itemAt(s: *Server, a: Allocator, id: json.Value, params: json.Value) Server.Error!void {

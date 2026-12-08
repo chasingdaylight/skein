@@ -13,6 +13,7 @@ const cli = @import("../cli.zig");
 const Workspace = @import("Workspace.zig");
 const context = @import("../render/context.zig");
 const files = @import("../files.zig");
+const sources = @import("../sources.zig");
 const history = @import("../history.zig");
 const markdown = @import("../render/markdown.zig");
 const order = @import("../render/order.zig");
@@ -67,9 +68,9 @@ fn renderInto(io: Io, arena: std.mem.Allocator, ws: *Workspace, options: cli.Ren
     }
 
     var count: usize = 0;
-    for (ws.project.sources) |source| {
+    for (ws.project.sources, 0..) |source, i| {
         // a source that cannot be read was reported when the items were
-        const listed = files.list(io, arena, ws.root, source.path, &.{".md"}) catch continue;
+        const listed = sources.filesOf(io, arena, ws.root, &ws.project, i) catch continue;
         const paths = if (source.order_by) |attribute| try order.sortFiles(arena, &ws.graph, listed, attribute) else listed;
         for (paths) |file| {
             if (source.kind == .items and !markdown.fileIncluded(ctx, file)) continue;

@@ -106,7 +106,7 @@ pub fn snapshotIn(io: Io, arena: std.mem.Allocator, root: Io.Dir, revision: []co
     try paths.append(arena, Project.dir_name);
     for (out.project.sources) |source| {
         // a path that is not in the commit would make git refuse them all
-        const listed = try git.output(io, arena, root, &.{ "ls-tree", "-d", "--name-only", commit, "--", source.path }) orelse continue;
+        const listed = try git.output(io, arena, root, &.{ "ls-tree", "--name-only", commit, "--", source.path }) orelse continue;
         if (trimmed(listed).len > 0) try paths.append(arena, normalized(source.path));
     }
     for (out.project.citations) |c| {
