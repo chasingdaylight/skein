@@ -19,6 +19,7 @@ const measures = @import("measures.zig");
 const generated = @import("generated.zig");
 const html = @import("../html/inline.zig");
 const markdown = @import("../markdown.zig");
+const source_files = @import("../sources.zig");
 
 pub const Error = std.mem.Allocator.Error;
 
@@ -351,10 +352,7 @@ fn describe(ctx: Context, item: *const Item) Error!?[]const u8 {
 }
 
 pub fn isItemFile(ctx: Context, file: []const u8) bool {
-    for (ctx.item_sources) |dir| {
-        if (std.mem.eql(u8, dir, ".")) return true;
-        if (file.len > dir.len and std.mem.startsWith(u8, file, dir) and file[dir.len] == '/') return true;
-    }
+    for (ctx.item_sources) |dir| if (source_files.inside(file, dir)) return true;
     return false;
 }
 

@@ -85,6 +85,9 @@ In a source of item files, a Markdown file that does not start with front matter
 %req[items.sources]
 The items of a project shall be read from every source, in the order of the sources, then of the files by path, then of the lines. Directories whose names start with a dot, and build outputs, are not read.
 
+%req[items.sources.nested]
+A source shall be a directory or one Markdown file. A file in more than one source shall be read once, by the innermost source it is in (the one of the longest path), so that a specification's proposals or charter may be item files among its chapters (`spec/proposals`, `spec/charter.md` inside `spec`); that source also decides whether the file is read-only. (emanspeaks, 2026-12-08.)
+
 ## References and citations
 
 %req[items.reference]

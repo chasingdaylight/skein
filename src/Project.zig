@@ -16,6 +16,7 @@ const planning_assign = @import("planning/assign.zig");
 const planning_day = @import("planning/day.zig");
 const Schema = @import("schema/Schema.zig");
 const Workflow = @import("serve/Workflow.zig");
+const source_files = @import("sources.zig");
 const toml = @import("toml.zig");
 
 const Project = @This();
@@ -478,9 +479,6 @@ test {
 /// The read-only source the file `file` (a path from the root) is in;
 /// null when it is in none
 pub fn readOnlySource(self: *const Project, file: []const u8) ?Source {
-    for (self.sources) |s| {
-        if (!s.read_only) continue;
-        if (std.mem.eql(u8, s.path, ".") or (file.len > s.path.len and std.mem.startsWith(u8, file, s.path) and file[s.path.len] == '/')) return s;
-    }
-    return null;
+    const s = self.sources[source_files.holding(self, file) orelse return null];
+    return if (s.read_only) s else null;
 }
