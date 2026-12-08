@@ -171,7 +171,7 @@ matrix complies profile=class columns=section,title from.columns=category,eviden
 
 %compliance[rmm.swe-083 FC complies=SWE-083 evidence="SCMP, status accounting"] Git's and GitHub's records, and each release's notes.
 
-%compliance[rmm.swe-084 PC complies=SWE-084 evidence="SCMP, audits and reviews" rationale="The release checks that what is released is what the tagged commit builds, at one version everywhere; no separate functional or physical configuration audit is held (TLR-006)." risk="Low."] The release's checks stand for the audits.
+%compliance[rmm.swe-084 FC complies=SWE-084 evidence="SCMP, audits and reviews; the audit records" rationale="Each release has a functional configuration audit before it and a physical one after it, to checklists, by the release review's reviewers, none auditing their own changes; their records are on the release's pull request and in the SCMP."] Each release's configuration audits.
 
 %compliance[rmm.swe-085 FC complies=SWE-085 evidence="SCMP, release management"] CI builds, signs, publishes and archives each release.
 
@@ -213,7 +213,7 @@ Deviations, each an item of the type `tailoring` linked by `tailors` to the requ
 
 %tailoring[TLR-005 deviation submitted tailors=SWE-087 risk="Low: a change is seen by a second person only with the rest of its release." mitigation="Each change passes every check before it lands; its pull request lists the choices made without guidance for the reviewer; the release is reviewed as a whole, to a checklist, with its measurements recorded."] **Peer review by the release.** Changes land on `dev` reviewed by their author's checks; the review by another person is the release's, to the checklist of the [peer reviews](peer-reviews.md), which records its measurements.
 
-%tailoring[TLR-006 deviation submitted tailors=SWE-084 risk="Low." mitigation="CI checks every package and every statement of the version, and sums, signs and attests the release files."] **No separate configuration audits.** The release's automated checks stand for the functional and physical configuration audits ([configuration management plan](scmp.md)).
+%tailoring[TLR-006 deviation withdrawn tailors=SWE-084 risk="None: withdrawn." mitigation="Each release has its functional and physical configuration audits."] **No separate configuration audits.** Withdrawn (emanspeaks, 2026-12-08): each release has a functional and a physical configuration audit, held by the release review's reviewers ([configuration management plan](scmp.md)).
 
 %tailoring[TLR-007 deviation submitted tailors=SWE-136,SWE-146 risk="Low: an error of a tool shows as a failing check, or in review." mitigation="Zig is a pinned official release; the linters are pinned; the agents' model is recorded in each commit; every output is checked by the tests."] **Tools not accredited.** The tools that build and check Skein, and the coding agents that write most of it, are not validated and accredited; their output is held to the same checks as any change.
 
