@@ -41,7 +41,7 @@ matrix performs profile=assured from.columns=category,component,evidence
 
 %assurance[sa.design PC component=skein performs=SA-057,SA-058,SA-060,SA-061 evidence="Design; code citations; CLAUDE.md" rationale="Performed by the project (TLR-001)." risk="Low: the design is cited from the code, and the coding rules are checked by zig fmt and the reviews."] The [design](design.md) is reviewed with each change to it, each component is cited from the code that implements it (`// implements:`), and the code is held to the coding rules of `CLAUDE.md`.
 
-%assurance[sa.analysis NC component=skein performs=SA-135,SA-136,SA-189,SA-190 evidence="TLR-003; TLR-004; TLR-007" rationale="No static analysis tool (TLR-003), no code coverage measurement (TLR-004), and the tools are not accredited (TLR-007)." risk="Medium: code no test reaches is found only by review."] There are no static analysis results or coverage measurements to assess, and no accreditation to confirm ([assurance analyses](sa-analyses.md)).
+%assurance[sa.analysis NC component=skein performs=SA-135,SA-136,SA-189,SA-190 evidence="TLR-003; TLR-004; SDP, tools" rationale="No static analysis tool (TLR-003) and no code coverage measurement (TLR-004) yet; the tools' validation and acceptance are in the development plan." risk="Medium: code no test reaches is found only by review."] There are no static analysis results or coverage measurements to assess yet; the tools' validation and acceptance are confirmed from the [development plan](sdp.md).
 
 ## Tests
 

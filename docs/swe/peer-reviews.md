@@ -40,7 +40,7 @@ Each change's own review is its checks: those of the [test plan](stp.md) pass be
 
 ## Measurements
 
-Each release review records one row here (%[SWE-089]): the agent adds it, with emanspeaks's own figures from him. The time is a rough estimate, in hours; the findings are the issues filed by the review, and those closed before the release.
+Each release review records one row here (%[SWE-089]): the agent adds it, with emanspeaks's own figures from him. The time is a rough estimate, in hours; the findings are the issues filed by the review, and those closed before the release; the agents' pull requests, and the findings in them, measure the use of the coding agents as generators (%[SWE-146]).
 
-| Release | Reviewers | Pull requests | Time (hours) | Findings filed | Closed before the release |
-| --- | --- | --- | --- | --- | --- |
+| Release | Reviewers | Pull requests | By agents | Time (hours) | Findings filed | In agents' changes | Closed before the release |
+| --- | --- | --- | --- | --- | --- | --- | --- |

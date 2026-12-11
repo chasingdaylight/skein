@@ -74,7 +74,15 @@ A push to `main` of a version that has no tag, when something a release ships ha
 
 ## Generated code
 
-The file list of `templates/__root__.zig` is written by `tools/agent/register-templates.sh`; the text of NASA's standards in the templates was taken once by `tools/npr7150` and `tools/pdf`, and is kept by hand from there. What a generator kept in the repository writes is changed in the generator, never by hand (%[SWE-146]). Skein uses no models or code generators of a supplier (%[SWE-206]).
+Skein has two generators of source code (%[SWE-146]): `tools/agent/register-templates.sh`, which writes the file list of `templates/__root__.zig`, and the coding agents, which write most of the code, tests and documents. The handbook counts AI that writes code as a generator, and the one who submits the code stays responsible for it (topic 7.25). The text of NASA's standards in the templates was taken once by `tools/npr7150` and `tools/pdf`, and is kept by hand from there. Skein uses no models or code generators of a supplier for the program (%[SWE-206]). For each, on the points of SWE-146:
+
+- **Validation of the tool (a):** the script by the test that checks every file of `templates/` is in the list it writes, and nothing else (`src/template/_test/index.zig`); the agents cannot be validated as a program is, so the Claude models are accepted as a family (emanspeaks, 2026-12-11), and their output is held to every check below and measured at each release.
+- **Configuration management of the tool and its data (b):** the script is in the repository; for the agents, the model is named in each commit (`Co-Authored-By`), and their standing instructions (`CLAUDE.md`, `.claude/`) are in the repository. Sessions are not recorded: the issue, the instructions and the pull request hold what went in, and the change what came out (emanspeaks, 2026-12-11).
+- **Limits and scope (c):** the script writes one file. The agents write any part of Skein, which is not safety-critical; they never approve, record reviews, sign, or merge into `main`, and what no requirement or decision settles goes to emanspeaks.
+- **Verification (d):** the same as for any change: the requirements, the tests, the checks of the [test plan](stp.md), the pull request's sections, and the release review and audits.
+- **Planned and actual use (e):** each release review records the pull requests the agents made and the findings in them ([peer reviews](peer-reviews.md), measurements).
+- **Changes by hand (f):** the file list is changed in the script, never by hand. What the agents write is ordinary source, which anyone may change; nothing writes it again.
+- **Inputs, outputs and changes (g):** git holds the script's output and the agents' changes, each with its commit and pull request; the inputs are the issues, the instructions and the template files, all kept.
 
 ## Schedule, resources and upkeep of this plan
 
