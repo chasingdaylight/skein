@@ -27,7 +27,7 @@ Class C, not safety-critical ([classification](classification.md), [determinatio
 - **Linters:** `zig fmt`, markdownlint and cspell, their versions pinned in `.github/workflows/linters.sh`.
 - **Records:** git on GitHub (`chasingdaylight/skein`): the code, the documents, the requirements and their records; the issues, pull requests and the Roadmap project.
 - **Tools:** below, each with its validation and acceptance (%[SWE-136]).
-- **Off-the-shelf and open source software** (%[SWE-027]): the Zig compiler and standard library; mermaid.js, copied into `vendor/` as a fork Skein maintains, with its origin and license; Zine, for the site; the extension's npm packages, checked by `npm audit` in CI. Code taken from another project is read before it goes in, recorded with its origin and license, and updated only by a reviewed change.
+- **Off-the-shelf and open source software** (%[SWE-027]): the components below, which ship in Skein or in its extension. Code taken from another project is read before it goes in, recorded with its origin and license, and updated only by a reviewed change.
 
 ### Tools
 
@@ -36,14 +36,24 @@ A tool that builds or checks what Skein ships is validated: its output is checke
 | Tool | Version, pinned in | Use | Validation |
 | --- | --- | --- | --- |
 | Zig: compiler, build system, standard library | 0.17.1: `build.zig.zon`, `ZIG_VERSION` of the workflows, installed by `setup-zig` pinned to a commit | builds the program, its tests and the site | the test suite and the examples, on five platforms, in CI |
-| Node.js | 24: `NODE_VERSION` of the workflows | builds and tests the VS Code extension | the extension's unit and integration tests |
+| Node.js | 24: `NODE_VERSION` of the workflows | builds and tests the VS Code extension | the extension's unit tests |
 | esbuild, TypeScript | `editors/vscode/package-lock.json` | bundle and type-check the extension | the extension's tests, which run the bundle |
 | kcov | its tag, in the coverage job (#466) | code coverage | a sample of known coverage, which comes with #466 |
 | zwanzig, zlint, the coding standard's checks | in their job (#456) | static analysis | samples of known faults, which come with #456 |
 | Signing and attestation: Azure Artifact Signing, Apple's `codesign` and notary, GPG, GitHub's attestations | the actions pinned to commits in `ci.yml` | sign and attest the released files | the physical configuration audit of each release ([configuration management plan](scmp.md)) |
 | The coding agents: the Claude models, through Claude Code | the model, in each commit's `Co-Authored-By` | write code, tests and documents | generators, accepted as a family (emanspeaks, 2026-12-11); their output is verified as anyone's ([configuration management plan](scmp.md), generated code) |
 
-Validated by use: markdownlint and cspell (`.github/workflows/linters.sh`), `npm audit`, git, GitHub (issues, pull requests, Actions and its hosted runners, by their image's version), the actions that check out, upload and download files, and Skein on its own project, which its tests verify.
+Validated by use: markdownlint and cspell (`.github/workflows/linters.sh`), `npm audit`, git, GitHub (issues, pull requests, Actions and its hosted runners, by their image's version), the actions that check out, upload and download files, Zine, which builds the documentation site and not the program, and Skein on its own project, which its tests verify.
+
+### Components
+
+The software of others that ships in Skein's program or its extension (%[SWE-027]). Each is pinned, recorded with its origin and license, and tested to the level of the code Skein develops for the same use (%[SWE-211]): through the tests of the requirements that use it, and the checks named below. Its defects are watched (%[SWE-203]): `tools/agent/components.sh` lists, for the release review, the advisories that name the versions pinned and the newer releases, whose notes the reviewer reads for a fix that reaches Skein; such a defect becomes an issue labeled `upstream`, with its workaround. A component added comes with its row here, in the pull request that brings it in.
+
+| Component | Version, pinned in | License | Requirements it serves | Tested by | Support |
+| --- | --- | --- | --- | --- | --- |
+| Zig's standard library | 0.17.1, with the compiler (tools, above) | MIT | every requirement of the program: it is its only library, and only the parts Skein calls are compiled in | the test suite, on five platforms, in CI; again in the pull request that pins a newer Zig | Zig's releases; no advisories are published, so a newer release's notes are read |
+| mermaid.js | `vendor/mermaid/VERSION`, the npm release, checked against the registry's hash (`vendor/README.md`) | MIT | the diagrams of rendered pages: graphs, the Gantt chart, the burn and measure charts | `tools/mermaid/check.sh`, a page with each kind of diagram Skein writes, drawn in a browser, in CI and in each mermaid-updates pull request | the npm releases, and GitHub's advisories |
+| `vscode-languageclient`, with what it brings: `vscode-languageserver-protocol`, `vscode-jsonrpc`, `minimatch` (overridden to a fixed version), `semver` and theirs | `editors/vscode/package.json` and its lock file (`npm ls --omit=dev` lists them) | MIT; `minimatch` BlueOak-1.0.0, `semver` ISC | the extension's connection to `skein lsp` (`vscode.server` and every view) | the extension's unit tests and the server's protocol tests; `npm audit` in CI | the npm releases, and GitHub's advisories |
 
 ## Work breakdown, cost and schedule
 

@@ -271,6 +271,25 @@ jobs:
           [ "$n" -ge 3 ] || { echo "::error::$n PDFs in the archive"; exit 1; }
           unzip -p "$ARCHIVE" documents.tsv | grep -q 'SE-PLAN' || { echo "::error::documents.tsv lists no SE-PLAN"; exit 1; }
 
+  # The mermaid.js Skein carries draws every kind of diagram Skein writes
+  # (SWE-211; docs/swe/sdp.md, components), in the runner's Chrome
+  mermaid:
+    name: Mermaid diagrams
+    needs: changes
+    if: needs.changes.outputs.ci == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: randyos-org/setup-zig@bd9719185e5350e25dfaed832f37f7e869f47469  # node24: v2.2.1 on Node.js 24, until upstream releases it
+        with:
+          version: ${{ env.ZIG_VERSION }}
+
+      - name: Draw the diagrams
+        run: |
+          zig build
+          bash tools/mermaid/check.sh zig-out/bin/skein google-chrome | tee -a "$GITHUB_STEP_SUMMARY"
+
   # The VS Code extension's TypeScript: its types, its unit tests, and its
   # packages kept free of known vulnerabilities
   extension:
@@ -762,7 +781,7 @@ jobs:
     # the one check main's ruleset requires: passes when every job passed or
     # was skipped for a change that needs none
     if: always()
-    needs: [changes, version, test, lint, engineering-docs, extension, compile, sign-windows, sign-macos, pkg-macos, package]
+    needs: [changes, version, test, lint, engineering-docs, mermaid, extension, compile, sign-windows, sign-macos, pkg-macos, package]
     runs-on: ubuntu-24.04
     steps:
       - name: Check the jobs

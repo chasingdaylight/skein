@@ -35,6 +35,7 @@ Each change's own review is its checks: those of the [test plan](stp.md) pass be
 6. **Exposure:** a change to sign-in, signing, releases or records had a second look (Copilot's review, or the reviewer's own close reading).
 7. **Documents:** the user documentation and these documents say what the release does; the rows of the [Requirements Mapping Matrix](rmm.md) and the deviations still describe the practice.
 8. **Configuration audits:** the functional audit of the [configuration management plan](scmp.md) is posted on the pull request; the physical one follows the release.
+9. **Components:** `tools/agent/components.sh` is posted on the pull request; each advisory against a pinned version, and each newer release whose notes name a fix that reaches Skein, is an issue ([development plan](sdp.md), components).
 
 **Exit criteria:** every finding is an issue, fixed before the release or moved to the next milestone by emanspeaks; then the pull request is merged.
 

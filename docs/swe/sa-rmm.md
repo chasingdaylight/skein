@@ -27,7 +27,7 @@ matrix performs profile=assured from.columns=category,component,evidence
 
 %assurance[sa.classification PC component=skein performs=SA-020,SA-205 evidence="Classification; safety-criticality determination" rationale="The classification and the determination are the project's own, without a concurring SMA organization (TLR-001)." risk="Low: Skein flies nothing and controls no hardware; a project that relies on it classifies its own use of it."] The [classification](classification.md) and the [safety-criticality determination](safety-criticality.md) are recorded with their reasons.
 
-%assurance[sa.reused PC component=skein performs=SA-027,SA-146,SA-211 evidence="SDP, off-the-shelf software; peer reviews; TLR-008" rationale="Performed by the project (TLR-001); off-the-shelf parts are tested through Skein (TLR-008)." risk="Low: Zig's standard library and the vendored mermaid.js are tested through the behaviors that use them."] Off-the-shelf and open source software is recorded with its origin and license ([development plan](sdp.md)); code written by coding agents is reviewed and tested as anyone's is.
+%assurance[sa.reused PC component=skein performs=SA-027,SA-146,SA-211 evidence="SDP, components; peer reviews" rationale="Performed by the project (TLR-001); the components are tested to the level of Skein's own code, and their defects watched at each release." risk="Low: the components are few, pinned, and checked at each release."] Off-the-shelf and open source software is recorded with its origin and license, tested and watched ([development plan](sdp.md), components); code written by coding agents is reviewed and tested as anyone's is.
 
 ## Security
 
@@ -45,7 +45,7 @@ matrix performs profile=assured from.columns=category,component,evidence
 
 ## Tests
 
-%assurance[sa.tests PC component=skein performs=SA-062,SA-186,SA-065,SA-066,SA-187,SA-068,SA-071,SA-073,SA-191 evidence="STP; test procedures; test report; CI" rationale="Performed by the project (TLR-001); the results are read, not analyzed by a procedure (TLR-008, TLR-010)." risk="Low: every test runs on five platforms in CI and before every landing."] The tests are confirmed by CI and by `skein check`, which counts the requirements each test cites ([test plan](stp.md), [procedures](test-procedures.md), [report](test-report.md)).
+%assurance[sa.tests PC component=skein performs=SA-062,SA-186,SA-065,SA-066,SA-187,SA-068,SA-071,SA-073,SA-191 evidence="STP; test procedures; test report; CI" rationale="Performed by the project (TLR-001); the results are read, not analyzed by a procedure (TLR-010)." risk="Low: every test runs on five platforms in CI and before every landing."] The tests are confirmed by CI and by `skein check`, which counts the requirements each test cites ([test plan](stp.md), [procedures](test-procedures.md), [report](test-report.md)).
 
 ## Release, operations and maintenance
 
