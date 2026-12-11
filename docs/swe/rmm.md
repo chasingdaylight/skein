@@ -41,7 +41,7 @@ matrix complies profile=class columns=section,title from.columns=category,eviden
 
 %compliance[rmm.swe-125 FC complies=SWE-125 evidence="This matrix; SA-RMM"] This matrix, kept in git with the project, with the [assurance mapping matrix](sa-rmm.md) built from it.
 
-%compliance[rmm.swe-027 PC complies=SWE-027 evidence="SDP, engineering environment; vendor/" rationale="The components (Zig and its standard library, mermaid.js, Zine for the site, the extension's npm packages) are recorded with their origin and license, documented, supported by forks Skein keeps or by pinned releases, and their defects watched (npm audit, mermaid's releases, upstream issues); they are verified only through Skein's own tests (TLR-008)." risk="Low: a defect of a component that Skein's tests do not exercise could reach a release."] The off-the-shelf and open source components meet the conditions of the requirement, but for their verification ([development plan](sdp.md)).
+%compliance[rmm.swe-027 FC complies=SWE-027 evidence="SDP, components; vendor/README.md" rationale="The components that ship in the program or the extension (Zig's standard library, mermaid.js, vscode-languageclient and what it brings) are pinned, recorded with their origin and license, tested to the level of Skein's own code for the same use, and their defects watched at each release (tools/agent/components.sh)."] The off-the-shelf and open source components ([development plan](sdp.md), components).
 
 %compliance[rmm.swe-015 NC complies=SWE-015 evidence="Estimates" rationale="Skein has no budget or paid staff to estimate (TLR-002)." risk="Low: nothing is committed against an estimate."] No cost estimate model is kept ([cost and schedule](estimates.md)).
 
@@ -147,7 +147,7 @@ matrix complies profile=class columns=section,title from.columns=category,eviden
 
 %compliance[rmm.swe-192 NA complies=SWE-192 evidence="Hazards" rationale="No requirement traces to a hazard: Skein has none." risk="None."] No hazardous requirements.
 
-%compliance[rmm.swe-211 PC complies=SWE-211 evidence="SDP, engineering environment" rationale="The components are tested through Skein's own tests where Skein uses them, not to the level of a component Skein develops (TLR-008)." risk="Low."] The off-the-shelf components are tested through Skein.
+%compliance[rmm.swe-211 FC complies=SWE-211 evidence="SDP, components; CI: the test suite, the mermaid check, the extension's tests" rationale="Each component is tested to the level of the code Skein develops for the same use: Zig's standard library by the test suite on five platforms, mermaid.js by drawing every kind of diagram Skein writes (tools/mermaid/check.sh), vscode-languageclient by the extension's and the server's tests."] The components are tested as Skein's own code is.
 
 %compliance[rmm.swe-075 FC complies=SWE-075 evidence="Maintenance plan"] Maintenance and retirement are planned ([maintenance plan](maintenance-plan.md)); Skein has no operations of its own.
 
@@ -197,7 +197,7 @@ matrix complies profile=class columns=section,title from.columns=category,eviden
 
 %compliance[rmm.swe-202 PC complies=SWE-202 evidence="Problem reports, severity" rationale="The levels are defined, but not recorded on each issue (TLR-010)." risk="Low."] Severity levels are defined.
 
-%compliance[rmm.swe-203 PC complies=SWE-203 evidence="Problem reports; SDP, engineering environment" rationale="Defects reported in a component are assessed when they reach Skein (an issue labeled upstream, npm audit, mermaid's releases), not systematically for every report (TLR-008)." risk="Low."] The components' defects are assessed as they reach Skein.
+%compliance[rmm.swe-203 FC complies=SWE-203 evidence="SDP, components; problem reports; tools/agent/components.sh" rationale="At each release review, the advisories that name the versions pinned and the newer releases' notes are read (tools/agent/components.sh); a defect that reaches Skein becomes an issue labeled upstream, with its workaround."] The components' defects are assessed at each release.
 
 ## Tailoring
 
@@ -217,7 +217,7 @@ Deviations, each an item of the type `tailoring` linked by `tailors` to the requ
 
 %tailoring[TLR-007 deviation withdrawn tailors=SWE-136,SWE-146 risk="None: withdrawn." mitigation="The tools are validated and accepted; the coding agents are generators under SWE-146."] **Tools not accredited.** Withdrawn (emanspeaks, 2026-12-11): the tools are validated and accepted ([development plan](sdp.md), tools), and the coding agents are generators of code under SWE-146 ([configuration management plan](scmp.md), generated code).
 
-%tailoring[TLR-008 deviation submitted tailors=SWE-027,SWE-211,SWE-203 risk="Low: a defect of a component in a part Skein's tests do not reach." mitigation="Few components: the program has none outside Zig's standard library; mermaid.js and Zine are copied or pinned and updated by reviewed changes; the extension's packages are audited on every change."] **Components tested through Skein.** The off-the-shelf and open source components are verified through Skein's own tests, and their reported defects assessed as they reach Skein, rather than to the level of a developed component.
+%tailoring[TLR-008 deviation withdrawn tailors=SWE-027,SWE-211,SWE-203 risk="None: withdrawn." mitigation="The components are listed, tested to the level of Skein's own code, and their defects watched at each release."] **Components tested through Skein.** Withdrawn (emanspeaks, 2026-12-11): the components are listed with their requirements, licenses and support, tested to the level of Skein's own code (the mermaid check among them), and their defects assessed at each release ([development plan](sdp.md), components).
 
 %tailoring[TLR-009 deviation submitted tailors=SWE-156,SWE-159 risk="Low: Skein runs with its users' rights, on their computers and CI." mitigation="The security risks and their mitigations are listed and reviewed with each release; the mitigations have requirements and tests."] **Security assessed as Skein's own risks.** Skein's cybersecurity is assessed as the security rows of its [risks](risks.md), not per NASA's security policies or a vulnerability analysis.
 
