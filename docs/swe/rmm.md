@@ -65,7 +65,7 @@ matrix complies profile=class columns=section,title from.columns=category,eviden
 
 %compliance[rmm.swe-205 FC complies=SWE-205 evidence="Safety-critical software determination"] Not safety-critical, determined against NASA-STD-8739.8B's criteria by emanspeaks, who holds the role of the SMA organization ([determination](safety-criticality.md)).
 
-%compliance[rmm.swe-146 PC complies=SWE-146 evidence="SCMP, generated code; SDP, organization" rationale="The coding agents, which write most of the code, are treated as authors, not as code generators: their changes are held to the same rules, requirements, tests and review as anyone's, recorded with the model in each commit, and kept by git; the agents are not validated as tools (TLR-007). Skein's one generator writes the file list of the templates." risk="Low: the agents' changes pass the same checks as any change."] The approach to generated code is the [configuration management plan](scmp.md)'s, and the coding agents' is the [development plan](sdp.md)'s.
+%compliance[rmm.swe-146 FC complies=SWE-146 evidence="SCMP, generated code; peer reviews, measurements" rationale="The two generators, the template list's script and the coding agents (AI that writes code is a generator, handbook topic 7.25), each on the seven points: validated or accepted, under configuration management, limited in scope, their output verified as any code, their use measured at each release, changed by hand by rule, their inputs and outputs kept."] Generated code, the coding agents' included.
 
 %compliance[rmm.swe-206 NA complies=SWE-206 evidence="SCMP, generated code" rationale="No supplier generates code for Skein from models or simulations." risk="None."] No supplier's inputs to code generation.
 
@@ -123,7 +123,7 @@ matrix complies profile=class columns=section,title from.columns=category,eviden
 
 %compliance[rmm.swe-063 FC complies=SWE-063 evidence="VDD"] Each release's version description is its GitHub release ([version description](vdd.md)).
 
-%compliance[rmm.swe-136 NC complies=SWE-136 evidence="SDP, engineering environment" rationale="The tools (Zig, GitHub Actions, the linters, the coding agents) are pinned or recorded, and their output is checked by the tests, but they are not validated and accredited (TLR-007)." risk="Low: a tool's error shows as a failing check."] The tools are not accredited.
+%compliance[rmm.swe-136 FC complies=SWE-136 evidence="SDP, engineering environment, tools" rationale="Each tool that builds or checks what Skein ships is pinned and validated on every change and on each new version; the others are validated by use; emanspeaks accepts each for its use."] The tools are validated and accepted.
 
 %compliance[rmm.swe-065 FC complies=SWE-065 evidence="STP; test procedures; the tests; test report"] The [test plan](stp.md), [procedures](test-procedures.md), tests and [report](test-report.md).
 
@@ -215,7 +215,7 @@ Deviations, each an item of the type `tailoring` linked by `tailors` to the requ
 
 %tailoring[TLR-006 deviation withdrawn tailors=SWE-084 risk="None: withdrawn." mitigation="Each release has its functional and physical configuration audits."] **No separate configuration audits.** Withdrawn (emanspeaks, 2026-12-08): each release has a functional and a physical configuration audit, held by the release review's reviewers ([configuration management plan](scmp.md)).
 
-%tailoring[TLR-007 deviation submitted tailors=SWE-136,SWE-146 risk="Low: an error of a tool shows as a failing check, or in review." mitigation="Zig is a pinned official release; the linters are pinned; the agents' model is recorded in each commit; every output is checked by the tests."] **Tools not accredited.** The tools that build and check Skein, and the coding agents that write most of it, are not validated and accredited; their output is held to the same checks as any change.
+%tailoring[TLR-007 deviation withdrawn tailors=SWE-136,SWE-146 risk="None: withdrawn." mitigation="The tools are validated and accepted; the coding agents are generators under SWE-146."] **Tools not accredited.** Withdrawn (emanspeaks, 2026-12-11): the tools are validated and accepted ([development plan](sdp.md), tools), and the coding agents are generators of code under SWE-146 ([configuration management plan](scmp.md), generated code).
 
 %tailoring[TLR-008 deviation submitted tailors=SWE-027,SWE-211,SWE-203 risk="Low: a defect of a component in a part Skein's tests do not reach." mitigation="Few components: the program has none outside Zig's standard library; mermaid.js and Zine are copied or pinned and updated by reviewed changes; the extension's packages are audited on every change."] **Components tested through Skein.** The off-the-shelf and open source components are verified through Skein's own tests, and their reported defects assessed as they reach Skein, rather than to the level of a developed component.
 

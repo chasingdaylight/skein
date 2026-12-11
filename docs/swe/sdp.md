@@ -26,7 +26,24 @@ Class C, not safety-critical ([classification](classification.md), [determinatio
 - **Continuous integration:** GitHub Actions (`.github/workflows/ci.yml`), which builds and tests on five platforms, lints, packages, signs and releases, on GitHub's hosted runners.
 - **Linters:** `zig fmt`, markdownlint and cspell, their versions pinned in `.github/workflows/linters.sh`.
 - **Records:** git on GitHub (`chasingdaylight/skein`): the code, the documents, the requirements and their records; the issues, pull requests and the Roadmap project.
+- **Tools:** below, each with its validation and acceptance (%[SWE-136]).
 - **Off-the-shelf and open source software** (%[SWE-027]): the Zig compiler and standard library; mermaid.js, copied into `vendor/` as a fork Skein maintains, with its origin and license; Zine, for the site; the extension's npm packages, checked by `npm audit` in CI. Code taken from another project is read before it goes in, recorded with its origin and license, and updated only by a reviewed change.
+
+### Tools
+
+A tool that builds or checks what Skein ships is validated: its output is checked against what is expected, at the version pinned, on every change, and again in the pull request that pins a new version. A tool that only supports the work is validated by use. emanspeaks accepts each tool for its use (2026-12-11); the acceptance holds for later versions whose validation passes in the pull request that pins them, and a new major version or a new use is accepted again. A tool added comes with its row here and its validation, in the pull request that brings it in.
+
+| Tool | Version, pinned in | Use | Validation |
+| --- | --- | --- | --- |
+| Zig: compiler, build system, standard library | 0.17.1: `build.zig.zon`, `ZIG_VERSION` of the workflows, installed by `setup-zig` pinned to a commit | builds the program, its tests and the site | the test suite and the examples, on five platforms, in CI |
+| Node.js | 24: `NODE_VERSION` of the workflows | builds and tests the VS Code extension | the extension's unit and integration tests |
+| esbuild, TypeScript | `editors/vscode/package-lock.json` | bundle and type-check the extension | the extension's tests, which run the bundle |
+| kcov | its tag, in the coverage job (#466) | code coverage | a sample of known coverage, which comes with #466 |
+| zwanzig, zlint, the coding standard's checks | in their jobs (#450 to #456) | static analysis | samples of known faults, which come with them |
+| Signing and attestation: Azure Artifact Signing, Apple's `codesign` and notary, GPG, GitHub's attestations | the actions pinned to commits in `ci.yml` | sign and attest the released files | the physical configuration audit of each release ([configuration management plan](scmp.md)) |
+| The coding agents: the Claude models, through Claude Code | the model, in each commit's `Co-Authored-By` | write code, tests and documents | generators, accepted as a family (emanspeaks, 2026-12-11); their output is verified as anyone's ([configuration management plan](scmp.md), generated code) |
+
+Validated by use: markdownlint and cspell (`.github/workflows/linters.sh`), `npm audit`, git, GitHub (issues, pull requests, Actions and its hosted runners, by their image's version), the actions that check out, upload and download files, and Skein on its own project, which its tests verify.
 
 ## Work breakdown, cost and schedule
 
@@ -56,7 +73,7 @@ Quality is held by the principles of the design (`principle.no-silent-mistakes` 
 
 ## Suppliers
 
-No software is acquired from suppliers (%[SWE-039], %[SWE-040], %[SWE-042] do not apply as such): the code is written in the repository, in the open, by the maintainer and the coding agents, which are tools of the project and whose work is reviewed as anyone's is.
+No software is acquired from suppliers (%[SWE-039], %[SWE-040], %[SWE-042] do not apply as such): the code is written in the repository, in the open, by the maintainer and the coding agents, which are generators of the project (the [configuration management plan](scmp.md), generated code) and whose work is reviewed as anyone's is.
 
 ## Configuration management, peer reviews and metrics
 
