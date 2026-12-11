@@ -25,3 +25,5 @@
 {"rule":"DOUBLE_NEGATIVE","sentence":"^\\QNew Item in This Document starts on the type of the items already in the document, and the ID field of a type that is not numbered no longer suggests \\E(?:Dummy|Ina|Jimmy-|Dummy-|Maniquí-|Maniquíes-|Atrapa-|Dummy\\+|Dummy's\\+)[0-9]+\\Q (#310).\\E$"}
 
 {"rule":"WHOSE_DT","sentence":"^\\QFor the coverage of the other link type, an item with a link of the first kind is covered (\\E(?:Dummy|Ina|Jimmy-|Dummy-|Maniquí-|Maniquíes-|Atrapa-|Dummy\\+|Dummy's\\+)[0-9]+\\Q), or is waived (\\E(?:Dummy|Ina|Jimmy-|Dummy-|Maniquí-|Maniquíes-|Atrapa-|Dummy\\+|Dummy's\\+)[0-9]+\\Q): listed as waived and counted neither as covered nor as not, so that an item whose every requirement is met or waived is at 100%.\\E$"}
+
+{"rule":"AGREEMENT_SENT_START","sentence":"^\\Q%reqvscode.projects The extension shall work in a workspace any of whose folders is in a project or has one inside it, not only one whose first folder is a project.\\E$"}
