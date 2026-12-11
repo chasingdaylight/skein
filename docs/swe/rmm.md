@@ -73,13 +73,13 @@ matrix complies profile=class columns=section,title from.columns=category,eviden
 
 %compliance[rmm.swe-148 NA complies=SWE-148 evidence="LICENSE" rationale="Skein is not NASA software; it is public, and anyone may use it." risk="None."] Not contributed to NASA's software catalog.
 
-%compliance[rmm.swe-156 PC complies=SWE-156 evidence="Risks; SDP, quality, safety, security and privacy" rationale="Skein is assessed for its own security risks, components included, not per the Agency's security policies, which do not reach it (TLR-009)." risk="Low: Skein runs on its users' computers and their CI, with their rights."] The cybersecurity assessment is the security rows of the [risks](risks.md).
+%compliance[rmm.swe-156 FC complies=SWE-156 evidence="Cybersecurity assessment; SECURITY.md" rationale="Skein is assessed against NIST SP 800-218 (the SSDF), which stands in for the Agency's policies that do not reach it, with its components, at each release; each finding is an issue."] The [cybersecurity assessment](security.md).
 
 %compliance[rmm.swe-154 FC complies=SWE-154 evidence="Risks"] The cybersecurity risks and their mitigations are in the [risks](risks.md).
 
 %compliance[rmm.swe-157 NA complies=SWE-157 evidence="Risks; serve.sign-in" rationale="NASA-STD-1006 is for space systems; Skein is none. Its one way to be reached over a network, skein serve, refuses any address but the computer's own without sign-in (serve.sign-in)." risk="Low."] No space system protection applies.
 
-%compliance[rmm.swe-159 PC complies=SWE-159 evidence="Risks; the tests of serve.sign-in" rationale="The mitigations of the security risks (sign-in, refusal of outside addresses, release integrity) have their requirements and tests; they come from the list of risks, not from an analysis of vulnerabilities and weaknesses (TLR-009)." risk="Low."] The security mitigations are tested as every requirement is.
+%compliance[rmm.swe-159 PC complies=SWE-159 evidence="Cybersecurity assessment, weaknesses; the tests of the requirements it cites" rationale="The weaknesses of the CWE Top 25 are analyzed for each attack surface; each mitigation in place has its requirement and tests; the mitigations of the first assessment's findings (#496 to #505) are not yet in place, and each comes with its test." risk="Medium until #496 to #505 are fixed: the worst lets a repository's configuration run a command."] The security mitigations are tested where they are in place; the rest are issues.
 
 %compliance[rmm.swe-207 PC complies=SWE-207 evidence="CLAUDE.md, style; SAP" rationale="The coding rules of CLAUDE.md are secure practices in effect (bad input is an error, never a panic; slices with their lengths; the safety-checked test build; nothing fetched), but are not a named secure coding standard (TLR-003)." risk="Low."] The secure coding practices are the repository's coding rules.
 
@@ -219,7 +219,7 @@ Deviations, each an item of the type `tailoring` linked by `tailors` to the requ
 
 %tailoring[TLR-008 deviation withdrawn tailors=SWE-027,SWE-211,SWE-203 risk="None: withdrawn." mitigation="The components are listed, tested to the level of Skein's own code, and their defects watched at each release."] **Components tested through Skein.** Withdrawn (emanspeaks, 2026-12-11): the components are listed with their requirements, licenses and support, tested to the level of Skein's own code (the mermaid check among them), and their defects assessed at each release ([development plan](sdp.md), components).
 
-%tailoring[TLR-009 deviation submitted tailors=SWE-156,SWE-159 risk="Low: Skein runs with its users' rights, on their computers and CI." mitigation="The security risks and their mitigations are listed and reviewed with each release; the mitigations have requirements and tests."] **Security assessed as Skein's own risks.** Skein's cybersecurity is assessed as the security rows of its [risks](risks.md), not per NASA's security policies or a vulnerability analysis.
+%tailoring[TLR-009 deviation withdrawn tailors=SWE-156,SWE-159 risk="None: withdrawn." mitigation="A cybersecurity assessment against NIST SP 800-218 and the CWE Top 25, at each release."] **Security assessed as Skein's own risks.** Withdrawn (emanspeaks, 2026-12-11): Skein's cybersecurity is assessed against NIST SP 800-218, which stands in for NASA's policies, with an analysis of its weaknesses against the CWE Top 25, at each release ([cybersecurity assessment](security.md)).
 
 %tailoring[TLR-010 deviation submitted tailors=SWE-052,SWE-068,SWE-202 risk="Low." mitigation="A fix changes the test that cites the requirement; a release exists only if its tests passed; the severity is weighed when an issue is ordered."] **Records kept by the forge.** Non-conformances are GitHub issues, without a recorded severity or a link to the requirement they are against, and test results are CI's logs, which GitHub keeps for a limited time.
 

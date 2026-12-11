@@ -31,7 +31,7 @@ matrix performs profile=assured from.columns=category,component,evidence
 
 ## Security
 
-%assurance[sa.security PC component=skein performs=SA-154,SA-156,SA-159,SA-207 evidence="Risks; SDP, security; CI" rationale="Performed by the project, which treats security as Skein's own risks (TLR-001, TLR-009)." risk="Medium: no independent security review; a release is summed, signed and attested, and fetches and runs nothing it was not built with."] The security risks are in the [risks](risks.md), their mitigations tested where they are behaviors, and the coding rules of `CLAUDE.md` followed and reviewed.
+%assurance[sa.security PC component=skein performs=SA-154,SA-156,SA-159,SA-207 evidence="Cybersecurity assessment; risks; CI" rationale="Performed by the project (TLR-001), against NIST SP 800-218 and the CWE Top 25." risk="Medium: no independent security review; a release is summed, signed and attested, and fetches and runs nothing it was not built with."] The [cybersecurity assessment](security.md) analyzes the weaknesses of each attack surface, the security risks are in the [risks](risks.md), their mitigations tested where they are behaviors, and the coding rules of `CLAUDE.md` followed and reviewed.
 
 %assurance[sa.secure-coding NC component=skein performs=SA-185,SA-210 evidence="TLR-003; risks" rationale="No secure coding standard is verified by a tool (TLR-003), and no detection of adversarial actions is built (#408)." risk="Low for a tool that runs on the user's own files; the risk of `skein serve` for a team is in the risks."] Neither is assessed: there is nothing to assess.
 
