@@ -13,6 +13,7 @@ import * as agents from "./agents";
 import { Server } from "./client";
 import * as commands from "./commands";
 import { FormView } from "./formview";
+import { hasProject } from "./findproject";
 import { GraphView } from "./graphview";
 import { Preview } from "./preview";
 import { Projects } from "./projects";
@@ -112,14 +113,18 @@ export async function activate(context: vscode.ExtensionContext): Promise<Api> {
       const found = await hasProject();
       await vscode.commands.executeCommand("setContext", "skein.project", found);
       if (found && !server.running) await server.restart();
+      else if (!found && server.running) await server.stop();
       else await projects.refresh();
     }),
     vscode.workspace.onDidGrantWorkspaceTrust(() => void server.restart()),
-    vscode.workspace.onDidChangeConfiguration((event) => {
+    vscode.workspace.onDidChangeConfiguration(async (event) => {
       if (event.affectsConfiguration("skein.path")) {
         updateTerminals(context);
-        output.info("skein.path changed: restarting the language server");
-        void server.restart();
+        // a window with no project starts no server, and says nothing
+        if (await hasProject()) {
+          output.info("skein.path changed: restarting the language server");
+          await server.restart();
+        }
       }
       if (event.affectsConfiguration("skein.statusBar.coverage")) void status.refresh();
     }),
@@ -161,30 +166,6 @@ function fileOfEditor(root: vscode.Uri | undefined): string | undefined {
 
 export async function deactivate(): Promise<void> {
   await running?.stop();
-}
-
-/** Whether a folder of the workspace is in a skein project, or has one inside it */
-async function hasProject(): Promise<boolean> {
-  for (const folder of vscode.workspace.workspaceFolders ?? []) {
-    if (folder.uri.scheme !== "file") continue;
-    for (let dir = folder.uri; ; ) {
-      if (await exists(vscode.Uri.joinPath(dir, ".skein", "config.toml"))) return true;
-      const parent = vscode.Uri.joinPath(dir, "..");
-      if (parent.path === dir.path) break;
-      dir = parent;
-    }
-  }
-  const inside = await vscode.workspace.findFiles("**/.skein/config.toml", "**/{node_modules,zig-out,zig-pkg}/**", 1);
-  return inside.length > 0;
-}
-
-async function exists(uri: vscode.Uri): Promise<boolean> {
-  try {
-    await vscode.workspace.fs.stat(uri);
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 /** Puts the directory of the program first on the PATH of the terminals opened from now on */

@@ -103,13 +103,25 @@ test("the program: the one skein.path names, else the one in bin/", () => {
   assert.equal(programName("linux"), "skein");
 });
 
-test("the server starts only in a trusted workspace whose first folder is a file folder", () => {
-  assert.equal(mayStart(true, "file"), true);
-  assert.equal(mayStart(false, "file"), false);
-  assert.equal(mayStart(true, "vscode-vfs"), false);
-  assert.equal(mayStart(true, undefined), false);
+test("the server starts only in a trusted workspace with a project, whose first folder is a file folder", () => {
+  assert.equal(mayStart(true, "file", true), true);
+  assert.equal(mayStart(false, "file", true), false);
+  assert.equal(mayStart(true, "file", false), false);
+  assert.equal(mayStart(true, "vscode-vfs", true), false);
+  assert.equal(mayStart(true, undefined, true), false);
   // and it restarts when skein.path changes, when the workspace is trusted, and on the command
   const extension = fs.readFileSync(path.join(root, "src", "extension.ts"), "utf8");
   assert.ok(extension.includes("onDidGrantWorkspaceTrust(() => void server.restart())"));
-  assert.ok(/affectsConfiguration\("skein\.path"\)[\s\S]{0,200}server\.restart\(\)/.test(extension));
+  // a window with no project says nothing when skein.path changes
+  assert.ok(/affectsConfiguration\("skein\.path"\)[\s\S]{0,300}hasProject\(\)[\s\S]{0,200}server\.restart\(\)/.test(extension));
+  const client = fs.readFileSync(path.join(root, "src", "client.ts"), "utf8");
+  assert.ok(client.includes("mayStart(vscode.workspace.isTrusted, folder.uri.scheme, await hasProject())"));
+});
+
+test("the requests that fill the status bar and the views show no message when they fail", () => {
+  const read = (name: string) => fs.readFileSync(path.join(root, "src", name), "utf8");
+  assert.ok(read("status.ts").includes('quietly<{ covered: number; total: number }>("skein/coverage")'));
+  assert.ok(read("tree.ts").includes('quietly<Items | null>("skein/items")'));
+  assert.ok(read("projects.ts").includes('quietly<ProjectInfo[] | null>("skein/projects")'));
+  assert.ok(/quietly<[\s\S]*if \(shown\) void vscode\.window\.showWarningMessage/.test(read("client.ts")));
 });
