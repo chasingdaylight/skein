@@ -49,13 +49,15 @@ pub fn run(io: Io, arena: std.mem.Allocator, dir: Io.Dir, args: []const []const 
 
 /// As `output`, for a command that talks to another machine (`fetch`):
 /// stopped, and null, when it shows no progress for `idle_seconds`. It is
-/// given `--progress`, so that a slow answer is told from none.
+/// given `--progress` after the command's name, so that a slow answer is
+/// told from none and an `--end-of-options` among `args` stays last.
 pub fn remote(io: Io, arena: std.mem.Allocator, dir: Io.Dir, args: []const []const u8, idle_seconds: i64) std.mem.Allocator.Error!?[]const u8 {
     var argv: std.ArrayList([]const u8) = .empty;
     // never wait for a password typed at a terminal: fail instead
     try argv.appendSlice(arena, &.{ "git", "-c", "credential.interactive=never" });
-    try argv.appendSlice(arena, args);
+    try argv.append(arena, args[0]);
     try argv.append(arena, "--progress");
+    try argv.appendSlice(arena, args[1..]);
     const result = std.process.run(arena, io, .{
         .argv = argv.items,
         .cwd = .{ .dir = dir },

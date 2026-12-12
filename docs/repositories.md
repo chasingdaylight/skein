@@ -32,7 +32,7 @@ url = "https://github.com/example/compiler.git"
 ref = "main"
 ```
 
-Skein fetches it with git, so any address and sign-in git has works, SSH included, into a cache under `.git/skein/repositories/` that is never committed. `ref` is the branch or tag that `--current` follows; without it, the default branch. With `--offline`, Skein fetches nothing and reads what the cache holds.
+Skein fetches it with git, so any sign-in git has works, into a cache under `.git/skein/repositories/` that is never committed. The address is one of `https://`, `http://`, `ssh://`, `git://`, `file://`, SSH's short form `USER@HOST:PATH`, or a path; one that git would read as an option or as a transport of its own (`ext::`) is refused, since it could make git run a command. `ref` is the branch or tag that `--current` follows; without it, the default branch. With `--offline`, Skein fetches nothing and reads what the cache holds.
 
 ## Pinning: the state of the network
 

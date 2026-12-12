@@ -11,6 +11,7 @@ const Schema = @import("../schema/Schema.zig");
 const Workspace = @import("Workspace.zig");
 const approve = @import("approve.zig");
 const changes = @import("../graph/changes.zig");
+const fetch = @import("../network/fetch.zig");
 const git = @import("../git.zig");
 const history = @import("../history.zig");
 const pulls = @import("../forge/pulls.zig");
@@ -37,8 +38,9 @@ pub fn run(io: Io, arena: std.mem.Allocator, ws: *Workspace, number: u64) !Works
 
     // both ends must be in the repository
     for ([_][]const u8{ pull.base, merge }) |commit| {
+        if (!fetch.isHash(commit)) return misuse(arena, "pull request {d}: the forge gave '{s}', not a commit hash", .{ number, commit });
         if (try git.output(io, arena, ws.root, &.{ "cat-file", "-e", try arena.print("{s}^{{commit}}", .{commit}) }) != null) continue;
-        _ = try git.remote(io, arena, ws.root, &.{ "fetch", "--quiet", "origin", commit }, 30);
+        _ = try git.remote(io, arena, ws.root, &.{ "fetch", "--quiet", "--end-of-options", "origin", commit }, 30);
     }
     var before = history.snapshot(io, arena, ws.root, pull.base) catch |e| return gone(arena, pull.base, e);
     defer before.deinit();

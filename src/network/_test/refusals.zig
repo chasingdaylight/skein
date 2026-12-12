@@ -1,12 +1,13 @@
 //! What a project's declarations of other repositories, and `skein pin`,
 //! refuse: on projects and repositories made for the test.
 
-// req: network.declared, pin.refusals, network.reached
+// req: network.declared, pin.refusals, network.reached, network.record, network.fetched
 const std = @import("std");
 const testing = std.testing;
 
 const check_command = @import("../../commands/check.zig");
 const git_program = @import("../../git.zig");
+const history = @import("../../history.zig");
 const pin_command = @import("../../commands/pin.zig");
 
 const Repos = struct {
@@ -107,6 +108,54 @@ test "a repository declared twice, with both a path and a url or neither, or wit
     try expectContains(out, "'one' is the name of another repository too");
     try testing.expectEqual(2, std.mem.count(u8, out, "a repository has a path (a checkout on disk) or a url, one of the two"));
     try testing.expectEqual(2, std.mem.count(u8, out, "a path is written from the project's root, with forward slashes"));
+}
+
+test "a url or ref that git would read as an option, and a pin that is not a hash, are refused without running git" {
+    var r: Repos = undefined;
+    r.init();
+    defer r.deinit();
+    _ = try r.git("site", &.{ "init", "--quiet" });
+    try r.write("site/.skein/config.toml",
+        \\[[sources]]
+        \\path = "pages"
+        \\
+        \\[[repositories]]
+        \\name = "option"
+        \\url = "--upload-pack=touch ran"
+        \\
+        \\[[repositories]]
+        \\name = "transport"
+        \\url = "ext::sh -c touch% ran"
+        \\
+        \\[[repositories]]
+        \\name = "branch"
+        \\url = "https://example.invalid/branch.git"
+        \\ref = "--upload-pack=touch ran"
+        \\
+    );
+    const out = (try check_command.run(testing.io, r.arena.allocator(), .{ .root = try r.rootOf("site") })).text;
+    try expectContains(out, "'--upload-pack=touch ran' is not an address Skein fetches from");
+    try expectContains(out, "'ext::sh -c touch% ran' is not an address Skein fetches from");
+    try expectContains(out, "'--upload-pack=touch ran' is not the name of a branch or tag");
+    try testing.expectError(error.FileNotFound, r.tmp.dir.access(testing.io, "site/ran", .{}));
+
+    _ = try r.other();
+    try r.write("site/pages/a.md", "Nothing.\n");
+    try r.write("site/.skein/config.toml", "[[sources]]\npath = \"pages\"\n\n[[repositories]]\nname = \"other\"\npath = \"../other\"\n");
+    try r.write("site/.skein/network.toml", "[repositories.other]\ncommit = \"--upload-pack=touch ran\"\nfingerprint = \"0\"\n");
+    const pinned = (try check_command.run(testing.io, r.arena.allocator(), .{ .root = try r.rootOf("site") })).text;
+    try expectContains(pinned, "'--upload-pack=touch ran' is not a whole commit hash");
+}
+
+test "a revision that git would read as an option is unknown" {
+    var r: Repos = undefined;
+    r.init();
+    defer r.deinit();
+    _ = try r.other();
+    var dir = try r.tmp.dir.openDir(testing.io, "other", .{});
+    defer dir.close(testing.io);
+    try testing.expectError(error.UnknownRevision, history.snapshot(testing.io, r.arena.allocator(), dir, "--output=ran"));
+    try testing.expectError(error.FileNotFound, dir.access(testing.io, "ran", .{}));
 }
 
 test "pin refuses a project with no repositories, and a checkout that is not there, writing nothing" {
