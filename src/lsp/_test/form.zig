@@ -118,6 +118,8 @@ test "skein/saveItem: a marker, front matter, and new items" {
     // a new rule, at the end of the document chosen
     _ = try s.request("skein/saveItem", "{\"new\":true,\"id\":\"lex.space\",\"type\":\"rule\",\"category\":\"syntax\",\"document\":\"spec/lex.md\",\"text\":\"White space.\"}");
     try testing.expect(std.mem.endsWith(u8, try s.read("spec/lex.md"), "\n\n%rule[lex.space syntax] White space.\n"));
+    // a document out of the sources is refused, and nothing written (#498)
+    try testing.expectEqualStrings("skein: ../outside.md is not a document of the project's sources", get(try s.request("skein/saveItem", "{\"new\":true,\"id\":\"lex.out\",\"type\":\"rule\",\"category\":\"syntax\",\"document\":\"../outside.md\",\"text\":\"Out.\"}"), "message").string);
     // what check would refuse is refused
     try testing.expectEqualStrings("skein: 'odd' is not a category of a 'rule'", get(try s.request("skein/saveItem", "{\"id\":\"lex.token\",\"type\":\"rule\",\"category\":\"odd\"}"), "message").string);
 }
