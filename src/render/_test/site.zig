@@ -1,6 +1,6 @@
 //! `skein render --format html`: the static site, on a project on disk.
 
-// req: render.site.pages, render.site.index, render.site.relative
+// req: render.site.pages, render.site.index, render.site.relative, render.site.policy
 const std = @import("std");
 const testing = std.testing;
 
@@ -66,8 +66,9 @@ test "every document and item file is a page, with an index of the items" {
     const front = try read(a, dir, "site/index.html");
     try has(front, "<title>Example</title>");
     try has(front, "<a href=\"spec/lex/comments.html\">Comments</a></td><td><code>spec/lex/comments.md</code>");
-    // nothing is loaded from elsewhere
-    try testing.expect(std.mem.find(u8, front, "http") == null);
+    // nothing is loaded from elsewhere (the policy names what may be, #499)
+    try testing.expect(std.mem.find(u8, front, "src=\"http") == null and std.mem.find(u8, front, "href=\"http") == null);
+    try has(front, "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; script-src 'self'");
 }
 
 // req: render.order

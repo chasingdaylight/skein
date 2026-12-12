@@ -12,8 +12,10 @@ const People = @import("People.zig");
 const Site = @import("Site.zig");
 const Sites = @import("Sites.zig");
 const answer = @import("answer.zig");
+const csp = @import("../render/csp.zig");
 const edit_api = @import("edit_api.zig");
 const guard = @import("guard.zig");
+const layout = @import("../render/layout.zig");
 const sign_in = @import("sign_in.zig");
 const stdio = @import("../stdio.zig");
 
@@ -96,6 +98,9 @@ fn connection(self: *Server, arena: std.mem.Allocator, stream: Io.net.Stream) !v
     var headers: std.ArrayList(std.http.Header) = .empty;
     try headers.append(arena, .{ .name = "content-type", .value = a.content_type });
     try headers.append(arena, .{ .name = "cache-control", .value = "no-store" });
+    // a page's policy, which no other site may frame; a file's runs nothing (#499)
+    try headers.append(arena, .{ .name = "content-security-policy", .value = a.csp orelse try std.mem.concat(arena, u8, &.{ try layout.pagePolicy(arena), csp.no_framing }) });
+    try headers.append(arena, .{ .name = "x-content-type-options", .value = "nosniff" });
     if (a.location) |l| try headers.append(arena, .{ .name = "location", .value = l });
     if (a.set_cookie) |cookie| try headers.append(arena, .{ .name = "set-cookie", .value = cookie });
     try request.respond(a.body, .{ .status = a.status, .keep_alive = false, .extra_headers = headers.items });

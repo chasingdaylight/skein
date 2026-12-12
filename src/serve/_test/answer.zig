@@ -1,6 +1,6 @@
 //! `skein serve`'s answers, on a project on disk, without a socket.
 
-// req: serve.site
+// req: serve.site, serve.policy
 const std = @import("std");
 const testing = std.testing;
 
@@ -38,8 +38,9 @@ test "the site's pages, rendered again when the files change" {
     const front = try answer.get(a, &s, "/");
     try testing.expectEqual(.ok, front.status);
     try has(front.body, "<title>Example</title>");
-    // the page asks for the stamp it was rendered from
-    try has(front.body, try a.print("var s=\"{s}\";", .{&s.stamp}));
+    // the page asks for the stamp it was rendered from, with no script inside it (#499)
+    try has(front.body, try a.print("<script src=\"/_skein/edit.js\" data-stamp=\"{s}\"></script>", .{&s.stamp}));
+    try testing.expect(front.csp == null);
     try has(front.body, "</script>\n</body>");
 
     const page = try answer.get(a, &s, "/spec/lex/comments.html?x=1");
@@ -47,6 +48,8 @@ test "the site's pages, rendered again when the files change" {
     const svg = try answer.get(a, &s, "/spec/lex/pic.svg");
     try testing.expectEqualStrings("image/svg+xml", svg.content_type);
     try testing.expectEqualStrings("<svg/>", svg.body);
+    // a source's own file runs nothing, as an origin of its own (#499)
+    try testing.expect(std.mem.startsWith(u8, svg.csp.?, "sandbox; default-src 'none'"));
     try testing.expectEqual(.not_found, (try answer.get(a, &s, "/spec/none.html")).status);
     try testing.expectEqual(.not_found, (try answer.get(a, &s, "/spec/%zz")).status);
 

@@ -66,6 +66,10 @@ A page remembers the file as it read it. If the file changed since (someone save
 
 An item whose type asks for approvals (`approval = [...]`, see [reviewing](reviewing.md#approvals)) has **Approve** in its form, with the roles to approve in where the type names them. It records an approval of the item as it is, as `skein approve` does, by the person signed in (on this computer alone, by git's user), and is saved as any edit is: in the open change, or as a commit. With people signed in, the record keeps how the approver was signed in: the electronic signature that an approval which must be signed counts by. With `[serve] approve_sign_in = "again"`, such an approval first sends the person to sign in again. See [reviewing](reviewing.md#approvals-given-in-skein-serve-or-on-the-forge).
 
+## HTML in the Markdown
+
+HTML written in a document is kept in its page, as CommonMark keeps it, so a project can use `<details>`, `<sup>` or a table of its own. Its scripts do not run: every page carries a Content-Security-Policy that lets only Skein's own scripts run (emanspeaks, 2026-12-11, #499), so a `<script>`, an `onclick` or a `javascript:` link written by anyone who can commit does nothing for whoever reads the page. A link or image of the Markdown goes only to `http`, `https`, `mailto` or a relative address; another is written as its text. `skein serve` also sends the policy as a header, which keeps other sites from framing its pages, and sends a source's own SVG or other file as an origin of its own, where nothing in it runs.
+
 ## On the static site
 
 The site `skein render --format html` writes can edit too, with no server at all: skein built for WebAssembly runs in the page.
