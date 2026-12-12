@@ -43,6 +43,25 @@ fn project(dir: std.Io.Dir) !void {
     try write(dir, "requirements/SRS-002.md", "+++\nid = \"SRS-002\"\nstage = \"s1\"\n+++\n\nLater.\n");
 }
 
+test "an image outside the root is not put in the document (#505)" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    try write(tmp.dir, "p/.skein/config.toml", "[project]\nname = \"Example\"\n[[sources]]\npath = \"spec\"\n");
+    try write(tmp.dir, "p/spec/a.md", "# A\n\n![in](../assets/in.svg)\n\n![out](../../secret.png)\n");
+    try write(tmp.dir, "p/assets/in.svg", "<svg/>");
+    try write(tmp.dir, "secret.png", "not for the document");
+    const root = try tmp.dir.realPathFileAlloc(testing.io, "p", a);
+    const out_dir = try a.print("{s}/docs", .{root});
+    _ = try render.run(testing.io, a, .{ .common = .{ .root = root }, .out = out_dir, .format = .document });
+    const doc = try tmp.dir.readFileAlloc(testing.io, "p/docs/spec/a.html", a, .limited(1 << 20));
+    try has(doc, "<img src=\"data:image/svg+xml;base64,PHN2Zy8+\" alt=\"in\">");
+    try has(doc, "<img src=\"../../secret.png\" alt=\"out\">");
+    try hasNot(doc, "data:image/png");
+}
+
 fn has(text: []const u8, part: []const u8) !void {
     if (std.mem.find(u8, text, part) == null) {
         std.debug.print("missing: {s}\n", .{part});

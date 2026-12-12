@@ -72,7 +72,7 @@ pub fn call(io: Io, a: Allocator, root: []const u8, name: []const u8, args: json
     if (std.mem.eql(u8, name, "result")) {
         const said = text(args, "outcome") orelse return missing(a, "outcome");
         const o = std.meta.stringToEnum(Results.Outcome, said) orelse return .{ .text = try a.print("{{\"error\":\"outcome: pass, fail or skip, not '{s}'\"}}", .{said}), .is_error = true };
-        return outcome(a, try result.run(io, a, .{ .common = common, .id = text(args, "id") orelse return missing(a, "id"), .outcome = o, .note = text(args, "note"), .by = text(args, "by") }), false);
+        return outcome(a, try result.run(io, a, .{ .common = common, .id = text(args, "id") orelse return missing(a, "id"), .outcome = o, .note = text(args, "note"), .by = text(args, "by"), .agent = true }), false);
     }
     return .{ .text = try a.print("{{\"error\":\"there is no tool '{s}'\"}}", .{name}), .is_error = true };
 }

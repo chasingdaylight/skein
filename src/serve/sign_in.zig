@@ -27,6 +27,9 @@ const permission = @import("permission.zig");
 const query = @import("query.zig");
 
 pub const cookie_name = "skein-session";
+/// the `state` of a sign-in begun in this browser: one that comes back
+/// without it was begun in another (#505)
+pub const state_cookie = "skein-sign-in";
 pub const sign_in_path = "/_skein/sign-in";
 pub const back_path = "/_skein/oauth";
 
@@ -88,7 +91,12 @@ pub fn gate(io: Io, arena: std.mem.Allocator, setup: Setup, people: *People, see
             const back = try query.param(arena, seen.query, "back") orelse "/";
             const again = std.mem.eql(u8, try query.param(arena, seen.query, "again") orelse "", "1");
             const state = try people.begin(io, if (ownPage(back)) back else "/", again, seen.now);
-            return .{ .status = .found, .body = "", .location = try oauth.authorizeUrl(arena, setup.provider.?, setup.app.?, try backUrl(arena, setup), state, again) };
+            return .{
+                .status = .found,
+                .body = "",
+                .location = try oauth.authorizeUrl(arena, setup.provider.?, setup.app.?, try backUrl(arena, setup), state, again),
+                .set_cookie = try arena.print("{s}={s}; Path={s}; Max-Age={d}; HttpOnly; SameSite=Lax{s}", .{ state_cookie, state, back_path, people.limits.pending, secure(setup) }),
+            };
         }
         if (std.mem.eql(u8, seen.path, back_path)) return try comeBack(io, arena, setup, people, seen);
     }
@@ -106,6 +114,9 @@ fn comeBack(io: Io, arena: std.mem.Allocator, setup: Setup, people: *People, see
     const state = try query.param(arena, seen.query, "state") orelse "";
     const provider = setup.provider.?.name;
     const pending = try people.finish(arena, state, seen.now) orelse return failed(arena, provider, "state", "this sign-in was not begun here, was used already, or was begun more than ten minutes ago; sign in again");
+    // a link that brings someone else's sign-in to this browser (login CSRF)
+    const begun_here = cookieNamed(seen.cookie orelse "", state_cookie) orelse "";
+    if (!std.mem.eql(u8, begun_here, state)) return failed(arena, provider, "state", "this sign-in was begun in another browser; sign in again");
     const code = try query.param(arena, seen.query, "code") orelse {
         // the provider says why in `error` (`access_denied`), which is no secret
         const raw = try query.param(arena, seen.query, "error") orelse "";
@@ -136,7 +147,7 @@ fn comeBack(io: Io, arena: std.mem.Allocator, setup: Setup, people: *People, see
                 .status = .found,
                 .body = "",
                 .location = pending.page,
-                .set_cookie = try arena.print("{s}={s}; Path=/; HttpOnly; SameSite=Lax{s}", .{ cookie_name, try people.signIn(io, u, now), if (std.mem.startsWith(u8, setup.url, "https:")) "; Secure" else "" }),
+                .set_cookie = try arena.print("{s}={s}; Path=/; HttpOnly; SameSite=Lax{s}", .{ cookie_name, try people.signIn(io, u, now), secure(setup) }),
             };
         },
     };
@@ -173,6 +184,11 @@ test ownPage {
     for ([_][]const u8{ "", "spec", "//evil.example", "/\\evil.example", "/a\\b", "/a\r\nSet-Cookie: x=1", "/\t/evil.example", "https://evil.example" }) |b| try std.testing.expect(!ownPage(b));
 }
 
+/// A cookie's attribute when people reach the server over https
+fn secure(setup: Setup) []const u8 {
+    return if (std.mem.startsWith(u8, setup.url, "https:")) "; Secure" else "";
+}
+
 fn backUrl(arena: std.mem.Allocator, setup: Setup) ![]const u8 {
     return arena.print("{s}{s}", .{ std.mem.trimEnd(u8, setup.url, "/"), back_path });
 }
@@ -189,10 +205,15 @@ fn trusted(proxies: []const Io.net.IpAddress, peer: Io.net.IpAddress) bool {
 
 /// The session's token in a `Cookie` header
 pub fn cookieValue(header: []const u8) ?[]const u8 {
+    return cookieNamed(header, cookie_name);
+}
+
+/// The value of the cookie `name` in a `Cookie` header
+fn cookieNamed(header: []const u8, name: []const u8) ?[]const u8 {
     var it = std.mem.splitScalar(u8, header, ';');
     while (it.next()) |part| {
         const kv = std.mem.trim(u8, part, " ");
-        if (std.mem.startsWith(u8, kv, cookie_name ++ "=")) return kv[cookie_name.len + 1 ..];
+        if (kv.len > name.len and std.mem.startsWith(u8, kv, name) and kv[name.len] == '=') return kv[name.len + 1 ..];
     }
     return null;
 }
