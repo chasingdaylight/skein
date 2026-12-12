@@ -69,7 +69,7 @@ For the items removed or changed in content, `skein impact` shall list every ite
 Skein turns Markdown into HTML with code of its own, which nothing is fetched for. It covers what documents of requirements and specifications use, as GitHub shows it; it is not a complete CommonMark renderer.
 
 %req[html.blocks]
-Skein shall render the blocks it reads as HTML: paragraphs, block quotes (their content read as Markdown again), thematic breaks, and HTML blocks passed through as they are. Front matter is left out. A file with CRLF line ends gives the same HTML as with LF.
+Skein shall render the blocks it reads as HTML: paragraphs, block quotes (their content read as Markdown again), thematic breaks, and HTML blocks passed through as they are. Front matter is left out. A file with CRLF line ends gives the same HTML as with LF. What is inside more than 256 block quotes and list entries is rendered as escaped text in a paragraph (#501).
 
 %req[html.headings]
 A heading shall get an anchor as GitHub makes it: in lowercase, punctuation left out, spaces as hyphens; a second heading of the same name gets `-1`, a third `-2`. The first heading of level 1 gives the document its title.
@@ -84,7 +84,7 @@ Fenced and indented code blocks shall be rendered with their lines as they are, 
 Tables shall be rendered with their header, their rows, and the alignment of each column from its delimiter row. A `|` in a code span or after a backslash does not end a cell. Lines that start with `|` and have no delimiter row are a paragraph.
 
 %req[html.inline]
-Inline Markdown shall be rendered: emphasis and strong with `*` and `_` (not `_` inside a word), strikethrough with `~~`, code spans, links with an optional title, images, autolinks in angle brackets, bare `http://` and `https://` URLs, raw inline HTML passed through (emanspeaks, 2026-12-11, #499), backslash escapes, and hard line breaks. Text is escaped, and character references such as `&copy;` are kept. For a site, a relative link to a `.md` file can be made one to the `.html` file, its anchor kept. A link or image only goes to `http`, `https`, `mailto`, a relative address, a fragment, or `skein` (an item in the VS Code extension's views), the scheme read as a browser reads it (tabs and line breaks dropped); any other (`javascript:`) is written as the link's text or the image's description (#499).
+Inline Markdown shall be rendered: emphasis and strong with `*` and `_` (not `_` inside a word), strikethrough with `~~`, code spans, links with an optional title, images, autolinks in angle brackets, bare `http://` and `https://` URLs, raw inline HTML passed through (emanspeaks, 2026-12-11, #499), backslash escapes, and hard line breaks. Text is escaped, and character references such as `&copy;` are kept. For a site, a relative link to a `.md` file can be made one to the `.html` file, its anchor kept. A link or image only goes to `http`, `https`, `mailto`, a relative address, a fragment, or `skein` (an item in the VS Code extension's views), the scheme read as a browser reads it (tabs and line breaks dropped); any other (`javascript:`) is written as the link's text or the image's description (#499). What is inside more than 256 links and emphasis is rendered as escaped text (#501).
 
 ## Baselines
 

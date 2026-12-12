@@ -12,10 +12,22 @@ pub const Options = struct {
     md_links_to_html: bool = false,
 };
 
+/// How deep emphasis and links nest as such; deeper is text (#501)
+pub const max_depth = 256;
+
 const Renderer = struct {
     arena: std.mem.Allocator,
     out: *std.ArrayList(u8),
     options: Options,
+    /// the spans open around this one
+    depth: usize = 0,
+
+    /// The renderer for a span inside this one
+    fn inner(self: Renderer) Renderer {
+        var r = self;
+        r.depth += 1;
+        return r;
+    }
 
     fn text(self: Renderer, s: []const u8) Error!void {
         try escape(self.arena, self.out, s);
@@ -34,6 +46,7 @@ fn isPunct(c: u8) bool {
 }
 
 fn span(r: Renderer, s: []const u8) Error!void {
+    if (r.depth == max_depth) return r.text(s);
     var i: usize = 0;
     var plain: usize = 0;
     while (i < s.len) {
@@ -145,7 +158,7 @@ fn emphasis(r: Renderer, s: []const u8, i: usize, plain: usize) Error!?usize {
         try r.text(s[plain..i]);
         const tag = if (c == '~') "del" else if (size == 2) "strong" else "em";
         try r.out.print(r.arena, "<{s}>", .{tag});
-        try span(r, s[open_end..j]);
+        try span(r.inner(), s[open_end..j]);
         try r.out.print(r.arena, "</{s}>", .{tag});
         return j + size;
     }
@@ -190,7 +203,7 @@ fn link(r: Renderer, s: []const u8, i: usize, plain: usize, image: bool) Error!?
     try r.text(s[plain..if (image) i - 1 else i]);
     // a link of another scheme (`javascript:`) is its text, an image its description (#499)
     if (!safeUrl(url)) {
-        if (image) try escape(r.arena, r.out, try plainText(r.arena, s[i + 1 .. close])) else try span(r, s[i + 1 .. close]);
+        if (image) try escape(r.arena, r.out, try plainText(r.arena, s[i + 1 .. close])) else try span(r.inner(), s[i + 1 .. close]);
         return end + 1;
     }
     const href = try rewrite(r, url);
@@ -216,7 +229,7 @@ fn link(r: Renderer, s: []const u8, i: usize, plain: usize, image: bool) Error!?
             try r.out.append(r.arena, '"');
         }
         try r.out.append(r.arena, '>');
-        try span(r, s[i + 1 .. close]);
+        try span(r.inner(), s[i + 1 .. close]);
         try r.out.appendSlice(r.arena, "</a>");
     }
     return end + 1;
@@ -405,4 +418,18 @@ test "escapes, entities, raw HTML and line breaks" {
     try expectInline("<a id=\"lex.token\"></a><strong>x</strong>", "<a id=\"lex.token\"></a>**x**");
     try expectInline("one<br>\ntwo<br>\nthree\nfour", "one  \ntwo\\\nthree\nfour");
     try expectInline("&lt;not a tag", "<not a tag");
+}
+
+test "links nest 256 deep; further in is text (#501)" {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var s: std.ArrayList(u8) = .empty;
+    for (0..300) |_| try s.append(a, '[');
+    try s.append(a, 'x');
+    for (0..300) |_| try s.appendSlice(a, "](u)");
+    var out: std.ArrayList(u8) = .empty;
+    try render(a, &out, s.items, .{});
+    try std.testing.expectEqual(max_depth, std.mem.count(u8, out.items, "<a href"));
+    try std.testing.expect(std.mem.find(u8, out.items, "[x](u)") != null);
 }

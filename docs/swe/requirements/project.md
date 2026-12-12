@@ -32,7 +32,7 @@ An unknown key, in the configuration or in a schema file, shall be reported with
 The files of `.skein/` and the front matter of items shall be TOML, read by the TOML reader that is part of Skein: tables, arrays of tables, inline tables, strings of all four kinds, integers, floats, booleans, and dates and times.
 
 %req[project.toml.diagnostics]
-TOML that cannot be read shall be reported with its file, line and column, and a description of the error.
+TOML that cannot be read shall be reported with its file, line and column, and a description of the error. Arrays and inline tables nested more than 256 deep are such an error, at the bracket or brace that goes deeper (#501).
 
 %req[project.toml.places]
 A problem with a key or a value of a file of `.skein/` or of the front matter of an item file shall be reported at the line and column of the key in its file; a problem with a key that is missing, at the header of its table. Only what the whole file is missing is reported without a place.

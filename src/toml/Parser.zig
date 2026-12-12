@@ -12,6 +12,10 @@ const Value = value.Value;
 
 const Parser = @This();
 
+/// How deep arrays and inline tables may nest, as XML's elements may
+/// (xml/Parser.zig): deeper is an error, never a stack too deep (#501)
+pub const max_depth = 256;
+
 pub const Error = error{InvalidToml} || std.mem.Allocator.Error;
 
 /// Where and why a document was refused
@@ -28,6 +32,8 @@ diag: *Diagnostic,
 /// the last place found, from which the next is counted on: places are
 /// asked for in order, and counting from the start each time is quadratic
 known: struct { at: usize = 0, line: u32 = 1, column: u32 = 1 } = .{},
+/// the arrays and inline tables open at the parser's place
+depth: usize = 0,
 
 pub fn parseDocument(self: *Parser) Error!*Table {
     if (!std.unicode.utf8ValidateSlice(self.src)) return self.failAt(0, "the file is not valid UTF-8");
@@ -263,6 +269,8 @@ fn parseValue(self: *Parser) Error!Value {
 
 /// `[ value, ... ]`, over any number of lines
 fn parseArray(self: *Parser) Error!Value {
+    try self.deeper();
+    defer self.depth -= 1;
     self.pos += 1;
     const arr = try self.arena.create(Array);
     arr.* = .{};
@@ -283,6 +291,8 @@ fn parseArray(self: *Parser) Error!Value {
 
 /// `{ key = value, ... }`, over any number of lines (TOML 1.1)
 fn parseInlineTable(self: *Parser) Error!Value {
+    try self.deeper();
+    defer self.depth -= 1;
     self.pos += 1;
     const table = try self.newTable(.inline_table);
     while (true) {
@@ -298,6 +308,11 @@ fn parseInlineTable(self: *Parser) Error!Value {
     }
     self.pos += 1;
     return .{ .table = table };
+}
+
+fn deeper(self: *Parser) Error!void {
+    if (self.depth == max_depth) return self.fail(std.fmt.comptimePrint("arrays and inline tables nest more than {d} deep", .{max_depth}));
+    self.depth += 1;
 }
 
 fn newTable(self: *Parser, kind: Table.Kind) Error!*Table {

@@ -8,7 +8,7 @@ An import of items (`doorstop`, `csv`, `reqif`, `jama`) shall work in the direct
 ## From Doorstop
 
 %req[import.doorstop.items]
-`skein import doorstop` shall convert each item of a Doorstop document, stored as Markdown with YAML front matter or as YAML, into a Skein item file of the same name, in place. The item files are those named as the document names its items, by their prefix; the document's `.doorstop.yml` is removed, and other files are left unchanged.
+`skein import doorstop` shall convert each item of a Doorstop document, stored as Markdown with YAML front matter or as YAML, into a Skein item file of the same name, in place. The item files are those named as the document names its items, by their prefix; the document's `.doorstop.yml` is removed, and other files are left unchanged. YAML whose lists and mappings nest more than 256 deep is refused at its line (#501).
 
 %req[import.doorstop.type]
 The settings of the document shall become an item type with numbered IDs (prefix, digits, separator, and names in place of numbers where the document uses them), with an attribute for each attribute its items use. The directory shall become a source of the project.
