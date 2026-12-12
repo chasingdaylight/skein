@@ -105,6 +105,23 @@ test "approvals are kept by document and by directory, one line per item and app
     try testing.expect(std.mem.startsWith(u8, try run.check(), "skein: example: no problems"));
 }
 
+test "an item that moves to another document takes its approvals along" {
+    var run: Run = undefined;
+    try run.init();
+    defer run.deinit();
+    try project(run.tmp.dir);
+    try write(run.tmp.dir, "spec/a.md", "%rule[a.rule approved]\nA rule.\n\n%rule[b.rule approved]\nAnother rule.\n");
+    _ = try run.approve(&.{ "SRS-001", "a.rule", "b.rule" }, "A. Reviewer", "2027-03-01");
+
+    // b.rule moves to a document of its own; approving a.rule again writes the old file
+    try write(run.tmp.dir, "spec/a.md", "%rule[a.rule approved]\nA rule.\n");
+    try write(run.tmp.dir, "spec/b.md", "%rule[b.rule approved]\nAnother rule.\n");
+    _ = try run.approve(&.{"a.rule"}, "A. Reviewer", "2027-03-02");
+    try testing.expect(std.mem.startsWith(u8, try run.check(), "skein: example: no problems"));
+    try testing.expect(std.mem.find(u8, try run.read(".skein/approvals/spec/b.md.toml"), "\"b.rule\".\"A. Reviewer\" = { on = 2027-03-01") != null);
+    try testing.expect(std.mem.find(u8, try run.read(".skein/approvals/spec/a.md.toml"), "b.rule") == null);
+}
+
 test "a changed item is no longer approved; one laid out anew still is" {
     var run: Run = undefined;
     try run.init();

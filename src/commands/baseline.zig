@@ -7,6 +7,7 @@
 //! written to `.skein/baselines/NAME.toml` and committed, and that commit is
 //! tagged, so the baseline freezes them too (design, section 6; #298).
 
+// implements: DES-007
 const std = @import("std");
 const Io = std.Io;
 

@@ -97,6 +97,12 @@ test "skein/saveItem: a marker, front matter, and new items" {
     var s: Session = undefined;
     try s.init();
     defer s.deinit();
+    // an editor holding the document with changes that are not saved stops it
+    const uri = try uri_paths.fromPath(s.arena.allocator(), try s.tmp.dir.realPathFileAlloc(testing.io, "spec/lex.md", s.arena.allocator()), s.server.style);
+    _ = try s.send("{{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/didOpen\",\"params\":{{\"textDocument\":{{\"uri\":\"{s}\",\"text\":\"changed\"}}}}}}", .{uri});
+    try testing.expectEqualStrings("skein: save spec/lex.md first: the change is made in the file", get(try s.request("skein/saveItem", "{\"id\":\"lex.token\",\"type\":\"rule\",\"category\":\"legality\"}"), "message").string);
+    try testing.expectEqualStrings("skein: save spec/lex.md first: the change is made in the file", get(try s.request("skein/saveItem", "{\"new\":true,\"id\":\"lex.space\",\"type\":\"rule\",\"document\":\"spec/lex.md\",\"text\":\"x\"}"), "message").string);
+    _ = try s.send("{{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/didClose\",\"params\":{{\"textDocument\":{{\"uri\":\"{s}\"}}}}}}", .{uri});
     // the marker: another category, a status, a value taken out, a link added
     _ = try s.request("skein/saveItem", "{\"id\":\"lex.token\",\"type\":\"rule\",\"category\":\"legality\",\"status\":\"approved\",\"attributes\":{\"stage\":\"\"},\"links\":{\"refines\":[\"REQ-001\"]}}");
     try testing.expectEqualStrings("# Lexical\n\n%rule[lex.token legality approved refines=REQ-001] A token.\n", try s.read("spec/lex.md"));
@@ -112,6 +118,8 @@ test "skein/saveItem: a marker, front matter, and new items" {
     // a new rule, at the end of the document chosen
     _ = try s.request("skein/saveItem", "{\"new\":true,\"id\":\"lex.space\",\"type\":\"rule\",\"category\":\"syntax\",\"document\":\"spec/lex.md\",\"text\":\"White space.\"}");
     try testing.expect(std.mem.endsWith(u8, try s.read("spec/lex.md"), "\n\n%rule[lex.space syntax] White space.\n"));
+    // a document out of the sources is refused, and nothing written (#498)
+    try testing.expectEqualStrings("skein: ../outside.md is not a document of the project's sources", get(try s.request("skein/saveItem", "{\"new\":true,\"id\":\"lex.out\",\"type\":\"rule\",\"category\":\"syntax\",\"document\":\"../outside.md\",\"text\":\"Out.\"}"), "message").string);
     // what check would refuse is refused
     try testing.expectEqualStrings("skein: 'odd' is not a category of a 'rule'", get(try s.request("skein/saveItem", "{\"id\":\"lex.token\",\"type\":\"rule\",\"category\":\"odd\"}"), "message").string);
 }

@@ -92,7 +92,7 @@ test "what is still to do, as init says it and agents writes it, and gone once d
     const first = try ws_text(a, tmp.dir, root);
     try expectContains(first, "Still to do in setting up this project");
     try expectContains(first, "- Write the documents of `nasa-std-8739.8b`, which `npr7150.2d` brings along: `skein template documents`.");
-    try expectContains(first, "- Fill in the documents that are still the template's skeletons (23: docs/classification.md");
+    try expectContains(first, "- Fill in the documents that are still the template's skeletons (23: docs/swe/classification.md");
     try expectContains(first, "- Set `[maturity] milestone`");
 
     // a CI job and a milestone, and those are done

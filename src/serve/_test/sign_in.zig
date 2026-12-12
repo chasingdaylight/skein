@@ -2,14 +2,16 @@
 //! Who is asking `skein serve`: through a proxy, or through the forge,
 //! with the forge's answers recorded.
 
-// req: serve.sign-in
+// req: serve.sign-in, serve.local
 const std = @import("std");
 const testing = std.testing;
 const Io = std.Io;
 
+const Forge = @import("../../forge/Forge.zig");
 const People = @import("../People.zig");
 const github = @import("../../forge/github.zig");
 const oauth = @import("../oauth.zig");
+const permission = @import("../permission.zig");
 const sign_in = @import("../sign_in.zig");
 
 fn ip(text: []const u8) Io.net.IpAddress {
@@ -63,10 +65,13 @@ test "through the forge: the authorize page, the way back, the session" {
     const location = go.location.?;
     try testing.expect(std.mem.startsWith(u8, location, "https://github.com/login/oauth/authorize?"));
     const state = location[std.mem.find(u8, location, "state=").? + 6 ..][0..64];
+    try testing.expectEqualStrings(try a.print("skein-sign-in={s}; Path=/_skein/oauth; Max-Age=600; HttpOnly; SameSite=Lax; Secure", .{state}), go.set_cookie.?);
 
-    // a state not begun here is refused
-    try testing.expectEqual(.unauthorized, (try sign_in.gate(testing.io, a, setup, &people, .{ .path = sign_in.back_path, .query = "code=c&state=nope" }, null)).?.status);
-    const back = (try sign_in.gate(testing.io, a, setup, &people, .{ .path = sign_in.back_path, .query = try a.print("code=c0de&state={s}", .{state}) }, null)).?;
+    // a state not begun here is refused, and the server says so on its output (#408)
+    const stray = (try sign_in.gate(testing.io, a, setup, &people, .{ .path = sign_in.back_path, .query = "code=c&state=nope" }, null)).?;
+    try testing.expectEqual(.unauthorized, stray.status);
+    try testing.expectEqualStrings("sign-in failed: forge:github, state: this sign-in was not begun here, was used already, or was begun more than ten minutes ago; sign in again", stray.log.?);
+    const back = (try sign_in.gate(testing.io, a, setup, &people, .{ .path = sign_in.back_path, .cookie = try a.print("skein-sign-in={s}", .{state}), .query = try a.print("code=c0de&state={s}", .{state}) }, null)).?;
     try testing.expectEqualStrings("/spec/a.html", back.location.?);
     const cookie = back.set_cookie.?;
     try testing.expect(std.mem.endsWith(u8, cookie, "; Path=/; HttpOnly; SameSite=Lax; Secure"));
@@ -75,6 +80,80 @@ test "through the forge: the authorize page, the way back, the session" {
     const u = sign_in.who(setup, &people, .{ .cookie = try a.print("other=1; skein-session={s}", .{token}), .path = "/" }).?;
     try testing.expectEqualStrings("Ada Lovelace", u.name);
     try testing.expect(sign_in.who(setup, &people, .{ .cookie = "skein-session=forged", .path = "/" }) == null);
+
+    // refused at the provider: its error code is logged, a line of anything else is not
+    const again = (try sign_in.gate(testing.io, a, setup, &people, .{ .path = sign_in.sign_in_path }, null)).?.location.?;
+    const state2 = again[std.mem.find(u8, again, "state=").? + 6 ..][0..64];
+    const refused = (try sign_in.gate(testing.io, a, setup, &people, .{ .path = sign_in.back_path, .cookie = try a.print("skein-sign-in={s}", .{state2}), .query = try a.print("error=access_denied&state={s}", .{state2}) }, null)).?;
+    try testing.expectEqualStrings("sign-in failed: forge:github, authorization: the provider gave no code (access_denied)", refused.log.?);
+    const again3 = (try sign_in.gate(testing.io, a, setup, &people, .{ .path = sign_in.sign_in_path }, null)).?.location.?;
+    const state3 = again3[std.mem.find(u8, again3, "state=").? + 6 ..][0..64];
+    const crafted = (try sign_in.gate(testing.io, a, setup, &people, .{ .path = sign_in.back_path, .cookie = try a.print("skein-sign-in={s}", .{state3}), .query = try a.print("error=x%0A+serve%3A+fake&state={s}", .{state3}) }, null)).?;
+    try testing.expectEqualStrings("sign-in failed: forge:github, authorization: the provider gave no code (was access refused?)", crafted.log.?);
+
+    // a failed token exchange: the step and why, never the code
+    oauth.call = noToken;
+    const again4 = (try sign_in.gate(testing.io, a, setup, &people, .{ .path = sign_in.sign_in_path }, null)).?.location.?;
+    const state4 = again4[std.mem.find(u8, again4, "state=").? + 6 ..][0..64];
+    const lost = (try sign_in.gate(testing.io, a, setup, &people, .{ .path = sign_in.back_path, .cookie = try a.print("skein-sign-in={s}", .{state4}), .query = try a.print("code=c0de4&state={s}", .{state4}) }, null)).?;
+    try testing.expectEqualStrings("sign-in failed: forge:github, token exchange: the provider gave no token (the code may have expired: sign in again)", lost.log.?);
+    try testing.expect(std.mem.find(u8, lost.log.?, "c0de4") == null);
+}
+
+// req: serve.sign-in
+test "a sign-in comes back only to the browser that began it (#505)" {
+    var people: People = .init(testing.allocator);
+    defer people.deinit();
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const before = oauth.call;
+    defer oauth.call = before;
+    oauth.call = recorded;
+    const setup: sign_in.Setup = .{ .mode = .forge, .url = "https://reqs.example.com", .provider = try oauth.ofForge(a, &.{ .kind = .github, .repository = "example/spec" }), .app = .{ .id = "abc", .secret = "s" } };
+    // someone begins a sign-in and sends its way back, with their code, to another
+    for ([_]?[]const u8{ null, "skein-sign-in=other", "skein-sign-in-x=1" }) |cookie| {
+        const go = (try sign_in.gate(testing.io, a, setup, &people, .{ .path = sign_in.sign_in_path }, null)).?.location.?;
+        const state = go[std.mem.find(u8, go, "state=").? + 6 ..][0..64];
+        const back = (try sign_in.gate(testing.io, a, setup, &people, .{ .path = sign_in.back_path, .cookie = cookie, .query = try a.print("code=c0de&state={s}", .{state}) }, null)).?;
+        try testing.expectEqual(.unauthorized, back.status);
+        try testing.expect(back.set_cookie == null);
+        try testing.expectEqualStrings("sign-in failed: forge:github, state: this sign-in was begun in another browser; sign in again", back.log.?);
+    }
+}
+
+fn readOnly(_: Io, _: std.mem.Allocator, _: *const Forge, path: []const u8) anyerror!github.Reply {
+    try testing.expectEqualStrings("repos/example/spec/collaborators/ada/permission", path);
+    return .{ .body = "{\"permission\":\"read\"}" };
+}
+
+test "through the forge: whom it does not let push may sign in, and not change anything" {
+    var people: People = .init(testing.allocator);
+    defer people.deinit();
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const before = oauth.call;
+    defer oauth.call = before;
+    oauth.call = recorded;
+    const asked = permission.call;
+    defer permission.call = asked;
+    permission.call = readOnly;
+    const forge: Forge = .{ .kind = .github, .repository = "example/spec" };
+    const setup: sign_in.Setup = .{ .mode = .forge, .url = "https://reqs.example.com", .provider = try oauth.ofForge(a, &forge), .app = .{ .id = "abc", .secret = "s" }, .forge = forge };
+    const go = (try sign_in.gate(testing.io, a, setup, &people, .{ .path = sign_in.sign_in_path }, null)).?.location.?;
+    const state = go[std.mem.find(u8, go, "state=").? + 6 ..][0..64];
+    const back = (try sign_in.gate(testing.io, a, setup, &people, .{ .path = sign_in.back_path, .cookie = try a.print("skein-sign-in={s}", .{state}), .query = try a.print("code=c0de&state={s}", .{state}) }, null)).?;
+    const token = back.set_cookie.?["skein-session=".len..][0..64];
+    const u = sign_in.who(setup, &people, .{ .cookie = try a.print("skein-session={s}", .{token}), .path = "/" }).?;
+    try testing.expect(!u.may_change);
+    try testing.expectEqualStrings("ada may not push to example/spec, the forge says", u.refused);
+
+    try testing.expect(permission.pushes(a, .github, "{\"permission\":\"write\"}"));
+}
+
+fn noToken(_: Io, _: std.mem.Allocator, _: oauth.Request) anyerror!github.Reply {
+    return .{ .body = "{\"error\":\"invalid_grant\"}" };
 }
 
 test "listening beyond this computer needs a sign-in and the address people use" {
@@ -82,7 +161,12 @@ test "listening beyond this computer needs a sign-in and the address people use"
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
-    try testing.expect(std.mem.find(u8, (try cli.parse(a, &.{ "serve", "--listen", "0.0.0.0" })).misuse, "give --sign-in proxy or forge") != null);
+    try testing.expect(std.mem.find(u8, (try cli.parse(a, &.{ "serve", "--listen", "0.0.0.0" })).misuse, "give --sign-in proxy, forge or oidc") != null);
+    // only 127.0.0.1 is this computer's own: serve.local answers no other
+    for ([_][]const u8{ "127.0.0.2", "::1" }) |address| {
+        try testing.expect(std.mem.find(u8, (try cli.parse(a, &.{ "serve", "--listen", address })).misuse, "give --sign-in") != null);
+    }
+    try testing.expectEqualStrings("127.0.0.1", (try cli.parse(a, &.{ "serve", "--listen", "127.0.0.1" })).serve.listen);
     try testing.expect(std.mem.find(u8, (try cli.parse(a, &.{ "serve", "--listen", "0.0.0.0", "--sign-in", "proxy" })).misuse, "give --url") != null);
     try testing.expect(std.mem.find(u8, (try cli.parse(a, &.{ "serve", "--sign-in", "forge" })).misuse, "give --url") != null);
     const ok = (try cli.parse(a, &.{ "serve", "--listen", "0.0.0.0", "--sign-in", "proxy", "--url", "https://reqs.example.com", "--proxy", "10.0.0.2" })).serve;
@@ -117,7 +201,7 @@ test "signing in again: asked of the provider, and taken only when it was just n
     try testing.expect(std.mem.find(u8, go.location.?, "&prompt=login&max_age=0") != null);
     const state = go.location.?[std.mem.find(u8, go.location.?, "state=").? + 6 ..][0..64];
     now_for_test = now;
-    const back = (try sign_in.gate(testing.io, a, setup, &people, .{ .path = sign_in.back_path, .query = try a.print("code=c&state={s}", .{state}), .now = now }, null)).?;
+    const back = (try sign_in.gate(testing.io, a, setup, &people, .{ .path = sign_in.back_path, .cookie = try a.print("skein-sign-in={s}", .{state}), .query = try a.print("code=c&state={s}", .{state}), .now = now }, null)).?;
     const token = back.set_cookie.?["skein-session=".len..][0..64];
     const u = people.session(token, now).?;
     try testing.expect(u.again);
@@ -129,7 +213,7 @@ test "signing in again: asked of the provider, and taken only when it was just n
     const go2 = (try sign_in.gate(testing.io, a, setup, &people, .{ .path = sign_in.sign_in_path, .query = "again=1", .now = now }, null)).?;
     const state2 = go2.location.?[std.mem.find(u8, go2.location.?, "state=").? + 6 ..][0..64];
     now_for_test = now - 3600;
-    const stale = (try sign_in.gate(testing.io, a, setup, &people, .{ .path = sign_in.back_path, .query = try a.print("code=c&state={s}", .{state2}), .now = now }, null)).?;
+    const stale = (try sign_in.gate(testing.io, a, setup, &people, .{ .path = sign_in.back_path, .cookie = try a.print("skein-sign-in={s}", .{state2}), .query = try a.print("code=c&state={s}", .{state2}), .now = now }, null)).?;
     try testing.expectEqual(.unauthorized, stale.status);
     try testing.expect(std.mem.find(u8, stale.body, "did not ask you to sign in again") != null);
 }

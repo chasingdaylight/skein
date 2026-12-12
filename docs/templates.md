@@ -15,13 +15,14 @@ The project then has the template's types and links as if they were in its `.ske
 ```text
 $ skein template list
 langspec  The specification of a programming language: rules, terms, and examples that show them
+...
 
 $ skein template show langspec
 ```
 
 ## Starting from a template, and changing it
 
-`skein init --template langspec` starts a project in the current directory (or `--root DIR`): `.skein/config.toml` that uses the template, with its options at their defaults, and the template's document skeletons under `docs/`, ready for `skein check`. `--template` may be given more than once, for a template and the overlays that go with it. `--option NAME=VALUE`, also given more than once, gives a template's option in place of its default, so the configuration is complete from the start and the templates the options bring along have their documents written too: `skein init --template npr7150.2d --option class=C`. Without `--template`, `skein init` writes the configuration alone.
+`skein init --template langspec` starts a project in the current directory (or `--root DIR`): `.skein/config.toml` that uses the template, with its options at their defaults, and the template's document skeletons under `docs/swe/` (or where `[project] documents` says), ready for `skein check`. `--template` may be given more than once, for a template and the overlays that go with it. `--option NAME=VALUE`, also given more than once, gives a template's option in place of its default, so the configuration is complete from the start and the templates the options bring along have their documents written too: `skein init --template npr7150.2d --option class=C`. Without `--template`, `skein init` writes the configuration alone.
 
 A template that carries a standard (NPR 7150.2D, NASA-STD-8739.8B and the others below) gives its text as read-only items from Skein itself: it is written to `standards/NAME/` with a `.gitignore` there, so it is never committed, and written again when a newer Skein corrects it. The repository holds only what the project writes. A project started before this, with the standard copied in and named in a `[[sources]]` of its own, keeps its copy; `skein check` says when the copy is the template's text unchanged, so that the directory and its `[[sources]]` can go.
 
@@ -81,14 +82,16 @@ NPR 7150.2D defers to other standards, whose products a project under it deliver
 | `npr7120.7a` | `program = "it"` | P.4, SWE-126 |
 | `human-rating` | `crewed = true` | P.4: NPR 8705.2 |
 
-So a project of class A to E always has the safety-critical software determination (`docs/safety-criticality.md`, of NASA-STD-8739.8B's template), which says, when the software is not safety-critical, that it was found not to be and why. A template brought along by an option given to `skein init` (`--option class=C`) has its documents written with the others; one brought along by an option given later has them written by `skein template documents`; `skein check` says when one has none yet.
+So a project of class A to E always has the safety-critical software determination (`docs/swe/safety-criticality.md`, of NASA-STD-8739.8B's template), which says, when the software is not safety-critical, that it was found not to be and why. A template brought along by an option given to `skein init` (`--option class=C`) has its documents written with the others; one brought along by an option given later has them written by `skein template documents`; `skein check` says when one has none yet.
 
 `skein init --template npr7150.2d` writes, besides the configuration:
 
 - `standards/npr7150.2d/`, read-only: the NPR's chapters 2 to 5, each requirement an item (`SWE-013`, its lettered sub-parts its parts, `SWE-134.a`) with its section, the classes that invoke it and the authority that tailors it (Appendix C), and its page in the handbook; and `guidance.md`, the handbook's reading of each (`HB-013`): what complying means in practice, the objective evidence, the documents that hold it, the milestones, the small-project advice and what software assurance does. They were taken from NASA's pages on 2026-11-22 (by `tools/npr7150` in Skein's repository) and are kept by hand from there, when NASA revises the NPR; a project does not edit them (they are a read-only source).
-- `docs/`: the Requirements Mapping Matrix, the classification record, and a skeleton of each document of the handbook's topics 5.01 to 5.24 (development plan, configuration management, assurance, requirements, design, data dictionary, test plan, procedures and report, version description, maintenance plan, user manual, metrics, peer reviews, problem reports, hazards, traceability, risks, estimates), with document control.
+- `docs/swe/`: the Requirements Mapping Matrix, the classification record, and a skeleton of each document of the handbook's topics 5.01 to 5.24 (development plan, configuration management, assurance, requirements, design, data dictionary, test plan, procedures and report, version description, maintenance plan, user manual, metrics, peer reviews, problem reports, hazards, traceability, risks, estimates), with document control.
 
 The project's records are items of the template's types: `compliance` (a row of the matrix: FC, T, PC, NC or NA, linked by `complies` to a requirement, per component if need be), `tailoring` (a deviation or waiver, linked by `tailors`, in force once the Technical Authorities approve it), `requirement` (`SRS-001`), `system`, `hazard`, `design`, `procedure` and `nonconformance`. The option `class` makes `skein coverage` expect a row of the matrix for each requirement the class invokes (the profile `class`), and the traces of SWE-052 the class requires: higher-level requirements, hazards, design, verifications and non-conformances. `safety-critical = true` adds the requirements of safety-critical software (SWE-023, SWE-134, SWE-219, SWE-220).
+
+The [example](examples.md) `npr7150.2d` is a small project at its requirements review; Skein's own repository is a whole one, documented as class C software with this template ([Skein's software documents](swe/software.md)).
 
 ## NASA-STD-8739.8B
 
@@ -111,7 +114,7 @@ The standard's text was taken from its PDF on 2026-11-22 (with Skein's `tools/pd
 
 ## Writing one
 
-A template is a directory of `templates/` in Skein's repository, laid out as `.skein/` is (`types/`, `links/`, `profiles/`), with `documents/` for the skeletons `skein init` writes under `docs/`, an optional `config.toml` that `skein init` adds to the project's configuration (citation sets, say, which a template cannot declare), `project/standards/NAME/` for a standard's read-only text, which Skein provides to every project that uses the template (see above), and a `template.toml`:
+A template is a directory of `templates/` in Skein's repository, laid out as `.skein/` is (`types/`, `links/`, `profiles/`), with `documents/` for the skeletons `skein init` writes under `docs/swe/`, an optional `config.toml` that `skein init` adds to the project's configuration (citation sets, say, which a template cannot declare), `project/standards/NAME/` for a standard's read-only text, which Skein provides to every project that uses the template (see above), and a `template.toml`:
 
 ```toml
 description = "What it is for, in one line"

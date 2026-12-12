@@ -119,6 +119,7 @@ fn setUp(io: Io, a: std.mem.Allocator, options: cli.Serve) !union(enum) { ok: si
                 defer ws.close();
                 const forge = ws.project.forge orelse return .{ .failed = "serve --sign-in forge: the project names no forge ([forge] in .skein/config.toml)" };
                 setup.provider = try oauth.ofForge(a, &forge);
+                setup.forge = forge;
             }
         },
     }

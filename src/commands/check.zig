@@ -1,5 +1,6 @@
 //! `skein check`: what is wrong with the project.
 
+// implements: DES-005
 const std = @import("std");
 const Io = std.Io;
 
@@ -81,14 +82,15 @@ pub fn all(io: Io, arena: std.mem.Allocator, ws: *Workspace) !void {
     try template_documents.check(io, arena, ws.root, &ws.project, &ws.report);
     try workflow_checks.run(io, arena, ws.root, &ws.project, &ws.report);
     const resources = try Resources.of(io, arena, ws, &ws.report);
-    const calendar: *const Calendar = if (resources) |*r| &r.calendar else &Calendar.every_day;
-    try planning_checks.run(arena, &ws.project.schema, &ws.graph, calendar, &ws.report);
+    const people: *const Resources = if (resources) |*r| r else &Resources.none;
+    const calendar = &people.calendar;
+    try planning_checks.run(arena, &ws.project.schema, &ws.graph, calendar, ws.project.schedule_slot, &ws.report);
     if (resources) |*r| try load.check(io, arena, ws.root, &ws.project, &ws.graph, r, ws.common.offline, &ws.report);
     // the overlay's file must read; what it says is checked with the schedule
     _ = try Overlay.load(io, arena, ws.root, &ws.report);
     const time = try Time.load(io, arena, ws.root, &ws.report);
     try time.check((try planning_forge.collect(io, arena, ws.root, &ws.project, &ws.graph, true)).works, &ws.report);
-    try schedule_checks.run(io, arena, ws.root, &ws.project, &ws.graph, calendar, ws.common.offline, &ws.report);
+    try schedule_checks.run(io, arena, ws.root, &ws.project, &ws.graph, people, ws.common.offline, &ws.report);
     // the results the project keeps: a result that belongs to no item is to be looked at
     const results = try Results.load(io, arena, ws.root, &ws.project, &ws.graph, .{}, &ws.report);
     const idx = try results.index(arena, &ws.graph, &ws.citations);

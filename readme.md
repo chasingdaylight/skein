@@ -8,7 +8,7 @@ Skein holds the threads of a project together: what is needed, what is decided, 
 
 It is for projects that want the rigor of requirements management without a database or a proprietary tool: from a language specification written as atomic, numbered paragraphs (like the Ferrocene Language Specification) to a NASA-style V-model of system requirements, software requirements, design and tests.
 
-**Status:** early, version 0.x: the file formats can still change. A project's schema, items in documents and in files of their own, citations in code and tests, reviews and approvals, test results, rendering (a static site, standalone documents, or Markdown for a site generator), templates for common standards, planning (schedules, resources, Gantt charts, boards, burndown), the GitHub, GitLab and Forgejo adapters, Jama Connect, the language server, the VS Code extension, the MCP server for coding agents, a web interface that edits the files (`skein serve`, on one computer or for a team, and the static site's edit mode), and approvals in roles, in order and signed all work; `docs/design.md` describes them and what is still to come.
+**Status:** early, version 0.x: the file formats can still change. A project's schema, items in documents and in files of their own, citations in code and tests, reviews and approvals, test results, rendering (a static site, standalone documents, or Markdown for a site generator), templates for common standards, planning (schedules, resources, Gantt charts, boards, burndown), the GitHub, GitLab and Forgejo adapters, Jama Connect, the language server, the VS Code extension, the MCP server for coding agents, a web interface that edits the files (`skein serve`, on one computer or for a team, and the static site's edit mode), and approvals in roles, in order and signed all work; `docs/swe/design.md` describes them and what is still to come.
 
 ## Installing
 
@@ -24,6 +24,8 @@ gpg --verify SHA256SUMS.asc SHA256SUMS
 sha256sum --ignore-missing -c SHA256SUMS
 gh attestation verify skein-v0.2.0-x86_64-linux.tar.gz --repo chasingdaylight/skein
 ```
+
+From a checkout of this repository, `bash tools/verify-release.sh DIR FILE` does all three for a file downloaded into `DIR` with `SHA256SUMS` and `SHA256SUMS.asc`, as Skein's GitHub Action does. A release made with any of its signing switched off says so at the top of its notes.
 
 For VS Code and editors built on it, the extension [Skein](editors/vscode/readme.md) (`chasingdaylight.skein`, on the Visual Studio Marketplace and Open VSX) highlights markers and references in Markdown and carries the `skein` program for its platform, on the `PATH` of its terminals.
 
@@ -56,8 +58,9 @@ skein coverage
 | [`docs/forge.md`](docs/forge.md) | Issues and pull requests on the forge. |
 | [`docs/templates.md`](docs/templates.md) | Templates built into Skein. |
 | [`docs/importing.md`](docs/importing.md) | Coming from Doorstop, a spreadsheet, ReqIF or Jama Connect. |
-| [`docs/requirements/`](docs/requirements/readme.md) | What Skein is required to do, in its own format, traced to its tests. |
-| [`docs/design.md`](docs/design.md) | What Skein is to be. |
+| [`docs/swe/software.md`](docs/swe/software.md) | Skein's own repository as a worked example of a whole project under NPR 7150.2D, class C: its plans, requirements, design, traceability, tests, Requirements Mapping Matrix and assurance records, kept with its code. Start there. |
+| [`docs/swe/requirements/`](docs/swe/requirements/readme.md) | What Skein is required to do, in its own format, traced to its tests. |
+| [`docs/swe/design.md`](docs/swe/design.md) | What Skein is to be. |
 
 ## Principles
 

@@ -7,7 +7,7 @@ const std = @import("std");
 const Io = std.Io;
 
 const Forge = @import("Forge.zig");
-const env = @import("../env.zig");
+const token = @import("token.zig");
 const tool = @import("tool.zig");
 
 /// How long `gh` may take to answer
@@ -23,7 +23,21 @@ pub const Issue = struct {
     /// the title of its milestone, and when it is due (`YYYY-MM-DD`)
     milestone: ?[]const u8 = null,
     due: ?[]const u8 = null,
+    /// what it is when it is no issue: GitLab gives every work item from
+    /// its issues API, a requirement or a test case too (#407)
+    other: ?[]const u8 = null,
 };
+
+/// What a GitLab work item that is no issue is, by its `issue_type`:
+/// "requirement" or "test case"; null for an issue, an incident or a task
+pub fn otherOf(v: std.json.Value) ?[]const u8 {
+    if (v != .object) return null;
+    const t = v.object.get("issue_type") orelse return null;
+    if (t != .string) return null;
+    if (std.mem.eql(u8, t.string, "requirement")) return "requirement";
+    if (std.mem.eql(u8, t.string, "test_case")) return "test case";
+    return null;
+}
 
 pub const Answer = union(enum) {
     found: Issue,
@@ -64,20 +78,25 @@ fn viaGh(io: Io, arena: std.mem.Allocator, forge: *const Forge, path: []const u8
     var argv: std.ArrayList([]const u8) = .empty;
     try argv.appendSlice(arena, &.{ "gh", "api", path });
     if (forge.url != null) try argv.appendSlice(arena, &.{ "--hostname", forge.host() });
-    return tool.cli(io, arena, argv.items, null);
+    return tool.cli(io, arena, argv.items, .{ .withhold = token.heldFromProgram(forge) });
 }
 
 /// Through GitHub's API, over HTTPS
 fn viaHttps(io: Io, arena: std.mem.Allocator, forge: *const Forge, path: []const u8) !Reply {
     const base = if (forge.url) |u| try arena.print("{s}/api/v3", .{u}) else "https://api.github.com";
     const url = try arena.print("{s}/{s}", .{ base, path });
-    var headers: std.ArrayList(std.http.Header) = .empty;
-    try headers.append(arena, .{ .name = "Accept", .value = "application/vnd.github+json" });
-    try headers.append(arena, .{ .name = "User-Agent", .value = "skein" });
-    if (env.get("GH_TOKEN") orelse env.get("GITHUB_TOKEN")) |token| {
-        try headers.append(arena, .{ .name = "Authorization", .value = try arena.print("Bearer {s}", .{token}) });
-    }
-    return tool.https(io, arena, url, headers.items, forge.host(), "GitHub");
+    return tool.https(io, arena, url, try headers(arena, forge), forge.host(), "GitHub");
+}
+
+const token_names: []const []const u8 = &.{ "GH_TOKEN", "GITHUB_TOKEN" };
+
+/// The headers of a request to GitHub's API: its token only where it may go
+pub fn headers(arena: std.mem.Allocator, forge: *const Forge) ![]const std.http.Header {
+    var out: std.ArrayList(std.http.Header) = .empty;
+    try out.append(arena, .{ .name = "Accept", .value = "application/vnd.github+json" });
+    try out.append(arena, .{ .name = "User-Agent", .value = "skein" });
+    if (token.get(forge, token_names)) |t| try out.append(arena, .{ .name = "Authorization", .value = try arena.print("Bearer {s}", .{t}) });
+    return out.items;
 }
 
 /// What `skein apply` writes to an issue
@@ -91,7 +110,8 @@ pub const Changes = struct {
 };
 
 /// Writes `changes` to the issue `r`, through `gh` (which holds the
-/// sign-in); null when it was written, else why not. `body_path` is a file
+/// sign-in) or over HTTPS with a token (`send`); null when it was written,
+/// else why not. `body_path` is a file
 /// skein may write the request in.
 pub fn update(io: Io, arena: std.mem.Allocator, forge: *const Forge, r: Forge.Ref, changes: Changes, body_path: []const u8) !?[]const u8 {
     var body: std.ArrayList(u8) = .empty;
@@ -119,29 +139,27 @@ pub fn update(io: Io, arena: std.mem.Allocator, forge: *const Forge, r: Forge.Re
         try body.print(arena, "\"state\":{f}", .{std.json.fmt(state, .{})});
     }
     try body.append(arena, '}');
-    if (Io.Dir.path.dirname(body_path)) |d| Io.Dir.cwd().createDirPath(io, d) catch {};
-    Io.Dir.cwd().writeFile(io, .{ .sub_path = body_path, .data = body.items }) catch return "the request could not be written";
-    defer Io.Dir.cwd().deleteFile(io, body_path) catch {};
-
-    var argv: std.ArrayList([]const u8) = .empty;
-    try argv.appendSlice(arena, &.{ "gh", "api", "--method", "PATCH", try arena.print("repos/{s}/issues/{d}", .{ r.repository, r.number }), "--input", body_path });
-    if (forge.url != null) try argv.appendSlice(arena, &.{ "--hostname", forge.host() });
-    const result = std.process.run(arena, io, .{
-        .argv = argv.items,
-        .stdout_limit = .limited(1 << 22),
-        .timeout = .{ .duration = .{ .raw = .fromSeconds(idle_seconds), .clock = .awake } },
-    }) catch |e| return switch (e) {
-        error.OutOfMemory => error.OutOfMemory,
-        error.FileNotFound => "gh is not installed: writing to the forge needs it, signed in",
-        else => try arena.print("gh could not be run ({t})", .{e}),
+    const reply = try send(io, arena, forge, "PATCH", try arena.print("repos/{s}/issues/{d}", .{ r.repository, r.number }), body.items, body_path);
+    return switch (reply) {
+        .body => null,
+        .missing => "the forge has no such issue",
+        .unreachable_ => |why| why,
     };
-    if (result.term.success()) return null;
-    return try arena.print("gh: {s}", .{std.mem.trim(u8, result.stderr, " \r\n")});
 }
 
-/// Sends `json` to `path` of the forge's REST API, through `gh`
+/// Sends `json` to `path` of the forge's REST API: through `gh` when it is
+/// installed, else over HTTPS with `GH_TOKEN` or `GITHUB_TOKEN`
 pub fn send(io: Io, arena: std.mem.Allocator, forge: *const Forge, method: []const u8, path: []const u8, json: []const u8, body_path: []const u8) !Reply {
-    return tool.send(io, arena, "gh", if (forge.url != null) forge.host() else null, null, &.{}, method, path, json, body_path);
+    const base = if (forge.url) |u| try arena.print("{s}/api/v3", .{u}) else "https://api.github.com";
+    return tool.sendOrHttps(io, arena, "gh", if (forge.url != null) forge.host() else null, .{ .withhold = token.heldFromProgram(forge) }, &.{}, method, path, json, body_path, .{
+        .url = try arena.print("{s}/{s}", .{ base, path }),
+        .headers = try headers(arena, forge),
+        .has_token = token.get(forge, token_names) != null,
+        .token_names = "GH_TOKEN or GITHUB_TOKEN",
+        .withheld = try token.withheld(arena, forge, token_names),
+        .host = forge.host(),
+        .name = "GitHub",
+    });
 }
 
 /// The number of the milestone titled `title` of `repository`
@@ -172,7 +190,8 @@ pub fn parse(arena: std.mem.Allocator, json: []const u8) ?Issue {
     if (title != .string or state != .string) return null;
     // Forgejo gives `"pull_request": null` for an issue
     const pull_request = v.object.get("pull_request");
-    var out: Issue = .{ .title = title.string, .open = std.mem.eql(u8, state.string, "open"), .pull = pull_request != null and pull_request.? != .null };
+    // the cache writes `issue_type` of a GitLab work item that is no issue
+    var out: Issue = .{ .title = title.string, .open = std.mem.eql(u8, state.string, "open"), .pull = pull_request != null and pull_request.? != .null, .other = otherOf(v) };
     if (v.object.get("assignees")) |list| if (list == .array) {
         var logins: std.ArrayList([]const u8) = .empty;
         for (list.array.items) |a| {

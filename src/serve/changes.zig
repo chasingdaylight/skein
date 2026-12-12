@@ -82,6 +82,14 @@ pub fn targetOf(io: Io, a: Allocator, root: Io.Dir, name: []const u8) Allocator.
     return if (t.len > 0) t else null;
 }
 
+/// Who started the change `name`, as recorded when it was; null when
+/// nobody was signed in, or it was started before Skein recorded it
+pub fn ownerOf(io: Io, a: Allocator, root: Io.Dir, name: []const u8) Allocator.Error!?[]const u8 {
+    const out = try git.output(io, a, root, &.{ "config", try a.print("branch.{s}.skein-owner", .{try branchOf(a, name)}) }) orelse return null;
+    const t = std.mem.trim(u8, out, " \r\n");
+    return if (t.len > 0) t else null;
+}
+
 /// The branch of the change `name`
 pub fn branchOf(a: Allocator, name: []const u8) ![]const u8 {
     return a.print("{s}{s}", .{ Workflow.change_prefix, name });

@@ -8,7 +8,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { test } from "node:test";
-import { findProgram, programName } from "../../src/program";
+import { findProgram, mayRun, mayStart, programName } from "../../src/program";
 
 const root = path.join(__dirname, "..", "..");
 const manifest = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
@@ -69,6 +69,17 @@ test("Trace is on the editor's and the tree's context menus", () => {
   assert.ok(menus["view/item/context"].some((e: { command: string }) => e.command === "skein.trace"));
 });
 
+// req: vscode.tools
+test("the version, restart, copy, linked-item and documentation commands, and the lens, status and trace settings", () => {
+  const names = new Set((manifest.contributes.commands as { command: string }[]).map((c) => c.command));
+  for (const c of ["skein.showVersion", "skein.restartServer", "skein.copyId", "skein.pickLinked", "skein.openDocs"]) assert.ok(names.has(c), c);
+  assert.ok(manifest.contributes.menus["view/item/context"].some((e: { command: string }) => e.command === "skein.copyId"));
+  const properties = manifest.contributes.configuration.properties;
+  assert.equal(properties["skein.codeLens.enabled"].default, true);
+  assert.equal(properties["skein.statusBar.coverage"].default, true);
+  assert.deepEqual(properties["skein.trace.server"].enum, ["off", "messages", "verbose"]);
+});
+
 test("every setting is under skein.* and has a description", () => {
   const properties: Record<string, { markdownDescription?: string; description?: string }> = manifest.contributes.configuration.properties;
   for (const [name, p] of Object.entries(properties)) {
@@ -90,4 +101,46 @@ test("the program: the one skein.path names, else the one in bin/", () => {
   assert.equal(findProgram(` ${other} `, dir), other);
   assert.equal(programName("win32"), "skein.exe");
   assert.equal(programName("linux"), "skein");
+});
+
+test("the server starts only in a trusted workspace with a project, whose first folder is a file folder", () => {
+  assert.equal(mayStart(true, "file", true), true);
+  assert.equal(mayStart(false, "file", true), false);
+  assert.equal(mayStart(true, "file", false), false);
+  assert.equal(mayStart(true, "vscode-vfs", true), false);
+  assert.equal(mayStart(true, undefined, true), false);
+  // and it restarts when skein.path changes, when the workspace is trusted, and on the command
+  const extension = fs.readFileSync(path.join(root, "src", "extension.ts"), "utf8");
+  assert.ok(extension.includes("onDidGrantWorkspaceTrust(() => void server.restart())"));
+  // a window with no project says nothing when skein.path changes
+  assert.ok(/affectsConfiguration\("skein\.path"\)[\s\S]{0,300}hasProject\(\)[\s\S]{0,200}server\.restart\(\)/.test(extension));
+  const client = fs.readFileSync(path.join(root, "src", "client.ts"), "utf8");
+  assert.ok(client.includes("mayStart(vscode.workspace.isTrusted, folder.uri.scheme, await hasProject())"));
+});
+
+test("every run of skein in the workspace waits for trust (#502)", () => {
+  assert.equal(mayRun(true, "file"), true);
+  assert.equal(mayRun(false, "file"), false);
+  assert.equal(mayRun(true, "vscode-vfs"), false);
+  assert.equal(mayRun(true, undefined), false);
+  const read = (name: string) => fs.readFileSync(path.join(root, "src", name), "utf8");
+  const run = read("run.ts");
+  const gate = run.indexOf("mayRun(vscode.workspace.isTrusted, root.scheme)");
+  assert.ok(gate > 0 && gate < run.indexOf("execFile("));
+  // the program is started only by run(), the language client (mayStart), VS Code's MCP support
+  // (in a trusted workspace), and `skein version`, which runs outside the workspace
+  for (const f of fs.readdirSync(path.join(root, "src"), { recursive: true }) as string[]) {
+    if (!f.endsWith(".ts") || f === "run.ts") continue;
+    assert.equal(read(f).includes("child_process"), f === "commands.ts", f);
+  }
+  assert.ok(read("commands.ts").includes('execFile(program, ["version"], { timeout: 10000 }'));
+  assert.ok(read("agents.ts").includes("!vscode.workspace.isTrusted"));
+});
+
+test("the requests that fill the status bar and the views show no message when they fail", () => {
+  const read = (name: string) => fs.readFileSync(path.join(root, "src", name), "utf8");
+  assert.ok(read("status.ts").includes('quietly<{ covered: number; total: number }>("skein/coverage")'));
+  assert.ok(read("tree.ts").includes('quietly<Items | null>("skein/items")'));
+  assert.ok(read("projects.ts").includes('quietly<ProjectInfo[] | null>("skein/projects")'));
+  assert.ok(/quietly<[\s\S]*if \(shown\) void vscode\.window\.showWarningMessage/.test(read("client.ts")));
 });

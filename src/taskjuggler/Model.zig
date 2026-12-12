@@ -1,0 +1,122 @@
+//! What Skein takes of a TaskJuggler project (read.zig), in Skein's terms:
+//! days are whole and inclusive, amounts are written as Skein writes them
+//! (`2.5d`), rates are a day's, as TaskJuggler gives them.
+
+// implements: DES-013
+// cspell:ignore alap onend
+const std = @import("std");
+
+const day = @import("../planning/day.zig");
+const values = @import("values.zig");
+
+const Model = @This();
+
+id: []const u8 = "",
+name: []const u8 = "",
+/// the project's first and last day
+start: ?day.Day = null,
+last: ?day.Day = null,
+/// `now`: the day the plan is as of
+now: ?day.Day = null,
+currency: []const u8 = "",
+/// a day's, for resources that give none
+rate: ?f64 = null,
+/// of a working day
+hours_a_day: f64 = 8,
+/// the hours of each day of the week, Monday first
+week: [7]f64 = values.default_week,
+holidays: []const values.Range = &.{},
+resources: []const Resource = &.{},
+accounts: []const Account = &.{},
+tasks: []const Task = &.{},
+/// what Skein has no place for, by keyword, in the order first met
+skipped: []const Skip = &.{},
+
+pub const Resource = struct {
+    id: []const u8,
+    name: []const u8,
+    /// the group it is in
+    parent: ?[]const u8 = null,
+    /// a day's
+    rate: ?f64 = null,
+    efficiency: ?f64 = null,
+    /// hours booked at most: a day, a week, a month
+    limits: [3]?f64 = @splat(null),
+    absent: []const values.Range = &.{},
+    /// its own week, when it has one
+    week: ?[7]f64 = null,
+};
+
+pub const Account = struct {
+    id: []const u8,
+    name: []const u8,
+    parent: ?[]const u8 = null,
+    revenue: bool = false,
+};
+
+pub const Dependency = struct {
+    /// the task depended on, by its full ID
+    target: []const u8,
+    /// on the target's start, not its end
+    on_start: bool = false,
+    /// working days to wait after it
+    gap: u32 = 0,
+};
+
+pub const Task = struct {
+    /// its full ID: its parents' and its own, with dots (`release.design`)
+    id: []const u8,
+    name: []const u8,
+    parent: ?[]const u8 = null,
+    /// what an `extend`ed text attribute `skein` gives: the ID it had in Skein
+    skein_id: ?[]const u8 = null,
+    effort: ?[]const u8 = null,
+    length: ?[]const u8 = null,
+    milestone: bool = false,
+    start: ?day.Day = null,
+    last: ?day.Day = null,
+    /// `scheduling alap`
+    late: bool = false,
+    priority: ?u32 = null,
+    depends: []const Dependency = &.{},
+    /// each allocation: a resource, or alternatives `ann|ben`
+    allocate: []const []const u8 = &.{},
+    account: ?[]const u8 = null,
+    start_charge: ?f64 = null,
+    end_charge: ?f64 = null,
+    /// `limits` of the task: the most it takes of each of its people
+    daily: ?[]const u8 = null,
+    weekly: ?[]const u8 = null,
+    note: []const u8 = "",
+    line: u32 = 0,
+};
+
+/// A keyword Skein has no place for, how often it came, and where first
+pub const Skip = struct {
+    what: []const u8,
+    count: u32,
+    file: []const u8,
+    line: u32,
+};
+
+pub fn resource(self: *const Model, id: []const u8) ?*const Resource {
+    for (self.resources) |*r| if (std.mem.eql(u8, r.id, id)) return r;
+    return null;
+}
+
+/// Whether `id` is a group: a resource others are in
+pub fn isGroup(self: *const Model, id: []const u8) bool {
+    for (self.resources) |r| if (r.parent) |p| if (std.mem.eql(u8, p, id)) return true;
+    return false;
+}
+
+/// The resources of the group `id`, its groups' too, that are no group
+pub fn members(self: *const Model, arena: std.mem.Allocator, id: []const u8) std.mem.Allocator.Error![]const []const u8 {
+    var out: std.ArrayList([]const u8) = .empty;
+    for (self.resources) |r| {
+        const p = r.parent orelse continue;
+        if (!std.mem.eql(u8, p, id)) continue;
+        if (self.isGroup(r.id)) try out.appendSlice(arena, try self.members(arena, r.id)) else try out.append(arena, r.id);
+    }
+    return out.items;
+}

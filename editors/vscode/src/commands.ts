@@ -76,7 +76,7 @@ function showVersion(context: vscode.ExtensionContext): void {
     void vscode.window.showWarningMessage(
       configured.trim()
         ? `skein: there is no file '${configured}' (the setting skein.path).`
-        : "skein: this package of the extension carries no skein program for this platform. Install skein and set skein.path, or put it on the PATH.",
+        : "skein: this package of the extension carries no skein program for this platform. Install skein and set skein.path.",
     );
     return;
   }

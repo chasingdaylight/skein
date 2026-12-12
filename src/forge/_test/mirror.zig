@@ -2,7 +2,7 @@
 //! published to another forge: with a forge that the test stands in for.
 
 // req: forge.mirror, forge.sync, forge.publish, principle.forge-neutral
-// cspell:ignore Fnew
+// cspell:ignore Fnew Fproject
 const std = @import("std");
 const testing = std.testing;
 
@@ -32,7 +32,8 @@ fn expectContains(haystack: []const u8, needle: []const u8) !void {
 }
 
 /// example/spec as the test has it: #1 an open issue with a label, an
-/// assignee, a milestone and a comment; #2 a merged pull request; #3 a closed issue
+/// assignee, a milestone and a comment; #2 a merged pull request; #3 a closed
+/// issue, with Forgejo's `"pull_request": null`
 fn fake(_: std.Io, _: std.mem.Allocator, _: *const Forge, path: []const u8) anyerror!github.Reply {
     const p = "repos/example/spec/";
     if (!std.mem.startsWith(u8, path, p)) return .missing;
@@ -42,7 +43,7 @@ fn fake(_: std.Io, _: std.mem.Allocator, _: *const Forge, path: []const u8) anye
     \\[{"number": 1, "title": "Parse", "state": "open", "user": {"login": "ann"}, "created_at": "2026-11-20T10:00:00Z", "updated_at": "2026-11-21T10:00:00Z",
     \\  "labels": [{"name": "bug"}], "assignees": [{"login": "bob"}], "milestone": {"title": "v1"}, "body": "Line one\nLine two"},
     \\ {"number": 2, "title": "Fix parse", "state": "closed", "pull_request": {"url": "x"}, "user": {"login": "bob"}, "created_at": "2026-11-20T11:00:00Z", "updated_at": "2026-11-21T20:15:00Z", "labels": [], "assignees": [], "milestone": null, "body": null},
-    \\ {"number": 3, "title": "Old", "state": "closed", "user": {"login": "ann"}, "created_at": "2026-11-01T10:00:00Z", "updated_at": "2026-11-02T10:00:00Z", "labels": [], "assignees": [], "milestone": null, "body": "Done"}]
+    \\ {"number": 3, "title": "Old", "state": "closed", "pull_request": null, "user": {"login": "ann"}, "created_at": "2026-11-01T10:00:00Z", "updated_at": "2026-11-02T10:00:00Z", "labels": [], "assignees": [], "milestone": null, "body": "Done"}]
     } else empty;
     if (std.mem.startsWith(u8, rest, "milestones?state=all")) return if (std.mem.endsWith(u8, rest, "page=1")) .{ .body =
     \\[{"number": 4, "title": "v1", "description": "First", "state": "open", "due_on": "2027-03-12T07:00:00Z"}]
@@ -117,6 +118,9 @@ test "the mirror holds all of the forge's data, and stands in for it offline" {
     const synced = (try sync_command.run(testing.io, a, .{ .common = .{ .root = root } })).text;
     try expectContains(synced, "nothing to write");
     try expectContains(synced, "mirrored 2 issues");
+    // a dry run writes nothing, and leaves the mirror as it is
+    const dry = (try sync_command.run(testing.io, a, .{ .common = .{ .root = root }, .dry_run = true })).text;
+    try testing.expect(std.mem.find(u8, dry, "mirrored") == null);
 
     // not offline, and a mirror needs a forge
     try testing.expectEqual(.misuse, (try mirror_command.run(testing.io, a, .{ .common = .{ .root = root, .offline = true } })).status);
@@ -203,4 +207,38 @@ test "publishing the mirror to another forge: what is created, and the map of re
 
     // a forge that cannot be named, and no mirror
     try testing.expectEqual(.misuse, (try publish_command.run(testing.io, a, .{ .common = .{ .root = root }, .to = "nowhere" })).status);
+}
+
+/// group/project on GitLab, whose issues API gives its requirements too
+fn fakeLab(_: std.Io, _: std.mem.Allocator, _: *const Forge, path: []const u8) anyerror!github.Reply {
+    if (std.mem.startsWith(u8, path, "projects/group%2Fproject/issues?state=all") and std.mem.endsWith(u8, path, "page=1")) return .{ .body =
+    \\[{"iid": 6, "issue_type": "requirement", "title": "r.a: A requirement.", "state": "opened", "author": {"username": "ann"}, "labels": [], "assignees": []},
+    \\ {"iid": 5, "issue_type": "test_case", "title": "A test case", "state": "opened", "author": {"username": "ann"}, "labels": [], "assignees": []},
+    \\ {"iid": 4, "issue_type": "issue", "title": "Parse", "state": "opened", "author": {"username": "ann"}, "labels": [], "assignees": []},
+    \\ {"iid": 3, "issue_type": "incident", "title": "Down", "state": "closed", "author": {"username": "bob"}, "labels": [], "assignees": []}]
+    };
+    return .{ .body = "[]" };
+}
+
+// req: forge.mirror
+test "GitLab's requirements and test cases are not mirrored as issues" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    _ = try git_program.output(testing.io, a, tmp.dir, &.{ "init", "--quiet" });
+    try write(tmp.dir, ".skein/config.toml", "[[sources]]\npath = \"spec\"\n\n[forge]\nkind = \"gitlab\"\nrepository = \"group/project\"\n");
+    try write(tmp.dir, ".skein/types/rule.toml", "");
+    try write(tmp.dir, "spec/lex.md", "%rule[lex.a] Fine.\n");
+    const root = try tmp.dir.realPathFileAlloc(testing.io, ".", a);
+    const saved = fetch.call;
+    defer fetch.call = saved;
+    fetch.call = fakeLab;
+
+    const said = (try mirror_command.run(testing.io, a, .{ .common = .{ .root = root } })).text;
+    try expectContains(said, "mirrored 2 issues, 0 pull or merge requests");
+    const data = (try Mirror.load(testing.io, a, tmp.dir)).?;
+    try testing.expectEqual(2, data.issues.len);
+    for (data.issues) |i| try testing.expect(i.number == 3 or i.number == 4);
 }

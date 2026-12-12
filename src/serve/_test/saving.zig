@@ -4,7 +4,7 @@
 //! and what `skein check` warns of when the way the project chose was not
 //! followed.
 
-// req: serve.save, serve.save.warnings, serve.team
+// req: serve.save, serve.save.warnings, serve.team, serve.access
 const std = @import("std");
 const testing = std.testing;
 
@@ -25,6 +25,8 @@ fn has(text: []const u8, part: []const u8) !void {
 
 const ada: People.User = .{ .login = "ada", .name = "Ada Lovelace", .email = "ada@example.invalid" };
 const bob: People.User = .{ .login = "bob", .name = "Bob Bobson", .email = "bob@example.invalid" };
+const carol: People.User = .{ .login = "carol", .name = "Carol", .email = "carol@example.invalid" };
+const eve: People.User = .{ .login = "eve", .name = "Eve", .email = "eve@example.invalid", .may_change = false, .refused = "eve may not push to example/spec, the forge says" };
 
 /// Saves `text` as `spec/lex.md` where `user` works, read from `dir` for its hash
 fn saveFile(a: std.mem.Allocator, s: *Served, user: ?People.User, dir: std.Io.Dir, text: []const u8) ![]const u8 {
@@ -52,7 +54,7 @@ fn setUp(repo: *Repo, serve_config: []const u8) !void {
 
 test "changes in worktrees of their own: two people at once, merged, abandoned" {
     var repo: Repo = undefined;
-    try setUp(&repo, "[serve]\nsave = \"branch\"\n");
+    try setUp(&repo, "[serve]\nsave = \"branch\"\nmaintainers = [\"carol\"]\n");
     defer repo.deinit();
     const a = repo.arena.allocator();
     const base = (try changes.current(testing.io, a, repo.tmp.dir)).?;
@@ -78,6 +80,9 @@ test "changes in worktrees of their own: two people at once, merged, abandoned" 
     try testing.expectEqualStrings(base, (try changes.targetOf(testing.io, a, repo.tmp.dir, "lex-a")).?);
     try has(try s.ask(a, ada, .get, "page", "file=spec/lex.md", ""), "\"change\":\"lex-a\"");
 
+    // whom the forge does not let push changes nothing; a change is closed by who started it
+    try has(try s.ask(a, eve, .post, "change", "", "{\"action\":\"start\",\"name\":\"lex-e\"}"), "you may not change this project: eve may not push to example/spec, the forge says");
+    try has(try s.ask(a, bob, .post, "change", "", "{\"action\":\"merge\",\"name\":\"lex-a\"}"), "ada started the change lex-a: only they or one of [serve] maintainers");
     try has(try s.ask(a, ada, .post, "change", "", "{\"action\":\"merge\",\"name\":\"lex-a\"}"), try a.print("merged the change lex-a into {s}", .{base}));
     try has(try repo.gitOutput(&.{ "log", "--format=%s", "-1" }), "Merge change lex-a");
     try has(try repo.tmp.dir.readFileAlloc(testing.io, "spec/lex.md", a, .limited(1 << 20)), "A, again.");
@@ -85,7 +90,8 @@ test "changes in worktrees of their own: two people at once, merged, abandoned" 
     const clean = try check.run(testing.io, a, .{ .root = repo.root });
     try testing.expect(std.mem.find(u8, clean.text, "warning") == null);
 
-    try has(try s.ask(a, bob, .post, "change", "", "{\"action\":\"abandon\",\"name\":\"lex-b\"}"), "abandoned the change lex-b");
+    // a maintainer closes anyone's
+    try has(try s.ask(a, carol, .post, "change", "", "{\"action\":\"abandon\",\"name\":\"lex-b\"}"), "abandoned the change lex-b");
     try testing.expect(std.mem.find(u8, try repo.gitOutput(&.{"branch"}), "edit/lex-b") == null);
     try testing.expect(std.mem.find(u8, try repo.gitOutput(&.{ "worktree", "list" }), "lex-b") == null);
 
@@ -97,7 +103,7 @@ test "changes in worktrees of their own: two people at once, merged, abandoned" 
 
 test "a save committed on the branch, an approval, and a commit by someone not among the editors" {
     var repo: Repo = undefined;
-    try setUp(&repo, "[serve]\nsave = \"commit\"\neditors = [\"A. Editor\"]\n");
+    try setUp(&repo, "[serve]\nsave = \"commit\"\neditors = [\"A. Editor\", \"ADA@example.invalid\"]\n");
     defer repo.deinit();
     const a = repo.arena.allocator();
     var s: Served = undefined;
@@ -110,6 +116,8 @@ test "a save committed on the branch, an approval, and a commit by someone not a
     try has(try saveFile(a, &s, null, repo.tmp.dir, "%rule[lex.a] A, said again.\n\n%rule[lex.b] B.\n"), "\"warning\":null");
     try has((try check.run(testing.io, a, .{ .root = repo.root })).text, "serve: 1 commit by Tester changed the sources, who is not one of [serve] editors");
 
+    // only the editors change anything: ada by her e-mail, not bob
+    try has(try s.ask(a, bob, .post, "approve", "", "{\"id\":\"lex.a\"}"), "bob is not one of the project's editors ([serve] editors)");
     // an approval by the person signed in, committed as them
     try has(try s.ask(a, ada, .post, "approve", "", "{\"id\":\"lex.a\"}"), "\"said\":");
     try has(try repo.gitOutput(&.{ "log", "--format=%s by %an", "-1" }), "Approve lex.a by Ada Lovelace");

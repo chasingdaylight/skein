@@ -48,6 +48,8 @@ const Region = struct {
     line: u32,
     /// the columns taken off each of its lines
     dedent: u32,
+    /// the lists it is inside
+    depth: usize = 0,
 };
 
 const Reader = struct {
@@ -61,6 +63,10 @@ const Reader = struct {
     /// Reads the items of `r`; those not inside another item of it become
     /// parts of `whole`, if there is one. Whether it held any item.
     fn region(self: *Reader, r: Region, whole: ?*Builder, narrative: bool) Error!bool {
+        if (r.depth > markdown.max_depth) {
+            try self.report.add(self.file, r.line, r.dedent + 1, "lists nest more than {d} deep: what is further in is not read", .{markdown.max_depth});
+            return false;
+        }
         const blocks = try markdown.scan(self.arena, r.text);
         var held = false;
         var i: usize = 0;
@@ -287,7 +293,7 @@ const Reader = struct {
 };
 
 fn entryRegion(r: Region, entry: markdown.list.Entry) Region {
-    return .{ .text = entry.text, .line = r.line + entry.first_line - 1, .dedent = r.dedent + entry.dedent };
+    return .{ .text = entry.text, .line = r.line + entry.first_line - 1, .dedent = r.dedent + entry.dedent, .depth = r.depth + 1 };
 }
 
 /// How many columns of its line come before `piece`, a slice of `text`

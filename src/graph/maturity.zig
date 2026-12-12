@@ -15,7 +15,7 @@ const Graph = @import("Graph.zig");
 const Project = @import("../Project.zig");
 const Report = @import("../Report.zig");
 const changes = @import("changes.zig");
-const files = @import("../files.zig");
+const sources = @import("../sources.zig");
 const history = @import("../history.zig");
 
 pub fn check(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Project, graph: *const Graph, report: *Report) !void {
@@ -94,8 +94,8 @@ fn documents(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Pro
     const m = project.maturity;
     const milestone = m.milestone orelse return;
     if (m.order.len == 0) return;
-    for (project.sources) |source| {
-        const found = files.list(io, arena, root, source.path, &.{".md"}) catch continue;
+    for (project.sources, 0..) |_, i| {
+        const found = sources.filesOf(io, arena, root, project, i) catch continue;
         for (found) |file| {
             const text = root.readFileAlloc(io, file, arena, .limited(1 << 26)) catch continue;
             const doc = try Control.documentOf(arena, file, text) orelse continue;

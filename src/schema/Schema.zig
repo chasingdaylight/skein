@@ -1,6 +1,7 @@
 //! A project's schema: its item types, link types and profiles, each
 //! ordered by name.
 
+// implements: DES-002
 const std = @import("std");
 
 const Report = @import("../Report.zig");

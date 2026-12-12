@@ -9,6 +9,18 @@
   var file = page.replace(/\.html$/, ".md");
   window.skeinEditing = false;
 
+  // from skein serve: the page loads again once the files change, unless a box is open
+  var me = document.currentScript;
+  var stamp = me && me.getAttribute("data-stamp");
+  if (stamp) {
+    setInterval(function () {
+      fetch("/_skein/stamp", { cache: "no-store" })
+        .then(function (r) { return r.text(); })
+        .then(function (t) { if (t !== stamp && !window.skeinEditing) location.reload(); })
+        .catch(function () {});
+    }, 1000);
+  }
+
   function api(path, body) {
     if (window.skeinApi) return window.skeinApi(path, body);
     var init = { cache: "no-store", headers: { "x-skein": "1" } };

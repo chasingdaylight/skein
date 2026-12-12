@@ -19,6 +19,7 @@ const measures = @import("measures.zig");
 const generated = @import("generated.zig");
 const html = @import("../html/inline.zig");
 const markdown = @import("../markdown.zig");
+const source_files = @import("../sources.zig");
 
 pub const Error = std.mem.Allocator.Error;
 
@@ -84,10 +85,7 @@ fn withControl(ctx: Context, control: *const Control, d: Control.Document, rende
 /// and so is the item it is a part of
 pub fn included(ctx: Context, item: *const Item) bool {
     const profile = ctx.profile orelse return true;
-    const item_type = ctx.schema.itemType(item.type_name) orelse return false;
-    if (!coverage.inProfile(profile, item, item_type)) return false;
-    const whole = ctx.graph.find(item.parent orelse return true) orelse return true;
-    return included(ctx, whole);
+    return coverage.inProfile(profile, ctx.schema, ctx.graph, item);
 }
 
 /// Whether the file `file` of a source of item files is rendered: it is
@@ -354,10 +352,7 @@ fn describe(ctx: Context, item: *const Item) Error!?[]const u8 {
 }
 
 pub fn isItemFile(ctx: Context, file: []const u8) bool {
-    for (ctx.item_sources) |dir| {
-        if (std.mem.eql(u8, dir, ".")) return true;
-        if (file.len > dir.len and std.mem.startsWith(u8, file, dir) and file[dir.len] == '/') return true;
-    }
+    for (ctx.item_sources) |dir| if (source_files.inside(file, dir)) return true;
     return false;
 }
 

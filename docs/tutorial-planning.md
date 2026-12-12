@@ -102,7 +102,7 @@ A requirement without `refines=` would be a problem for `skein check`; a need th
 
 ## 3. Work
 
-Work items are items too. A type with a `[planning]` table is work, and the table says which of the type's attributes holds each part of the plan: here when it starts, how many working days it takes, how many days of effort it needs, and who does it.
+Work items are items too. A type with a `[planning]` table is work, and the table says which of the type's attributes holds each part of the plan: here when it starts, how many working days it spans, how many days of effort it needs, and who does it.
 
 ```toml
 # .skein/types/task.toml
@@ -171,11 +171,12 @@ The plan is a document like the others. Its work items are list entries with mar
 
 ## Work
 
-- %task[t.sensors start=2027-03-01 days=5 owner=ann delivers=REQ-001,REQ-002] Choose the sensors and wire a prototype.
-- %task[t.radio start=2027-03-01 days=8 owner=bob delivers=REQ-003] Get a radio link to the farm's gateway.
-- %task[t.firmware days=10 owner=ann after=t.sensors,t.radio delivers=REQ-001,REQ-002,REQ-003] Write the firmware that measures and sends every hour.
-- %task[t.power days=6 owner=bob after=t.firmware delivers=REQ-004] Measure the power use and size the battery and panel.
-- %task[t.field days=0 after=t.firmware,t.power] The station goes to the field.
+- %task[t.sensors start=2027-03-01 effort=5 owner=ann delivers=REQ-001,REQ-002] Choose the sensors and wire a prototype.
+- %task[t.radio start=2027-03-01 effort=4 owner=bob delivers=REQ-003] Get a radio link to the farm's gateway.
+- %task[t.firmware effort=10 owner=ann after=t.sensors,t.radio delivers=REQ-001,REQ-002,REQ-003] Write the firmware that measures and sends every hour.
+- %task[t.power effort=3 owner=bob after=t.firmware delivers=REQ-004] Measure the power use and size the battery and panel.
+- %task[t.manual effort=4 owner=ann,bob after=t.sensors] Write the manual for the farm.
+- %task[t.field days=0 after=t.firmware,t.power,t.manual] The station goes to the field.
 
 ## Schedule
 
@@ -190,72 +191,68 @@ board by=assignee
 ```
 ````
 
-The first two tasks have a start, so they are fixed to their dates. The others have none, so they float: each starts on the first working day after everything that precedes it has finished. `t.field` takes no days: it is a milestone.
+The first two tasks have a start, so they are fixed to it. The others have none, so they float: each starts no earlier than the first working day after everything that precedes it has finished. Most of the work gives its size as effort: `effort=5` is five days of work, finished when the people it is assigned to have put it in. `t.field` takes no days: it is a milestone.
 
 ## 6. Schedule it
 
 ```text
 $ skein schedule
-skein: 5 work items scheduled, 4 on the critical path; wrote .skein/schedule.toml
+skein: 6 work items scheduled, 4 on the critical path; wrote .skein/schedule.toml
 ```
 
-`.skein/schedule.toml` holds every work item's dates, its slack (how many working days it can slip without moving the end) and whether it is on the critical path. Skein writes it, the project commits it, and `skein check` reports when it is out of date with the items:
+Skein places the work where its people have time. Ann works full time, so her five days of effort on the sensors are done in a week. Bob works half time, so his four days on the radio take eight working days:
 
 ```toml
-[items."t.sensors"]
+[items."t.radio"]
 start = 2027-03-01
-finish = 2027-03-05
+finish = 2027-03-10
 mode = "fixed"
 source = "written"
-slack = 3
+slack = 0
+critical = true
+hours = 32.0
+criticalness = 6.17
+booked = { "bob" = 32.0 }
+```
+
+`.skein/schedule.toml` holds every work item's dates, its slack (how many working days it can slip without moving the end), whether it is on the critical path, and who is booked to it for how many hours. Skein writes it, the project commits it, and `skein check` reports when it is out of date with the items.
+
+A person's hour is booked once. The firmware and the manual both want Ann from March 11, when the radio link is done. The firmware is on the more contended path (its `criticalness` is the greater), so it gets her first; the manual takes the three days she has free before that, and Bob's hours after his radio work:
+
+```toml
+[items."t.manual"]
+start = 2027-03-08
+finish = 2027-03-12
+mode = "float"
+source = "computed"
+slack = 14
 critical = false
+hours = 32.0
+criticalness = 3.23
+booked = { "ann" = 24.0, "bob" = 8.0 }
 ```
 
-`skein check` also looks at the people:
+So nobody is planned for more than they can work, and `skein load` shows it:
 
 ```text
 $ skein check
-.skein/resources.toml: warning: bob: in the week of 2027-03-01 (2027-W09), 40.0 hours of work and 20.0 hours to work
-.skein/resources.toml: warning: bob: in the week of 2027-03-08 (2027-W10), 24.0 hours of work and 20.0 hours to work
-.skein/resources.toml: warning: bob: in the week of 2027-03-29 (2027-W13), 32.0 hours of work and 20.0 hours to work
-skein: station: no problems, 3 warnings (11 items of 3 types, 3 link types, 0 profiles, 0 citations)
+skein: station: no problems (12 items of 3 types, 3 link types, 0 profiles, 0 citations)
 
 $ skein load
 ann (Ann Example)
   2027-W09  2027-03-01    40.0 h of  40.0 h
-  2027-W10  2027-03-08    16.0 h of  40.0 h
-  2027-W11  2027-03-15    40.0 h of  40.0 h
-  2027-W12  2027-03-22    24.0 h of  40.0 h
-
-bob (Bob Example)
-  2027-W09  2027-03-01    40.0 h of  20.0 h  over by 20.0 h
-  2027-W10  2027-03-08    24.0 h of  20.0 h  over by 4.0 h
-  2027-W12  2027-03-22    16.0 h of  20.0 h
-  2027-W13  2027-03-29    32.0 h of  20.0 h  over by 12.0 h
-```
-
-Without an effort, a task's work is its whole length at full time: eight days of Bob's at eight hours a day, where he works four. The radio link and the power work need half their length of effort, so give them that: `effort=4` on `t.radio` and `effort=3` on `t.power`. Then schedule again:
-
-```text
-$ skein schedule
-skein: 5 work items scheduled, 4 on the critical path; wrote .skein/schedule.toml
-
-$ skein check
-skein: station: no problems (11 items of 3 types, 3 link types, 0 profiles, 0 citations)
-
-$ skein load
-ann (Ann Example)
-  2027-W09  2027-03-01    40.0 h of  40.0 h
-  2027-W10  2027-03-08    16.0 h of  40.0 h
+  2027-W10  2027-03-08    40.0 h of  40.0 h
   2027-W11  2027-03-15    40.0 h of  40.0 h
   2027-W12  2027-03-22    24.0 h of  40.0 h
 
 bob (Bob Example)
   2027-W09  2027-03-01    20.0 h of  20.0 h
-  2027-W10  2027-03-08    12.0 h of  20.0 h
+  2027-W10  2027-03-08    20.0 h of  20.0 h
   2027-W12  2027-03-22     8.0 h of  20.0 h
   2027-W13  2027-03-29    16.0 h of  20.0 h
 ```
+
+Work can give its size as a span instead: `days=8` is eight working days whatever its people have free, and they are booked in it where they can be. `skein check` warns of a span, or of work with written dates, whose people have fewer hours on its dates than it asks of them. To put one task ahead of another, give the type a `priority` role: the greater priority is placed first.
 
 And every requirement has work that delivers it, and every need a requirement:
 

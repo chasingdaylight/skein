@@ -29,6 +29,12 @@ pub fn save(s: *Server, a: Allocator, id: json.Value, params: json.Value) Server
     var ws = s.open(a, params) orelse return s.respondError(a, id, protocol.error_codes.invalid_params, "skein: no project");
     defer ws.close();
     if (!ws.items_read) return s.respondError(a, id, protocol.error_codes.invalid_params, "skein: the project has problems that stop it being read");
+    // the change is made in the file: an editor's unsaved text would be written over, or lose it
+    const target: ?[]const u8 = if (!p.new and p.id.len > 0) (if (ws.graph.find(p.id)) |item| item.file else null) else if (p.document.len > 0) p.document else null;
+    if (target) |file| if (s.docs.get(try s.uriOf(a, &ws, file))) |shown| {
+        const on_disk = ws.root.readFileAlloc(s.io, file, a, .limited(1 << 26)) catch "";
+        if (!std.mem.eql(u8, on_disk, shown)) return s.respondError(a, id, protocol.error_codes.invalid_params, try a.print("skein: save {s} first: the change is made in the file", .{file}));
+    };
     switch (try item_form.write(s.io, a, &ws, p)) {
         .refused => |why| return s.respondError(a, id, protocol.error_codes.invalid_params, why),
         .written => |w| try s.respond(a, id, .{ .id = w.id, .uri = try s.uriOf(a, &ws, w.file), .line = w.line }),

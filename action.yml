@@ -2,12 +2,13 @@
 # collects its delivered documents as PDFs, with the coverage, in one archive,
 # engineering-docs.zip, kept as an artifact of the run.
 #
-#   - uses: chasingdaylight/skein@v0.2.2
+#   - uses: chasingdaylight/skein@v0.3.0
 #     with:
 #       root: .          # the project, from the repository's root
 #
 # It gets Skein (the release named by `version`, else the action's own tag,
-# else the latest), runs `skein check`, renders each controlled document (its
+# else the latest) and checks the download (tools/verify-release.sh: its sum,
+# the sums' signature, its attestation), runs `skein check`, renders each controlled document (its
 # front matter gives `document` and `revision`) as one HTML file
 # (`skein render --format document --controlled`), prints each to PDF with
 # the Chrome the runner has, adds `skein coverage` as Markdown and JSON, and
@@ -39,6 +40,9 @@ outputs:
   archive:
     description: The path of the archive
     value: ${{ steps.zip.outputs.archive }}
+  sandboxed:
+    description: Whether Chrome printed the documents in its sandbox ("false" where the runner does not allow it)
+    value: ${{ steps.zip.outputs.sandboxed }}
 
 runs:
   using: composite
@@ -68,7 +72,8 @@ runs:
         esac
         dir="$RUNNER_TEMP/skein"
         mkdir -p "$dir"
-        gh release download "v$v" --repo chasingdaylight/skein --pattern "skein-v$v-$target.tar.gz" --dir "$dir"
+        gh release download "v$v" --repo chasingdaylight/skein --pattern "skein-v$v-$target.tar.gz" --pattern "SHA256SUMS*" --dir "$dir"
+        bash "$GITHUB_ACTION_PATH/tools/verify-release.sh" "$dir" "skein-v$v-$target.tar.gz"
         tar -xzf "$dir/skein-v$v-$target.tar.gz" -C "$dir"
         echo "skein=$dir/skein-v$v-$target/bin/skein" >> "$GITHUB_OUTPUT"
 
@@ -99,12 +104,26 @@ runs:
         "$SKEIN" render --format document --controlled --out "$html"
         chrome=$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)
         if [ -z "$chrome" ]; then echo "::error::no Chrome or Chromium on the runner to print the documents"; exit 1; fi
+        print() { "$chrome" --headless --disable-gpu --no-pdf-header-footer "$@" 2> "$RUNNER_TEMP/chrome.log"; }
+        # in Chrome's sandbox, the documents being the repository's; without
+        # it only where the runner does not let the sandbox start (#504)
+        sandboxed=true
         count=0
         for f in "$html"/*.html; do
           [ -e "$f" ] || continue
-          "$chrome" --headless --disable-gpu --no-sandbox --no-pdf-header-footer --print-to-pdf="$out/$(basename "${f%.html}").pdf" "file://$f" 2> /dev/null
+          pdf="$out/$(basename "${f%.html}").pdf"
+          if [ "$sandboxed" = true ]; then
+            print --print-to-pdf="$pdf" "file://$f" || true
+            if [ ! -s "$pdf" ]; then
+              sandboxed=false
+              echo "::warning::Chrome's sandbox does not start on this runner, so the documents are printed without it:"
+              tail -n 5 "$RUNNER_TEMP/chrome.log"
+            fi
+          fi
+          [ "$sandboxed" = true ] || print --no-sandbox --print-to-pdf="$pdf" "file://$f" || true
           count=$((count + 1))
         done
+        echo "sandboxed=$sandboxed" >> "$GITHUB_OUTPUT"
         cp "$html/documents.tsv" "$out/"
         "$SKEIN" coverage --markdown > "$out/coverage.md"
         "$SKEIN" coverage --json > "$out/coverage.json"
@@ -112,7 +131,7 @@ runs:
         echo "archive=$RUNNER_TEMP/$NAME.zip" >> "$GITHUB_OUTPUT"
         echo "$count documents in $NAME.zip" | tee -a "$GITHUB_STEP_SUMMARY"
 
-    - uses: actions/upload-artifact@v7
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: ${{ inputs.name }}
         path: ${{ steps.zip.outputs.archive }}

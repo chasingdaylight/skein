@@ -5,7 +5,8 @@
 
 import * as vscode from "vscode";
 import { LanguageClient, LanguageClientOptions, ServerOptions } from "vscode-languageclient/node";
-import { ensureExecutable, findProgram } from "./program";
+import { hasProject } from "./findproject";
+import { ensureExecutable, findProgram, mayStart } from "./program";
 
 export class Server {
   private client: LanguageClient | undefined;
@@ -30,13 +31,22 @@ export class Server {
 
   /** A request of skein's own; undefined when no server runs or it fails */
   async request<T>(method: string, params: object = {}): Promise<T | undefined> {
+    return this.send<T>(method, params, true);
+  }
+
+  /** A request the extension makes by itself, to fill a view: a failure goes to the output only */
+  async quietly<T>(method: string, params: object = {}): Promise<T | undefined> {
+    return this.send<T>(method, params, false);
+  }
+
+  private async send<T>(method: string, params: object, shown: boolean): Promise<T | undefined> {
     const c = this.client;
     if (!c) return undefined;
     try {
       return await c.sendRequest<T>(method, this.withProject(params));
     } catch (err) {
       this.output.warn(`${method}: ${String(err)}`);
-      void vscode.window.showWarningMessage(errorMessage(err));
+      if (shown) void vscode.window.showWarningMessage(errorMessage(err));
       return undefined;
     }
   }
@@ -75,9 +85,8 @@ export class Server {
   }
 
   private async startNow(): Promise<void> {
-    if (!vscode.workspace.isTrusted) return;
     const folder = vscode.workspace.workspaceFolders?.[0];
-    if (!folder || folder.uri.scheme !== "file") return;
+    if (!folder || !mayStart(vscode.workspace.isTrusted, folder.uri.scheme, await hasProject())) return;
     const configured = vscode.workspace.getConfiguration("skein").get<string>("path", "");
     const command = findProgram(configured, this.context.extensionPath);
     if (!command) {

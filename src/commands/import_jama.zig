@@ -1,8 +1,9 @@
 //! `skein import jama PROJECT --jama-type KEY --type TYPE --to DIR`: an item
 //! file in DIR of each item of the type KEY of the Jama Connect project
 //! PROJECT (its id), read through Jama's REST API (import/jama.zig), as `import reqif`
-//! makes them of a ReqIF file. The instance is `url` in `.skein/jama.toml`,
-//! else `JAMA_URL`; the credentials come from the environment (forge/jama.zig).
+//! makes them of a ReqIF file. The instance is `JAMA_URL`, or `url` in
+//! `.skein/jama.toml` on its server; the credentials come from the
+//! environment (forge/jama.zig).
 
 const std = @import("std");
 const Io = std.Io;

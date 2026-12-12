@@ -1,0 +1,7 @@
+# The page tools/mermaid/check.sh renders and draws in a browser: one diagram
+# of each kind Skein writes or shows (SWE-211, docs/swe/sdp.md, components)
+[project]
+name = "mermaid check"
+
+[[sources]]
+path = "docs"

@@ -33,8 +33,8 @@ pub fn commit(io: Io, arena: std.mem.Allocator, dir: Io.Dir, url: []const u8, ha
     if (try has(io, arena, dir, hash)) return true;
     if (offline) return false;
     // a server may refuse a commit asked for by its hash alone
-    if (try git.remote(io, arena, dir, &.{ "fetch", "--quiet", url, hash }, idle_seconds) != null and try has(io, arena, dir, hash)) return true;
-    _ = try git.remote(io, arena, dir, &.{ "fetch", "--quiet", url, "+refs/heads/*:refs/skein/heads/*", "+refs/tags/*:refs/skein/tags/*" }, idle_seconds);
+    if (try git.remote(io, arena, dir, &.{ "fetch", "--quiet", "--end-of-options", url, hash }, idle_seconds) != null and try has(io, arena, dir, hash)) return true;
+    _ = try git.remote(io, arena, dir, &.{ "fetch", "--quiet", "--end-of-options", url, "+refs/heads/*:refs/skein/heads/*", "+refs/tags/*:refs/skein/tags/*" }, idle_seconds);
     return has(io, arena, dir, hash);
 }
 
@@ -44,7 +44,7 @@ pub fn commit(io: Io, arena: std.mem.Allocator, dir: Io.Dir, url: []const u8, ha
 pub fn tip(io: Io, arena: std.mem.Allocator, dir: Io.Dir, url: []const u8, ref: ?[]const u8, offline: bool) !?[]const u8 {
     if (!offline) {
         const spec = try arena.print("+{s}:{s}", .{ ref orelse "HEAD", current_ref });
-        _ = try git.remote(io, arena, dir, &.{ "fetch", "--quiet", url, spec }, idle_seconds);
+        _ = try git.remote(io, arena, dir, &.{ "fetch", "--quiet", "--end-of-options", url, spec }, idle_seconds);
     }
     const out = try git.output(io, arena, dir, &.{ "rev-parse", "--verify", "--quiet", current_ref ++ "^{commit}" }) orelse return null;
     return std.mem.trim(u8, out, " \r\n");

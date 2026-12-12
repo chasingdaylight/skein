@@ -123,7 +123,10 @@ pub fn authorizeUrl(a: std.mem.Allocator, p: Provider, app: App, back: []const u
     return out.items;
 }
 
-pub const Outcome = union(enum) { user: People.User, failed: []const u8 };
+/// Why a sign-in failed, and at which step: `token exchange` or `user`
+pub const Failure = struct { step: []const u8, why: []const u8 };
+
+pub const Outcome = union(enum) { user: People.User, failed: Failure };
 
 /// Who the person is that came back with `code`; `now` (seconds since the
 /// epoch) is when they signed in, unless the ID token says
@@ -131,23 +134,23 @@ pub fn exchange(io: Io, a: std.mem.Allocator, p: Provider, app: App, back: []con
     const form = try a.print("grant_type=authorization_code&client_id={s}&client_secret={s}&code={s}&redirect_uri={s}", .{ try query.escaped(a, app.id), try query.escaped(a, app.secret), try query.escaped(a, code), try query.escaped(a, back) });
     const token_body = switch (try call(io, a, .{ .method = .POST, .url = p.token, .form = form })) {
         .body => |b| b,
-        .missing => return .{ .failed = "the provider has no token endpoint there" },
-        .unreachable_ => |why| return .{ .failed = why },
+        .missing => return .{ .failed = .{ .step = "token exchange", .why = "the provider has no token endpoint there" } },
+        .unreachable_ => |why| return .{ .failed = .{ .step = "token exchange", .why = why } },
     };
-    const token = field(a, token_body, "access_token") orelse return .{ .failed = "the provider gave no token (the code may have expired: sign in again)" };
+    const token = field(a, token_body, "access_token") orelse return .{ .failed = .{ .step = "token exchange", .why = "the provider gave no token (the code may have expired: sign in again)" } };
     // an ID token's claims, when there is one; else who the token is of
     const claims = if (field(a, token_body, "id_token")) |jwt| try payloadOf(a, jwt) else null;
     var who: []const u8 = claims orelse "";
     if (claims == null or (field(a, who, "email") == null and p.user.len > 0)) {
-        if (p.user.len == 0) return .{ .failed = "the provider does not say who signed in" };
+        if (p.user.len == 0) return .{ .failed = .{ .step = "user", .why = "the provider does not say who signed in" } };
         who = switch (try call(io, a, .{ .method = .GET, .url = p.user, .auth = try a.print("Bearer {s}", .{token}) })) {
             .body => |b| b,
-            .missing => return .{ .failed = "the provider does not say who signed in" },
-            .unreachable_ => |why| return .{ .failed = why },
+            .missing => return .{ .failed = .{ .step = "user", .why = "the provider does not say who signed in" } },
+            .unreachable_ => |why| return .{ .failed = .{ .step = "user", .why = why } },
         };
     }
     const from = claims orelse who;
-    const login = field(a, who, "login") orelse field(a, who, "username") orelse field(a, from, "preferred_username") orelse field(a, from, "sub") orelse return .{ .failed = "the provider does not say who signed in" };
+    const login = field(a, who, "login") orelse field(a, who, "username") orelse field(a, from, "preferred_username") orelse field(a, from, "sub") orelse return .{ .failed = .{ .step = "user", .why = "the provider does not say who signed in" } };
     const name = field(a, who, "name") orelse field(a, from, "name") orelse field(a, who, "full_name") orelse login;
     const email = field(a, who, "email") orelse field(a, from, "email") orelse field(a, who, "public_email") orelse try a.print("{s}@users.noreply.{s}", .{ login, p.host });
     const subject = field(a, from, "sub") orelse number(a, who, "id") orelse login;

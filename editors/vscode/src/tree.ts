@@ -17,7 +17,7 @@ export class ItemTree implements vscode.TreeDataProvider<Node> {
 
   /** Reads the items again */
   async refresh(): Promise<void> {
-    const items = await this.server.request<Items | null>("skein/items");
+    const items = await this.server.quietly<Items | null>("skein/items");
     this.roots = items ? buildTree(items) : [];
     this.byId = new Map((items?.items ?? []).map((i) => [i.id, i]));
     this.changed.fire(undefined);

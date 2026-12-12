@@ -10,8 +10,8 @@ const std = @import("std");
 const Io = std.Io;
 
 const Forge = @import("Forge.zig");
-const env = @import("../env.zig");
 const github = @import("github.zig");
+const token = @import("token.zig");
 const tool = @import("tool.zig");
 
 /// What the forge says of issue `r`
@@ -25,16 +25,19 @@ pub fn lookup(io: Io, arena: std.mem.Allocator, forge: *const Forge, r: Forge.Re
 
 /// GET `path` (`repos/...`) of the forge's API
 pub fn api(io: Io, arena: std.mem.Allocator, forge: *const Forge, path: []const u8) anyerror!github.Reply {
-    return tool.https(io, arena, try url(arena, forge, path), try headers(arena), forge.host(), "Forgejo");
+    return tool.https(io, arena, try url(arena, forge, path), try headers(arena, forge), forge.host(), "Forgejo");
 }
 
 /// Sends `json` with `method` to `path` of the forge's API; `body_path` is
 /// not needed, since the request goes over HTTPS
 pub fn send(io: Io, arena: std.mem.Allocator, forge: *const Forge, method: []const u8, path: []const u8, json: []const u8, body_path: []const u8) !github.Reply {
     _ = body_path;
-    if (env.get("FORGEJO_TOKEN") == null) return .{ .unreachable_ = "writing to Forgejo needs a token in FORGEJO_TOKEN" };
+    if (token.get(forge, token_names) == null) {
+        if (try token.withheld(arena, forge, token_names)) |why| return .{ .unreachable_ = try arena.print("writing to Forgejo needs a token: {s}", .{why}) };
+        return .{ .unreachable_ = "writing to Forgejo needs a token in FORGEJO_TOKEN" };
+    }
     const m = std.meta.stringToEnum(std.http.Method, method) orelse return .{ .unreachable_ = try arena.print("'{s}' is no HTTP method", .{method}) };
-    return tool.httpsSend(io, arena, m, try url(arena, forge, path), try headers(arena), json, forge.host(), "Forgejo");
+    return tool.httpsSend(io, arena, m, try url(arena, forge, path), try headers(arena, forge), json, forge.host(), "Forgejo");
 }
 
 /// Writes `changes` to issue `r`; null when it was written, else why not
@@ -109,11 +112,13 @@ fn url(arena: std.mem.Allocator, forge: *const Forge, path: []const u8) ![]const
     return arena.print("{s}/api/v1/{s}", .{ base, path });
 }
 
-fn headers(arena: std.mem.Allocator) ![]const std.http.Header {
+const token_names: []const []const u8 = &.{"FORGEJO_TOKEN"};
+
+fn headers(arena: std.mem.Allocator, forge: *const Forge) ![]const std.http.Header {
     var out: std.ArrayList(std.http.Header) = .empty;
     try out.append(arena, .{ .name = "User-Agent", .value = "skein" });
     try out.append(arena, .{ .name = "Accept", .value = "application/json" });
-    if (env.get("FORGEJO_TOKEN")) |token| try out.append(arena, .{ .name = "Authorization", .value = try arena.print("token {s}", .{token}) });
+    if (token.get(forge, token_names)) |t| try out.append(arena, .{ .name = "Authorization", .value = try arena.print("token {s}", .{t}) });
     return out.items;
 }
 

@@ -1,6 +1,7 @@
 //! What `skein check` holds every item to: its type's rules for IDs,
 //! categories, statuses and attributes, and the schema's rules for links.
 
+// implements: DES-005
 const std = @import("std");
 
 const Graph = @import("Graph.zig");

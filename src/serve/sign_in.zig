@@ -11,19 +11,25 @@
 //!   approval that must be signed (`[serve] approve_sign_in = "again"`, #288)
 //!
 //! Anyone may read; changing or approving anything needs someone signed
-//! in (emanspeaks, 2026-11-27, #288).
+//! in (emanspeaks, 2026-11-27, #288), whom the forge lets push when they
+//! signed in through it (serve/access.zig, #497).
 
 const std = @import("std");
 const Io = std.Io;
 
+const Forge = @import("../forge/Forge.zig");
 const People = @import("People.zig");
 const answer = @import("answer.zig");
 const cli = @import("../cli.zig");
 const inline_html = @import("../html/inline.zig");
 const oauth = @import("oauth.zig");
+const permission = @import("permission.zig");
 const query = @import("query.zig");
 
 pub const cookie_name = "skein-session";
+/// the `state` of a sign-in begun in this browser: one that comes back
+/// without it was begun in another (#505)
+pub const state_cookie = "skein-sign-in";
 pub const sign_in_path = "/_skein/sign-in";
 pub const back_path = "/_skein/oauth";
 
@@ -39,6 +45,8 @@ pub const Setup = struct {
     /// with `forge` and `oidc`: where people sign in
     provider: ?oauth.Provider = null,
     app: ?oauth.App = null,
+    /// with `forge`: the project's, asked whether each person may push
+    forge: ?Forge = null,
 };
 
 /// How long a sign-in asked for again counts as fresh, in seconds
@@ -82,8 +90,13 @@ pub fn gate(io: Io, arena: std.mem.Allocator, setup: Setup, people: *People, see
         if (std.mem.eql(u8, seen.path, sign_in_path)) {
             const back = try query.param(arena, seen.query, "back") orelse "/";
             const again = std.mem.eql(u8, try query.param(arena, seen.query, "again") orelse "", "1");
-            const state = try people.begin(io, if (std.mem.startsWith(u8, back, "/") and !std.mem.startsWith(u8, back, "//")) back else "/", again, seen.now);
-            return .{ .status = .found, .body = "", .location = try oauth.authorizeUrl(arena, setup.provider.?, setup.app.?, try backUrl(arena, setup), state, again) };
+            const state = try people.begin(io, if (ownPage(back)) back else "/", again, seen.now);
+            return .{
+                .status = .found,
+                .body = "",
+                .location = try oauth.authorizeUrl(arena, setup.provider.?, setup.app.?, try backUrl(arena, setup), state, again),
+                .set_cookie = try arena.print("{s}={s}; Path={s}; Max-Age={d}; HttpOnly; SameSite=Lax{s}", .{ state_cookie, state, back_path, people.limits.pending, secure(setup) }),
+            };
         }
         if (std.mem.eql(u8, seen.path, back_path)) return try comeBack(io, arena, setup, people, seen);
     }
@@ -99,34 +112,81 @@ pub fn gate(io: Io, arena: std.mem.Allocator, setup: Setup, people: *People, see
 /// and the page they began on
 fn comeBack(io: Io, arena: std.mem.Allocator, setup: Setup, people: *People, seen: Seen) !answer.Answer {
     const state = try query.param(arena, seen.query, "state") orelse "";
-    const pending = try people.finish(arena, state, seen.now) orelse return failed(arena, "this sign-in was not begun here, was used already, or was begun more than ten minutes ago; sign in again");
-    const code = try query.param(arena, seen.query, "code") orelse return failed(arena, "the provider gave no code (was access refused?)");
+    const provider = setup.provider.?.name;
+    const pending = try people.finish(arena, state, seen.now) orelse return failed(arena, provider, "state", "this sign-in was not begun here, was used already, or was begun more than ten minutes ago; sign in again");
+    // a link that brings someone else's sign-in to this browser (login CSRF)
+    const begun_here = cookieNamed(seen.cookie orelse "", state_cookie) orelse "";
+    if (!std.mem.eql(u8, begun_here, state)) return failed(arena, provider, "state", "this sign-in was begun in another browser; sign in again");
+    const code = try query.param(arena, seen.query, "code") orelse {
+        // the provider says why in `error` (`access_denied`), which is no secret
+        const raw = try query.param(arena, seen.query, "error") orelse "";
+        // an error code, `access_denied`; anything else in a link is not repeated
+        const said = for (raw) |c| {
+            if (!std.ascii.isAlphanumeric(c) and c != '_') break "";
+        } else raw[0..@min(raw.len, 64)];
+        return failed(arena, provider, "authorization", if (said.len > 0) try arena.print("the provider gave no code ({s})", .{said}) else "the provider gave no code (was access refused?)");
+    };
     const now = seen.now;
     return switch (try oauth.exchange(io, arena, setup.provider.?, setup.app.?, try backUrl(arena, setup), code, now)) {
-        .failed => |why| failed(arena, why),
+        .failed => |f| failed(arena, provider, f.step, f.why),
         .user => |signed| blk: {
             var u = signed;
             // asked for again: the provider must say it was just now
             if (pending.again) {
-                if (u.at_unix < now - fresh_seconds) break :blk failed(arena, "the provider did not ask you to sign in again (its sign-in is older than five minutes)");
+                if (u.at_unix < now - fresh_seconds) break :blk failed(arena, provider, "sign-in again", "the provider did not ask you to sign in again (its sign-in is older than five minutes)");
                 u.again = true;
             }
+            if (setup.forge) |f| switch (try permission.mayPush(io, arena, &f, u)) {
+                .yes => {},
+                .no => |why| {
+                    u.may_change = false;
+                    u.refused = why;
+                },
+            };
             break :blk .{
                 .status = .found,
                 .body = "",
                 .location = pending.page,
-                .set_cookie = try arena.print("{s}={s}; Path=/; HttpOnly; SameSite=Lax{s}", .{ cookie_name, try people.signIn(io, u, now), if (std.mem.startsWith(u8, setup.url, "https:")) "; Secure" else "" }),
+                .set_cookie = try arena.print("{s}={s}; Path=/; HttpOnly; SameSite=Lax{s}", .{ cookie_name, try people.signIn(io, u, now), secure(setup) }),
             };
         },
     };
 }
 
-fn failed(arena: std.mem.Allocator, why: []const u8) !answer.Answer {
+/// The page of a failed sign-in, and its line for the server's output:
+/// the provider, the step and why, never the code or a token (#408)
+fn failed(arena: std.mem.Allocator, provider: []const u8, step: []const u8, why: []const u8) !answer.Answer {
     var page: std.ArrayList(u8) = .empty;
     try page.appendSlice(arena, "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Not signed in</title>\n</head>\n<body>\n<h1>Not signed in</h1>\n<p>");
     try inline_html.escape(arena, &page, why);
     try page.print(arena, "</p>\n<p><a href=\"{s}\">Sign in again</a>.</p>\n</body>\n</html>\n", .{sign_in_path});
-    return .{ .status = .unauthorized, .body = page.items };
+    const log = try arena.print("sign-in failed: {s}, {s}: {s}", .{ provider, step, why });
+    // one line: what a provider answered may span several
+    for (log) |*c| if (c.* < ' ') {
+        c.* = ' ';
+    };
+    return .{ .status = .unauthorized, .body = page.items, .log = log };
+}
+
+/// Whether `back` is a page of this server's to return to after a sign-in:
+/// one `/` first, never `//` or `/\\` (which a browser takes to another
+/// host), no backslash or control character (#500)
+pub fn ownPage(back: []const u8) bool {
+    if (back.len == 0 or back[0] != '/') return false;
+    if (back.len > 1 and (back[1] == '/' or back[1] == '\\')) return false;
+    for (back) |c| if (c < ' ' or c == 0x7f or c == '\\') return false;
+    return true;
+}
+
+// req: serve.sign-in
+test ownPage {
+    for ([_][]const u8{ "/", "/spec/a.html", "/spec/a.html?x=1#y" }) |b| try std.testing.expect(ownPage(b));
+    for ([_][]const u8{ "", "spec", "//evil.example", "/\\evil.example", "/a\\b", "/a\r\nSet-Cookie: x=1", "/\t/evil.example", "https://evil.example" }) |b| try std.testing.expect(!ownPage(b));
+}
+
+/// A cookie's attribute when people reach the server over https
+fn secure(setup: Setup) []const u8 {
+    return if (std.mem.startsWith(u8, setup.url, "https:")) "; Secure" else "";
 }
 
 fn backUrl(arena: std.mem.Allocator, setup: Setup) ![]const u8 {
@@ -145,10 +205,15 @@ fn trusted(proxies: []const Io.net.IpAddress, peer: Io.net.IpAddress) bool {
 
 /// The session's token in a `Cookie` header
 pub fn cookieValue(header: []const u8) ?[]const u8 {
+    return cookieNamed(header, cookie_name);
+}
+
+/// The value of the cookie `name` in a `Cookie` header
+fn cookieNamed(header: []const u8, name: []const u8) ?[]const u8 {
     var it = std.mem.splitScalar(u8, header, ';');
     while (it.next()) |part| {
         const kv = std.mem.trim(u8, part, " ");
-        if (std.mem.startsWith(u8, kv, cookie_name ++ "=")) return kv[cookie_name.len + 1 ..];
+        if (kv.len > name.len and std.mem.startsWith(u8, kv, name) and kv[name.len] == '=') return kv[name.len + 1 ..];
     }
     return null;
 }

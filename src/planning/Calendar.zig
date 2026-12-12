@@ -22,6 +22,18 @@ pub const Range = struct { first: Day, last: Day };
 /// Every day a working day of 8 hours
 pub const every_day: Calendar = .{};
 
+/// Monday to Friday of 8 hours: for amounts of time where no calendar is at hand
+pub const nominal: Calendar = .{ .workdays = .{ true, true, true, true, true, false, false } };
+
+/// The working days of a week; seven for a calendar that counts every day
+pub fn weekDays(self: *const Calendar) u32 {
+    var n: u32 = 0;
+    for (self.workdays) |w| if (w) {
+        n += 1;
+    };
+    return if (n == 0) 7 else n;
+}
+
 pub fn isWorking(self: *const Calendar, d: Day) bool {
     if (!self.workdays[day.weekday(d)]) return false;
     for (self.holidays) |h| if (h == d) return false;

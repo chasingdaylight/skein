@@ -32,9 +32,10 @@ const answer = @import("answer.zig");
 const guard = @import("guard.zig");
 const check = @import("../commands/check.zig");
 const edit_form = @import("../edit/form.zig");
-const files = @import("../files.zig");
+const source_files = @import("../sources.zig");
 const item_form = @import("../edit/item_form.zig");
 const saving = @import("saving.zig");
+const access = @import("access.zig");
 const sign_in = @import("sign_in.zig");
 const signatures = @import("../graph/signatures.zig");
 const query = @import("query.zig");
@@ -44,6 +45,7 @@ pub const Method = guard.Method;
 /// The answer to `method` of `path` (under the prefix, without it) with
 /// `q`, its query, and `body`; the caller holds the server's lock
 pub fn handle(arena: Allocator, c: *Context, method: Method, path: []const u8, q: []const u8, body: []const u8) !answer.Answer {
+    if (method == .post) if (try access.refusal(arena, c)) |why| return refuse(arena, why);
     // a change is started, merged or taken away from the checkout that serves
     if (method == .post and eql(path, "change")) return changeRequest(arena, c, body);
     const s = c.site;
@@ -218,14 +220,8 @@ fn writable(arena: Allocator, s: *Site, ws: *Workspace, file: []const u8) !?[]co
     return null;
 }
 
-/// Whether `file` is a Markdown file of one of the project's sources
 fn isSource(ws: *Workspace, file: []const u8) bool {
-    if (file.len == 0 or file[0] == '/' or std.mem.find(u8, file, "..") != null or std.mem.findScalar(u8, file, '\\') != null) return false;
-    for (ws.project.sources) |src| {
-        const listed = files.list(ws.io, ws.arena, ws.root, src.path, &.{".md"}) catch continue;
-        for (listed) |f| if (eql(f, file)) return true;
-    }
-    return false;
+    return source_files.holds(ws.io, ws.arena, ws.root, &ws.project, file);
 }
 
 /// Why a save must not go ahead: `file` changed since it was read as `hash`

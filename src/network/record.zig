@@ -9,6 +9,7 @@ const std = @import("std");
 const Io = std.Io;
 
 const Report = @import("../Report.zig");
+const fetch = @import("fetch.zig");
 const toml = @import("../toml.zig");
 const write = @import("../toml/write.zig");
 
@@ -65,6 +66,7 @@ pub fn read(io: Io, arena: std.mem.Allocator, root: Io.Dir, report: *Report) std
             const t = repositories.table.get(name).?;
             if (t != .table) return malformed(report);
             const commit = string(t.table, "commit") orelse return malformed(report);
+            if (!fetch.isHash(commit)) return notHash(report, commit);
             const fp = string(t.table, "fingerprint") orelse return malformed(report);
             try entries.append(arena, .{ .name = name, .commit = commit, .fingerprint = fp, .id = string(t.table, "id") });
         }
@@ -77,6 +79,7 @@ pub fn read(io: Io, arena: std.mem.Allocator, root: Io.Dir, report: *Report) std
             const t = reached.table.get(id).?;
             if (t != .table) return malformed(report);
             const commit = string(t.table, "commit") orelse return malformed(report);
+            if (!fetch.isHash(commit)) return notHash(report, commit);
             var through: std.ArrayList([]const u8) = .empty;
             if (t.table.get("through")) |names| {
                 if (names != .array) return malformed(report);
@@ -99,6 +102,11 @@ fn string(table: *const toml.Table, key: []const u8) ?[]const u8 {
 
 fn malformed(report: *Report) std.mem.Allocator.Error!Record {
     try report.add(file, 0, 0, "this is not a record that 'skein pin' writes; write it again with 'skein pin'", .{});
+    return .{};
+}
+
+fn notHash(report: *Report, commit: []const u8) std.mem.Allocator.Error!Record {
+    try report.add(file, 0, 0, "'{s}' is not a whole commit hash; write the record again with 'skein pin'", .{commit});
     return .{};
 }
 

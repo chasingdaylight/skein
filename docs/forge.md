@@ -28,7 +28,11 @@ Then `#97` is issue or pull request 97 of `example/spec`, and `other/repo#12` on
 open = true
 ```
 
-Skein asks through `gh` when it is installed, so its sign-in is used, GitHub Enterprise included. Without `gh`, it calls GitHub's API itself, with the token in `GH_TOKEN` or `GITHUB_TOKEN` when one is set; public repositories need none. Nothing has to be installed for it.
+Skein asks through `gh` when it is installed, so its sign-in is used, GitHub Enterprise included. Without `gh`, it calls GitHub's API itself, with the token in `GH_TOKEN` or `GITHUB_TOKEN` when one is set; public repositories need none. Nothing has to be installed for it. Writing (`skein apply`, `sync`, `publish`) goes the same way: through `gh` when it is installed, else over HTTPS with that token, which it then needs; GitLab's `glab` and `GITLAB_TOKEN` are the same.
+
+A private project needs the token wherever `skein check` runs, a CI job included (a masked CI variable `GH_TOKEN`, `GITLAB_TOKEN` or `FORGEJO_TOKEN`, with read access to its issues): without it, the forge answers that nothing exists, and Skein, which then cannot tell a missing issue from one it may not see, leaves the references unchecked and warns of it.
+
+A token goes only over https to the public server (github.com, gitlab.com, codeberg.org) or to the server the environment names: `GH_HOST` for GitHub Enterprise, `GITLAB_HOST` for a self-managed GitLab, `FORGEJO_HOST` for a Forgejo of one's own. A `url` in `.skein/config.toml` alone is not enough, since anyone can write one into a repository to collect the token of whoever runs Skein on it. So with `url`, set the variable too: `GITLAB_HOST=gitlab.example.com`, say. `gh` and `glab` keep their own sign-in to that server either way.
 
 ## GitLab
 
@@ -39,26 +43,56 @@ repository = "group/sub/project"
 # url = "https://gitlab.example.com"   # for a self-managed server
 ```
 
-Everything above works the same: `#97` is issue 97 of the project, a merge request's approvals are read for `skein approve --from-pull-request`, and the planning fields (assignees, milestone and its due date, closed) are read and written back by `skein apply`. Skein asks through `glab` when it is installed, so its sign-in is used; without it, it calls GitLab's API with the token in `GITLAB_TOKEN` when one is set (public projects need none).
+Everything above works the same: `#97` is issue 97 of the project, a merge request's approvals are read for `skein approve --from-pull-request` (a bot's, GitLab Duo's or a service account's, only with `bot_approvals = true` in `[forge]`: [reviewing](reviewing.md#approvals-given-in-skein-serve-or-on-the-forge)), and the planning fields (assignees, milestone and its due date, closed) are read and written back by `skein apply`. Skein asks through `glab` when it is installed, so its sign-in is used; it tells `glab` which server to use (the `url`, else gitlab.com), so `glab`'s default host does not matter. Without it, it calls GitLab's API with the token in `GITLAB_TOKEN` when one is set (public projects need none).
 
 ### GitLab's requirements
 
 GitLab Ultimate has requirements of its own, which a CI job can mark satisfied or failed. Skein keeps the items as the truth and gives GitLab a view of them, through the files GitLab reads and writes:
 
 1. `skein export gitlab-requirements --profile NAME > requirements.csv` writes the items (removed ones left out) as the CSV GitLab's requirements import takes: the title is the item's ID, a colon and its first sentence (or its `title` attribute), the description its text. Import it in GitLab under Plan > Requirements.
-2. Export the requirements from GitLab (it sends the CSV by email), then `skein import gitlab-requirements that-export.csv` records the requirement IID of each item in `.skein/gitlab-requirements.toml`, matched by the ID that starts the title; commit it. Archived requirements, and ones whose title names no item, are left out and listed.
-3. In CI, `skein coverage --results junit.xml --gitlab-requirements requirements.json` also writes the requirements report: an item's requirement fails when a result of any implementation failed, passes when one passed and none failed, and is left out when untested. Upload it as the job's report:
+2. Export the requirements from GitLab, then `skein import gitlab-requirements that-export.csv` records the requirement IID of each item in `.skein/gitlab-requirements.toml`, matched by the ID that starts the title; commit it. Archived requirements, and ones whose title names no item, are left out and listed. GitLab sends the export by email (its columns are `Requirement ID,Title,Description,Author,Author Username,Created At (UTC),State,State Updated At (UTC)`, with `State` empty for an open requirement), so this step cannot be scripted; the API route below can.
+3. In CI, `skein coverage --results junit.xml --gitlab-requirements requirements.json` also writes the requirements report: an item's requirement fails when a result of any implementation failed, passes when one passed and none failed, and is left out when untested. GitLab keys it by requirement IID (`REQ-N`), as the map holds them, and records `passed` or `failed` for each. Upload it as the job's `requirements` report (see the `requirements` job in [Skein in GitLab CI](#skein-in-gitlab-ci)).
+
+Run the first two steps again when items are added, or let the API do both: `skein gitlab-requirements [--profile NAME]` creates a requirement for each item that has none (recording its requirement IID, `REQ-N`, in the map), brings the title and description of the others back to their items, archives the requirements of removed items (under a profile too, whatever their status) and of items gone from the project, and reopens those of items that are back; the requirement of an item outside the profile is left as it is, and said so. `--dry-run` says what it would do. It works through `glab` when it is installed, else with the token in `GITLAB_TOKEN`, and needs work items with the Requirement type (Ultimate). Changes made in GitLab are undone by the next run: the items are the truth. It writes only to a requirement whose title starts with its item's ID (or a former one): an entry of the map that names anything else is refused and left as it is. A map written by Skein 0.2.1 or 0.2.2 may hold work item IIDs, which differ from requirement IIDs once the project has other work items; the first run finds each such entry by its work item, rewrites it as the requirement IID and says so (until then the requirements report names the wrong requirements).
+
+### Skein in GitLab CI
+
+On GitHub, Skein's action gets the program; on GitLab the job does, from a release. The Linux programs are linked statically, so they run on any image of their architecture (`alpine`, `debian`, `ubuntu`); the job checks the download against the release's `SHA256SUMS` (signed in `SHA256SUMS.asc`). Two jobs, the Code Quality report and the requirements report, as checked on gitlab.com:
 
 ```yaml
+# .gitlab-ci.yml
+variables:
+  SKEIN_VERSION: "0.3.0"
+
+.skein:
+  image: alpine:3.20
+  before_script:
+    - base="https://github.com/chasingdaylight/skein/releases/download/v$SKEIN_VERSION"
+    - wget -q "$base/skein-v$SKEIN_VERSION-x86_64-linux.tar.gz" "$base/SHA256SUMS"
+    - grep " skein-v$SKEIN_VERSION-x86_64-linux.tar.gz\$" SHA256SUMS | sha256sum -c -
+    - tar -xzf "skein-v$SKEIN_VERSION-x86_64-linux.tar.gz"
+    - export PATH="$PWD/skein-v$SKEIN_VERSION-x86_64-linux/bin:$PATH"
+
+skein:
+  extends: .skein
+  script:
+    - skein check --format gitlab > gl-code-quality-report.json
+  artifacts:
+    when: always  # skein check fails the job on problems; the report is kept all the same
+    reports:
+      codequality: gl-code-quality-report.json
+
 requirements:
+  extends: .skein
   script:
     - skein coverage --results junit.xml --gitlab-requirements requirements.json
   artifacts:
+    when: always
     reports:
-      requirements_v2: requirements.json  # requirements: on a project without work items
+      requirements: requirements.json
 ```
 
-Run the first two steps again when items are added, or let the API do both: `skein gitlab-requirements [--profile NAME]` creates a requirement for each item that has none (recording it in the map), brings the title and description of the others back to their items, archives the requirements of removed items and reopens those of items that are back; `--dry-run` says what it would do. It works through `glab` when it is installed, else with the token in `GITLAB_TOKEN`, and needs work items with the Requirement type (Ultimate). Changes made in GitLab are undone by the next run: the items are the truth.
+GitLab shows each problem of the Code Quality report on its file and line in the merge request. For an `aarch64` runner, take `aarch64-linux`. A private project's references need `GITLAB_TOKEN` as a masked CI variable (above). A GitLab CI/CD component (`include: component:`) could one day do what the action does on GitHub; there is none yet.
 
 ## Jama Connect
 
@@ -79,7 +113,7 @@ verifies = { type = 5, reverse = true }   # from its target to its source, as "V
 
 `skein jama [--profile NAME]` then brings Jama to the items. An item without a Jama item gets one, named by its ID and first sentence (as for GitLab) with its text as the description, and its id is recorded in `.skein/jama-map.toml`, which the project commits. An item whose Jama item says otherwise, compared as plain text since Jama rewrites the HTML it is given, has it brought back, and the run says so: someone changed it in Jama. A removed item's Jama item is reported and left, for its owners to delete. Each link of a type `[links]` names becomes a relationship between the two Jama items; a relationship of such a type between two mapped items that no link calls for is reported, to be linked in Skein or taken out of Jama. `--dry-run` asks Jama and changes nothing.
 
-It signs in as `skein import jama` does, from `JAMA_CLIENT_ID` and `JAMA_CLIENT_SECRET`, else `JAMA_USERNAME` and `JAMA_PASSWORD`; in CI, from the job's secrets. The ids of item and relationship types are on Jama's admin pages, or in `GET /rest/v1/itemtypes` and `/relationshiptypes`. The requests follow Jama's REST reference (rest.jamasoftware.com) and Jama's Python client for the bodies it leaves out; they are tested against recorded answers, not a Jama instance, so try `--dry-run` first.
+It signs in as `skein import jama` does, from `JAMA_CLIENT_ID` and `JAMA_CLIENT_SECRET`, else `JAMA_USERNAME` and `JAMA_PASSWORD`; in CI, from the job's secrets. The credentials go only to the server `JAMA_URL` names, so set it too: `url` here is used only when it is on that server, and the commands refuse one that is not. The ids of item and relationship types are on Jama's admin pages, or in `GET /rest/v1/itemtypes` and `/relationshiptypes`. The requests follow Jama's REST reference (rest.jamasoftware.com) and Jama's Python client for the bodies it leaves out; they are tested against recorded answers, not a Jama instance, so try `--dry-run` first.
 
 ## Forgejo
 
@@ -135,7 +169,9 @@ skein publish --to gitlab:group/project --dry-run
 skein publish --to gitlab:group/project
 ```
 
-`skein publish` creates the labels, milestones and issues with their comments, and closes the ones that were closed. Each issue says where it came from and who opened it. Pull and merge requests are not re-created, since a forge cannot make one without its branches, and nobody is assigned, as the new forge may not know the people. `.skein/forge-map.toml`, which the project commits, records where each issue went (`"github:example/spec#24" = "gitlab:group/project#7"`). ### References after a move
+`skein publish` creates the labels, milestones and issues with their comments, and closes the ones that were closed. Each issue says where it came from and who opened it. Pull and merge requests are not re-created, since a forge cannot make one without its branches, and nobody is assigned, as the new forge may not know the people. `.skein/forge-map.toml`, which the project commits, records where each issue went (`"github:example/spec#24" = "gitlab:group/project#7"`).
+
+### References after a move
 
 Older items and commits say `#24`, which is now the new forge's issue 24, or, written for the old forge, what became issue 7 there. Name the old forge once, and Skein reads the map:
 

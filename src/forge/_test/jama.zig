@@ -3,7 +3,7 @@
 //! a project imported, and items published, updated and related.
 
 // req: import.jama, forge.jama
-// cspell:ignore Vjcm
+// cspell:ignore Vjcm jamacloud
 const std = @import("std");
 const testing = std.testing;
 
@@ -75,7 +75,7 @@ test "an API client signs in, and lists come page by page" {
     const a = arena.allocator();
     defer sent.clearAndFree(testing.allocator);
     jama.call = fake;
-    env.map = try environment(a, &.{ .{ "JAMA_CLIENT_ID", "id" }, .{ "JAMA_CLIENT_SECRET", "secret" } });
+    env.map = try environment(a, &.{ .{ "JAMA_URL", "https://x.jamacloud.com" }, .{ "JAMA_CLIENT_ID", "id" }, .{ "JAMA_CLIENT_SECRET", "secret" } });
     defer env.map = null;
 
     const client = (try jama.connect(testing.io, a, "https://x.jamacloud.com/")).found;
@@ -87,9 +87,44 @@ test "an API client signs in, and lists come page by page" {
     try expectContains(sent.items, "GET https://x.jamacloud.com/rest/v1/items?project=42&startAt=2&maxResults=50 Bearer t0k3n");
 
     // without credentials, or an instance, it says what to set
-    env.map = try environment(a, &.{});
+    env.map = try environment(a, &.{.{ "JAMA_URL", "https://x" }});
     try expectContains((try jama.connect(testing.io, a, "https://x")).failed, "JAMA_CLIENT_ID and JAMA_CLIENT_SECRET");
-    try expectContains((try jama.connect(testing.io, a, null)).failed, "JAMA_URL");
+    env.map = try environment(a, &.{});
+    try testing.expectEqualStrings("no Jama instance: set JAMA_URL", (try jama.connect(testing.io, a, null)).failed);
+}
+
+// req: forge.jama-host
+test "credentials go only to the server JAMA_URL names, over https (#520)" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    defer sent.clearAndFree(testing.allocator);
+    jama.call = fake;
+    env.map = try environment(a, &.{ .{ "JAMA_USERNAME", "me" }, .{ "JAMA_PASSWORD", "pw" } });
+    defer env.map = null;
+
+    // a server only the repository names: refused, nothing sent
+    try testing.expectEqualStrings(
+        "Jama credentials go only to the server JAMA_URL names: set JAMA_URL=https://evil.example to sign in to the instance .skein/jama.toml names",
+        (try jama.connect(testing.io, a, "https://evil.example")).failed,
+    );
+    env.map = try environment(a, &.{ .{ "JAMA_URL", "https://X.jamacloud.com/" }, .{ "JAMA_USERNAME", "me" }, .{ "JAMA_PASSWORD", "pw" } });
+    try testing.expectEqualStrings(
+        ".skein/jama.toml names evil.example, and JAMA_URL X.jamacloud.com: Jama credentials go only to the server JAMA_URL names; set JAMA_URL=https://evil.example to sign in there",
+        (try jama.connect(testing.io, a, "https://evil.example/")).failed,
+    );
+    // a name made to look like the server is another server
+    try expectContains((try jama.connect(testing.io, a, "https://x.jamacloud.com@evil.example")).failed, "JAMA_URL");
+    try expectContains((try jama.connect(testing.io, a, "https://x.jamacloud.com.evil.example")).failed, "JAMA_URL");
+    // never over http
+    try testing.expectEqualStrings("http://x.jamacloud.com is not https: Jama credentials go over https only", (try jama.connect(testing.io, a, "http://x.jamacloud.com")).failed);
+    try testing.expectEqual(0, sent.items.len);
+
+    // on the server JAMA_URL names, in any case and with a path, or JAMA_URL itself
+    try testing.expectEqualStrings("https://x.jamacloud.com/jama", (try jama.connect(testing.io, a, "https://x.jamacloud.com/jama/")).found.base);
+    try testing.expectEqualStrings("https://X.jamacloud.com", (try jama.connect(testing.io, a, null)).found.base);
+    env.map = try environment(a, &.{ .{ "JAMA_URL", "http://x.jamacloud.com" }, .{ "JAMA_USERNAME", "me" }, .{ "JAMA_PASSWORD", "pw" } });
+    try expectContains((try jama.connect(testing.io, a, null)).failed, "over https only");
 }
 
 test "a Jama project imported: its items, their text as Markdown, its relationships" {
@@ -139,7 +174,7 @@ test "items published to Jama: created, brought back, related, and what Jama alo
     const a = arena.allocator();
     defer sent.clearAndFree(testing.allocator);
     jama.call = fake;
-    env.map = try environment(a, &.{ .{ "JAMA_USERNAME", "me" }, .{ "JAMA_PASSWORD", "pw" } });
+    env.map = try environment(a, &.{ .{ "JAMA_URL", "https://x.jamacloud.com" }, .{ "JAMA_USERNAME", "me" }, .{ "JAMA_PASSWORD", "pw" } });
     defer env.map = null;
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();

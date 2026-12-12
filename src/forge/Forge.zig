@@ -2,6 +2,7 @@
 //! `.skein/config.toml` gives it, and references to them: `#97` in the
 //! project's own repository, `owner/repo#12` in another.
 
+// implements: DES-017
 const std = @import("std");
 
 const Schema = @import("../schema/Schema.zig");
@@ -20,6 +21,9 @@ mirror_committed: bool = false,
 formerly: []const []const u8 = &.{},
 /// where the issues of a former forge went (`.skein/forge-map.toml`); set when the project is read
 moved: []const Moved = &.{},
+/// whether approvals given in review by bots and service accounts are taken
+/// (`bot_approvals`); by default they are not (#410)
+bot_approvals: bool = false,
 
 pub const Kind = enum { github, gitlab, forgejo };
 
@@ -29,7 +33,7 @@ pub const Moved = struct { from: []const u8, to: []const u8 };
 /// The `[forge]` table of the configuration `r`; null when it has none
 pub fn read(r: Schema.Reader) Schema.Reader.Error!?Forge {
     const f = try r.child("forge") orelse return null;
-    try f.known(&.{ "kind", "repository", "url", "mirror", "formerly" });
+    try f.known(&.{ "kind", "repository", "url", "mirror", "formerly", "bot_approvals" });
     const kind_name = try f.string("kind") orelse "github";
     const kind = std.meta.stringToEnum(Kind, kind_name) orelse {
         try f.complain("kind", "expected \"github\", \"gitlab\" or \"forgejo\"", .{});
@@ -61,6 +65,7 @@ pub fn read(r: Schema.Reader) Schema.Reader.Error!?Forge {
         .url = if (try f.string("url")) |u| std.mem.trimEnd(u8, u, "/") else null,
         .mirror_committed = std.mem.eql(u8, mirror, "committed"),
         .formerly = formerly,
+        .bot_approvals = try f.boolean("bot_approvals", false),
     };
 }
 
@@ -139,9 +144,14 @@ pub fn host(self: *const Forge) []const u8 {
         .gitlab => "gitlab.com",
         .forgejo => "codeberg.org",
     };
-    const start = if (std.mem.find(u8, u, "://")) |s| s + 3 else 0;
-    const end = std.mem.findScalarPos(u8, u, start, '/') orelse u.len;
-    return u[start..end];
+    return hostOf(u);
+}
+
+/// The host of `named`, a host or an address: `h:8443` of `https://h:8443/x`
+pub fn hostOf(named: []const u8) []const u8 {
+    const start = if (std.mem.find(u8, named, "://")) |s| s + 3 else 0;
+    const end = std.mem.findScalarPos(u8, named, start, '/') orelse named.len;
+    return named[start..end];
 }
 
 /// The address of the page of `r` in a browser

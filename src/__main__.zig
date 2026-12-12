@@ -1,3 +1,5 @@
+// implements: DES-001
+
 const std = @import("std");
 
 const approve = @import("commands/approve.zig");
@@ -7,6 +9,7 @@ const exporter = @import("commands/export.zig");
 const import_csv = @import("commands/import_csv.zig");
 const import_gitlab = @import("commands/import_gitlab.zig");
 const import_jama = @import("commands/import_jama.zig");
+const import_taskjuggler = @import("commands/import_taskjuggler.zig");
 const jama_publish = @import("commands/jama.zig");
 const import_reqif = @import("import/reqif.zig");
 const lsp = @import("commands/lsp.zig");
@@ -15,8 +18,8 @@ const agents = @import("commands/agents.zig");
 const import_doorstop = @import("commands/import_doorstop.zig");
 const coverage = @import("commands/coverage.zig");
 const load = @import("commands/load.zig");
+const cost = @import("commands/cost.zig");
 const schedule = @import("commands/schedule.zig");
-const level = @import("commands/level.zig");
 const gitlab_publish = @import("commands/gitlab_publish.zig");
 const time_spent = @import("commands/time.zig");
 const overlay = @import("commands/overlay.zig");
@@ -40,6 +43,7 @@ const api = @import("commands/api.zig");
 const result = @import("commands/result.zig");
 const review = @import("commands/review.zig");
 const trace = @import("commands/trace.zig");
+const completing = @import("commands/complete.zig");
 const env = @import("env.zig");
 const stdio = @import("stdio.zig");
 const Workspace = @import("commands/Workspace.zig");
@@ -54,7 +58,10 @@ pub fn main(init: std.process.Init) !void {
 
     const outcome: Workspace.Outcome = switch (try cli.parse(arena, argv[1..])) {
         .help => .{ .text = cli.usage },
+        .command_help => |name| .{ .text = try cli.helpOf(arena, name) },
         .version => .{ .text = version ++ "\n" },
+        .completion => |shell| completing.script(shell),
+        .complete => try completing.fromStdin(io, arena),
         .check => |options| try check.runFormatted(io, arena, options),
         .review => |options| try review.run(io, arena, options, .from),
         .clear => |options| try review.run(io, arena, options, .to),
@@ -82,12 +89,13 @@ pub fn main(init: std.process.Init) !void {
             .reqif => try import_csv.importRows(io, arena, options, "reqif", import_reqif.rows),
             .@"gitlab-requirements" => try import_gitlab.run(io, arena, options),
             .jama => try import_jama.run(io, arena, options),
+            .taskjuggler => try import_taskjuggler.run(io, arena, options),
         },
         .trace => |options| try trace.run(io, arena, options),
         .coverage => |options| try coverage.run(io, arena, options),
         .load => |options| try load.run(io, arena, options),
+        .cost => |options| try cost.run(io, arena, options),
         .schedule => |options| try schedule.run(io, arena, options),
-        .level => |options| try level.run(io, arena, options),
         .gitlab_requirements => |options| try gitlab_publish.run(io, arena, options),
         .jama => |options| try jama_publish.run(io, arena, options),
         .time => |options| try time_spent.run(io, arena, options),

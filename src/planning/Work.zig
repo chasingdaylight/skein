@@ -15,7 +15,10 @@ const Planning = @import("../schema/Planning.zig");
 const Project = @import("../Project.zig");
 const Schema = @import("../schema/Schema.zig");
 const Calendar = @import("Calendar.zig");
+const amount = @import("amount.zig");
 const day = @import("day.zig");
+
+const Amount = amount.Amount;
 
 const Work = @This();
 
@@ -26,16 +29,28 @@ id: []const u8,
 repo: ?[]const u8 = null,
 start: ?day.Day = null,
 finish: ?day.Day = null,
-duration: ?u32 = null,
+duration: ?Amount = null,
 /// the effort expected, in days
-estimate: ?u32 = null,
-lag: u32 = 0,
+estimate: ?Amount = null,
+lag: Amount = .none,
+/// the most a day, and a week, it takes of each of its people
+daily: ?Amount = null,
+/// the effort still to do, as of the plan's day
+remaining: ?Amount = null,
+weekly: ?Amount = null,
+/// how urgent it is, 1 to 1000: the greater goes first
+priority: u32 = default_priority,
 /// handles of the people who do it
 assignees: []const []const u8 = &.{},
 /// what it belongs to: the value of its `milestone` role
 milestone: ?[]const u8 = null,
 /// the issue on the forge that it is (`#12`)
 issue: ?[]const u8 = null,
+/// the account its cost is charged to, as written; null to take its parent's
+account: ?[]const u8 = null,
+/// money charged on its first day and on its last, as written
+start_charge: ?[]const u8 = null,
+finish_charge: ?[]const u8 = null,
 /// whether it is finished: its status is a finished one, or its issue is closed
 done: bool = false,
 /// when the forge says it is due: its issue's milestone's due day
@@ -48,6 +63,15 @@ written_mode: ?[]const u8 = null,
 after: []const []const u8 = &.{},
 /// the work items it is part of, by `id`
 parents: []const []const u8 = &.{},
+/// its dependencies other than finish to start
+bounds: []const Bound = &.{},
+
+/// A dependency other than finish to start, written on the dependent work
+pub const Bound = struct {
+    kind: enum { start_to_start, finish_to_finish, start_to_finish },
+    /// the work it depends on, by `id`
+    target: []const u8,
+};
 
 /// Its mode: as written, else fixed with a start and float without
 pub fn mode(self: *const Work) ?Planning.Mode {
@@ -55,9 +79,9 @@ pub fn mode(self: *const Work) ?Planning.Mode {
     return if (self.start != null) .fixed else .float;
 }
 
-/// Whether its length is known: a duration, or a start and a finish
+/// Whether its length is known: a duration, an estimate, or a start and a finish
 pub fn hasLength(self: *const Work) bool {
-    return self.duration != null or (self.start != null and self.finish != null);
+    return self.duration != null or self.estimate != null or (self.start != null and self.finish != null);
 }
 
 /// Its last day: as written, else from its start and duration; null when
@@ -65,7 +89,36 @@ pub fn hasLength(self: *const Work) bool {
 pub fn lastDay(self: *const Work, calendar: *const Calendar) ?day.Day {
     if (self.finish) |f| return f;
     const start = self.start orelse return null;
-    return calendar.finishOf(start, self.duration orelse return null);
+    return calendar.finishOf(start, (self.duration orelse return null).wholeDays(calendar));
+}
+
+/// The working days it spans when its size alone says: its duration, else
+/// its estimate, else one
+pub fn spanDays(self: *const Work, calendar: *const Calendar) u32 {
+    const size: Amount = self.duration orelse self.estimate orelse .days(1);
+    return size.wholeDays(calendar);
+}
+
+/// Whether it is a milestone: a duration of nothing
+pub fn isMilestone(self: *const Work) bool {
+    return if (self.duration) |d| d.isZero() else false;
+}
+
+/// The priority of work that names none
+pub const default_priority = 500;
+
+/// The priority a value of the attribute `name` gives: a number from 1 to
+/// 1000 as it is; a value of an attribute that declares its values by its
+/// place among them, the later the more urgent; the default otherwise
+fn priorityOf(t: *const Schema.ItemType, name: []const u8, value: []const u8) u32 {
+    if (std.fmt.parseInt(u32, value, 10)) |n| return std.math.clamp(n, 1, 1000) else |_| {}
+    for (t.attributes) |a| {
+        if (!std.mem.eql(u8, a.name, name)) continue;
+        for (a.values, 1..) |v, place| {
+            if (std.mem.eql(u8, v, value)) return @intCast(place * 1000 / a.values.len);
+        }
+    }
+    return default_priority;
 }
 
 const Edges = std.StringHashMapUnmanaged(std.ArrayList([]const u8));
@@ -118,12 +171,18 @@ fn gather(arena: std.mem.Allocator, out: *std.ArrayList(Work), after: *Edges, sc
         var w: Work = .{ .item = item, .id = try qualify(arena, repo, item.id), .repo = repo };
         if (p.attribute(.start)) |a| w.start = if (item.attribute(a)) |v| day.parse(v) else null;
         if (p.attribute(.finish)) |a| w.finish = if (item.attribute(a)) |v| day.parse(v) else null;
-        if (p.attribute(.duration)) |a| w.duration = if (item.attribute(a)) |v| std.fmt.parseInt(u32, v, 10) catch null else null;
-        if (p.attribute(.estimate)) |a| w.estimate = if (item.attribute(a)) |v| std.fmt.parseInt(u32, v, 10) catch null else null;
-        if (p.attribute(.lag)) |a| w.lag = if (item.attribute(a)) |v| std.fmt.parseInt(u32, v, 10) catch 0 else 0;
+        if (p.attribute(.duration)) |a| w.duration = if (item.attribute(a)) |v| amount.parse(v) else null;
+        if (p.attribute(.estimate)) |a| w.estimate = if (item.attribute(a)) |v| amount.parse(v) else null;
+        if (p.attribute(.lag)) |a| w.lag = if (item.attribute(a)) |v| amount.parse(v) orelse .none else .none;
+        if (p.attribute(.remaining)) |a| w.remaining = if (item.attribute(a)) |v| amount.parse(v) else null;
+        if (p.attribute(.daily)) |a| w.daily = if (item.attribute(a)) |v| amount.parse(v) else null;
+        if (p.attribute(.weekly)) |a| w.weekly = if (item.attribute(a)) |v| amount.parse(v) else null;
         if (p.attribute(.assignees)) |a| for (item.attributes) |attr| {
             if (!std.mem.eql(u8, attr.name, a)) continue;
             w.assignees = if (attr.values.len > 0) attr.values else try arena.dupe([]const u8, &.{attr.value});
+        };
+        if (p.attribute(.priority)) |a| if (item.attribute(a)) |v| {
+            w.priority = priorityOf(t, a, v);
         };
         if (p.attribute(.mode)) |a| w.written_mode = item.attribute(a);
         if (p.attribute(.milestone)) |a| if (item.attribute(a)) |m| {
@@ -131,23 +190,31 @@ fn gather(arena: std.mem.Allocator, out: *std.ArrayList(Work), after: *Edges, sc
             w.milestone = if (repo != null and std.mem.findScalar(u8, m, ':') == null) try qualify(arena, repo, m) else m;
         };
         if (p.attribute(.issue)) |a| w.issue = item.attribute(a);
+        if (p.attribute(.account)) |a| w.account = item.attribute(a);
+        if (p.attribute(.start_charge)) |a| w.start_charge = item.attribute(a);
+        if (p.attribute(.finish_charge)) |a| w.finish_charge = item.attribute(a);
         w.done = Schema.names.contains(p.doneStatuses(t.statuses, t.tombstone), item.effectiveStatus(t));
         try out.append(arena, w);
     }
     // links: `a precedes b` and `b follows a` make a a predecessor of b; `a parent b` makes b a parent of a
     for (out.items[first..]) |*w| {
         var parents: std.ArrayList([]const u8) = .empty;
+        var bounds: std.ArrayList(Bound) = .empty;
         for (w.item.links) |link| {
             const role = (schema.linkType(link.type_name) orelse continue).planning orelse continue;
             const target = (try targetOf(arena, graph, repo, network, link.target)) orelse continue;
             switch (role) {
                 .precedes => try addAfter(arena, after, target, w.id),
                 .follows => try addAfter(arena, after, w.id, target),
+                .start_to_start => try bounds.append(arena, .{ .kind = .start_to_start, .target = target }),
+                .finish_to_finish => try bounds.append(arena, .{ .kind = .finish_to_finish, .target = target }),
+                .start_to_finish => try bounds.append(arena, .{ .kind = .start_to_finish, .target = target }),
                 .parent => try parents.append(arena, target),
                 .blocks => {},
             }
         }
         w.parents = parents.items;
+        w.bounds = bounds.items;
     }
 }
 

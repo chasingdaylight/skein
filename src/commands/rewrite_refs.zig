@@ -10,7 +10,7 @@ const Io = std.Io;
 const Forge = @import("../forge/Forge.zig");
 const Workspace = @import("Workspace.zig");
 const cli = @import("../cli.zig");
-const files = @import("../files.zig");
+const sources = @import("../sources.zig");
 
 pub fn run(io: Io, arena: std.mem.Allocator, options: cli.RewriteRefs) !Workspace.Outcome {
     var ws = switch (try Workspace.open(io, arena, options.common)) {
@@ -25,9 +25,9 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.RewriteRefs) !Workspac
     var total: usize = 0;
     var touched: usize = 0;
     var out: std.ArrayList(u8) = .empty;
-    for (ws.project.sources) |source| {
+    for (ws.project.sources, 0..) |source, i| {
         if (source.read_only) continue;
-        const paths = files.list(io, arena, ws.root, source.path, &.{".md"}) catch continue;
+        const paths = sources.filesOf(io, arena, ws.root, &ws.project, i) catch continue;
         for (paths) |path| {
             const text = ws.root.readFileAlloc(io, path, arena, .limited(1 << 26)) catch continue;
             var count: usize = 0;

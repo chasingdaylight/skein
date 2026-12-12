@@ -49,7 +49,9 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.OverlayCommand) !Works
     const answer = try known.of(arena, key) orelse return misuse(arena, "the forge could not say anything of {s} ({s}): a deviation records what it is based on", .{ key, known.why });
     const issue = switch (answer) {
         .found => |i| i,
-        else => return misuse(arena, "the forge has no issue {s}", .{key}),
+        .missing => return misuse(arena, "the forge has no issue {s}", .{key}),
+        // a project the forge does not show is not one without the issue (#406)
+        .unreachable_ => |why| return misuse(arena, "the forge could not say anything of {s} ({s}): a deviation records what it is based on", .{ key, why }),
     };
     const base = try Overlay.upstream(arena, issue, field);
     if (std.mem.eql(u8, base, value)) {

@@ -249,3 +249,18 @@ test "references in narrative text are read and checked" {
     try testing.expectEqual(15, graph.mentions[4].line);
     try testing.expectEqual(2, f.items.items[0].references.len);
 }
+
+test "lists nest 256 deep; deeper is an error and not read (#501)" {
+    var f: Fixture = undefined;
+    f.init();
+    defer f.deinit();
+    const a = f.arena.allocator();
+    for ([_]usize{ 256, 257 }) |n| {
+        var s: std.ArrayList(u8) = .empty;
+        for (0..n) |_| try s.appendSlice(a, "- ");
+        try s.appendSlice(a, "%term[a.deep] Deep.\n");
+        try f.document("spec/a.md", s.items);
+    }
+    try f.expectProblems("spec/a.md:1:515: error: lists nest more than 256 deep: what is further in is not read\n");
+    try testing.expectEqual(1, f.items.items.len);
+}

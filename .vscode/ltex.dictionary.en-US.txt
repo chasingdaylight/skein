@@ -114,5 +114,11 @@ reauthentication
 wasi
 vscodeignore
 magick
-
 PIV
+MkDocs
+
+TaskJuggler
+kcov
+zlint
+zwanzig
+SSDF

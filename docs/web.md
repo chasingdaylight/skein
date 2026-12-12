@@ -29,7 +29,8 @@ The project chooses, in `.skein/config.toml`:
 [serve]
 save = "branch"     # or "pull-request", or "commit"
 branch = "dev"      # where changes go; by default the branch checked out when skein serve started
-editors = ["A. Person"]   # with "commit": who commits
+editors = ["a-person", "b.person@example.com"]   # who may change it, by login or e-mail
+maintainers = ["lead"]    # who may close a change someone else started
 ```
 
 | `save` | A save | Reviewed | Default |
@@ -40,11 +41,21 @@ editors = ["A. Person"]   # with "commit": who commits
 
 Each change is worked on in a git worktree of its own, under the repository's git directory (`.git/skein/changes/NAME`), so the checkout that serves stays on `branch`, and several changes are edited at once. While a change is open, the pages show it: its files, rendered as they are in the change. The bar at the bottom of each page says which change is open, and offers to merge, propose, leave or abandon it. With none open, it lists the changes there are, and **Start a change** names a new one, in lowercase letters, digits and dashes (`fix-lexing`); a save when no change is open asks for its name. Each commit is by the person signed in or, on this computer alone, by git's user (`git config user.name`). When `branch` has an upstream, it is pulled before a change starts from it and pushed after a merge, or after each commit with `commit`. Without git, a save is written and not committed.
 
+### Who may change the project
+
+With people signed in, only some may change or approve anything; the others read (emanspeaks, 2026-12-11, #497):
+
+- With `--sign-in forge`, the forge must let them push to the repository: GitHub's or Forgejo's collaborator permission `write` or above, GitLab's Developer or above. Skein asks once, at sign-in, with its own access to the forge (`gh`, `glab`, or the token it is given), so that also works for a private repository; when the forge cannot be asked, the answer is no.
+- When `editors` lists anyone, they must be one of them, by their login or their e-mail. The list is read from the checkout that serves, never from a change, which its author could edit.
+- A change is merged, proposed or abandoned only by whoever started it, or by one of `maintainers`.
+
+On this computer alone, nobody signs in, and nothing is refused.
+
 ### What `check` warns of
 
 A checkout cannot stop anyone from committing as they like, so Skein says when the chosen way was not followed, and refuses nothing (emanspeaks, 2026-11-27). From the commit that set `save` on, `skein check` warns of:
 
-- with `commit` and `editors`: commits to the sources by anyone not listed;
+- with `commit` and `editors`: commits to the sources by anyone not listed, by the author's name or e-mail;
 - with `branch` or `pull-request`: commits straight on `branch` that were not merged from a change. A squashed pull request, whose subject ends in `(#12)`, counts as merged.
 
 ## When the file changed meanwhile
@@ -54,6 +65,10 @@ A page remembers the file as it read it. If the file changed since (someone save
 ## Approving an item
 
 An item whose type asks for approvals (`approval = [...]`, see [reviewing](reviewing.md#approvals)) has **Approve** in its form, with the roles to approve in where the type names them. It records an approval of the item as it is, as `skein approve` does, by the person signed in (on this computer alone, by git's user), and is saved as any edit is: in the open change, or as a commit. With people signed in, the record keeps how the approver was signed in: the electronic signature that an approval which must be signed counts by. With `[serve] approve_sign_in = "again"`, such an approval first sends the person to sign in again. See [reviewing](reviewing.md#approvals-given-in-skein-serve-or-on-the-forge).
+
+## HTML in the Markdown
+
+HTML written in a document is kept in its page, as CommonMark keeps it, so a project can use `<details>`, `<sup>` or a table of its own. Its scripts do not run: every page carries a Content-Security-Policy that lets only Skein's own scripts run (emanspeaks, 2026-12-11, #499), so a `<script>`, an `onclick` or a `javascript:` link written by anyone who can commit does nothing for whoever reads the page. A link or image of the Markdown goes only to `http`, `https`, `mailto` or a relative address; another is written as its text. `skein serve` also sends the policy as a header, which keeps other sites from framing its pages, and sends a source's own SVG or other file as an origin of its own, where nothing in it runs.
 
 ## On the static site
 
@@ -107,7 +122,7 @@ skein serve --listen 0.0.0.0 --url https://reqs.example.com --sign-in proxy --pr
 
 | Option | What it does |
 | --- | --- |
-| `--listen ADDR` | The address it listens on; one other than this computer's own needs `--sign-in` and `--url`. |
+| `--listen ADDR` | The address it listens on; one other than this computer's own, `127.0.0.1` (`127.0.0.2` and `::1` included), needs `--sign-in` and `--url`. |
 | `--url URL` | The address people reach it at, behind the proxy: requests for that host are answered, and the forge sends people back to it. |
 | `--sign-in proxy` | A reverse proxy in front (one that signs people in to the organization's single sign-on, such as oauth2-proxy) names the person in a header, `X-Forwarded-User` (`--user-header`), with their email in `X-Forwarded-Email` (`--email-header`). The header is believed only from the proxy's addresses, `--proxy IP`, by default this computer's. The proxy also gives HTTPS, which `skein serve` does not. |
 | `--sign-in forge` | People sign in with the project's forge (`[forge]`): GitHub, GitLab or Forgejo, through an OAuth app made there, whose callback is `URL/_skein/oauth`. Its id and secret are in `SKEIN_OAUTH_CLIENT_ID` and `SKEIN_OAUTH_CLIENT_SECRET`. A session ends when it has not been used for 12 hours, and 7 days after its sign-in (`--session-hours N` and `--session-days N` give others); then the person signs in again. |

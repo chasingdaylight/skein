@@ -85,6 +85,8 @@ pub fn gitDir(io: Io, arena: std.mem.Allocator, root: Io.Dir) Error![]const u8 {
 /// path), so that another repository's own directory is left alone
 pub fn snapshotIn(io: Io, arena: std.mem.Allocator, root: Io.Dir, revision: []const u8, scratch: []const u8) Error!Snapshot {
     _ = try gitDir(io, arena, root);
+    // never an option to git
+    if (revision.len == 0 or revision[0] == '-') return error.UnknownRevision;
     const spec = try arena.print("{s}^{{commit}}", .{revision});
     const commit = trimmed(try git.output(io, arena, root, &.{ "rev-parse", "--verify", "--quiet", spec }) orelse return error.UnknownRevision);
 
@@ -99,21 +101,22 @@ pub fn snapshotIn(io: Io, arena: std.mem.Allocator, root: Io.Dir, revision: []co
 
     var ignored: Report = .{ .arena = arena };
     out.project = try Project.load(io, arena, dir, &ignored);
+    // .skein/ again, with the sources and the files that cite items (for
+    // what coverage was then), each once: one inside another, as everything
+    // is inside ".", would be unpacked twice, which fails
     var paths: std.ArrayList([]const u8) = .empty;
+    try paths.append(arena, Project.dir_name);
     for (out.project.sources) |source| {
         // a path that is not in the commit would make git refuse them all
-        const listed = try git.output(io, arena, root, &.{ "ls-tree", "-d", "--name-only", commit, "--", source.path }) orelse continue;
-        if (trimmed(listed).len > 0) try paths.append(arena, source.path);
+        const listed = try git.output(io, arena, root, &.{ "ls-tree", "--name-only", commit, "--", source.path }) orelse continue;
+        if (trimmed(listed).len > 0) try paths.append(arena, normalized(source.path));
     }
-    // and the files that cite items, for what coverage was then
     for (out.project.citations) |c| {
         const listed = try git.output(io, arena, root, &.{ "ls-tree", "--name-only", commit, "--", c.path }) orelse continue;
-        if (trimmed(listed).len == 0) continue;
-        for (paths.items) |p| {
-            if (std.mem.eql(u8, p, c.path)) break;
-        } else try paths.append(arena, c.path);
+        if (trimmed(listed).len > 0) try paths.append(arena, normalized(c.path));
     }
-    if (paths.items.len > 0) _ = try extract(io, arena, root, dir, commit, paths.items);
+    dir.deleteTree(io, Project.dir_name) catch return error.SnapshotFailed;
+    _ = try extract(io, arena, root, dir, commit, try outermost(arena, paths.items));
     out.graph = try Graph.load(io, arena, dir, &out.project, &ignored);
     return out;
 }
@@ -128,6 +131,34 @@ fn extract(io: Io, arena: std.mem.Allocator, root: Io.Dir, dir: Io.Dir, commit: 
     var reader: Io.Reader = .fixed(tar);
     std.tar.extract(io, dir, &reader, .{ .mode_mode = .ignore }) catch return error.SnapshotFailed;
     return true;
+}
+
+/// `paths` without those inside another of them, and each once
+pub fn outermost(arena: std.mem.Allocator, paths: []const []const u8) std.mem.Allocator.Error![]const []const u8 {
+    var out: std.ArrayList([]const u8) = .empty;
+    for (paths, 0..) |p, i| {
+        const covered = for (paths, 0..) |q, j| {
+            if (i == j or !inside(p, q)) continue;
+            // the same path twice: the first is kept
+            if (inside(q, p) and j > i) continue;
+            break true;
+        } else false;
+        if (!covered) try out.append(arena, p);
+    }
+    return out.items;
+}
+
+fn inside(path: []const u8, other: []const u8) bool {
+    if (std.mem.eql(u8, other, ".")) return true;
+    return std.mem.startsWith(u8, path, other) and (path.len == other.len or path[other.len] == '/');
+}
+
+/// A path of the configuration as git archive's output names it: no `./`
+/// before it, no `/` after it, and "." for the root
+fn normalized(path: []const u8) []const u8 {
+    var p = std.mem.trimEnd(u8, path, "/");
+    while (std.mem.startsWith(u8, p, "./")) p = p[2..];
+    return if (p.len == 0) "." else p;
 }
 
 fn trimmed(text: []const u8) []const u8 {

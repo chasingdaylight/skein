@@ -8,6 +8,7 @@ const Forge = @import("Forge.zig");
 const github = @import("github.zig");
 const forgejo = @import("forgejo.zig");
 const gitlab = @import("gitlab.zig");
+const names = @import("../schema/names.zig");
 
 /// How the forge's API is asked: the forge itself, or something else in tests
 pub var call: *const fn (Io, std.mem.Allocator, *const Forge, []const u8) anyerror!github.Reply = github.api;
@@ -26,7 +27,18 @@ pub const Pull = struct {
     url: ?[]const u8 = null,
     /// whether the forge asks a reviewer to sign in again to approve (GitLab's setting)
     reauth: bool = false,
+    /// those of the approvers that are bots or service accounts (#410)
+    bots: []const []const u8 = &.{},
 };
+
+/// Whether a reviewer, as GitHub's API (and Forgejo's) gives one, is a bot:
+/// its `type` is `Bot`, or its login ends in `[bot]`
+pub fn isBot(user: std.json.Value) bool {
+    if (user != .object) return false;
+    if (user.object.get("type")) |t| if (t == .string and std.mem.eql(u8, t.string, "Bot")) return true;
+    const login = user.object.get("login") orelse return false;
+    return login == .string and std.mem.endsWith(u8, login.string, "[bot]");
+}
 
 pub const Got = union(enum) {
     pull: Pull,
@@ -73,6 +85,7 @@ pub fn parse(arena: std.mem.Allocator, pull_json: []const u8, reviews_json: []co
     const r = std.json.parseFromSliceLeaky(std.json.Value, arena, reviews_json, .{}) catch return null;
     if (r != .array) return null;
     var last: std.array_hash_map.String(bool) = .empty;
+    var bots: std.ArrayList([]const u8) = .empty;
     for (r.array.items) |review| {
         if (review != .object) continue;
         const user = review.object.get("user") orelse continue;
@@ -80,6 +93,7 @@ pub fn parse(arena: std.mem.Allocator, pull_json: []const u8, reviews_json: []co
         const login = user.object.get("login") orelse continue;
         const state = review.object.get("state") orelse continue;
         if (login != .string or state != .string) continue;
+        if (isBot(user) and !names.contains(bots.items, login.string)) bots.append(arena, login.string) catch return null;
         // Forgejo's: `REQUEST_CHANGES`, and `dismissed` on the review
         const dismissed = review.object.get("dismissed");
         if (dismissed != null and dismissed.? == .bool and dismissed.?.bool) {
@@ -91,8 +105,11 @@ pub fn parse(arena: std.mem.Allocator, pull_json: []const u8, reviews_json: []co
         }
     }
     var approvers: std.ArrayList([]const u8) = .empty;
+    var approving_bots: std.ArrayList([]const u8) = .empty;
     for (last.keys(), last.values()) |login, approved| {
-        if (approved) approvers.append(arena, login) catch return null;
+        if (!approved) continue;
+        approvers.append(arena, login) catch return null;
+        if (names.contains(bots.items, login)) approving_bots.append(arena, login) catch return null;
     }
     std.mem.sort([]const u8, approvers.items, {}, struct {
         fn lt(_: void, a: []const u8, b: []const u8) bool {
@@ -106,6 +123,7 @@ pub fn parse(arena: std.mem.Allocator, pull_json: []const u8, reviews_json: []co
         .base = base_sha.string,
         .merge = if (merge) |m| (if (m == .string) m.string else null) else null,
         .approvers = approvers.items,
+        .bots = approving_bots.items,
     };
 }
 

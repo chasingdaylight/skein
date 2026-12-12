@@ -8,6 +8,7 @@
 //! Markdown. Enumerations give their values' long names. Objects come in the
 //! order of the specifications, then the rest.
 
+// implements: DES-019
 const std = @import("std");
 
 const Rows = @import("../commands/import_csv.zig").Rows;
@@ -15,7 +16,7 @@ const xml = @import("../xml.zig");
 const xhtml = @import("xhtml.zig");
 
 const Element = xml.Element;
-const Map = std.StringArrayHashMapUnmanaged([]const u8);
+const Map = std.array_hash_map.String([]const u8);
 
 pub fn rows(arena: std.mem.Allocator, text: []const u8, file: []const u8) std.mem.Allocator.Error!Rows {
     var diag: xml.Diagnostic = .{};
@@ -50,7 +51,7 @@ pub fn rows(arena: std.mem.Allocator, text: []const u8, file: []const u8) std.me
     };
 
     // the objects, in the order of the specifications
-    var by_identifier: std.StringArrayHashMapUnmanaged(*const Element) = .empty;
+    var by_identifier: std.array_hash_map.String(*const Element) = .empty;
     if (c.child("SPEC-OBJECTS")) |objects| for (try objects.children(arena, "SPEC-OBJECT")) |o| {
         if (o.attribute("IDENTIFIER")) |id| try by_identifier.put(arena, id, o);
     };

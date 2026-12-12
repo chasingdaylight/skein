@@ -21,6 +21,8 @@ pub const Document = struct {
     anchors: std.array_hash_map.String(usize) = .empty,
     /// the first heading of level 1, for the page's title
     title: ?[]const u8 = null,
+    /// the block quotes and list items open at this place
+    depth: usize = 0,
 
     /// Appends `source`, Markdown, as HTML
     pub fn render(self: *Document, source: []const u8) Error!void {
@@ -28,6 +30,15 @@ pub const Document = struct {
         const lf = try std.mem.replaceOwned(u8, self.arena, source, "\r\n", "\n");
         const blocks = try markdown.scan(self.arena, lf);
         for (blocks) |b| try self.block(b);
+    }
+
+    /// At `markdown.max_depth`, writes `source` as escaped text and answers true
+    fn atLimit(self: *Document, source: []const u8) Error!bool {
+        if (self.depth < markdown.max_depth) return false;
+        try self.out.appendSlice(self.arena, "<p>");
+        try inline_html.escape(self.arena, &self.out, source);
+        try self.out.appendSlice(self.arena, "</p>\n");
+        return true;
     }
 
     fn block(self: *Document, b: markdown.Block) Error!void {
@@ -68,8 +79,12 @@ pub const Document = struct {
         }
     }
 
-    /// Renders `source` inside the current element, with the same anchors
+    /// Renders `source` inside the current element, with the same anchors;
+    /// past `markdown.max_depth` levels, as text (#501)
     fn nested(self: *Document, source: []const u8) Error!void {
+        if (try self.atLimit(source)) return;
+        self.depth += 1;
+        defer self.depth -= 1;
         const blocks = try markdown.scan(self.arena, source);
         for (blocks) |b| try self.block(b);
     }
@@ -135,16 +150,20 @@ pub const Document = struct {
         const loose = std.mem.find(u8, std.mem.trimEnd(u8, b.text, "\r\n \t"), "\n\n") != null or std.mem.find(u8, b.text, "\r\n\r\n") != null;
         for (entries) |e| {
             try self.out.appendSlice(a, "<li>");
-            const inner = try markdown.scan(a, e.text);
-            if (!loose and inner.len >= 1 and inner[0].kind == .paragraph) {
-                try inline_html.render(a, &self.out, std.mem.trim(u8, inner[0].text, " \t\r\n"), self.options);
-                if (inner.len > 1) {
+            if (!try self.atLimit(e.text)) {
+                self.depth += 1;
+                defer self.depth -= 1;
+                const inner = try markdown.scan(a, e.text);
+                if (!loose and inner.len >= 1 and inner[0].kind == .paragraph) {
+                    try inline_html.render(a, &self.out, std.mem.trim(u8, inner[0].text, " \t\r\n"), self.options);
+                    if (inner.len > 1) {
+                        try self.out.append(a, '\n');
+                        for (inner[1..]) |rest| try self.block(rest);
+                    }
+                } else {
                     try self.out.append(a, '\n');
-                    for (inner[1..]) |rest| try self.block(rest);
+                    for (inner) |rest| try self.block(rest);
                 }
-            } else {
-                try self.out.append(a, '\n');
-                for (inner) |rest| try self.block(rest);
             }
             try self.out.appendSlice(a, "</li>\n");
         }

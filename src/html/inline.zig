@@ -12,10 +12,22 @@ pub const Options = struct {
     md_links_to_html: bool = false,
 };
 
+/// How deep emphasis and links nest as such; deeper is text (#501)
+pub const max_depth = 256;
+
 const Renderer = struct {
     arena: std.mem.Allocator,
     out: *std.ArrayList(u8),
     options: Options,
+    /// the spans open around this one
+    depth: usize = 0,
+
+    /// The renderer for a span inside this one
+    fn inner(self: Renderer) Renderer {
+        var r = self;
+        r.depth += 1;
+        return r;
+    }
 
     fn text(self: Renderer, s: []const u8) Error!void {
         try escape(self.arena, self.out, s);
@@ -34,6 +46,7 @@ fn isPunct(c: u8) bool {
 }
 
 fn span(r: Renderer, s: []const u8) Error!void {
+    if (r.depth == max_depth) return r.text(s);
     var i: usize = 0;
     var plain: usize = 0;
     while (i < s.len) {
@@ -145,7 +158,7 @@ fn emphasis(r: Renderer, s: []const u8, i: usize, plain: usize) Error!?usize {
         try r.text(s[plain..i]);
         const tag = if (c == '~') "del" else if (size == 2) "strong" else "em";
         try r.out.print(r.arena, "<{s}>", .{tag});
-        try span(r, s[open_end..j]);
+        try span(r.inner(), s[open_end..j]);
         try r.out.print(r.arena, "</{s}>", .{tag});
         return j + size;
     }
@@ -188,6 +201,11 @@ fn link(r: Renderer, s: []const u8, i: usize, plain: usize, image: bool) Error!?
     }
     if (url.len >= 2 and url[0] == '<' and url[url.len - 1] == '>') url = url[1 .. url.len - 1];
     try r.text(s[plain..if (image) i - 1 else i]);
+    // a link of another scheme (`javascript:`) is its text, an image its description (#499)
+    if (!safeUrl(url)) {
+        if (image) try escape(r.arena, r.out, try plainText(r.arena, s[i + 1 .. close])) else try span(r.inner(), s[i + 1 .. close]);
+        return end + 1;
+    }
     const href = try rewrite(r, url);
     if (image) {
         try r.out.appendSlice(r.arena, "<img src=\"");
@@ -211,7 +229,7 @@ fn link(r: Renderer, s: []const u8, i: usize, plain: usize, image: bool) Error!?
             try r.out.append(r.arena, '"');
         }
         try r.out.append(r.arena, '>');
-        try span(r, s[i + 1 .. close]);
+        try span(r.inner(), s[i + 1 .. close]);
         try r.out.appendSlice(r.arena, "</a>");
     }
     return end + 1;
@@ -224,6 +242,35 @@ fn rewrite(r: Renderer, url: []const u8) Error![]const u8 {
     const path = url[0..hash];
     if (!std.ascii.endsWithIgnoreCase(path, ".md")) return url;
     return r.arena.print("{s}.html{s}", .{ path[0 .. path.len - 3], url[hash..] });
+}
+
+/// Whether a link or image may go to `url`: `http`, `https`, `mailto`, a
+/// relative address or a fragment; or `skein`, an item in the VS Code
+/// extension's views, which no browser runs. A browser drops tabs and line breaks
+/// in an address, and spaces and control characters around it, so those
+/// are dropped before its scheme is read.
+pub fn safeUrl(url: []const u8) bool {
+    var buf: [16]u8 = undefined;
+    var n: usize = 0;
+    for (std.mem.trim(u8, url, " \x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\x0a\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f")) |c| {
+        if (c == '\t' or c == '\n' or c == '\r') continue;
+        // a scheme ends at its colon; a path, query or fragment first makes it relative
+        if (c == ':') {
+            const scheme = buf[0..n];
+            for ([_][]const u8{ "http", "https", "mailto", "skein" }) |ok| if (std.ascii.eqlIgnoreCase(scheme, ok)) return true;
+            return false;
+        }
+        if (c == '/' or c == '?' or c == '#') return true;
+        if (n == buf.len) return true;
+        buf[n] = c;
+        n += 1;
+    }
+    return true;
+}
+
+test safeUrl {
+    for ([_][]const u8{ "https://x.org", "HTTP://x.org", "mailto:a@b.c", "spec/lex.md", "#lex.token", "../a.png", "//cdn.example/a.png", "a/b:c", "?q=1" }) |u| try std.testing.expect(safeUrl(u));
+    for ([_][]const u8{ "javascript:alert(1)", "JavaScript:alert(1)", " javascript:x", "java\tscript:x", "java\nscript:x", "\x01javascript:x", "data:text/html,x", "about:blank", "file:///etc/passwd" }) |u| try std.testing.expect(!safeUrl(u));
 }
 
 fn isAbsolute(url: []const u8) bool {
@@ -251,6 +298,10 @@ fn angle(r: Renderer, s: []const u8, i: usize, plain: usize) Error!?usize {
     if (inner.len == 0 or std.mem.findAny(u8, inner, " \n<") != null and !isTag(inner)) return null;
     if (isAbsolute(inner) and std.mem.findAny(u8, inner, " \n<") == null) {
         try r.text(s[plain..i]);
+        if (!safeUrl(inner)) {
+            try escape(r.arena, r.out, s[i .. end + 1]);
+            return end + 1;
+        }
         try r.out.appendSlice(r.arena, "<a href=\"");
         try attribute(r.arena, r.out, inner);
         try r.out.appendSlice(r.arena, "\">");
@@ -352,6 +403,10 @@ test "links and images" {
     try expectInline("<a href=\"spec/lex.html#lex.token\">token</a>", "[token](spec/lex.md#lex.token)");
     try expectInline("<a href=\"https://x.org/a.md\">a</a>", "[a](https://x.org/a.md)");
     try expectInline("<img src=\"assets/logo.svg\" alt=\"The logo\">", "![The *logo*](assets/logo.svg)");
+    // another scheme: the link's text, the image's description (#499)
+    try expectInline("the <em>site</em>", "[the *site*](javascript:void)");
+    try expectInline("The logo", "![The *logo*](JaVaScRiPt:void)");
+    try expectInline("&lt;javascript:void&gt;", "<javascript:void>");
     try expectInline("[not a link] and [x]", "[not a link] and [x]");
     try expectInline("<a href=\"https://a.b/c\">https://a.b/c</a>.", "https://a.b/c.");
     try expectInline("<a href=\"https://a.b\">https://a.b</a>", "<https://a.b>");
@@ -363,4 +418,18 @@ test "escapes, entities, raw HTML and line breaks" {
     try expectInline("<a id=\"lex.token\"></a><strong>x</strong>", "<a id=\"lex.token\"></a>**x**");
     try expectInline("one<br>\ntwo<br>\nthree\nfour", "one  \ntwo\\\nthree\nfour");
     try expectInline("&lt;not a tag", "<not a tag");
+}
+
+test "links nest 256 deep; further in is text (#501)" {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var s: std.ArrayList(u8) = .empty;
+    for (0..300) |_| try s.append(a, '[');
+    try s.append(a, 'x');
+    for (0..300) |_| try s.appendSlice(a, "](u)");
+    var out: std.ArrayList(u8) = .empty;
+    try render(a, &out, s.items, .{});
+    try std.testing.expectEqual(max_depth, std.mem.count(u8, out.items, "<a href"));
+    try std.testing.expect(std.mem.find(u8, out.items, "[x](u)") != null);
 }

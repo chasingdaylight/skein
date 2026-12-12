@@ -2,7 +2,7 @@
   "name": "skein",
   "displayName": "Skein",
   "description": "Requirements and traceability in Markdown: Skein's language server, the items in a tree, trace and coverage views, and the skein program.",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "publisher": "chasingdaylight",
   "license": "MIT",
   "icon": "icon.png",
@@ -37,7 +37,7 @@
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": "limited",
-      "description": "In an untrusted workspace, skein.path is taken only from the user's settings, and the language server is not started.",
+      "description": "In an untrusted workspace, skein.path is taken only from the user's settings, and skein is not run there: no language server, no MCP server, and no command, view or tool that runs it.",
       "restrictedConfigurations": [
         "skein.path"
       ]
@@ -545,7 +545,7 @@
     "unit": "esbuild test/unit/*.test.ts --bundle --outdir=out/unit --platform=node --target=node24 --format=cjs && node --test out/unit/*.test.js"
   },
   "overrides": {
-    "minimatch": "11.0.9"
+    "minimatch": "11.0.10"
   },
   "dependencies": {
     "vscode-languageclient": "11.0.0"
