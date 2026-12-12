@@ -10,12 +10,12 @@ A project's items can refer to the items of other repositories: a compiler's spe
 Items, code and tests of another repository shall be citable by a qualified reference, checked against a recorded commit of that repository. (Design, section 10.5.)
 
 %req[network.declared]
-A project shall declare each other repository in `.skein/config.toml` under `[[repositories]]`, with the short name its targets use before the colon (`name:id`) and either the `path` of a checkout, from the project's root, or a `url` git can fetch from. A name given twice, a repository with both or neither, and a path that is absolute or has backslashes are reported. A project may give itself an `id` under `[project]`, which other projects know it by whatever short name they give it.
+A project shall declare each other repository in `.skein/config.toml` under `[[repositories]]`, with the short name its targets use before the colon (`name:id`) and either the `path` of a checkout, from the project's root, or a `url` git can fetch from. A name given twice, a repository with both or neither, a path that is absolute or has backslashes, a `url` that is not an `https`, `http`, `ssh`, `git` or `file` address, SSH's `USER@HOST:PATH` or a path (one that git would read as an option or as a transport of its own), and a `ref` that is not the name of a branch or tag are reported (#496). A project may give itself an `id` under `[project]`, which other projects know it by whatever short name they give it.
 
 ## The record
 
 %req[network.record]
-The recorded state shall be in `.skein/network.toml`, a file Skein writes and the project commits: for each repository, by its short name, the commit and the fingerprint of its items at that commit, which is a hash over the ID and fingerprint of each item, in order of ID. A record that Skein cannot read is reported, and a repository whose items at the recorded commit do not have the recorded fingerprint is reported as not what was pinned.
+The recorded state shall be in `.skein/network.toml`, a file Skein writes and the project commits: for each repository, by its short name, the commit and the fingerprint of its items at that commit, which is a hash over the ID and fingerprint of each item, in order of ID. A record that Skein cannot read, or whose commit is not a whole commit hash, is reported, and a repository whose items at the recorded commit do not have the recorded fingerprint is reported as not what was pinned.
 
 %req[pin.command]
 `skein pin [NAME [REV]]` shall record the commit `REV` of the repository `NAME`, or the commit its checkout has checked out, or do so for each repository when no name is given, and write the record. For a repository pinned before at another commit, it says how many items were added, removed and changed between the two, and which of the removed and changed items the project's items link or refer to.
@@ -47,7 +47,7 @@ A repository may give the address of its site, as `skein render --format html` w
 ## Repositories by URL
 
 %req[network.fetched]
-A repository declared by a `url` shall be fetched with git into a cache of its own, a bare repository under this repository's git directory that is never committed: the recorded commit, or, for `--current` and `--working`, the tip of its `ref` or of its default branch. A fetch that shows no progress for 30 seconds is stopped, and git is never let wait for a password typed at a terminal. `skein pin` fetches what it pins the same way: the commit named, a branch or tag named, or the tip.
+A repository declared by a `url` shall be fetched with git into a cache of its own, a bare repository under this repository's git directory that is never committed: the recorded commit, or, for `--current` and `--working`, the tip of its `ref` or of its default branch. A fetch that shows no progress for 30 seconds is stopped, git is never let wait for a password typed at a terminal, and the address and what is fetched are given to git after `--end-of-options`, so that it never reads them as options (#496). `skein pin` fetches what it pins the same way: the commit named, a branch or tag named, or the tip.
 
 %req[network.offline]
 With `--offline`, nothing shall be fetched: a repository by url is read from what its cache holds. A repository whose commit is not in its cache, offline, or that could not be fetched, is not read, and the targets in it are not checked: a warning, as for a checkout that is not there.

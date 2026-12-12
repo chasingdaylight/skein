@@ -85,6 +85,8 @@ pub fn gitDir(io: Io, arena: std.mem.Allocator, root: Io.Dir) Error![]const u8 {
 /// path), so that another repository's own directory is left alone
 pub fn snapshotIn(io: Io, arena: std.mem.Allocator, root: Io.Dir, revision: []const u8, scratch: []const u8) Error!Snapshot {
     _ = try gitDir(io, arena, root);
+    // never an option to git
+    if (revision.len == 0 or revision[0] == '-') return error.UnknownRevision;
     const spec = try arena.print("{s}^{{commit}}", .{revision});
     const commit = trimmed(try git.output(io, arena, root, &.{ "rev-parse", "--verify", "--quiet", spec }) orelse return error.UnknownRevision);
 
