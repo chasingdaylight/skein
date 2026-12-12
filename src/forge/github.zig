@@ -7,7 +7,7 @@ const std = @import("std");
 const Io = std.Io;
 
 const Forge = @import("Forge.zig");
-const env = @import("../env.zig");
+const token = @import("token.zig");
 const tool = @import("tool.zig");
 
 /// How long `gh` may take to answer
@@ -78,20 +78,25 @@ fn viaGh(io: Io, arena: std.mem.Allocator, forge: *const Forge, path: []const u8
     var argv: std.ArrayList([]const u8) = .empty;
     try argv.appendSlice(arena, &.{ "gh", "api", path });
     if (forge.url != null) try argv.appendSlice(arena, &.{ "--hostname", forge.host() });
-    return tool.cli(io, arena, argv.items, null);
+    return tool.cli(io, arena, argv.items, .{ .withhold = token.heldFromProgram(forge) });
 }
 
 /// Through GitHub's API, over HTTPS
 fn viaHttps(io: Io, arena: std.mem.Allocator, forge: *const Forge, path: []const u8) !Reply {
     const base = if (forge.url) |u| try arena.print("{s}/api/v3", .{u}) else "https://api.github.com";
     const url = try arena.print("{s}/{s}", .{ base, path });
-    var headers: std.ArrayList(std.http.Header) = .empty;
-    try headers.append(arena, .{ .name = "Accept", .value = "application/vnd.github+json" });
-    try headers.append(arena, .{ .name = "User-Agent", .value = "skein" });
-    if (env.get("GH_TOKEN") orelse env.get("GITHUB_TOKEN")) |token| {
-        try headers.append(arena, .{ .name = "Authorization", .value = try arena.print("Bearer {s}", .{token}) });
-    }
-    return tool.https(io, arena, url, headers.items, forge.host(), "GitHub");
+    return tool.https(io, arena, url, try headers(arena, forge), forge.host(), "GitHub");
+}
+
+const token_names: []const []const u8 = &.{ "GH_TOKEN", "GITHUB_TOKEN" };
+
+/// The headers of a request to GitHub's API: its token only where it may go
+pub fn headers(arena: std.mem.Allocator, forge: *const Forge) ![]const std.http.Header {
+    var out: std.ArrayList(std.http.Header) = .empty;
+    try out.append(arena, .{ .name = "Accept", .value = "application/vnd.github+json" });
+    try out.append(arena, .{ .name = "User-Agent", .value = "skein" });
+    if (token.get(forge, token_names)) |t| try out.append(arena, .{ .name = "Authorization", .value = try arena.print("Bearer {s}", .{t}) });
+    return out.items;
 }
 
 /// What `skein apply` writes to an issue
@@ -146,16 +151,12 @@ pub fn update(io: Io, arena: std.mem.Allocator, forge: *const Forge, r: Forge.Re
 /// installed, else over HTTPS with `GH_TOKEN` or `GITHUB_TOKEN`
 pub fn send(io: Io, arena: std.mem.Allocator, forge: *const Forge, method: []const u8, path: []const u8, json: []const u8, body_path: []const u8) !Reply {
     const base = if (forge.url) |u| try arena.print("{s}/api/v3", .{u}) else "https://api.github.com";
-    var headers: std.ArrayList(std.http.Header) = .empty;
-    try headers.append(arena, .{ .name = "Accept", .value = "application/vnd.github+json" });
-    try headers.append(arena, .{ .name = "User-Agent", .value = "skein" });
-    const token = env.get("GH_TOKEN") orelse env.get("GITHUB_TOKEN");
-    if (token) |t| try headers.append(arena, .{ .name = "Authorization", .value = try arena.print("Bearer {s}", .{t}) });
-    return tool.sendOrHttps(io, arena, "gh", if (forge.url != null) forge.host() else null, null, &.{}, method, path, json, body_path, .{
+    return tool.sendOrHttps(io, arena, "gh", if (forge.url != null) forge.host() else null, .{ .withhold = token.heldFromProgram(forge) }, &.{}, method, path, json, body_path, .{
         .url = try arena.print("{s}/{s}", .{ base, path }),
-        .headers = headers.items,
-        .has_token = token != null,
+        .headers = try headers(arena, forge),
+        .has_token = token.get(forge, token_names) != null,
         .token_names = "GH_TOKEN or GITHUB_TOKEN",
+        .withheld = try token.withheld(arena, forge, token_names),
         .host = forge.host(),
         .name = "GitHub",
     });

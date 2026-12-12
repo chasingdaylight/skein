@@ -158,4 +158,6 @@ test {
     _ = @import("_test/mirror.zig");
     _ = @import("_test/moved.zig");
     _ = @import("_test/write.zig");
+    _ = @import("token.zig");
+    _ = @import("_test/token.zig");
 }

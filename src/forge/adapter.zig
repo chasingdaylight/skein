@@ -8,6 +8,7 @@ const Forge = @import("Forge.zig");
 const github = @import("github.zig");
 const forgejo = @import("forgejo.zig");
 const gitlab = @import("gitlab.zig");
+const token = @import("token.zig");
 
 /// What the forge says of `r`. A forge answers "not found" for everything
 /// of a private project to one who is not signed in, so a missing issue is
@@ -23,14 +24,17 @@ pub fn lookup(io: Io, arena: std.mem.Allocator, forge: *const Forge, r: Forge.Re
         .github, .forgejo => try arena.print("repos/{s}", .{r.repository}),
         .gitlab => try arena.print("projects/{s}", .{try std.mem.replaceOwned(u8, arena, r.repository, "/", "%2F")}),
     };
-    return settle(arena, forge.kind, r.repository, try api(io, arena, forge, path));
+    return settle(arena, forge, r.repository, try api(io, arena, forge, path));
 }
 
 /// What a missing issue means, by what the forge said of its repository
-fn settle(arena: std.mem.Allocator, kind: Forge.Kind, repository: []const u8, repo: github.Reply) !github.Answer {
+fn settle(arena: std.mem.Allocator, forge: *const Forge, repository: []const u8, repo: github.Reply) !github.Answer {
     return switch (repo) {
         .body => .missing,
-        .missing => .{ .unreachable_ = try arena.print("{s} cannot be seen from here: a private project needs a token in {s}", .{ repository, tokens(kind) }) },
+        .missing => if (try token.withheld(arena, forge, token.variables(forge.kind))) |why|
+            .{ .unreachable_ = try arena.print("{s} cannot be seen from here: {s}", .{ repository, why }) }
+        else
+            .{ .unreachable_ = try arena.print("{s} cannot be seen from here: a private project needs a token in {s}", .{ repository, tokens(forge.kind) }) },
         .unreachable_ => |why| .{ .unreachable_ = why },
     };
 }
@@ -49,10 +53,12 @@ test "a missing issue is missing only when its repository can be seen" {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
-    try std.testing.expect(try settle(a, .gitlab, "group/plan", .{ .body = "{}" }) == .missing);
-    const hidden = try settle(a, .gitlab, "group/plan", .missing);
+    const lab: Forge = .{ .kind = .gitlab, .repository = "group/plan" };
+    try std.testing.expect(try settle(a, &lab, "group/plan", .{ .body = "{}" }) == .missing);
+    const hidden = try settle(a, &lab, "group/plan", .missing);
     try std.testing.expectEqualStrings("group/plan cannot be seen from here: a private project needs a token in GITLAB_TOKEN", hidden.unreachable_);
-    try std.testing.expectEqualStrings("no network", (try settle(a, .github, "o/r", .{ .unreachable_ = "no network" })).unreachable_);
+    const hub: Forge = .{ .repository = "o/r" };
+    try std.testing.expectEqualStrings("no network", (try settle(a, &hub, "o/r", .{ .unreachable_ = "no network" })).unreachable_);
 }
 
 /// Writes `changes` to `r`; null when it was written, else why not
