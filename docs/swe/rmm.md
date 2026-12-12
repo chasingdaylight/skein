@@ -89,7 +89,7 @@ matrix complies profile=class columns=section,title from.columns=category,eviden
 
 ## Chapter 3: requirements and traceability
 
-%compliance[rmm.swe-052 PC complies=SWE-052 evidence="Traceability" rationale="Requirements are traced to design, design to code and requirements to tests, each counted; there are no higher-level requirements or hazards; non-conformances are issues, traced to the requirement only through the test their fix changes (TLR-010)." risk="Low."] The traces are on the [traceability](traceability.md) page.
+%compliance[rmm.swe-052 PC complies=SWE-052 evidence="Traceability" rationale="Requirements are traced to design, design to code and requirements to tests, each counted; there are no higher-level requirements or hazards; non-conformances are issues, traced to the requirement only through the test their fix changes, until Skein reads the requirements each bug is against (#507)." risk="Low."] The traces are on the [traceability](traceability.md) page.
 
 %compliance[rmm.swe-050 FC complies=SWE-050 evidence="SRS; docs/swe/requirements/"] The requirements are established, recorded and approved by merge ([requirements](srs.md)).
 
@@ -131,7 +131,7 @@ matrix complies profile=class columns=section,title from.columns=category,eviden
 
 %compliance[rmm.swe-187 FC complies=SWE-187 evidence="Test procedures"] The tests run on committed code: in CI, on the commit tested; before landing, on the change to be committed.
 
-%compliance[rmm.swe-068 PC complies=SWE-068 evidence="Test report" rationale="The results are evaluated by each run's pass or fail, and recorded in CI's logs, which GitHub keeps for a limited time (TLR-010)." risk="Low: a release exists only if its tests passed."] The results are evaluated and recorded per run ([test report](test-report.md)).
+%compliance[rmm.swe-068 FC complies=SWE-068 evidence="Test report; the release's test report" rationale="Each run's results are evaluated by its pass or fail; the results of the run that tested a release (each platform, the extension, the diagrams) are written into its test report, a file of the release, summed and attested, kept as long as the release is."] The results are evaluated per run and kept with each release ([test report](test-report.md)).
 
 %compliance[rmm.swe-070 NA complies=SWE-070 evidence="Classification" rationale="Skein qualifies no flight software or equipment." risk="None."] No models or simulations qualify flight software.
 
@@ -195,7 +195,7 @@ matrix complies profile=class columns=section,title from.columns=category,eviden
 
 %compliance[rmm.swe-201 FC complies=SWE-201 evidence="Problem reports"] Non-conformances are GitHub issues, tracked to their closing ([problem reports](problem-reports.md)).
 
-%compliance[rmm.swe-202 PC complies=SWE-202 evidence="Problem reports, severity" rationale="The levels are defined, but not recorded on each issue (TLR-010)." risk="Low."] Severity levels are defined.
+%compliance[rmm.swe-202 FC complies=SWE-202 evidence="Problem reports, severity; the labels severity: 3 and severity: 4" rationale="The levels are defined, and each bug carries its level as a label, checked by the functional audit of each release."] Each problem's severity is recorded ([problem reports](problem-reports.md)).
 
 %compliance[rmm.swe-203 FC complies=SWE-203 evidence="SDP, components; problem reports; tools/agent/components.sh" rationale="At each release review, the advisories that name the versions pinned and the newer releases' notes are read (tools/agent/components.sh); a defect that reaches Skein becomes an issue labeled upstream, with its workaround."] The components' defects are assessed at each release.
 
@@ -221,7 +221,7 @@ Deviations, each an item of the type `tailoring` linked by `tailors` to the requ
 
 %tailoring[TLR-009 deviation withdrawn tailors=SWE-156,SWE-159 risk="None: withdrawn." mitigation="A cybersecurity assessment against NIST SP 800-218 and the CWE Top 25, at each release."] **Security assessed as Skein's own risks.** Withdrawn (emanspeaks, 2026-12-11): Skein's cybersecurity is assessed against NIST SP 800-218, which stands in for NASA's policies, with an analysis of its weaknesses against the CWE Top 25, at each release ([cybersecurity assessment](security.md)).
 
-%tailoring[TLR-010 deviation submitted tailors=SWE-052,SWE-068,SWE-202 risk="Low." mitigation="A fix changes the test that cites the requirement; a release exists only if its tests passed; the severity is weighed when an issue is ordered."] **Records kept by the forge.** Non-conformances are GitHub issues, without a recorded severity or a link to the requirement they are against, and test results are CI's logs, which GitHub keeps for a limited time.
+%tailoring[TLR-010 deviation withdrawn tailors=SWE-052,SWE-068,SWE-202 risk="None: withdrawn." mitigation="Each bug carries its severity; each release keeps its test report; Skein is to trace bugs to their requirements (#507)."] **Records kept by the forge.** Withdrawn (emanspeaks, 2026-12-11): each bug carries its severity as a label ([problem reports](problem-reports.md)), each release keeps the results of the run that tested it ([test report](test-report.md)), and the trace of a bug to its requirements is #507.
 
 ## Approval
 

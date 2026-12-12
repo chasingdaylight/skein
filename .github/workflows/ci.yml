@@ -205,7 +205,8 @@ jobs:
         run: zig build
 
       - name: Unit tests
-        run: zig build test
+        shell: bash
+        run: zig build test --summary line 2>&1 | tee test.log
 
       - name: The binary runs
         run: ./zig-out/bin/skein version
@@ -215,6 +216,30 @@ jobs:
         run: |
           ./zig-out/bin/skein check
           ./zig-out/bin/skein coverage --profile implemented
+
+      # this platform's results, kept with the release in its test report
+      # (docs/swe/test-report.md, SWE-068)
+      - name: Record the results
+        shell: bash
+        env:
+          OS: ${{ matrix.os }}
+        run: |
+          mkdir -p results
+          {
+            echo "## $OS"
+            echo
+            echo "- Runner image: $ImageOS $ImageVersion"
+            echo "- Zig: $(zig version)"
+            echo "- Unit tests: $(grep '^Build Summary' test.log)"
+            echo "- skein check, on skein: $(./zig-out/bin/skein check 2>&1 | tail -1)"
+            echo
+          } > "results/$OS.md"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: test-results-${{ matrix.os }}
+          path: results/
+          if-no-files-found: error
 
   lint:
     name: Lint
@@ -288,7 +313,16 @@ jobs:
       - name: Draw the diagrams
         run: |
           zig build
-          bash tools/mermaid/check.sh zig-out/bin/skein google-chrome | tee -a "$GITHUB_STEP_SUMMARY"
+          mkdir -p results
+          line=$(bash tools/mermaid/check.sh zig-out/bin/skein google-chrome)
+          echo "$line" | tee -a "$GITHUB_STEP_SUMMARY"
+          printf '## Mermaid diagrams\n\n- %s\n\n' "$line" > results/mermaid.md
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: test-results-mermaid
+          path: results/
+          if-no-files-found: error
 
   # The VS Code extension's TypeScript: its types, its unit tests, and its
   # packages kept free of known vulnerabilities
@@ -317,10 +351,20 @@ jobs:
         run: npm run typecheck
 
       - name: Unit tests
-        run: npm run unit
+        shell: bash
+        run: |
+          npm run unit | tee unit.log
+          mkdir -p results
+          printf '## The VS Code extension\n\n- Node.js: %s\n- Unit tests: %s, %s\n\n' "$(node --version)" "$(grep '^# pass' unit.log)" "$(grep '^# fail' unit.log)" > results/extension.md
 
       - name: Bundle
         run: npm run build
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: test-results-extension
+          path: editors/vscode/results/
+          if-no-files-found: error
 
   # skein for each platform, built on one runner (Zig compiles for all of
   # them), unsigned: out/skein-vVERSION-TARGET/ with bin/, the license and the
@@ -794,10 +838,11 @@ jobs:
 
   release:
     name: Release v${{ needs.version.outputs.version }}
-    needs: [version, test, lint, package]
+    needs: [version, test, lint, mermaid, extension, package]
     if: >-
       ${{ !cancelled() && needs.version.outputs.release == 'true'
       && needs.test.result == 'success' && needs.lint.result == 'success'
+      && needs.mermaid.result == 'success' && needs.extension.result == 'success'
       && needs.package.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -837,6 +882,30 @@ jobs:
               exit 1
             fi
           done
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: test-results-*
+          path: results
+          merge-multiple: true
+
+      # the results of the run that tested this commit, kept with the release
+      # (docs/swe/test-report.md, SWE-068): summed and attested with the rest
+      - name: The test report
+        env:
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          report="dist/skein-v$VERSION-test-report.md"
+          {
+            echo "# Test report of skein v$VERSION"
+            echo
+            echo "Commit $SHA, tested $(date -u +%Y-%m-%d) by the run $RUN; every job passed, or this release would not exist."
+            echo
+            cat results/*.md
+          } > "$report"
+          cat "$report"
+          n=$(grep -c '^## ' "$report")
+          [ "$n" -ge 7 ] || { echo "::error::the test report has $n sections"; exit 1; }
 
       - name: The sums of the release files
         run: (cd dist && sha256sum -- * > SHA256SUMS)
