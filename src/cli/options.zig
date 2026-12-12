@@ -433,4 +433,6 @@ pub const Result = struct {
     implementation: ?[]const u8 = null,
     /// the files that show it
     evidence: []const []const u8 = &.{},
+    /// recorded by an agent (`skein mcp`): `by` says so, whatever it is given (#505)
+    agent: bool = false,
 };

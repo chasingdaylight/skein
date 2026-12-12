@@ -124,3 +124,14 @@ test "the tools: items, trace, check, coverage, and an edit" {
     try testing.expect(std.mem.find(u8, get(try content(&s, refused), "output").string, "there is no item 'no.such'") != null);
     try testing.expect(get(try s.call("trace", "{}"), "isError").bool);
 }
+
+test "a result an agent records says it is an agent's, whatever it names (#505)" {
+    var s: Session = undefined;
+    try s.init();
+    defer s.deinit();
+    try write(s.tmp.dir, ".skein/config.toml", "[[sources]]\npath = \"spec\"\n[results]\npaths = [\"results\"]\n");
+    const recorded = try s.call("result", "{\"id\":\"c.one\",\"outcome\":\"pass\",\"by\":\"Ada Lovelace\"}");
+    try testing.expect(!get(recorded, "isError").bool);
+    const kept = try s.tmp.dir.readFileAlloc(testing.io, "results/recorded.toml", s.arena.allocator(), .limited(1 << 16));
+    try testing.expect(std.mem.find(u8, kept, "by = \"agent for Ada Lovelace\"") != null);
+}

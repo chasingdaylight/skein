@@ -8,8 +8,11 @@ const Io = std.Io;
 const skipped = [_][]const u8{ "zig-out", "zig-pkg", "node_modules" };
 
 /// The files under `dir` (a path from `root`) whose names end in one of
-/// `suffixes`, as paths from `root` with forward slashes, in order.
+/// `suffixes`, as paths from `root` with forward slashes, in order. Links
+/// under it are not followed; `dir` itself, when a link takes it out of
+/// `root`, is `error.OutsideRoot` (#505).
 pub fn list(io: Io, arena: std.mem.Allocator, root: Io.Dir, dir: []const u8, suffixes: []const []const u8) ![]const []const u8 {
+    if (!try staysInside(io, arena, root, dir)) return error.OutsideRoot;
     var d = try root.openDir(io, dir, .{ .iterate = true });
     defer d.close(io);
     var walker = try d.walkSelectively(arena);
@@ -31,6 +34,24 @@ pub fn list(io: Io, arena: std.mem.Allocator, root: Io.Dir, dir: []const u8, suf
         }
     }.lt);
     return out.items;
+}
+
+/// Whether `path` (from `root`), every link in it followed, is still under
+/// `root`: a link committed to a repository may point anywhere (#505). A
+/// path that is not there is: opening it says so.
+pub fn staysInside(io: Io, arena: std.mem.Allocator, root: Io.Dir, path: []const u8) !bool {
+    const real = root.realPathFileAlloc(io, path, arena) catch |e| switch (e) {
+        error.OutOfMemory => return error.OutOfMemory,
+        else => return true,
+    };
+    const top = root.realPathFileAlloc(io, ".", arena) catch |e| switch (e) {
+        error.OutOfMemory => return error.OutOfMemory,
+        else => return false,
+    };
+    if (!std.mem.startsWith(u8, real, top)) return false;
+    if (real.len == top.len) return true;
+    const last = top[top.len - 1];
+    return last == '/' or last == '\\' or real[top.len] == '/' or real[top.len] == '\\';
 }
 
 /// Whether a directory named `name` is left out: a build output, a cache, or
@@ -72,6 +93,28 @@ test "files are listed in order, without caches and hidden directories" {
     try testing.expectEqual(4, everywhere.len);
     try testing.expectEqualStrings("other/o.zig", everywhere[0]);
     try testing.expectEqualStrings("top.c", everywhere[3]);
+}
+
+test "a source that a link takes out of the root is refused (#505)" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const io = testing.io;
+    for ([_][]const u8{ "p/docs", "outside" }) |path| try tmp.dir.createDirPath(io, path);
+    try tmp.dir.writeFile(io, .{ .sub_path = "outside/secret.md", .data = "" });
+    try tmp.dir.writeFile(io, .{ .sub_path = "p/docs/a.md", .data = "" });
+    var p = try tmp.dir.openDir(io, "p", .{});
+    defer p.close(io);
+    try testing.expect(try staysInside(io, a, p, "docs"));
+    try testing.expect(try staysInside(io, a, p, "docs/a.md"));
+    try testing.expect(!try staysInside(io, a, p, ".."));
+    try testing.expect(!try staysInside(io, a, p, "../outside/secret.md"));
+    // a link: made only where the system lets this user make one
+    p.symLink(io, "../outside", "linked", .{ .is_directory = true }) catch return error.SkipZigTest;
+    try testing.expect(!try staysInside(io, a, p, "linked"));
+    try testing.expectError(error.OutsideRoot, list(io, a, p, "linked", &.{".md"}));
 }
 
 /// Writes `data` to `path` (from `root`) when there is no file there; false

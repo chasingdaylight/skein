@@ -12,6 +12,9 @@ const Allocator = std.mem.Allocator;
 
 const People = @This();
 
+/// A token could not be made: memory, or no secure randomness (#505)
+pub const Error = Allocator.Error || Io.RandomSecureError;
+
 pub const User = struct {
     /// what they are known by: the forge's login, or the proxy's header
     login: []const u8,
@@ -81,7 +84,7 @@ pub fn deinit(p: *People) void {
 }
 
 /// A new session for `user`, signed in at `now`; its token
-pub fn signIn(p: *People, io: Io, user: User, now: i64) Allocator.Error![]const u8 {
+pub fn signIn(p: *People, io: Io, user: User, now: i64) Error![]const u8 {
     p.prune(now);
     const token = try newToken(io, p.gpa);
     errdefer p.gpa.free(token);
@@ -110,7 +113,7 @@ fn ended(p: *const People, s: Session, now: i64) bool {
 
 /// A sign-in begun from `page` at `now`, asked for again to approve or
 /// not; the `state` that comes back with it
-pub fn begin(p: *People, io: Io, page: []const u8, again: bool, now: i64) Allocator.Error![]const u8 {
+pub fn begin(p: *People, io: Io, page: []const u8, again: bool, now: i64) Error![]const u8 {
     p.prune(now);
     // past the most: the oldest is forgotten
     while (p.pending.count() >= p.limits.pending_most) {
@@ -237,10 +240,11 @@ fn freePending(p: *People, state: []const u8, w: Pending) void {
     p.gpa.free(w.page);
 }
 
-/// 32 random bytes, in hexadecimal
-fn newToken(io: Io, a: Allocator) Allocator.Error![]const u8 {
+/// 32 random bytes, in hexadecimal; never from a generator that is not
+/// secure, which would make sessions guessable (#505)
+fn newToken(io: Io, a: Allocator) Error![]const u8 {
     var bytes: [32]u8 = undefined;
-    io.randomSecure(&bytes) catch io.random(&bytes);
+    try io.randomSecure(&bytes);
     return a.dupe(u8, &std.fmt.bytesToHex(bytes, .lower));
 }
 

@@ -123,8 +123,8 @@ fn renderAll(io: Io, arena: std.mem.Allocator, ws: *Workspace, ctx: markdown.Con
 }
 
 /// `body` with each image of a relative address put in it, as a `data:`
-/// address, so that the file stands alone; an image that cannot be read
-/// is left as it is
+/// address, so that the file stands alone; an image that cannot be read,
+/// or is outside the root, is left as it is (#505)
 fn embedImages(io: Io, arena: std.mem.Allocator, root: Io.Dir, file: []const u8, body: []const u8) ![]const u8 {
     var out: std.ArrayList(u8) = .empty;
     var rest = body;
@@ -136,9 +136,8 @@ fn embedImages(io: Io, arena: std.mem.Allocator, root: Io.Dir, file: []const u8,
         try out.appendSlice(arena, rest[0..start]);
         const kind = mimeOf(src);
         const embedded = if (kind == null or std.mem.findScalar(u8, src, ':') != null or std.mem.startsWith(u8, src, "/")) null else blk: {
-            const dir = Io.Dir.path.dirnamePosix(file) orelse ".";
-            const path = try Io.Dir.path.join(arena, &.{ dir, src });
-            std.mem.replaceScalar(u8, path, '\\', '/');
+            const path = try fromRoot(arena, Io.Dir.path.dirnamePosix(file) orelse ".", src) orelse break :blk null;
+            if (!try files.staysInside(io, arena, root, path)) break :blk null;
             const data = root.readFileAlloc(io, path, arena, .limited(1 << 26)) catch break :blk null;
             const encoded = try arena.alloc(u8, std.base64.standard.Encoder.calcSize(data.len));
             break :blk try arena.print("data:{s};base64,{s}", .{ kind.?, std.base64.standard.Encoder.encode(encoded, data) });
@@ -148,6 +147,35 @@ fn embedImages(io: Io, arena: std.mem.Allocator, root: Io.Dir, file: []const u8,
     }
     try out.appendSlice(arena, rest);
     return out.items;
+}
+
+/// `src`, relative to the directory `dir` (from the root), as a path from
+/// the root; null when it climbs out of the root
+fn fromRoot(arena: std.mem.Allocator, dir: []const u8, src: []const u8) !?[]const u8 {
+    var parts: std.ArrayList([]const u8) = .empty;
+    for ([_][]const u8{ dir, src }) |p| {
+        var it = std.mem.tokenizeAny(u8, p, "/\\");
+        while (it.next()) |segment| {
+            if (std.mem.eql(u8, segment, ".")) continue;
+            if (std.mem.eql(u8, segment, "..")) {
+                if (parts.pop() == null) return null;
+                continue;
+            }
+            try parts.append(arena, segment);
+        }
+    }
+    return try std.mem.join(arena, "/", parts.items);
+}
+
+test fromRoot {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try std.testing.expectEqualStrings("spec/logo.svg", (try fromRoot(a, "spec", "logo.svg")).?);
+    try std.testing.expectEqualStrings("assets/logo.svg", (try fromRoot(a, "docs/spec", "../../assets/./logo.svg")).?);
+    try std.testing.expectEqualStrings("logo.svg", (try fromRoot(a, ".", "logo.svg")).?);
+    try std.testing.expect(try fromRoot(a, "spec", "../../secret.png") == null);
+    try std.testing.expect(try fromRoot(a, ".", "..\\secret.png") == null);
 }
 
 fn mimeOf(src: []const u8) ?[]const u8 {
