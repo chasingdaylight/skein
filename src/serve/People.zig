@@ -25,6 +25,9 @@ pub const User = struct {
     at_unix: i64 = 0,
     /// whether that sign-in was asked for again, to approve
     again: bool = false,
+    /// whether the forge lets them push (#497); when not, why
+    may_change: bool = true,
+    refused: []const u8 = "",
 
     /// As git writes an author: `Name <email>`
     pub fn author(u: User, a: Allocator) ![]const u8 {
@@ -215,11 +218,13 @@ fn dupeUser(gpa: Allocator, u: User) Allocator.Error!User {
     out.subject = try gpa.dupe(u8, u.subject);
     errdefer gpa.free(out.subject);
     out.at = try gpa.dupe(u8, u.at);
+    errdefer gpa.free(out.at);
+    out.refused = try gpa.dupe(u8, u.refused);
     return out;
 }
 
 fn freeUser(gpa: Allocator, u: User) void {
-    inline for (.{ "login", "name", "email", "provider", "subject", "at" }) |f| gpa.free(@field(u, f));
+    inline for (.{ "login", "name", "email", "provider", "subject", "at", "refused" }) |f| gpa.free(@field(u, f));
 }
 
 fn freeSession(p: *People, token: []const u8, s: Session) void {

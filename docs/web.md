@@ -29,7 +29,8 @@ The project chooses, in `.skein/config.toml`:
 [serve]
 save = "branch"     # or "pull-request", or "commit"
 branch = "dev"      # where changes go; by default the branch checked out when skein serve started
-editors = ["A. Person"]   # with "commit": who commits
+editors = ["a-person", "b.person@example.com"]   # who may change it, by login or e-mail
+maintainers = ["lead"]    # who may close a change someone else started
 ```
 
 | `save` | A save | Reviewed | Default |
@@ -40,11 +41,21 @@ editors = ["A. Person"]   # with "commit": who commits
 
 Each change is worked on in a git worktree of its own, under the repository's git directory (`.git/skein/changes/NAME`), so the checkout that serves stays on `branch`, and several changes are edited at once. While a change is open, the pages show it: its files, rendered as they are in the change. The bar at the bottom of each page says which change is open, and offers to merge, propose, leave or abandon it. With none open, it lists the changes there are, and **Start a change** names a new one, in lowercase letters, digits and dashes (`fix-lexing`); a save when no change is open asks for its name. Each commit is by the person signed in or, on this computer alone, by git's user (`git config user.name`). When `branch` has an upstream, it is pulled before a change starts from it and pushed after a merge, or after each commit with `commit`. Without git, a save is written and not committed.
 
+### Who may change the project
+
+With people signed in, only some may change or approve anything; the others read (emanspeaks, 2026-12-11, #497):
+
+- With `--sign-in forge`, the forge must let them push to the repository: GitHub's or Forgejo's collaborator permission `write` or above, GitLab's Developer or above. Skein asks once, at sign-in, with its own access to the forge (`gh`, `glab`, or the token it is given), so that also works for a private repository; when the forge cannot be asked, the answer is no.
+- When `editors` lists anyone, they must be one of them, by their login or their e-mail. The list is read from the checkout that serves, never from a change, which its author could edit.
+- A change is merged, proposed or abandoned only by whoever started it, or by one of `maintainers`.
+
+On this computer alone, nobody signs in, and nothing is refused.
+
 ### What `check` warns of
 
 A checkout cannot stop anyone from committing as they like, so Skein says when the chosen way was not followed, and refuses nothing (emanspeaks, 2026-11-27). From the commit that set `save` on, `skein check` warns of:
 
-- with `commit` and `editors`: commits to the sources by anyone not listed;
+- with `commit` and `editors`: commits to the sources by anyone not listed, by the author's name or e-mail;
 - with `branch` or `pull-request`: commits straight on `branch` that were not merged from a change. A squashed pull request, whose subject ends in `(#12)`, counts as merged.
 
 ## When the file changed meanwhile

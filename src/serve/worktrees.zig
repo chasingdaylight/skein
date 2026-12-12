@@ -28,7 +28,7 @@ pub fn place(io: Io, a: Allocator, root: Io.Dir, name: []const u8) Allocator.Err
 }
 
 /// Starts the change `name` from `target`, in a worktree of its own
-pub fn start(io: Io, a: Allocator, root: Io.Dir, target: []const u8, name: []const u8) Allocator.Error!Done {
+pub fn start(io: Io, a: Allocator, root: Io.Dir, target: []const u8, name: []const u8, owner: []const u8) Allocator.Error!Done {
     if (!Workflow.validName(name)) return .{ .failed = "a change is named in lowercase letters, digits and dashes, as fix-lexing" };
     const p = try place(io, a, root, name) orelse return .{ .failed = "the project is not in a git checkout" };
     const branch = try changes.branchOf(a, name);
@@ -38,6 +38,8 @@ pub fn start(io: Io, a: Allocator, root: Io.Dir, target: []const u8, name: []con
     }
     // where it goes, for a `skein serve` that opens it later
     _ = try git.run(io, a, root, &.{ "config", try a.print("branch.{s}.skein-target", .{branch}), target });
+    // who may close it (serve/access.zig)
+    if (owner.len > 0) _ = try git.run(io, a, root, &.{ "config", try a.print("branch.{s}.skein-owner", .{branch}), owner });
     return .{ .ok = try a.print("started the change {s}", .{name}) };
 }
 
