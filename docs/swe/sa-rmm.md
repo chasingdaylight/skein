@@ -37,7 +37,7 @@ matrix performs profile=assured from.columns=category,component,evidence
 
 ## Requirements, design and code
 
-%assurance[sa.requirements PC component=skein performs=SA-050,SA-051,SA-184,SA-053,SA-054,SA-055,SA-052 evidence="Requirements; traceability; skein check; skein coverage" rationale="Performed by the project (TLR-001); traceability is checked by the tool itself (TLR-010)." risk="Low: every requirement is checked for its links and citations on every change."] The requirements are analyzed and traced by Skein on itself: `skein check` refuses a broken link, `skein coverage` lists what has no design or test ([traceability](traceability.md)), and a change to a requirement goes in the pull request that changes the behavior.
+%assurance[sa.requirements PC component=skein performs=SA-050,SA-051,SA-184,SA-053,SA-054,SA-055,SA-052 evidence="Requirements; traceability; skein check; skein coverage" rationale="Performed by the project (TLR-001); traceability is checked by the tool itself." risk="Low: every requirement is checked for its links and citations on every change."] The requirements are analyzed and traced by Skein on itself: `skein check` refuses a broken link, `skein coverage` lists what has no design or test ([traceability](traceability.md)), and a change to a requirement goes in the pull request that changes the behavior.
 
 %assurance[sa.design PC component=skein performs=SA-057,SA-058,SA-060,SA-061 evidence="Design; code citations; CLAUDE.md" rationale="Performed by the project (TLR-001)." risk="Low: the design is cited from the code, and the coding rules are checked by zig fmt and the reviews."] The [design](design.md) is reviewed with each change to it, each component is cited from the code that implements it (`// implements:`), and the code is held to the coding rules of `CLAUDE.md`.
 
@@ -45,7 +45,7 @@ matrix performs profile=assured from.columns=category,component,evidence
 
 ## Tests
 
-%assurance[sa.tests PC component=skein performs=SA-062,SA-186,SA-065,SA-066,SA-187,SA-068,SA-071,SA-073,SA-191 evidence="STP; test procedures; test report; CI" rationale="Performed by the project (TLR-001); the results are read, not analyzed by a procedure (TLR-010)." risk="Low: every test runs on five platforms in CI and before every landing."] The tests are confirmed by CI and by `skein check`, which counts the requirements each test cites ([test plan](stp.md), [procedures](test-procedures.md), [report](test-report.md)).
+%assurance[sa.tests PC component=skein performs=SA-062,SA-186,SA-065,SA-066,SA-187,SA-068,SA-071,SA-073,SA-191 evidence="STP; test procedures; test report; CI" rationale="Performed by the project (TLR-001); the results are read, and kept with each release in its test report." risk="Low: every test runs on five platforms in CI and before every landing."] The tests are confirmed by CI and by `skein check`, which counts the requirements each test cites ([test plan](stp.md), [procedures](test-procedures.md), [report](test-report.md)).
 
 ## Release, operations and maintenance
 
@@ -61,7 +61,7 @@ matrix performs profile=assured from.columns=category,component,evidence
 
 %assurance[sa.measurements PC component=skein performs=SA-090,SA-093,SA-094,SA-199 evidence="Metrics" rationale="Performed by the project; the measurements are read, not analyzed by a procedure (TLR-001, TLR-002)." risk="Low: the measurements are produced by skein coverage and the forge on every release."] The [metrics](metrics.md) are reviewed at each release.
 
-%assurance[sa.problems PC component=skein performs=SA-201,SA-202,SA-203 evidence="Problem reports; TLR-010" rationale="Performed by the project; the records are kept by the forge (TLR-001, TLR-010)." risk="Low: every problem is an issue labeled bug, fixed by a test that shows it."] The [problem reports](problem-reports.md) are confirmed by the issues labeled `bug`, each closed by the pull request that fixes it.
+%assurance[sa.problems PC component=skein performs=SA-201,SA-202,SA-203 evidence="Problem reports" rationale="Performed by the project (TLR-001); the records are the forge's issues, each with its severity." risk="Low: every problem is an issue labeled bug, fixed by a test that shows it."] The [problem reports](problem-reports.md) are confirmed by the issues labeled `bug`, each closed by the pull request that fixes it.
 
 ## Not applicable
 

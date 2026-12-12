@@ -27,4 +27,4 @@ A test that fails is mended before the change lands or the release is made; what
 
 ## Test log
 
-Each run's date, commit, platform and the versions of its tools are in its log on GitHub Actions, for the run of the pull request from `dev` to `main` and for the push to `main` that releases. GitHub keeps the logs for a limited time; the release, its tag and its notes stay.
+Each run's date, commit, platform and the versions of its tools are in its log on GitHub Actions, for the run of the pull request from `dev` to `main` and for the push to `main` that releases. GitHub keeps the logs for a limited time, so each release keeps its own record (emanspeaks, 2026-12-11): `skein-vVERSION-test-report.md`, a file of the release, summed in `SHA256SUMS` and attested with the rest, gives the commit and the run, and for each platform its runner image, its Zig, its unit tests' count and `skein check` on Skein, with the extension's unit tests and the mermaid check. CI writes it only when every job passed; the physical configuration audit checks that it is there ([configuration management plan](scmp.md)).

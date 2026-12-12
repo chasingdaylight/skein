@@ -32,6 +32,10 @@ fca() {
   out=$(gh api "repos/$repo/milestones?state=all" --jq ".[] | select(.title == \"v$version\") | .open_issues")
   [ "$out" = 0 ] && ok=0 || ok=1
   item $ok "Every change of the milestone v$version done or moved: ${out:-no milestone} open"
+  out=$(gh issue list --repo $repo --label bug --state all --milestone "v$version" --limit 500 --json number,labels \
+    --jq '[.[] | select([.labels[].name | startswith("severity: ")] | any | not) | "#\(.number)"] | join(", ")')
+  [ -z "$out" ] && ok=0 || ok=1
+  item $ok "Every bug of the milestone has its severity label (docs/swe/problem-reports.md): ${out:-all have}"
   out=$("$skein" diff "$prev" HEAD 2>&1 | sed -nE 's/^(Added|Changed|Removed) \(([0-9]+)\):$/\1 \2/p' | paste -sd ',' | sed 's/,/, /g')
   item 0 "Items changed since $prev (\`skein diff $prev\`, each by a pull request of the release): ${out:-none}"
 }
@@ -55,6 +59,9 @@ pca() {
     if [ "$(gh api "repos/$repo/attestations/$digest" --jq '.attestations | length' 2>/dev/null)" = 0 ]; then echo "  - $name: no attestation"; bad=1; fi
   done < <(gh api "repos/$repo/releases/tags/$tag" --jq '.assets[] | "\(.name) \(.digest)"')
   item $bad "Every file of the release is in SHA256SUMS, with GitHub's digest, and attested"
+  out=$(gh release download "$tag" --repo $repo --pattern "skein-$tag-test-report.md" --output - 2>/dev/null | grep -c '^## ')
+  [ "${out:-0}" -ge 7 ] && ok=0 || ok=1
+  item $ok "The test report is with the release (docs/swe/test-report.md): ${out:-0} jobs recorded"
   out=$(git grep -nwE "TBD|TBR" "$tag" -- docs/swe/requirements docs/requirements | wc -l)
   [ "$out" = 0 ] && ok=0 || ok=1
   item $ok "No TBD or TBR in the requirements at $tag: $out"

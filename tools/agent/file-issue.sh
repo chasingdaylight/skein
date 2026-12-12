@@ -1,16 +1,24 @@
 #!/usr/bin/env bash
-# file-issue.sh TITLE BODY_FILE MILESTONE AFTER_NUMBER [BLOCKER...]
-# Files a skein issue as the app, with the labels feature and agent, puts it
+# file-issue.sh [--bug LEVEL] TITLE BODY_FILE MILESTONE AFTER_NUMBER [BLOCKER...]
+# Files a skein issue as the app, with the labels feature and agent (with
+# --bug, bug and its severity, "severity: 3" or "severity: 4", from
+# docs/swe/problem-reports.md, instead of feature), puts it
 # in the Roadmap after the row of AFTER_NUMBER with "Next action: agent",
 # and records its blockers. Prints the number. After a batch, run rank.sh
 # once rather than renumbering after each issue.
 set -euo pipefail
+kind=(--label feature)
+if [ "${1:-}" = --bug ]; then
+  case "${2:-}" in 3 | 4) ;; *) echo "file-issue.sh: --bug takes the severity, 3 or 4" >&2; exit 2 ;; esac
+  kind=(--label bug --label "severity: $2")
+  shift 2
+fi
 title=$1 body=$2 milestone=$3 after=$4
 shift 4
 export GH_TOKEN="${GH_TOKEN:-$(bash /c/scratch/github-apps/app-token.sh chasingdaylight)}"
 R=chasingdaylight/skein
 
-url=$(gh issue create --repo "$R" --title "$title" --label feature --label agent --milestone "$milestone" --body-file "$body" < /dev/null | tail -1)
+url=$(gh issue create --repo "$R" --title "$title" "${kind[@]}" --label agent --milestone "$milestone" --body-file "$body" < /dev/null | tail -1)
 number=${url##*/}
 for blocker in "$@"; do
   id=$(gh api "repos/$R/issues/$blocker" --jq .id < /dev/null)

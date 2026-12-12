@@ -51,15 +51,17 @@ The release's pull request is the review of what it holds ([peer reviews](peer-r
 3. Every test passed on every platform: the pull request's CI, as the [test report](test-report.md) records.
 4. Every issue of the milestone is closed, or moved to the next milestone by emanspeaks: the changes made are the changes approved.
 5. Each item changed since the last release (`skein diff`) was changed by a pull request of the release; the deviations and waivers of the [Requirements Mapping Matrix](rmm.md) are current.
+6. Every bug of the milestone carries its severity ([problem reports](problem-reports.md)).
 
 **The physical configuration audit**, once CI has released the version (`audit.sh pca VERSION`):
 
 1. The tag is on the commit merged into `main`, which states the version.
 2. The CI run that built and released it passed.
 3. Every file of the release is in `SHA256SUMS`, with the digest GitHub records for it, and is attested as built by CI.
-4. No requirement is left TBD or TBR.
-5. The [version description](vdd.md) (the release's notes) is written, and the documentation of the release's edition is published.
-6. The code is as the design says (items 2 and 3 of the release review's checklist), and the functional audit's findings are resolved.
+4. The release has its test report, with every job of the run that tested it ([test report](test-report.md)).
+5. No requirement is left TBD or TBR.
+6. The [version description](vdd.md) (the release's notes) is written, and the documentation of the release's edition is published.
+7. The code is as the design says (items 2 and 3 of the release review's checklist), and the functional audit's findings are resolved.
 
 **Findings** are issues: one found before the release is fixed or moved to the next milestone by emanspeaks; one found after it goes into the next patch release.
 
