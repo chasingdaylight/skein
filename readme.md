@@ -25,6 +25,8 @@ sha256sum --ignore-missing -c SHA256SUMS
 gh attestation verify skein-v0.2.0-x86_64-linux.tar.gz --repo chasingdaylight/skein
 ```
 
+From a checkout of this repository, `bash tools/verify-release.sh DIR FILE` does all three for a file downloaded into `DIR` with `SHA256SUMS` and `SHA256SUMS.asc`, as Skein's GitHub Action does. A release made with any of its signing switched off says so at the top of its notes.
+
 For VS Code and editors built on it, the extension [Skein](editors/vscode/readme.md) (`chasingdaylight.skein`, on the Visual Studio Marketplace and Open VSX) highlights markers and references in Markdown and carries the `skein` program for its platform, on the `PATH` of its terminals.
 
 ## Trying it
