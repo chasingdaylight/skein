@@ -84,7 +84,7 @@ Fenced and indented code blocks shall be rendered with their lines as they are, 
 Tables shall be rendered with their header, their rows, and the alignment of each column from its delimiter row. A `|` in a code span or after a backslash does not end a cell. Lines that start with `|` and have no delimiter row are a paragraph.
 
 %req[html.inline]
-Inline Markdown shall be rendered: emphasis and strong with `*` and `_` (not `_` inside a word), strikethrough with `~~`, code spans, links with an optional title, images, autolinks in angle brackets, bare `http://` and `https://` URLs, raw inline HTML passed through, backslash escapes, and hard line breaks. Text is escaped, and character references such as `&copy;` are kept. For a site, a relative link to a `.md` file can be made one to the `.html` file, its anchor kept.
+Inline Markdown shall be rendered: emphasis and strong with `*` and `_` (not `_` inside a word), strikethrough with `~~`, code spans, links with an optional title, images, autolinks in angle brackets, bare `http://` and `https://` URLs, raw inline HTML passed through (emanspeaks, 2026-12-11, #499), backslash escapes, and hard line breaks. Text is escaped, and character references such as `&copy;` are kept. For a site, a relative link to a `.md` file can be made one to the `.html` file, its anchor kept. A link or image only goes to `http`, `https`, `mailto`, a relative address, a fragment, or `skein` (an item in the VS Code extension's views), the scheme read as a browser reads it (tabs and line breaks dropped); any other (`javascript:`) is written as the link's text or the image's description (#499).
 
 ## Baselines
 
@@ -153,6 +153,12 @@ The site shall have a front page that lists its pages with their titles and file
 
 %req[render.site.relative]
 Every link and every reference to a file in the site shall be relative, and nothing shall be loaded from another address: the styles are in each page, and follow the reader's light or dark setting. So the site can be served under any address, or opened from disk. The one exception is the edit mode's saving on the forge (`serve.static-forge`), which asks the forge's API when the person saves, and only then.
+
+%req[render.site.policy]
+Each page of the site, and each document rendered to stand alone, shall carry a Content-Security-Policy in a `<meta>`: scripts only from the site itself or, inside a page, Skein's own (mermaid.js and its start), allowed by their SHA-256; no plugins, no `<base>`, forms only to the site, images from the site, `data:` or `https:`, connections to the site or `https:` (the edit mode's forge). Raw HTML is kept, so this is what stops its scripts, event handlers and `javascript:` links (emanspeaks, 2026-12-11, #499).
+
+%req[serve.policy]
+Every answer of `skein serve` shall carry `X-Content-Type-Options: nosniff` and a Content-Security-Policy header: on a page, `render.site.policy`'s with `frame-ancestors 'none'`, so that no other site frames it; on any other file of the site (a source's SVG), `sandbox` with nothing allowed to run. A page's script that loads it again is a file of the server's (`/_skein/edit.js`), never a script inside the page (#499).
 
 %req[serve.site]
 `skein serve [--port N]` shall serve the site `render.site.pages` writes, rendered in memory from the project's files, on this computer by default (127.0.0.1, port 8080 by default), or for a team on another address (`serve.sign-in`), until it is stopped. It takes `render`'s `--profile`, `--results`, `--implementation`, `--implementation-version`, and the options for other repositories (`--current`, `--working`, `--offline`). Before it answers for a page, it shall render the site again when the files the project reads have changed since it last did (`.skein/`, the Markdown of its sources, the files its citation sets read by their endings, its results: their paths, sizes and times of change; every file but git's own and the directories `check` skips until the project has been read), and each page shall ask every second whether they have and load itself again when they have; the asks within one second are answered from one look at the files (#304). A configuration or schema with problems shall be a page that says them, served until they are fixed. It shall write no file but what is saved from a page (`serve.edit`). (Issue #278; #105.)
