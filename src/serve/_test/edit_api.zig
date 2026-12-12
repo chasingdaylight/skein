@@ -118,5 +118,12 @@ test "an item's form, previewed and saved" {
     const new = try post(a, s, "save", "{\"new\":true,\"id\":\"lex.tab\",\"type\":\"rule\",\"category\":\"syntax\",\"document\":\"spec/lex.md\",\"text\":\"Tabs.\"}");
     try has(new, "\"id\":\"lex.tab\"");
     try has(try read(a, p.tmp.dir, "spec/lex.md"), "%rule[lex.tab syntax] Tabs.");
+    // a new item's document is one of the sources, never a path out of them (#498)
+    try p.tmp.dir.writeFile(testing.io, .{ .sub_path = "outside.md", .data = "Mine.\n" });
+    for ([_][]const u8{ "../outside.md", "outside.md", "/outside.md", "spec\\lex.md", "C:/outside.md", "spec/../outside.md" }) |doc| {
+        const refused = try post(a, s, "save", try a.print("{{\"new\":true,\"id\":\"lex.out\",\"type\":\"rule\",\"category\":\"syntax\",\"document\":{f},\"text\":\"Out.\"}}", .{std.json.fmt(doc, .{})}));
+        try has(refused, "is not a document of the project's sources");
+    }
+    try testing.expectEqualStrings("Mine.\n", try read(a, p.tmp.dir, "outside.md"));
     try has(try post(a, s, "save", "{\"id\":\"std.base\",\"type\":\"rule\",\"category\":\"static\",\"hash\":\"\"}"), "read-only");
 }

@@ -220,14 +220,8 @@ fn writable(arena: Allocator, s: *Site, ws: *Workspace, file: []const u8) !?[]co
     return null;
 }
 
-/// Whether `file` is a Markdown file of one of the project's sources
 fn isSource(ws: *Workspace, file: []const u8) bool {
-    if (file.len == 0 or file[0] == '/' or std.mem.find(u8, file, "..") != null or std.mem.findScalar(u8, file, '\\') != null) return false;
-    for (ws.project.sources, 0..) |_, i| {
-        const listed = source_files.filesOf(ws.io, ws.arena, ws.root, &ws.project, i) catch continue;
-        for (listed) |f| if (eql(f, file)) return true;
-    }
-    return false;
+    return source_files.holds(ws.io, ws.arena, ws.root, &ws.project, file);
 }
 
 /// Why a save must not go ahead: `file` changed since it was read as `hash`
