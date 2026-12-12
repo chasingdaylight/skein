@@ -11,6 +11,7 @@ const json = std.json;
 const Context = @import("Context.zig");
 const Workflow = @import("Workflow.zig");
 const Workspace = @import("../commands/Workspace.zig");
+const access = @import("access.zig");
 const changes = @import("changes.zig");
 const propose = @import("propose.zig");
 const worktrees = @import("worktrees.zig");
@@ -94,7 +95,7 @@ pub fn change(arena: Allocator, c: *Context, ws: *const Workspace, value: json.V
     const eql = std.mem.eql;
     if (eql(u8, action, "start")) {
         if (try worktrees.pull(io, arena, root, target)) |why| return .{ .failed = try arena.print("{s} could not be brought up to date first: {s}", .{ target, why }) };
-        const done = try worktrees.start(io, arena, root, target, name);
+        const done = try worktrees.start(io, arena, root, target, name, c.login());
         if (done == .ok) try c.people.setChange(c.login(), name);
         return done;
     }
@@ -112,6 +113,7 @@ pub fn change(arena: Allocator, c: *Context, ws: *const Workspace, value: json.V
         };
     }
     if (name.len == 0) return .{ .failed = "skein serve: which change?" };
+    if (try access.closing(arena, c, name)) |why| return .{ .failed = why };
     // its site lets go of its worktree before the worktree is taken away
     c.sites.drop(name);
     if (eql(u8, action, "abandon")) {

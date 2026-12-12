@@ -35,6 +35,7 @@ const edit_form = @import("../edit/form.zig");
 const source_files = @import("../sources.zig");
 const item_form = @import("../edit/item_form.zig");
 const saving = @import("saving.zig");
+const access = @import("access.zig");
 const sign_in = @import("sign_in.zig");
 const signatures = @import("../graph/signatures.zig");
 const query = @import("query.zig");
@@ -44,6 +45,7 @@ pub const Method = guard.Method;
 /// The answer to `method` of `path` (under the prefix, without it) with
 /// `q`, its query, and `body`; the caller holds the server's lock
 pub fn handle(arena: Allocator, c: *Context, method: Method, path: []const u8, q: []const u8, body: []const u8) !answer.Answer {
+    if (method == .post) if (try access.refusal(arena, c)) |why| return refuse(arena, why);
     // a change is started, merged or taken away from the checkout that serves
     if (method == .post and eql(path, "change")) return changeRequest(arena, c, body);
     const s = c.site;

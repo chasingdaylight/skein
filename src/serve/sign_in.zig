@@ -11,16 +11,19 @@
 //!   approval that must be signed (`[serve] approve_sign_in = "again"`, #288)
 //!
 //! Anyone may read; changing or approving anything needs someone signed
-//! in (emanspeaks, 2026-11-27, #288).
+//! in (emanspeaks, 2026-11-27, #288), whom the forge lets push when they
+//! signed in through it (serve/access.zig, #497).
 
 const std = @import("std");
 const Io = std.Io;
 
+const Forge = @import("../forge/Forge.zig");
 const People = @import("People.zig");
 const answer = @import("answer.zig");
 const cli = @import("../cli.zig");
 const inline_html = @import("../html/inline.zig");
 const oauth = @import("oauth.zig");
+const permission = @import("permission.zig");
 const query = @import("query.zig");
 
 pub const cookie_name = "skein-session";
@@ -39,6 +42,8 @@ pub const Setup = struct {
     /// with `forge` and `oidc`: where people sign in
     provider: ?oauth.Provider = null,
     app: ?oauth.App = null,
+    /// with `forge`: the project's, asked whether each person may push
+    forge: ?Forge = null,
 };
 
 /// How long a sign-in asked for again counts as fresh, in seconds
@@ -120,6 +125,13 @@ fn comeBack(io: Io, arena: std.mem.Allocator, setup: Setup, people: *People, see
                 if (u.at_unix < now - fresh_seconds) break :blk failed(arena, provider, "sign-in again", "the provider did not ask you to sign in again (its sign-in is older than five minutes)");
                 u.again = true;
             }
+            if (setup.forge) |f| switch (try permission.mayPush(io, arena, &f, u)) {
+                .yes => {},
+                .no => |why| {
+                    u.may_change = false;
+                    u.refused = why;
+                },
+            };
             break :blk .{
                 .status = .found,
                 .body = "",

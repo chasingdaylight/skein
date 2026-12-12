@@ -3,7 +3,8 @@
 //! cannot be enforced in a checkout, so it is said, never refused
 //! (emanspeaks, 2026-11-27). From the commit that set `save` on:
 //!
-//! - `commit` with `editors`: a commit to the sources by someone not listed
+//! - `commit` with `editors`: a commit to the sources by someone not
+//!   listed, by the author's name or e-mail
 //! - `branch`, `pull-request`: a commit straight on the branch changes go
 //!   to, not merged from a change (a squashed pull request, `(#12)` at the
 //!   end of its subject, counts as merged)
@@ -15,6 +16,7 @@ const Io = std.Io;
 const Project = @import("../Project.zig");
 const Report = @import("../Report.zig");
 const changes = @import("changes.zig");
+const Workflow = @import("Workflow.zig");
 const git = @import("../git.zig");
 
 pub fn run(io: Io, a: Allocator, root: Io.Dir, project: *const Project, report: *Report) !void {
@@ -33,7 +35,7 @@ pub fn run(io: Io, a: Allocator, root: Io.Dir, project: *const Project, report: 
     switch (save) {
         .commit => {
             if (w.editors.len == 0) return;
-            try args.appendSlice(a, &.{ "log", "--format=%an", range, "--" });
+            try args.appendSlice(a, &.{ "log", "--format=%an%x09%ae", range, "--" });
         },
         .branch, .@"pull-request" => try args.appendSlice(a, &.{ "log", "--first-parent", "--no-merges", "--format=%h %s", range, "--" }),
     }
@@ -44,8 +46,10 @@ pub fn run(io: Io, a: Allocator, root: Io.Dir, project: *const Project, report: 
     switch (save) {
         .commit => {
             var counts: std.array_hash_map.String(usize) = .empty;
-            while (lines.next()) |author| {
-                if (listed(w.editors, author)) continue;
+            while (lines.next()) |line| {
+                const tab = std.mem.findScalar(u8, line, '\t') orelse line.len;
+                const author = line[0..tab];
+                if (listed(w.editors, author) or Workflow.lists(w.editors, "", if (tab < line.len) line[tab + 1 ..] else "")) continue;
                 const e = try counts.getOrPut(a, author);
                 if (!e.found_existing) e.value_ptr.* = 0;
                 e.value_ptr.* += 1;

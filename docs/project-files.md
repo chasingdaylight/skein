@@ -57,7 +57,8 @@ type = "srs"
 | `serve.save` | How a save from `skein serve` reaches git: `"pull-request"` (the default with a `forge`), `"branch"` (the default without one) or `"commit"`. See [the web interface](web.md#how-a-save-reaches-git). |
 | `serve.branch` | The branch changes go to; by default the branch checked out when `skein serve` started. |
 | `serve.approve_sign_in` | `"session"` (the default) or `"again"`: an approval that must be signed, given in `skein serve` or on the forge, needs the approver to have signed in again to give it. See [reviewing](reviewing.md#approvals-given-in-skein-serve-or-on-the-forge). |
-| `serve.editors` | With `save = "commit"`: who commits, by git's name; `check` warns of commits to the sources by anyone else. |
+| `serve.editors` | Who may change the project through `skein serve`, by login or e-mail; with `save = "commit"`, `check` warns of commits to the sources by anyone else (by the author's name or e-mail). See [the web interface](web.md#who-may-change-the-project). |
+| `serve.maintainers` | Who may merge, propose or abandon a change in `skein serve` that someone else started, by login or e-mail. |
 | `maturity.order`, `maturity.milestone`, `maturity.tbd` | The maturities a document may be at, lowest first; the milestone the project is at; the statuses that count as undecided. See [document control](commands.md#document-control). |
 | `maturity.gates.NAME.tbd`, `maturity.gates.NAME.volatility` | A milestone's gate: the most of the requirements, in percent, that may be undecided, and that may have changed since the last baseline. |
 | `schedule.also` | The formats `skein schedule` writes the schedule in besides `.skein/schedule.toml`: `["json", "csv"]` for `.skein/schedule.json` and `.skein/schedule.csv`. |

@@ -7,9 +7,11 @@ const std = @import("std");
 const testing = std.testing;
 const Io = std.Io;
 
+const Forge = @import("../../forge/Forge.zig");
 const People = @import("../People.zig");
 const github = @import("../../forge/github.zig");
 const oauth = @import("../oauth.zig");
+const permission = @import("../permission.zig");
 const sign_in = @import("../sign_in.zig");
 
 fn ip(text: []const u8) Io.net.IpAddress {
@@ -95,6 +97,36 @@ test "through the forge: the authorize page, the way back, the session" {
     const lost = (try sign_in.gate(testing.io, a, setup, &people, .{ .path = sign_in.back_path, .query = try a.print("code=c0de4&state={s}", .{state4}) }, null)).?;
     try testing.expectEqualStrings("sign-in failed: forge:github, token exchange: the provider gave no token (the code may have expired: sign in again)", lost.log.?);
     try testing.expect(std.mem.find(u8, lost.log.?, "c0de4") == null);
+}
+
+fn readOnly(_: Io, _: std.mem.Allocator, _: *const Forge, path: []const u8) anyerror!github.Reply {
+    try testing.expectEqualStrings("repos/example/spec/collaborators/ada/permission", path);
+    return .{ .body = "{\"permission\":\"read\"}" };
+}
+
+test "through the forge: whom it does not let push may sign in, and not change anything" {
+    var people: People = .init(testing.allocator);
+    defer people.deinit();
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const before = oauth.call;
+    defer oauth.call = before;
+    oauth.call = recorded;
+    const asked = permission.call;
+    defer permission.call = asked;
+    permission.call = readOnly;
+    const forge: Forge = .{ .kind = .github, .repository = "example/spec" };
+    const setup: sign_in.Setup = .{ .mode = .forge, .url = "https://reqs.example.com", .provider = try oauth.ofForge(a, &forge), .app = .{ .id = "abc", .secret = "s" }, .forge = forge };
+    const go = (try sign_in.gate(testing.io, a, setup, &people, .{ .path = sign_in.sign_in_path }, null)).?.location.?;
+    const state = go[std.mem.find(u8, go, "state=").? + 6 ..][0..64];
+    const back = (try sign_in.gate(testing.io, a, setup, &people, .{ .path = sign_in.back_path, .query = try a.print("code=c0de&state={s}", .{state}) }, null)).?;
+    const token = back.set_cookie.?["skein-session=".len..][0..64];
+    const u = sign_in.who(setup, &people, .{ .cookie = try a.print("skein-session={s}", .{token}), .path = "/" }).?;
+    try testing.expect(!u.may_change);
+    try testing.expectEqualStrings("ada may not push to example/spec, the forge says", u.refused);
+
+    try testing.expect(permission.pushes(a, .github, "{\"permission\":\"write\"}"));
 }
 
 fn noToken(_: Io, _: std.mem.Allocator, _: oauth.Request) anyerror!github.Reply {
