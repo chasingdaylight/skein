@@ -84,6 +84,8 @@ pub const text =
     \\                    standard input and output
     \\  agents [--skill]  Write what coding agents should know of Skein into AGENTS.md
     \\                    (or CLAUDE.md, or --file PATH), or as a skill file
+    \\  completion SHELL  The script that completes skein's commands, options and
+    \\                    item IDs in bash, zsh, fish or powershell
     \\  help              Show this text
     \\  version           Show skein's version
     \\

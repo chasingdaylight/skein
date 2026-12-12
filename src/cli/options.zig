@@ -55,11 +55,19 @@ pub const Command = union(enum) {
     clear: Review,
     approve: Approve,
     result: Result,
+    /// `skein completion SHELL`: the script that completes skein's words there
+    completion: Shell,
+    /// `skein __complete`: the candidates for the last of the words on
+    /// standard input, one a line, which the completion scripts ask for
+    complete,
     /// the first argument, which names no command
     unknown: []const u8,
     /// what is wrong with the arguments of a command
     misuse: []const u8,
 };
+
+/// The shells `skein completion` writes a script for
+pub const Shell = enum { bash, zsh, fish, powershell };
 
 /// The options every command that works on a project takes
 pub const Common = struct {

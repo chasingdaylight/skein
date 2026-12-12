@@ -119,4 +119,5 @@ test {
     _ = @import("commands/import_csv.zig");
     _ = @import("_test/examples.zig");
     _ = @import("commands/_test/trace.zig");
+    _ = @import("commands/_test/complete.zig");
 }

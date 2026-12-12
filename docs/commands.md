@@ -561,6 +561,17 @@ Writes what a coding agent should know of the project's Skein documents into its
 
 The usage text, and Skein's version. `skein COMMAND --help` (or `-h`) prints that command's part of the usage and the options it takes.
 
+## `skein completion SHELL`
+
+Prints a script that completes Skein's command line as it is typed: the commands, a command's options, the fixed choices of an option or argument (`--format`, `result`'s outcome, `template`'s action), file names where a command takes a file, and the project's item IDs, item types, link types, profiles and template names. Completion reads the project's files only; it runs no git command and reaches no network. Load it from the shell's startup file:
+
+| Shell | Line |
+| --- | --- |
+| bash (`~/.bashrc`) | `eval "$(skein completion bash)"` |
+| zsh (`~/.zshrc`, after `compinit`) | `source <(skein completion zsh)` |
+| fish (`~/.config/fish/config.fish`) | `skein completion fish \| source` |
+| PowerShell (`$PROFILE`) | `skein completion powershell \| Out-String \| Invoke-Expression` |
+
 ## In continuous integration
 
 A CI job needs three lines: get Skein, check, and report coverage.
