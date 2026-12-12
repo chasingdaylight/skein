@@ -36,7 +36,12 @@ export function ensureExecutable(program: string): void {
   }
 }
 
-/** Whether the language server may start: in a trusted workspace with a project, whose first folder is a file folder */
+/** Whether skein may run in a folder: in a trusted workspace, in a file folder (#502) */
+export function mayRun(trusted: boolean, scheme: string | undefined): boolean {
+  return trusted && scheme === "file";
+}
+
+/** Whether the language server may start: where skein may run, in a workspace with a project */
 export function mayStart(trusted: boolean, firstFolderScheme: string | undefined, project: boolean): boolean {
-  return trusted && project && firstFolderScheme === "file";
+  return project && mayRun(trusted, firstFolderScheme);
 }
