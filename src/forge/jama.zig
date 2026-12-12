@@ -2,13 +2,15 @@
 //! jama` reads and `skein jama` writes. Signed in from the environment,
 //! never the repository: an API client's `JAMA_CLIENT_ID` and
 //! `JAMA_CLIENT_SECRET` (OAuth client credentials, `URL/rest/oauth/token`),
-//! else `JAMA_USERNAME` and `JAMA_PASSWORD` (basic authentication). The
-//! instance is `url` in `.skein/jama.toml`, else `JAMA_URL`. Lists come in
-//! pages of 50 (`startAt`, `maxResults`; `meta.pageInfo.totalResults`).
+//! else `JAMA_USERNAME` and `JAMA_PASSWORD` (basic authentication). They go
+//! only to the server `JAMA_URL` names (#520), at `url` in `.skein/jama.toml`
+//! when it is on that server. Lists come in pages of 50 (`startAt`,
+//! `maxResults`; `meta.pageInfo.totalResults`).
 
 const std = @import("std");
 const Io = std.Io;
 
+const Forge = @import("Forge.zig");
 const env = @import("../env.zig");
 const github = @import("github.zig");
 const tool = @import("tool.zig");
@@ -101,10 +103,29 @@ pub const Client = struct {
 
 pub const page_size = 50;
 
+/// The instance the credentials may go to (#520): over https, on the server
+/// `JAMA_URL` names; `url` from `.skein/jama.toml` only when it is on that server
+pub fn instance(arena: std.mem.Allocator, url: ?[]const u8) !Found([]const u8) {
+    const named = env.get("JAMA_URL") orelse return .{ .failed = if (url) |u|
+        try arena.print("Jama credentials go only to the server JAMA_URL names: set JAMA_URL={s} to sign in to the instance .skein/jama.toml names", .{u})
+    else
+        "no Jama instance: set JAMA_URL" };
+    const base = std.mem.trimEnd(u8, url orelse named, "/");
+    for ([_][]const u8{ named, base }) |u| {
+        if (!std.ascii.startsWithIgnoreCase(u, "https://")) return .{ .failed = try arena.print("{s} is not https: Jama credentials go over https only", .{u}) };
+    }
+    if (!std.ascii.eqlIgnoreCase(Forge.hostOf(base), Forge.hostOf(named)))
+        return .{ .failed = try arena.print(".skein/jama.toml names {s}, and JAMA_URL {s}: Jama credentials go only to the server JAMA_URL names; set JAMA_URL={s} to sign in there", .{ Forge.hostOf(base), Forge.hostOf(named), base }) };
+    return .{ .found = base };
+}
+
 /// A client of the instance `url`, signed in from the environment; or why not
 pub fn connect(io: Io, arena: std.mem.Allocator, url: ?[]const u8) !Found(Client) {
-    const base = std.mem.trimEnd(u8, url orelse env.get("JAMA_URL") orelse
-        return .{ .failed = "no Jama instance: url in .skein/jama.toml, or JAMA_URL" }, "/");
+    const base = switch (try instance(arena, url)) {
+        .found => |b| b,
+        .missing => unreachable,
+        .failed => |why| return .{ .failed = why },
+    };
     if (env.get("JAMA_CLIENT_ID")) |id| {
         const secret = env.get("JAMA_CLIENT_SECRET") orelse return .{ .failed = "JAMA_CLIENT_ID is set, and JAMA_CLIENT_SECRET is not" };
         const reply = try call(io, arena, .{

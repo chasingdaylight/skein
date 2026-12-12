@@ -51,16 +51,16 @@ The CWE Top 25 of 2025, in its order, then the others found. "Mitigation" is wha
 | 17 | CWE-863 Incorrect authorization | 3 | A type may name its approvers; in team mode, approving also needs the permission of CWE-862. | %[approval.approvers], %[serve.access] | |
 | 18 | CWE-20 Improper input validation | 1, 2, 3 | A file that cannot be read is an error, never a panic (`CLAUDE.md`); files are read to 64 MiB at most; a repository's URL and ref must have one of the forms git cannot read as an option, and a pinned commit must be a whole hash. | %[project.paths], %[network.declared], %[network.record] | #494 |
 | 19 | CWE-284 Improper access control | 3, 6 | `skein serve` answers only this computer unless a sign-in is set up; the extension runs Skein only in a trusted workspace, in a folder on disk, and `skein.path` is a setting a workspace cannot set. | %[serve.sign-in], %[vscode.server] | |
-| 20 | CWE-200 Exposure of sensitive information | 1, 3 | Pages are readable by anyone in team mode, by design; a failed sign-in is logged without its code, token or secret. A forge token goes only over https, to the forge's public server or the one the environment names. Jama's credentials go to the instance `.skein/jama.toml` names. | %[serve.sign-in], %[forge.token-host] | #520 |
+| 20 | CWE-200 Exposure of sensitive information | 1, 3 | Pages are readable by anyone in team mode, by design; a failed sign-in is logged without its code, token or secret. A forge token goes only over https, to the forge's public server or the one the environment names; Jama's credentials only to the server `JAMA_URL` names. | %[serve.sign-in], %[forge.token-host], %[forge.jama-host] | |
 | 21 | CWE-306 Missing authentication | 3 | A change or approval is refused unless someone is signed in. | %[serve.sign-in] | |
-| 22 | CWE-918 Server-side request forgery | 1 | Redirects are not followed; Skein fetches only the repositories a project declares, and sends a forge token only as CWE-200 says. `skein jama` and `skein import jama`, run by hand, send credentials to the instance the repository names. | %[network.fetched], %[forge.check], %[forge.token-host] | #520 |
+| 22 | CWE-918 Server-side request forgery | 1 | Redirects are not followed; Skein fetches only the repositories a project declares, and sends a forge token or Jama's credentials only as CWE-200 says. | %[network.fetched], %[forge.check], %[forge.token-host], %[forge.jama-host] | |
 | 23 | CWE-77 Command injection | 1 | As CWE-78 and CWE-88. | %[network.fetched] | |
 | 24 | CWE-639 Authorization bypass through a key | 3 | A change of `skein serve` can be merged, proposed or abandoned only by the person who started it or one of `[serve] maintainers`. | %[serve.access] | |
 | 25 | CWE-770 Allocation without limits | 1, 3 | Files to 64 MiB; at most 1000 sign-ins pending. A request's sender and sign-in are checked before its body is read; bodies are read to 64 KiB, or 64 MiB for a file's text; reading a request and sending its answer each have a deadline. | %[serve.sessions], %[serve.sign-in] | |
 | | CWE-88 Argument injection | 1 | A URL or ref that git could read as an option, or a `TRANSPORT::` address, is refused at its line; addresses and refspecs reach git after `--end-of-options`; a revision never starts with `-`. | %[network.declared], %[network.record], %[network.fetched] | |
 | | CWE-113, CWE-601 Header injection, open redirect | 3 | A sign-in returns only to a page of the server's own: one `/` first, never `//`, no backslash or control character. | %[serve.sign-in] | |
 | | CWE-1021 Framing | 3, 4 | `skein serve`'s pages forbid being framed (`frame-ancestors 'none'`). A rendered site's policy is in a `<meta>`, where framing cannot be forbidden: the server that hosts it must send the header. | %[serve.policy] | |
-| | CWE-522 Credentials sent insecurely | 1 | As CWE-918. | %[forge.token-host] | #520 |
+| | CWE-522 Credentials sent insecurely | 1 | As CWE-918. | %[forge.token-host], %[forge.jama-host] | |
 | | CWE-829, CWE-494 Untrusted functionality, download without integrity check | 6, 7 | Every action is pinned to a commit. The Action checks the release it downloads (its sum, and the sums' signature against the key in its own checkout or GitHub's attestation) and prints in Chrome's sandbox, outside it only with a warning. | %[ci.engineering-docs] | |
 | | CWE-338, CWE-345 Weak randomness, insufficient verification | 3, 5, 6 | `skein serve`'s states and session tokens come only from the system's secure random, and the webviews' nonces from `node:crypto`; a test result recorded through `skein mcp` is recorded as an agent's. | %[serve.sign-in], %[mcp.tools] | |
 
@@ -94,4 +94,4 @@ How Skein meets each practice of the SSDF (SWE-156), in its order. A practice no
 
 | Release | Assessed by | Findings | Open at the release |
 | --- | --- | --- | --- |
-| v0.3.0 | a coding agent, 2026-12-11; read by the release review | #496 to #505, fixed 2026-12-12; #520, found while fixing #503 | |
+| v0.3.0 | a coding agent, 2026-12-11; read by the release review | #496 to #505, and #520 (found while fixing #503), fixed 2026-12-12 | |
