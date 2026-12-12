@@ -87,7 +87,7 @@ pub fn gate(io: Io, arena: std.mem.Allocator, setup: Setup, people: *People, see
         if (std.mem.eql(u8, seen.path, sign_in_path)) {
             const back = try query.param(arena, seen.query, "back") orelse "/";
             const again = std.mem.eql(u8, try query.param(arena, seen.query, "again") orelse "", "1");
-            const state = try people.begin(io, if (std.mem.startsWith(u8, back, "/") and !std.mem.startsWith(u8, back, "//")) back else "/", again, seen.now);
+            const state = try people.begin(io, if (ownPage(back)) back else "/", again, seen.now);
             return .{ .status = .found, .body = "", .location = try oauth.authorizeUrl(arena, setup.provider.?, setup.app.?, try backUrl(arena, setup), state, again) };
         }
         if (std.mem.eql(u8, seen.path, back_path)) return try comeBack(io, arena, setup, people, seen);
@@ -155,6 +155,22 @@ fn failed(arena: std.mem.Allocator, provider: []const u8, step: []const u8, why:
         c.* = ' ';
     };
     return .{ .status = .unauthorized, .body = page.items, .log = log };
+}
+
+/// Whether `back` is a page of this server's to return to after a sign-in:
+/// one `/` first, never `//` or `/\\` (which a browser takes to another
+/// host), no backslash or control character (#500)
+pub fn ownPage(back: []const u8) bool {
+    if (back.len == 0 or back[0] != '/') return false;
+    if (back.len > 1 and (back[1] == '/' or back[1] == '\\')) return false;
+    for (back) |c| if (c < ' ' or c == 0x7f or c == '\\') return false;
+    return true;
+}
+
+// req: serve.sign-in
+test ownPage {
+    for ([_][]const u8{ "/", "/spec/a.html", "/spec/a.html?x=1#y" }) |b| try std.testing.expect(ownPage(b));
+    for ([_][]const u8{ "", "spec", "//evil.example", "/\\evil.example", "/a\\b", "/a\r\nSet-Cookie: x=1", "/\t/evil.example", "https://evil.example" }) |b| try std.testing.expect(!ownPage(b));
 }
 
 fn backUrl(arena: std.mem.Allocator, setup: Setup) ![]const u8 {
