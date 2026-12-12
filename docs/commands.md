@@ -616,6 +616,6 @@ jobs:
           root: .        # the project's directory
 ```
 
-`skein init` writes this workflow when the repository's `origin` is on GitHub. The action prints with the Chrome GitHub's runners have; elsewhere, `skein render --format document --controlled --out DIR` writes the same documents as HTML, for any browser to print.
+`skein init` writes this workflow when the repository's `origin` is on GitHub. The action checks the release it downloads before it runs it (its sum, the signature of `SHA256SUMS`, and its attestation, with `tools/verify-release.sh`), and refuses one that fails. It prints with the Chrome GitHub's runners have, in Chrome's sandbox; on a runner that does not let the sandbox start, it prints without it and warns; elsewhere, `skein render --format document --controlled --out DIR` writes the same documents as HTML, for any browser to print.
 
 To get Skein in the job, download the archive of a [release](https://github.com/chasingdaylight/skein/releases) for the runner's platform and check it against the release's `SHA256SUMS`; pin the version, so that a new Skein never changes a job by itself.

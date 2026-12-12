@@ -31,7 +31,7 @@ jobs:
     timeout-minutes: 30
     steps:
       # the history and the tags: each page's date, and the earlier releases' editions
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: chasingdaylight/skein
           ref: ${{ inputs.ref }}
@@ -59,6 +59,6 @@ jobs:
             exit 1
           fi
 
-      - uses: actions/upload-pages-artifact@v5
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: .site/public

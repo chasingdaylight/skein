@@ -45,7 +45,7 @@ jobs:
     steps:
       # main, with its tags, to know which versions are released; without the
       # workflow token's credentials, so the push goes as the app
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
           fetch-depth: 0
@@ -80,7 +80,7 @@ jobs:
       - name: Get the app's token
         if: steps.compare.outputs.move == 'true'
         id: app
-        uses: actions/create-github-app-token@v3
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           client-id: Iv23li8tDmXvCS2yIwN3
           private-key: ${{ secrets.CHASING_DAYLIGHT_AGENT_PRIVATE_KEY }}
