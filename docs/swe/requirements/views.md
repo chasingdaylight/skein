@@ -13,6 +13,9 @@ An unknown option, an option that does not belong to the command, and an option 
 %req[cli.exclusive]
 Options that cannot go together, and an option that would be ignored without another, shall be refused, and the command shall do nothing: `--current` with `--working`; `--json` with `--markdown`; `--alias` with `--no-alias`; `review` and `clear` with both IDs and `--all`, or neither; `baseline --message` without a name; `impact` with more than one commit; `render --controlled` without `--format document`; `render --edit` without `--format html` and `--wasm`, and `--wasm` without `--edit`; `approve --from-pull-request` with items, `--by`, `--on`, `--as` or `--sign` (the number may be written `#12`); `lsp` with anything but `--stdio`, which editors pass; `serve --sign-in forge` without `--url`, `--sign-in oidc` without `--issuer` and `--url`, and a `--listen` or `--port` that is not an address or a port. (`principle.no-silent-mistakes`.)
 
+%req[cli.completion]
+`skein completion SHELL` (`bash`, `zsh`, `fish` or `powershell`) shall print a script that, loaded in that shell, completes Skein's commands, each command's options, the values of options and arguments that are fixed choices, file names where a command takes a file, and the project's item IDs, item types, link types, profiles and template names. Completion shall read only the project's files: it runs no git command and reaches no network.
+
 ## Trace
 
 %req[trace.item]

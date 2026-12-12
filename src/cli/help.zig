@@ -41,6 +41,23 @@ pub fn of(arena: std.mem.Allocator, command: []const u8) std.mem.Allocator.Error
     return out.items;
 }
 
+/// The names of the commands the usage lists, each once, in its order
+pub fn commandNames(arena: std.mem.Allocator) std.mem.Allocator.Error![]const []const u8 {
+    const options_at = std.mem.find(u8, usage, "\nOptions:\n") orelse return &.{};
+    const start = (std.mem.find(u8, usage, "Commands:\n") orelse return &.{}) + "Commands:\n".len;
+    var out: std.ArrayList([]const u8) = .empty;
+    var entries = Entries{ .text = usage[start..options_at] };
+    next: while (entries.next()) |e| {
+        var words = std.mem.tokenizeAny(u8, e, " \n");
+        const name = words.next() orelse continue;
+        for (out.items) |seen| {
+            if (std.mem.eql(u8, seen, name)) continue :next;
+        }
+        try out.append(arena, name);
+    }
+    return out.items;
+}
+
 /// The entries of a block of the usage: a line indented two spaces, and the
 /// lines indented further that go on with it
 const Entries = struct {

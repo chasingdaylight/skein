@@ -84,8 +84,32 @@ const options = [_]struct { name: []const u8, takes_value: bool, repeatable: boo
 /// there are none. What it returns is allocated in `arena` or points
 /// into `args`.
 pub fn parse(arena: std.mem.Allocator, args: []const []const u8) std.mem.Allocator.Error!Command {
+    return parseWith(arena, args, null);
+}
+
+/// The options the command `words` name allows (`import csv`: its format
+/// too), as its parser checks them; none for a command that takes none
+pub fn optionsOf(arena: std.mem.Allocator, words: []const []const u8) std.mem.Allocator.Error![]const []const u8 {
+    var allowed: []const []const u8 = &.{};
+    _ = try parseWith(arena, words, &allowed);
+    return allowed;
+}
+
+/// Whether the option `name` takes a value; null when there is no such option
+pub fn takesValue(name: []const u8) ?bool {
+    for (options) |option| {
+        if (eql(option.name, name)) return option.takes_value;
+    }
+    return null;
+}
+
+/// `parse`; with `capture`, the options the command allows are put there,
+/// and nothing past them is read
+fn parseWith(arena: std.mem.Allocator, args: []const []const u8, capture: ?*[]const []const u8) std.mem.Allocator.Error!Command {
     if (args.len == 0) return .help;
     const name = args[0];
+    // what a shell's completion asks for: the words come on standard input
+    if (eql(name, "__complete")) return .complete;
     // nothing may follow them: an argument would be ignored (cli.options)
     if (eql(name, "help") or eql(name, "--help") or eql(name, "-h")) return if (args.len > 1) .{ .misuse = "help takes no arguments" } else .help;
     if (eql(name, "version") or eql(name, "--version")) return if (args.len > 1) .{ .misuse = "version takes no arguments" } else .version;
@@ -99,7 +123,7 @@ pub fn parse(arena: std.mem.Allocator, args: []const []const u8) std.mem.Allocat
         return .lsp;
     }
 
-    var p: Parsed = .{ .arena = arena, .command = name };
+    var p: Parsed = .{ .arena = arena, .command = name, .capture = capture };
     if (try p.read(args[1..])) |problem| return .{ .misuse = problem };
     if (p.flag("--current") and p.flag("--working")) return .{ .misuse = "give --current or --working, not both" };
     const common: Common = .{
@@ -109,6 +133,12 @@ pub fn parse(arena: std.mem.Allocator, args: []const []const u8) std.mem.Allocat
     };
     const words = p.words.items;
 
+    if (eql(name, "completion")) {
+        if (try p.allow(&.{})) |problem| return .{ .misuse = problem };
+        const shells = "completion: bash, zsh, fish or powershell";
+        if (words.len != 1) return .{ .misuse = shells };
+        return .{ .completion = std.meta.stringToEnum(opts.Shell, words[0]) orelse return .{ .misuse = shells } };
+    }
     if (eql(name, "mcp")) {
         if (try p.allow(&.{"--root"})) |problem| return .{ .misuse = problem };
         if (words.len > 0) return .{ .misuse = "mcp takes no items" };
@@ -392,6 +422,8 @@ const Parsed = struct {
     given: std.ArrayList(Given) = .empty,
     /// what is not an option
     words: std.ArrayList([]const u8) = .empty,
+    /// where `allow` puts the options it is given, instead of checking them
+    capture: ?*[]const []const u8 = null,
 
     const Given = struct { name: []const u8, value: []const u8 = "" };
 
@@ -452,6 +484,10 @@ const Parsed = struct {
 
     /// What is wrong when an option other than `allowed` was given
     fn allow(self: *const Parsed, allowed: []const []const u8) !?[]const u8 {
+        if (self.capture) |c| {
+            c.* = allowed;
+            return "";
+        }
         next: for (self.given.items) |g| {
             for (allowed) |a| {
                 if (eql(a, g.name)) continue :next;

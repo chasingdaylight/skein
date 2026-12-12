@@ -43,6 +43,7 @@ const api = @import("commands/api.zig");
 const result = @import("commands/result.zig");
 const review = @import("commands/review.zig");
 const trace = @import("commands/trace.zig");
+const completing = @import("commands/complete.zig");
 const env = @import("env.zig");
 const stdio = @import("stdio.zig");
 const Workspace = @import("commands/Workspace.zig");
@@ -59,6 +60,8 @@ pub fn main(init: std.process.Init) !void {
         .help => .{ .text = cli.usage },
         .command_help => |name| .{ .text = try cli.helpOf(arena, name) },
         .version => .{ .text = version ++ "\n" },
+        .completion => |shell| completing.script(shell),
+        .complete => try completing.fromStdin(io, arena),
         .check => |options| try check.runFormatted(io, arena, options),
         .review => |options| try review.run(io, arena, options, .from),
         .clear => |options| try review.run(io, arena, options, .to),

@@ -11,6 +11,7 @@ pub const parse = @import("cli/parse.zig").parse;
 
 pub const Command = options.Command;
 pub const Common = options.Common;
+pub const Shell = options.Shell;
 pub const TemplateCommand = options.TemplateCommand;
 pub const Init = options.Init;
 pub const Check = options.Check;
