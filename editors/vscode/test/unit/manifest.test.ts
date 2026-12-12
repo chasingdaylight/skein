@@ -8,7 +8,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { test } from "node:test";
-import { findProgram, mayStart, programName } from "../../src/program";
+import { findProgram, mayRun, mayStart, programName } from "../../src/program";
 
 const root = path.join(__dirname, "..", "..");
 const manifest = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
@@ -116,6 +116,25 @@ test("the server starts only in a trusted workspace with a project, whose first 
   assert.ok(/affectsConfiguration\("skein\.path"\)[\s\S]{0,300}hasProject\(\)[\s\S]{0,200}server\.restart\(\)/.test(extension));
   const client = fs.readFileSync(path.join(root, "src", "client.ts"), "utf8");
   assert.ok(client.includes("mayStart(vscode.workspace.isTrusted, folder.uri.scheme, await hasProject())"));
+});
+
+test("every run of skein in the workspace waits for trust (#502)", () => {
+  assert.equal(mayRun(true, "file"), true);
+  assert.equal(mayRun(false, "file"), false);
+  assert.equal(mayRun(true, "vscode-vfs"), false);
+  assert.equal(mayRun(true, undefined), false);
+  const read = (name: string) => fs.readFileSync(path.join(root, "src", name), "utf8");
+  const run = read("run.ts");
+  const gate = run.indexOf("mayRun(vscode.workspace.isTrusted, root.scheme)");
+  assert.ok(gate > 0 && gate < run.indexOf("execFile("));
+  // the program is started only by run(), the language client (mayStart), VS Code's MCP support
+  // (in a trusted workspace), and `skein version`, which runs outside the workspace
+  for (const f of fs.readdirSync(path.join(root, "src"), { recursive: true }) as string[]) {
+    if (!f.endsWith(".ts") || f === "run.ts") continue;
+    assert.equal(read(f).includes("child_process"), f === "commands.ts", f);
+  }
+  assert.ok(read("commands.ts").includes('execFile(program, ["version"], { timeout: 10000 }'));
+  assert.ok(read("agents.ts").includes("!vscode.workspace.isTrusted"));
 });
 
 test("the requests that fill the status bar and the views show no message when they fail", () => {
