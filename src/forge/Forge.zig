@@ -144,9 +144,14 @@ pub fn host(self: *const Forge) []const u8 {
         .gitlab => "gitlab.com",
         .forgejo => "codeberg.org",
     };
-    const start = if (std.mem.find(u8, u, "://")) |s| s + 3 else 0;
-    const end = std.mem.findScalarPos(u8, u, start, '/') orelse u.len;
-    return u[start..end];
+    return hostOf(u);
+}
+
+/// The host of `named`, a host or an address: `h:8443` of `https://h:8443/x`
+pub fn hostOf(named: []const u8) []const u8 {
+    const start = if (std.mem.find(u8, named, "://")) |s| s + 3 else 0;
+    const end = std.mem.findScalarPos(u8, named, start, '/') orelse named.len;
+    return named[start..end];
 }
 
 /// The address of the page of `r` in a browser

@@ -9,9 +9,9 @@ const std = @import("std");
 const Io = std.Io;
 
 const Forge = @import("Forge.zig");
-const env = @import("../env.zig");
 const github = @import("github.zig");
 const pulls = @import("pulls.zig");
+const token = @import("token.zig");
 const tool = @import("tool.zig");
 
 /// `group/project` as one path segment: `group%2Fproject`
@@ -35,16 +35,23 @@ pub fn glabHost(forge: *const Forge) []const u8 {
     return forge.url orelse "https://gitlab.com";
 }
 
+const token_names: []const []const u8 = &.{"GITLAB_TOKEN"};
+
+/// What `glab` runs with: the server named, and the tokens held back where they may not go
+fn child(forge: *const Forge) tool.Child {
+    return .{ .gitlab_host = glabHost(forge), .withhold = token.heldFromProgram(forge) };
+}
+
 /// GET `path` (`projects/...`) of the forge's REST API: through `glab api`
 /// when it is installed, else over HTTPS
 pub fn api(io: Io, arena: std.mem.Allocator, forge: *const Forge, path: []const u8) !github.Reply {
     var argv: std.ArrayList([]const u8) = .empty;
     try argv.appendSlice(arena, &.{ "glab", "api", path });
-    if (try tool.cli(io, arena, argv.items, glabHost(forge))) |reply| return reply;
+    if (try tool.cli(io, arena, argv.items, child(forge))) |reply| return reply;
     const base = forge.url orelse try arena.print("https://{s}", .{forge.host()});
     var headers: std.ArrayList(std.http.Header) = .empty;
     try headers.append(arena, .{ .name = "User-Agent", .value = "skein" });
-    if (env.get("GITLAB_TOKEN")) |token| try headers.append(arena, .{ .name = "PRIVATE-TOKEN", .value = token });
+    if (token.get(forge, token_names)) |t| try headers.append(arena, .{ .name = "PRIVATE-TOKEN", .value = t });
     return tool.https(io, arena, try arena.print("{s}/api/v4/{s}", .{ base, path }), headers.items, forge.host(), "GitLab");
 }
 
@@ -124,13 +131,14 @@ pub fn graphql(io: Io, arena: std.mem.Allocator, forge: *const Forge, json: []co
     var headers: std.ArrayList(std.http.Header) = .empty;
     try headers.append(arena, .{ .name = "User-Agent", .value = "skein" });
     // GraphQL takes the token as a bearer
-    const token = env.get("GITLAB_TOKEN");
-    if (token) |t| try headers.append(arena, .{ .name = "Authorization", .value = try arena.print("Bearer {s}", .{t}) });
-    return tool.sendOrHttps(io, arena, "glab", null, glabHost(forge), &.{"Content-Type: application/json"}, "POST", "graphql", json, body_path, .{
+    const t = token.get(forge, token_names);
+    if (t) |v| try headers.append(arena, .{ .name = "Authorization", .value = try arena.print("Bearer {s}", .{v}) });
+    return tool.sendOrHttps(io, arena, "glab", null, child(forge), &.{"Content-Type: application/json"}, "POST", "graphql", json, body_path, .{
         .url = try arena.print("{s}/api/graphql", .{base}),
         .headers = headers.items,
-        .has_token = token != null,
+        .has_token = t != null,
         .token_names = "GITLAB_TOKEN",
+        .withheld = try token.withheld(arena, forge, token_names),
         .host = forge.host(),
         .name = "GitLab",
     });
@@ -142,13 +150,14 @@ pub fn send(io: Io, arena: std.mem.Allocator, forge: *const Forge, method: []con
     const base = forge.url orelse try arena.print("https://{s}", .{forge.host()});
     var headers: std.ArrayList(std.http.Header) = .empty;
     try headers.append(arena, .{ .name = "User-Agent", .value = "skein" });
-    const token = env.get("GITLAB_TOKEN");
-    if (token) |t| try headers.append(arena, .{ .name = "PRIVATE-TOKEN", .value = t });
-    return tool.sendOrHttps(io, arena, "glab", null, glabHost(forge), &.{"Content-Type: application/json"}, method, path, json, body_path, .{
+    const t = token.get(forge, token_names);
+    if (t) |v| try headers.append(arena, .{ .name = "PRIVATE-TOKEN", .value = v });
+    return tool.sendOrHttps(io, arena, "glab", null, child(forge), &.{"Content-Type: application/json"}, method, path, json, body_path, .{
         .url = try arena.print("{s}/api/v4/{s}", .{ base, path }),
         .headers = headers.items,
-        .has_token = token != null,
+        .has_token = t != null,
         .token_names = "GITLAB_TOKEN",
+        .withheld = try token.withheld(arena, forge, token_names),
         .host = forge.host(),
         .name = "GitLab",
     });

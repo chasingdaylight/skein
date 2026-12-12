@@ -32,6 +32,8 @@ Skein asks through `gh` when it is installed, so its sign-in is used, GitHub Ent
 
 A private project needs the token wherever `skein check` runs, a CI job included (a masked CI variable `GH_TOKEN`, `GITLAB_TOKEN` or `FORGEJO_TOKEN`, with read access to its issues): without it, the forge answers that nothing exists, and Skein, which then cannot tell a missing issue from one it may not see, leaves the references unchecked and warns of it.
 
+A token goes only over https to the public server (github.com, gitlab.com, codeberg.org) or to the server the environment names: `GH_HOST` for GitHub Enterprise, `GITLAB_HOST` for a self-managed GitLab, `FORGEJO_HOST` for a Forgejo of one's own. A `url` in `.skein/config.toml` alone is not enough, since anyone can write one into a repository to collect the token of whoever runs Skein on it. So with `url`, set the variable too: `GITLAB_HOST=gitlab.example.com`, say. `gh` and `glab` keep their own sign-in to that server either way.
+
 ## GitLab
 
 ```toml

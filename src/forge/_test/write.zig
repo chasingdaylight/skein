@@ -13,7 +13,7 @@ test "without the program or a token, the reason says what would do" {
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
-    const reply = try tool.sendOrHttps(testing.io, a, no_such_program, null, null, &.{}, "PATCH", "repos/o/r/issues/1", "{}", "unused/body.json", .{
+    const reply = try tool.sendOrHttps(testing.io, a, no_such_program, null, .{}, &.{}, "PATCH", "repos/o/r/issues/1", "{}", "unused/body.json", .{
         .url = "http://127.0.0.1:1/never",
         .headers = &.{},
         .has_token = false,
@@ -29,7 +29,7 @@ test "without the program, with a token, the write goes over HTTPS" {
     defer arena.deinit();
     const a = arena.allocator();
     // nothing listens at port 1: that the host could not be reached shows the request was made
-    const reply = try tool.sendOrHttps(testing.io, a, no_such_program, null, null, &.{}, "PUT", "projects/o%2Fr/issues/1", "{}", "unused/body.json", .{
+    const reply = try tool.sendOrHttps(testing.io, a, no_such_program, null, .{}, &.{}, "PUT", "projects/o%2Fr/issues/1", "{}", "unused/body.json", .{
         .url = "http://127.0.0.1:1/api/v4/projects/o%2Fr/issues/1",
         .headers = &.{.{ .name = "PRIVATE-TOKEN", .value = "x" }},
         .has_token = true,
