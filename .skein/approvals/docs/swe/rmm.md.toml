@@ -1,0 +1,3 @@
+# Approvals, written by skein. Do not edit: use 'skein approve'.
+"TLR-001"."Randy Eckman" = { on = 2026-12-12, fingerprint = "8f3fe7ec2a277fa4ec30dea3c9c69e65", as = "engineering-ta" }
+"TLR-005"."Randy Eckman" = { on = 2026-12-12, fingerprint = "a4545017d703b5ad6a49c34f4b310ca7", as = "engineering-ta" }
