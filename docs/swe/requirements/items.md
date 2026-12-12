@@ -22,7 +22,7 @@ In a document, a marker at the start of a paragraph or of a list entry shall mak
 The text of an item shall follow the marker on the same line, or start in the block after it (on the next line, or after a blank line).
 
 %req[items.list-entries]
-An entry of a list, at any depth, shall be an item when it starts with a marker.
+An entry of a list, at any depth, shall be an item when it starts with a marker. Lists are read 256 deep: what is inside more is an error at its place and not read (#501).
 
 %req[items.marker.bold]
 A marker may be wrapped in bold, `**%rule[lex.comment syntax]** Text.`, so that it stands out where Skein does not render the document; that is never required (emanspeaks, 2026-11-22, #163). `**` before the marker and right after its closing bracket shall be part of the marker, not of the item's text; `**` before the marker that is closed further on, in bold that goes on into the text (`**%rule[a] Text.**`), shall be the text's. The rendered marker is bold once: in place of the writer's `**` around it, and without bold of its own inside the writer's bold.

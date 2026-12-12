@@ -44,10 +44,15 @@ pub fn parse(arena: std.mem.Allocator, text: []const u8, line: *u32) Error!Value
     return v;
 }
 
+/// How deep lists and mappings may nest: deeper is `UnsupportedYaml` at
+/// its line, never a stack too deep (#501)
+pub const max_depth = 256;
+
 const Parser = struct {
     arena: std.mem.Allocator,
     lines: std.ArrayList([]const u8) = .empty,
     i: usize = 0,
+    depth: usize = 0,
 
     fn skipBlank(self: *Parser) void {
         while (self.i < self.lines.items.len) : (self.i += 1) {
@@ -74,6 +79,9 @@ const Parser = struct {
     }
 
     fn list(self: *Parser, indent: usize) Error!Value {
+        if (self.depth == max_depth) return error.UnsupportedYaml;
+        self.depth += 1;
+        defer self.depth -= 1;
         var out: std.ArrayList(Value) = .empty;
         while (self.peek()) |next| {
             if (next.indent != indent or !isListItem(next.text)) break;
@@ -99,6 +107,9 @@ const Parser = struct {
     }
 
     fn map(self: *Parser, indent: usize) Error!Value {
+        if (self.depth == max_depth) return error.UnsupportedYaml;
+        self.depth += 1;
+        defer self.depth -= 1;
         var out: std.ArrayList(Entry) = .empty;
         while (self.peek()) |next| {
             if (next.indent != indent or isListItem(next.text)) break;
@@ -283,4 +294,24 @@ test "what is not this YAML is refused with its line" {
     var line: u32 = 0;
     try testing.expectError(error.UnsupportedYaml, parse(arena.allocator(), "key: value\njust a line\n", &line));
     try testing.expectEqual(2, line);
+}
+
+test "mappings nest 256 deep; deeper is refused at its line (#501)" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    for ([_]usize{ max_depth, max_depth + 1 }) |n| {
+        var s: std.ArrayList(u8) = .empty;
+        for (0..n) |k| {
+            for (0..k) |_| try s.append(a, ' ');
+            try s.appendSlice(a, if (k + 1 < n) "k:\n" else "k: v\n");
+        }
+        var line: u32 = 0;
+        if (n == max_depth) {
+            _ = try parse(a, s.items, &line);
+        } else {
+            try testing.expectError(error.UnsupportedYaml, parse(a, s.items, &line));
+            try testing.expectEqual(max_depth + 1, line);
+        }
+    }
 }
