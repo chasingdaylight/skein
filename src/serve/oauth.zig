@@ -129,8 +129,9 @@ pub const Failure = struct { step: []const u8, why: []const u8 };
 pub const Outcome = union(enum) { user: People.User, failed: Failure };
 
 /// Who the person is that came back with `code`; `now` (seconds since the
-/// epoch) is when they signed in, unless the ID token says
-pub fn exchange(io: Io, a: std.mem.Allocator, p: Provider, app: App, back: []const u8, code: []const u8, now: i64) !Outcome {
+/// epoch) is when they signed in, unless the ID token says. A sign-in asked
+/// for `again` must have the ID token say (`auth_time`, #445).
+pub fn exchange(io: Io, a: std.mem.Allocator, p: Provider, app: App, back: []const u8, code: []const u8, now: i64, again: bool) !Outcome {
     const form = try a.print("grant_type=authorization_code&client_id={s}&client_secret={s}&code={s}&redirect_uri={s}", .{ try query.escaped(a, app.id), try query.escaped(a, app.secret), try query.escaped(a, code), try query.escaped(a, back) });
     const token_body = switch (try call(io, a, .{ .method = .POST, .url = p.token, .form = form })) {
         .body => |b| b,
@@ -154,7 +155,9 @@ pub fn exchange(io: Io, a: std.mem.Allocator, p: Provider, app: App, back: []con
     const name = field(a, who, "name") orelse field(a, from, "name") orelse field(a, who, "full_name") orelse login;
     const email = field(a, who, "email") orelse field(a, from, "email") orelse field(a, who, "public_email") orelse try a.print("{s}@users.noreply.{s}", .{ login, p.host });
     const subject = field(a, from, "sub") orelse number(a, who, "id") orelse login;
-    const at_unix = if (claims) |c| integer(a, c, "auth_time") orelse now else now;
+    const said_at = if (claims) |c| integer(a, c, "auth_time") else null;
+    if (again and said_at == null) return .{ .failed = .{ .step = "sign-in again", .why = "the provider did not say when you signed in (no auth_time)" } };
+    const at_unix = said_at orelse now;
     return .{ .user = .{ .login = login, .name = name, .email = email, .provider = p.name, .subject = subject, .at = try rfc3339(a, at_unix), .at_unix = at_unix } };
 }
 

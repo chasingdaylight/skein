@@ -174,16 +174,19 @@ test "listening beyond this computer needs a sign-in and the address people use"
     try testing.expectEqualStrings("10.0.0.2", ok.proxies[0]);
 }
 
-var now_for_test: i64 = 0;
+/// when the ID token says the person signed in; null: it does not say
+var now_for_test: ?i64 = 0;
 
 fn freshToken(_: Io, a: std.mem.Allocator, r: oauth.Request) anyerror!github.Reply {
     if (!std.mem.endsWith(u8, r.url, "/token")) return .{ .missing = {} };
-    const claims = try a.print("{{\"sub\":\"00u1\",\"preferred_username\":\"ada\",\"name\":\"Ada\",\"email\":\"ada@example.gov\",\"auth_time\":{d}}}", .{now_for_test});
+    const at = if (now_for_test) |t| try a.print(",\"auth_time\":{d}", .{t}) else "";
+    const claims = try a.print("{{\"sub\":\"00u1\",\"preferred_username\":\"ada\",\"name\":\"Ada\",\"email\":\"ada@example.gov\"{s}}}", .{at});
     const e = std.base64.url_safe_no_pad.Encoder;
     const enc = try a.alloc(u8, e.calcSize(claims.len));
     return .{ .body = try a.print("{{\"access_token\":\"t\",\"id_token\":\"x.{s}.y\"}}", .{e.encode(enc, claims)}) };
 }
 
+// req: serve.approve-sign-in
 test "signing in again: asked of the provider, and taken only when it was just now" {
     var people: People = .init(testing.allocator);
     defer people.deinit();
@@ -216,4 +219,20 @@ test "signing in again: asked of the provider, and taken only when it was just n
     const stale = (try sign_in.gate(testing.io, a, setup, &people, .{ .path = sign_in.back_path, .cookie = try a.print("skein-sign-in={s}", .{state2}), .query = try a.print("code=c&state={s}", .{state2}), .now = now }, null)).?;
     try testing.expectEqual(.unauthorized, stale.status);
     try testing.expect(std.mem.find(u8, stale.body, "did not ask you to sign in again") != null);
+
+    // the ID token does not say when: refused, and said on the output (#445)
+    const go3 = (try sign_in.gate(testing.io, a, setup, &people, .{ .path = sign_in.sign_in_path, .query = "again=1", .now = now }, null)).?;
+    const state3 = go3.location.?[std.mem.find(u8, go3.location.?, "state=").? + 6 ..][0..64];
+    now_for_test = null;
+    const unsaid = (try sign_in.gate(testing.io, a, setup, &people, .{ .path = sign_in.back_path, .cookie = try a.print("skein-sign-in={s}", .{state3}), .query = try a.print("code=c&state={s}", .{state3}), .now = now }, null)).?;
+    try testing.expectEqual(.unauthorized, unsaid.status);
+    try testing.expectEqualStrings("sign-in failed: oidc:https://sso.example.gov, sign-in again: the provider did not say when you signed in (no auth_time)", unsaid.log.?);
+
+    // an ordinary sign-in without it is when it came back
+    const go4 = (try sign_in.gate(testing.io, a, setup, &people, .{ .path = sign_in.sign_in_path, .now = now }, null)).?;
+    const state4 = go4.location.?[std.mem.find(u8, go4.location.?, "state=").? + 6 ..][0..64];
+    const plain = (try sign_in.gate(testing.io, a, setup, &people, .{ .path = sign_in.back_path, .cookie = try a.print("skein-sign-in={s}", .{state4}), .query = try a.print("code=c&state={s}", .{state4}), .now = now }, null)).?;
+    const ordinary = people.session(plain.set_cookie.?["skein-session=".len..][0..64], now).?;
+    try testing.expect(!ordinary.again);
+    try testing.expectEqual(now, ordinary.at_unix);
 }
