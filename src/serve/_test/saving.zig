@@ -2,9 +2,9 @@
 //! changes started, saved into (each in a worktree of its own, two people
 //! at once), merged and abandoned; a commit on the branch; an approval;
 //! and what `skein check` warns of when the way the project chose was not
-//! followed.
+//! followed; and what a save's reply says of where it went.
 
-// req: serve.save, serve.save.warnings, serve.team, serve.access
+// req: serve.save, serve.save.warnings, serve.save.notice, serve.team, serve.access
 const std = @import("std");
 const testing = std.testing;
 
@@ -69,8 +69,10 @@ test "changes in worktrees of their own: two people at once, merged, abandoned" 
     try has(try s.ask(a, bob, .post, "change", "", "{\"action\":\"start\",\"name\":\"lex-b\"}"), "started the change lex-b");
     const ada_dir = try changeDir(a, &repo, "lex-a");
     const bob_dir = try changeDir(a, &repo, "lex-b");
-    try has(try saveFile(a, &s, ada, ada_dir, "%rule[lex.a] A, again.\n\n%rule[lex.b] B.\n"), "\"warning\":null");
+    const into_a = try saveFile(a, &s, ada, ada_dir, "%rule[lex.a] A, again.\n\n%rule[lex.b] B.\n");
     try has(try saveFile(a, &s, bob, bob_dir, "%rule[lex.a] A.\n\n%rule[lex.b] B, again.\n"), "\"warning\":null");
+    // the reply says where the save went: the change, its branch, where it goes, the commit (#443)
+    try has(into_a, try a.print("\"saved\":{{\"mode\":\"branch\",\"branch\":\"edit/lex-a\",\"change\":\"lex-a\",\"into\":\"{s}\",\"commit\":\"{s}\",\"warning\":null}}", .{ base, std.mem.trim(u8, try repo.gitOutput(&.{ "rev-parse", "--short", "edit/lex-a" }), " \r\n") }));
     // each in their own change, as themselves; the checkout that serves is untouched
     try has(try repo.gitOutput(&.{ "log", "--format=%s by %an <%ae>", "-1", "edit/lex-a" }), "Edit spec/lex.md by Ada Lovelace <ada@example.invalid>");
     try has(try repo.gitOutput(&.{ "log", "--format=%s by %an", "-1", "edit/lex-b" }), "Edit spec/lex.md by Bob Bobson");
@@ -110,16 +112,21 @@ test "a save committed on the branch, an approval, and a commit by someone not a
     try s.init(repo.root, repo.tmp.dir);
     defer s.deinit();
 
-    try has(try saveFile(a, &s, null, repo.tmp.dir, "%rule[lex.a] A, said again.\n\n%rule[lex.b] B.\n"), "\"warning\":null");
+    const on_branch = try saveFile(a, &s, null, repo.tmp.dir, "%rule[lex.a] A, said again.\n\n%rule[lex.b] B.\n");
     try has(try repo.gitOutput(&.{ "log", "--format=%s", "-1" }), "Edit spec/lex.md");
+    const branch = (try changes.current(testing.io, a, repo.tmp.dir)).?;
+    try has(on_branch, try a.print("\"saved\":{{\"mode\":\"commit\",\"branch\":\"{s}\",\"change\":null,\"into\":\"{s}\",\"commit\":\"{s}\",\"warning\":null}}", .{ branch, branch, std.mem.trim(u8, try repo.gitOutput(&.{ "rev-parse", "--short", "HEAD" }), " \r\n") }));
     // nothing changed: nothing to commit, and no warning
-    try has(try saveFile(a, &s, null, repo.tmp.dir, "%rule[lex.a] A, said again.\n\n%rule[lex.b] B.\n"), "\"warning\":null");
+    try has(try saveFile(a, &s, null, repo.tmp.dir, "%rule[lex.a] A, said again.\n\n%rule[lex.b] B.\n"), "\"commit\":null,\"warning\":null");
     try has((try check.run(testing.io, a, .{ .root = repo.root })).text, "serve: 1 commit by Tester changed the sources, who is not one of [serve] editors");
 
     // only the editors change anything: ada by her e-mail, not bob
     try has(try s.ask(a, bob, .post, "approve", "", "{\"id\":\"lex.a\"}"), "bob is not one of the project's editors ([serve] editors)");
     // an approval by the person signed in, committed as them
-    try has(try s.ask(a, ada, .post, "approve", "", "{\"id\":\"lex.a\"}"), "\"said\":");
+    const approved = try s.ask(a, ada, .post, "approve", "", "{\"id\":\"lex.a\"}");
+    try has(approved, "\"said\":");
+    try has(approved, "\"record\":\".skein/approvals/spec/lex.md.toml\"");
+    try has(approved, "\"saved\":{\"mode\":\"commit\"");
     try has(try repo.gitOutput(&.{ "log", "--format=%s by %an", "-1" }), "Approve lex.a by Ada Lovelace");
     try has(try repo.tmp.dir.readFileAlloc(testing.io, ".skein/approvals/spec/lex.md.toml", a, .limited(1 << 20)), "\"lex.a\".\"ada\"");
     try has(try s.ask(a, ada, .post, "approve", "", "{\"id\":\"lex.none\"}"), "there is no item 'lex.none'");

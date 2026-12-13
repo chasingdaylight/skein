@@ -67,18 +67,43 @@ pub fn before(arena: Allocator, st: State) !?Refusal {
     return null;
 }
 
+/// Where a save went, for the page to say (#443)
+pub const Saved = struct {
+    mode: Workflow.Save,
+    /// the branch committed to; null without git: written, not committed
+    branch: ?[]const u8 = null,
+    /// the change saved into
+    change: ?[]const u8 = null,
+    /// the branch changes go to
+    into: ?[]const u8 = null,
+    /// the commit's short id; null when nothing was committed
+    commit: ?[]const u8 = null,
+    /// why something could not be done
+    warning: ?[]const u8 = null,
+};
+
 /// Commits `files`, which a save wrote where the person works, with
 /// `message`, as them; with `commit`, pushes the branch when it has an
-/// upstream. Why something could not be done, or null.
-pub fn after(arena: Allocator, c: *Context, st: State, files: []const []const u8, message: []const u8) !?[]const u8 {
-    if (st.branch == null) return null;
+/// upstream. Says where the save went.
+pub fn after(arena: Allocator, c: *Context, st: State, files: []const []const u8, message: []const u8) !Saved {
+    var saved: Saved = .{ .mode = st.mode };
+    if (st.branch == null) return saved;
+    saved.into = st.target;
+    saved.change = if (st.mode == .commit) null else st.change;
+    saved.branch = if (saved.change) |name| try changes.branchOf(arena, name) else st.target;
     const author = if (c.user) |u| try u.author(arena) else null;
     switch (try changes.commit(c.site.io, arena, c.site.root, files, message, author)) {
-        .ok => {},
-        .failed => |why| return try arena.print("saved, and not committed: {s}", .{why}),
+        .commit => |id| saved.commit = id,
+        .unchanged => {},
+        .failed => |why| {
+            saved.warning = try arena.print("saved, and not committed: {s}", .{why});
+            return saved;
+        },
     }
-    if (st.mode == .commit) if (try worktrees.push(c.main.io, arena, c.main.root, st.target.?)) |why| return try arena.print("committed, and not pushed: {s}", .{why});
-    return null;
+    if (st.mode == .commit) if (try worktrees.push(c.main.io, arena, c.main.root, st.target.?)) |why| {
+        saved.warning = try arena.print("committed, and not pushed: {s}", .{why});
+    };
+    return saved;
 }
 
 /// `POST change` (`{action, name}`): `start` a change, `open` one (none:

@@ -17,7 +17,8 @@
 //!
 //! A save is refused where the project's way of saving says it cannot go
 //! ahead (`needsChange` when a change must be started first), and what it
-//! wrote is committed after (serve/saving.zig).
+//! wrote is committed after (serve/saving.zig); its reply says where it
+//! went (`saved`), for the page to show.
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -38,6 +39,7 @@ const saving = @import("saving.zig");
 const access = @import("access.zig");
 const sign_in = @import("sign_in.zig");
 const signatures = @import("../graph/signatures.zig");
+const Approvals = @import("../graph/Approvals.zig");
 const query = @import("query.zig");
 
 pub const Method = guard.Method;
@@ -99,8 +101,7 @@ fn writeSource(arena: Allocator, c: *Context, ws: *Workspace, value: json.Value)
     const st = try saving.state(arena, c, ws);
     if (try saving.before(arena, st)) |r| return reply(arena, .{ .@"error" = r.message, .needsChange = r.needs_change });
     ws.root.writeFile(s.io, .{ .sub_path = file, .data = string(value, "text") }) catch return refuse(arena, try arena.print("skein serve: {s} cannot be written", .{file}));
-    const failed = try saving.after(arena, c, st, &.{file}, try arena.print("Edit {s}", .{file}));
-    return reply(arena, .{ .file = file, .warning = failed });
+    return reply(arena, .{ .file = file, .saved = try saving.after(arena, c, st, &.{file}, try arena.print("Edit {s}", .{file})) });
 }
 
 fn formOf(arena: Allocator, s: *Site, ws: *Workspace, id: ?[]const u8, type_name: ?[]const u8) !answer.Answer {
@@ -133,7 +134,7 @@ fn save(arena: Allocator, c: *Context, ws: *Workspace, p: edit_form.Save, hash: 
     if (try saving.before(arena, st)) |r| return reply(arena, .{ .@"error" = r.message, .needsChange = r.needs_change });
     return switch (try item_form.write(s.io, arena, ws, p)) {
         .refused => |why| refuse(arena, why),
-        .written => |w| reply(arena, .{ .id = w.id, .file = w.file, .warning = try saving.after(arena, c, st, &.{w.file}, try arena.print("{s} {s}", .{ if (p.new) "New" else "Edit", w.id })) }),
+        .written => |w| reply(arena, .{ .id = w.id, .file = w.file, .saved = try saving.after(arena, c, st, &.{w.file}, try arena.print("{s} {s}", .{ if (p.new) "New" else "Edit", w.id })) }),
     };
 }
 
@@ -181,8 +182,8 @@ fn approveItem(arena: Allocator, c: *Context, ws: *Workspace, value: json.Value)
     if (out.status != .ok) return refuse(arena, out.text);
     // a sign-in again is for one approval
     if (fresh) if (c.session) |token| c.people.usedAgain(token);
-    const warning = try saving.after(arena, c, st, &.{".skein/approvals"}, try arena.print("Approve {s}", .{id}));
-    return reply(arena, .{ .said = std.mem.trimEnd(u8, out.text, "\n"), .warning = warning });
+    const saved = try saving.after(arena, c, st, &.{".skein/approvals"}, try arena.print("Approve {s}", .{id}));
+    return reply(arena, .{ .said = std.mem.trimEnd(u8, out.text, "\n"), .record = try Approvals.fileOf(arena, item), .saved = saved });
 }
 
 const Shown = struct { severity: []const u8, line: u32 = 0, column: u32 = 0, message: []const u8 };

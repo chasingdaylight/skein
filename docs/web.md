@@ -41,6 +41,8 @@ maintainers = ["lead"]    # who may close a change someone else started
 
 Each change is worked on in a git worktree of its own, under the repository's git directory (`.git/skein/changes/NAME`), so the checkout that serves stays on `branch`, and several changes are edited at once. While a change is open, the pages show it: its files, rendered as they are in the change. The bar at the bottom of each page says which change is open, and offers to merge, propose, leave or abandon it. With none open, it lists the changes there are, and **Start a change** names a new one, in lowercase letters, digits and dashes (`fix-lexing`); a save when no change is open asks for its name. Each commit is by the person signed in or, on this computer alone, by git's user (`git config user.name`). When `branch` has an upstream, it is pulled before a change starts from it and pushed after a merge, or after each commit with `commit`. Without git, a save is written and not committed.
 
+After each save, and each approval, a notice at the top of the page says where it went: the commit's short id and the branch, or the change it went into and its branch, with what comes next (**Merge into** the branch, or **Propose**). It stays, as pages load again, until **Dismiss**.
+
 ### Who may change the project
 
 With people signed in, only some may change or approve anything; the others read (emanspeaks, 2026-12-11, #497):
