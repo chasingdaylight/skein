@@ -46,10 +46,10 @@ test "export for GitLab's import, map from its export, report from the results" 
 
     const exported = (try export_command.run(testing.io, a, .{ .common = .{ .root = root }, .what = .@"gitlab-requirements" })).text;
     try testing.expectEqualStrings(
-        \\title,description
-        \\io.read: Skein shall read files.,"Skein shall read files. All of them, ""quoted""."
-        \\io.write: Skein shall write files.,Skein shall write files.
-        \\io.none: Untested.,Untested.
+        \\title,description,type
+        \\io.read: Skein shall read files.,"Skein shall read files. All of them, ""quoted"".",requirement
+        \\io.write: Skein shall write files.,Skein shall write files.,requirement
+        \\io.none: Untested.,Untested.,requirement
         \\
     , exported);
 

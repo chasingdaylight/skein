@@ -23,15 +23,17 @@ const title_limit = 255;
 
 pub const Entry = struct { id: []const u8, iid: u64 };
 
-/// The rows of GitLab's requirements import, `title,description`: the
-/// title is the item's ID, a colon and its first sentence, so that the
-/// export GitLab gives back can be matched to the items
+/// The rows of GitLab's requirements import, `title,description,type`:
+/// the title is the item's ID, a colon and its first sentence, so that the
+/// export GitLab gives back can be matched to the items; `type` makes the
+/// work item import make requirements too, not issues (#411)
 pub fn importCsv(arena: std.mem.Allocator, items: []const *const Graph.Item) ![]const u8 {
     var out: Csv = .{ .arena = arena };
-    try out.row(&.{ "title", "description" });
+    try out.row(&.{ "title", "description", "type" });
     for (items) |item| {
         try out.field(try title(arena, item));
         try out.field(item.text);
+        try out.field("requirement");
         try out.endRow();
     }
     return out.out.items;
