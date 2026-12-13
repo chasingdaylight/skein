@@ -50,13 +50,21 @@ pub fn list(io: Io, a: Allocator, root: Io.Dir, target: []const u8) Allocator.Er
     return out.items;
 }
 
+pub const Committed = union(enum) {
+    /// the commit's short id
+    commit: []const u8,
+    /// the files changed nothing
+    unchanged,
+    failed: []const u8,
+};
+
 /// Commits `files` alone, with `message`, as `author` when given (`Name <email>`)
-pub fn commit(io: Io, a: Allocator, root: Io.Dir, files: []const []const u8, message: []const u8, author: ?[]const u8) Allocator.Error!Done {
+pub fn commit(io: Io, a: Allocator, root: Io.Dir, files: []const []const u8, message: []const u8, author: ?[]const u8) Allocator.Error!Committed {
     // a save that changed nothing has nothing to commit
     var status: std.ArrayList([]const u8) = .empty;
     try status.appendSlice(a, &.{ "status", "--porcelain", "--" });
     try status.appendSlice(a, files);
-    if (try git.output(io, a, root, status.items)) |out| if (std.mem.trim(u8, out, " \r\n").len == 0) return .{ .ok = "nothing changed" };
+    if (try git.output(io, a, root, status.items)) |out| if (std.mem.trim(u8, out, " \r\n").len == 0) return .unchanged;
     var add: std.ArrayList([]const u8) = .empty;
     try add.appendSlice(a, &.{ "add", "--" });
     try add.appendSlice(a, files);
@@ -69,10 +77,12 @@ pub fn commit(io: Io, a: Allocator, root: Io.Dir, files: []const []const u8, mes
     if (author) |who| try args.append(a, try a.print("--author={s}", .{who}));
     try args.append(a, "--");
     try args.appendSlice(a, files);
-    return switch (try git.run(io, a, root, args.items)) {
-        .ok => .{ .ok = try a.print("committed: {s}", .{message}) },
-        .failed => |why| .{ .failed = why },
-    };
+    switch (try git.run(io, a, root, args.items)) {
+        .ok => {},
+        .failed => |why| return .{ .failed = why },
+    }
+    const id = try git.output(io, a, root, &.{ "rev-parse", "--short", "HEAD" }) orelse "";
+    return .{ .commit = std.mem.trim(u8, id, " \r\n") };
 }
 
 /// The branch the change `name` goes to, as recorded when it was started
