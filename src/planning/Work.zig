@@ -184,6 +184,7 @@ fn gather(arena: std.mem.Allocator, out: *std.ArrayList(Work), after: *Edges, sc
         for (out.items[first..]) |*w| {
             for (try from_plan.order(arena, w, &plan.model.tasks[w.item.task.?], &ids, repo)) |before| try addAfter(arena, after, w.id, before);
         }
+        try from_plan.scopes(arena, out.items[first..], &plan.model);
         return;
     }
     for (out.items[first..]) |*w| try linksOf(arena, w, after, schema, graph, repo, network);

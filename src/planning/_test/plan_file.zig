@@ -1,7 +1,7 @@
 //! A project whose plan is a TaskJuggler file: its work and people are
 //! the plan's, and `skein schedule` schedules them.
 
-// req: planning.tj.plan
+// req: planning.tj.plan, planning.tj.milestones
 const std = @import("std");
 const testing = std.testing;
 
@@ -10,6 +10,7 @@ const Project = @import("../../Project.zig");
 const Report = @import("../../Report.zig");
 const Resources = @import("../Resources.zig");
 const Work = @import("../Work.zig");
+const burn = @import("../burn.zig");
 const check_command = @import("../../commands/check.zig");
 const schedule_command = @import("../../commands/schedule.zig");
 
@@ -95,6 +96,39 @@ test "the work and the people of a plan" {
     try testing.expectEqualStrings("Ann", ann.name);
     try testing.expectEqual(10, ann.line);
     try testing.expectEqual(8, people.calendar.hours);
+}
+
+test "a milestone's work is all it depends on, stopping at another milestone" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    try project(tmp.dir,
+        \\project farm "Farm" 2027-03-01 - 2027-06-30 {}
+        \\task w "W" { length 1d }
+        \\task m0 "M0" { milestone depends w }
+        \\task z "Z" { length 1d depends m0 }
+        \\task c "C" {
+        \\  task x "X" { length 1d }
+        \\  task y "Y" { length 1d depends c.x }
+        \\}
+        \\task alone "Alone" { length 1d }
+        \\task m1 "M1" { milestone depends z, c }
+        \\task m2 "M2" { milestone depends z, alone }
+        \\
+    );
+
+    var report: Report = .{ .arena = a };
+    const p = try Project.load(testing.io, a, tmp.dir, &report);
+    const graph = try Graph.load(testing.io, a, tmp.dir, &p, &report);
+    const works = try Work.collect(a, &p.schema, &graph);
+    try testing.expectEqualStrings("m0", Work.find(works, "w").?.milestone.?);
+    // a container brings in its children; the first milestone written takes the work
+    for ([_][]const u8{ "z", "c", "c.x", "c.y" }) |id| try testing.expectEqualStrings("m1", Work.find(works, id).?.milestone.?);
+    try testing.expectEqualStrings("m2", Work.find(works, "alone").?.milestone.?);
+    try testing.expectEqual(null, Work.find(works, "m1").?.milestone);
+    try testing.expectEqual(4, burn.measure(works, "m1", .items).total);
 }
 
 test "skein schedule schedules the plan" {
