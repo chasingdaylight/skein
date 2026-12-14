@@ -21,8 +21,8 @@ pub fn check(b: *Builder, i: u32, n: *const Tree.Node) Error!void {
     var unshared: usize = 0;
     for (n.values[0].list) |item| {
         const t = item.group[0].token;
-        const acc = b.plan.find(.account, t.text) orelse {
-            try b.report(.@"error", "unknown_account", t, "there is no account '{s}'", .{t.text});
+        const acc = try b.find(.account, t.text) orelse {
+            try b.report(.@"error", "unknown_account", t, "there is no account '{s}'{s}", .{ try b.prefixed(.account, t.text), b.whyNot(.account) });
             continue;
         };
         if (b.plan.get(acc).children.items.len > 0) try fail(b, t, "'{s}' is a group of accounts; a charge goes to one account", .{t.text});

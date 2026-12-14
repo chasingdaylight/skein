@@ -167,19 +167,19 @@ const resource_attrs = [_]Attr{
 };
 
 const report_attrs = [_]Attr{
-    a(&report.accountroot, "p"),      a(&report.auxdir_report, "gp"),    a(&project.balance, ""),         a(&report.caption, "p"),
-    a(&report.center, "p"),           a(&report.columns, "p"),           a(&project.currencyformat, ""),  a(&report.end_report, "gp"),
-    a(&report.epilog, "p"),           a(&report.flags_report, "p"),      a(&report.footer, "p"),          a(&report.formats, "p"),
-    a(&report.header, "p"),           a(&report.headline, "p"),          a(&report.hidejournalentry, ""), a(&report.hideaccount, ""),
-    a(&report.hideresource, ""),      a(&report.hidetask, ""),           a(&report.height, ""),           a(&report.journalattributes, ""),
-    a(&report.journalmode, ""),       a(&report.left, "p"),              a(&report.loadunit, ""),         a(&project.numberformat, ""),
-    a(&report.opennodes, ""),         a(&report.period_report, ""),      a(&report.prolog, "p"),          a(&task.purge, ""),
-    a(&report.accountreport, ""),     a(&report.export_, ""),            a(&report.resourcereport, ""),   a(&report.taskreport, ""),
-    a(&report.textreport, ""),        a(&report.tracereport, ""),        a(&report.right, "p"),           a(&report.rollupaccount, ""),
-    a(&report.rollupresource, ""),    a(&report.rolluptask, ""),         a(&report.scenarios, "p"),       a(&report.selfcontained, "p"),
-    a(&report.sortaccounts, ""),      a(&report.sortjournalentries, ""), a(&report.sortresources, ""),    a(&report.sorttasks, ""),
-    a(&report.start_report, "gp"),    a(&report.resourceroot, "p"),      a(&report.taskroot, "p"),        a(&report.timeformat, ""),
-    a(&report.timezone_report, "gp"), a(&report.title, "p"),             a(&report.width, "p"),           a(&report.rawhtmlhead, ""),
+    a(&report.accountroot, "p"),   a(&report.auxdir_report, "gp"),   a(&project.balance, ""),           a(&report.caption, "p"),
+    a(&report.center, "p"),        a(&report.columns, "p"),          a(&project.currencyformat, ""),    a(&report.end_report, "gp"),
+    a(&report.epilog, "p"),        a(&report.flags_report, "p"),     a(&report.footer, "p"),            a(&report.formats, "p"),
+    a(&report.header, "p"),        a(&report.headline, "p"),         a(&report.hidejournalentry, ""),   a(&report.hideaccount, ""),
+    a(&report.hideresource, ""),   a(&report.hidetask, ""),          a(&report.height, ""),             a(&report.journalattributes, ""),
+    a(&report.journalmode, ""),    a(&report.left, "p"),             a(&report.loadunit, ""),           a(&project.numberformat, ""),
+    a(&report.opennodes, ""),      a(&report.period_report, ""),     a(&report.prolog, "p"),            a(&task.purge, ""),
+    a(&report.rawhtmlhead, ""),    a(&report.accountreport, ""),     a(&report.export_, ""),            a(&report.resourcereport, ""),
+    a(&report.taskreport, ""),     a(&report.textreport, ""),        a(&report.tracereport, ""),        a(&report.right, "p"),
+    a(&report.rollupaccount, ""),  a(&report.rollupresource, ""),    a(&report.rolluptask, ""),         a(&report.scenarios, "p"),
+    a(&report.selfcontained, "p"), a(&report.sortaccounts, ""),      a(&report.sortjournalentries, ""), a(&report.sortresources, ""),
+    a(&report.sorttasks, ""),      a(&report.start_report, "gp"),    a(&report.resourceroot, "p"),      a(&report.taskroot, "p"),
+    a(&report.timeformat, ""),     a(&report.timezone_report, "gp"), a(&report.title, "p"),             a(&report.width, "p"),
 };
 
 const column_attrs = [_]Attr{

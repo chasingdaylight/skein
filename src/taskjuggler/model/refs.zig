@@ -2,7 +2,9 @@
 //! on #457, questions 6, 8 and 11): the resources, tasks, accounts, shifts
 //! and flags it names exist already, and numbers are in their range.
 //! `responsible`, `managers` and dependencies may name what comes later;
-//! they are settled when the plan is scheduled.
+//! they are settled when the plan is scheduled. Amounts and dates against
+//! the slot, as the sixth reading found: effort, length and gaplength to
+//! at least one slot, a gapduration to whole ones, dates on the grid.
 
 // cspell:ignore undecl
 
@@ -13,6 +15,7 @@ const Tree = @import("../grammar/Tree.zig");
 const Builder = @import("Builder.zig");
 const Property = @import("Property.zig");
 const chargeset = @import("chargeset.zig");
+const values = @import("../values.zig");
 
 const Error = Builder.Error;
 
@@ -20,7 +23,17 @@ const Error = Builder.Error;
 pub fn check(b: *Builder, i: ?u32, n: *const Tree.Node) Error!void {
     const name = n.keyword.name();
     const eql = std.mem.eql;
-    if (eql(u8, name, "allocate")) {
+    for (n.values) |v| try aligned(b, v);
+    if (eql(u8, name, "effort")) {
+        try someSlot(b, n, n.values[0], "effort_zero");
+    } else if (eql(u8, name, "length")) {
+        try someSlot(b, n, n.values[0], "working_duration_too_small");
+    } else if (eql(u8, name, "depends") or eql(u8, name, "precedes")) {
+        for (n.values[0].list) |item| if (item.group[1] == .block) for (item.group[1].block) |*x| {
+            if (eql(u8, x.keyword.word, "gaplength")) try someSlot(b, x, x.values[0], "working_duration_too_small");
+            if (eql(u8, x.keyword.word, "gapduration")) try wholeSlots(b, x);
+        };
+    } else if (eql(u8, name, "allocate")) {
         for (n.values[0].list) |item| {
             try resource(b, item.group[0].token);
             if (item.group[1] == .block) for (item.group[1].block) |*x| {
@@ -59,7 +72,7 @@ pub fn check(b: *Builder, i: ?u32, n: *const Tree.Node) Error!void {
 }
 
 fn resource(b: *Builder, t: Token) Error!void {
-    if (b.plan.find(.resource, t.text) == null) try b.report(.@"error", "resource_id_expected", t, "there is no resource '{s}'", .{t.text});
+    if (try b.find(.resource, t.text) == null) try b.report(.@"error", "resource_id_expected", t, "there is no resource '{s}'{s}", .{ try b.prefixed(.resource, t.text), b.whyNot(.resource) });
 }
 
 fn shifts(b: *Builder, n: *const Tree.Node) Error!void {
@@ -81,6 +94,51 @@ fn shifts(b: *Builder, n: *const Tree.Node) Error!void {
 pub fn container(b: *Builder, i: u32, n: *const Tree.Node) Error!void {
     if (b.plan.get(i).children.items.len > 0)
         try b.report(.@"error", "container_attribute", n.token, "'{s}' is not given to a property with properties under it", .{n.keyword.word});
+}
+
+/// The plan's slot in minutes, `timingresolution` as read so far
+fn resolution(b: *Builder) i64 {
+    const v = b.plan.global.value("timingresolution", 0) orelse return 60;
+    const t = v.nodes[v.nodes.len - 1].values[0].token;
+    return if (t.value == .integer) t.value.integer else 60;
+}
+
+/// The hours of a day of working time, `dailyworkinghours` as read so far
+fn hoursADay(b: *Builder) f64 {
+    const v = b.plan.global.value("dailyworkinghours", 0) orelse return 8;
+    return values.number(v.nodes[v.nodes.len - 1].values[0]) orelse 8;
+}
+
+/// tj3 refuses an amount of working time that rounds to no slot
+fn someSlot(b: *Builder, n: *const Tree.Node, v: Tree.Value, id: []const u8) Error!void {
+    const a = values.amount(v) orelse return;
+    const hours = values.hoursOf(v, hoursADay(b)) orelse if (a.number <= 0) 0 else return;
+    const res = resolution(b);
+    if (@round(hours * 60 / @as(f64, @floatFromInt(res))) < 1) try b.report(.@"error", id, n.token, "the {s} comes to no slot of {d} minutes", .{ n.keyword.word, res });
+}
+
+/// tj3 refuses a gapduration of none, and one of part of a slot
+fn wholeSlots(b: *Builder, n: *const Tree.Node) Error!void {
+    const a = values.amount(n.values[0]) orelse return;
+    const minutes: f64 = (values.hoursOf(n.values[0], 24) orelse return) * 60;
+    const res: f64 = @floatFromInt(resolution(b));
+    if (a.number == 0) {
+        try b.report(.@"error", "zero_duration", n.token, "a gapduration is more than none", .{});
+    } else if (@abs(minutes / res - @round(minutes / res)) > 1e-9) try b.report(.@"error", "iv_duration_not_aligned", n.token, "the gapduration is not a whole number of slots of {d} minutes", .{res});
+}
+
+/// tj3 refuses a date that is not at the start of a slot
+fn aligned(b: *Builder, v: Tree.Value) Error!void {
+    switch (v) {
+        .token => |t| if (t.value == .date) {
+            const d = t.value.date;
+            const minute = @as(i64, d.hour) * 60 + d.minute - (d.zone orelse 0);
+            const res = resolution(b);
+            if (d.second != 0 or @mod(minute, res) != 0) try b.report(.@"error", "misaligned_date", t, "{s} is not at the start of a slot of {d} minutes", .{ t.text, res });
+        },
+        .group, .list => |g| for (g) |x| try aligned(b, x),
+        else => {},
+    }
 }
 
 fn range(b: *Builder, n: *const Tree.Node, id: []const u8, most: f64) Error!void {

@@ -104,10 +104,13 @@ fn isOther(name: []const u8) bool {
     return false;
 }
 
-/// The file an include names, under the parents its prefixes give, for that file only
+/// The file an include names, under the parents its prefixes give, for
+/// that file only: each named under the enclosing file's prefix, and the
+/// enclosing file's where the include sets none (the sixth reading)
 fn include(b: *Builder, n: *const Tree.Node) Error!void {
     const saved = b.prefix;
     defer b.prefix = saved;
+    var set = b.prefix;
     if (n.values[1] == .block) for (n.values[1].block) |x| {
         const kind: Property.Kind = switch (x.keyword.word[0]) {
             'a' => .account,
@@ -115,11 +118,14 @@ fn include(b: *Builder, n: *const Tree.Node) Error!void {
             else => if (x.keyword.word[2] == 'p') .report else .resource,
         };
         const id = x.values[0].token;
-        b.prefix[@backingInt(kind)] = b.plan.find(kind, id.text) orelse {
-            try b.report(.@"error", unknown(kind), id, "there is no {t} '{s}' to put the included file's under", .{ kind, id.text });
+        const full = try b.prefixed(kind, id.text);
+        set[@backingInt(kind)] = b.plan.find(kind, full) orelse {
+            try b.report(.@"error", unknown(kind), id, "there is no {t} '{s}' to put the included file's under", .{ kind, full });
             continue;
         };
+        if (kind == .resource or kind == .account) try b.report(.warning, "skein_prefix_breaks_references", x.token, "tj3 puts '{s}' before every {t} the included file names, and {t} IDs are not nested, so none of those references finds its {t}", .{ full, kind, kind, kind });
     };
+    b.prefix = set;
     if (n.values[2] == .block) for (n.values[2].block) |*x| try top(b, x);
 }
 
@@ -142,15 +148,21 @@ fn property(b: *Builder, kind: Property.Kind, context: Context.Name, n: *const T
         .group => |g| g[0].token,
         else => null,
     };
+    // a report's, from 1 over every report, those with IDs too (the sixth reading)
     const id = if (written) |t| t.text else if (kind == .report)
-        try b.arena.print("report{d}", .{b.counts[k] - 1})
+        try b.arena.print("report{d}", .{b.counts[k]})
     else
         try b.arena.print("_{s}_{d}", .{ capitalized(kind), b.counts[k] });
     const nested = parent != null and (kind == .task or kind == .report);
     const full_id = if (nested) try b.arena.print("{s}.{s}", .{ b.plan.get(parent.?).full_id, id }) else id;
     if (b.plan.find(kind, full_id) != null) {
-        try b.report(.@"error", try b.arena.print("{t}_exists", .{kind}), written orelse n.token, "the {t} '{s}' is declared already", .{ kind, full_id });
-        return null;
+        // tj3 does not check a report's made-up ID against those given
+        if (written == null and kind == .report) {
+            try b.report(.warning, "skein_report_id_taken", n.token, "the report's made-up ID '{s}' is that of a report written before it; tj3 gives both that ID", .{full_id});
+        } else {
+            try b.report(.@"error", try b.arena.print("{t}_exists", .{kind}), written orelse n.token, "the {t} '{s}' is declared already", .{ kind, full_id });
+            return null;
+        }
     }
     const i: u32 = @intCast(b.plan.properties.items.len);
     try b.plan.properties.append(b.arena, .{ .kind = kind, .context = context, .id = id, .full_id = full_id, .name = n.values[1].token.text, .token = n.token, .parent = parent });
@@ -190,7 +202,7 @@ fn inside(b: *Builder, i: u32, n: *const Tree.Node) Error!void {
     }
     if (eql(u8, name, "supplement.resource")) {
         const id = n.values[0].token;
-        const r = b.plan.find(.resource, id.text) orelse return b.report(.@"error", "resource_id_expected", id, "there is no resource '{s}'", .{id.text});
+        const r = try b.find(.resource, id.text) orelse return b.report(.@"error", "resource_id_expected", id, "there is no resource '{s}'{s}", .{ try b.prefixed(.resource, id.text), b.whyNot(.resource) });
         try b.report(.warning, "skein_supplement_resource", id, "tj3 fails on a supplement inside a resource; Skein adds the block to '{s}'", .{id.text});
         if (n.values[1] == .block) for (n.values[1].block) |*x| try inside(b, r, x);
         return;
@@ -211,8 +223,7 @@ fn supplement(b: *Builder, n: *const Tree.Node) Error!void {
         't' => .task,
         else => if (g[0].token.text.len == 6) .report else .resource,
     };
-    const found = if (kind == .task) try b.task(id.text) else b.plan.find(kind, id.text);
-    const i = found orelse return b.report(.@"error", unknown(kind), id, "there is no {t} '{s}'", .{ kind, id.text });
+    const i = try b.find(kind, id.text) orelse return b.report(.@"error", unknown(kind), id, "there is no {t} '{s}'{s}", .{ kind, try b.prefixed(kind, id.text), b.whyNot(kind) });
     if (g[2] == .block) for (g[2].block) |*x| try inside(b, i, x);
 }
 

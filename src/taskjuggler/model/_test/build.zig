@@ -14,6 +14,9 @@ const build = @import("../build.zig");
 
 const files = [_][2][]const u8{
     .{ "sub.tji", "task s \"S\"\nresource r2 \"R2\"\n" },
+    .{ "outer.tji", "task mid \"Mid\"\ninclude \"inner.tji\" { taskprefix mid }\n" },
+    .{ "inner.tji", "task deep \"Deep\"\n" },
+    .{ "uses.tji", "task u \"U\" { allocate r2 }\n" },
 };
 
 fn read(_: ?*anyopaque, _: Allocator, _: []const u8, name: []const u8) Parser.Error!?Parser.Loader.Loaded {
@@ -60,13 +63,15 @@ test "IDs made up, nested, and refused when taken" {
         \\task c "C" { task a "Not taken" }
         \\resource r "R" { resource r "Taken" }
         \\taskreport "R1" { taskreport x "R2" } taskreport "R3"
+        \\taskreport report5 "R4" taskreport "R5"
     );
     try testing.expect(plan.find(.task, "_Task_1") != null);
     try testing.expect(plan.find(.task, "_Task_1._Task_2") != null);
     try testing.expect(plan.find(.task, "c.a") != null);
-    try testing.expect(plan.find(.report, "report0.x") != null);
-    try testing.expect(plan.find(.report, "report2") != null);
-    try testing.expectEqualStrings("task_exists@3 resource_exists@5 ", try messages(a, plan));
+    // made-up report IDs count from 1 over every report, and may repeat one given
+    try testing.expect(plan.find(.report, "report1.x") != null);
+    try testing.expect(plan.find(.report, "report3") != null);
+    try testing.expectEqualStrings("task_exists@3 resource_exists@5 skein_report_id_taken@7 ", try messages(a, plan));
 }
 
 test "a scenario's value reaches those below it, in place of theirs, warned of" {
@@ -147,9 +152,44 @@ test "an include's prefixes, supplement, adopt" {
     try testing.expectEqualStrings("2", valueOf(plan, .task, "top.s", "effort", 0).?);
     try testing.expectEqual(plan.find(.resource, "staff"), plan.get(plan.find(.resource, "r2").?).parent);
     try testing.expectEqual(plan.find(.task, "top.s").?, plan.get(plan.find(.task, "other").?).adopted.items[0]);
-    try testing.expectEqualStrings("resource_id_expected@6 adopt_self@7 ", try messages(a, plan));
+    try testing.expectEqualStrings("skein_prefix_breaks_references@4 resource_id_expected@6 adopt_self@7 ", try messages(a, plan));
 }
 
+test "an include's prefixes: under the enclosing file's, and breaking resource references" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const plan = try planOf(a, header ++
+        \\task top "Top"
+        \\resource staff "Staff"
+        \\resource r2 "R2"
+        \\include "outer.tji" { taskprefix top }
+        \\include "uses.tji" { resourceprefix staff }
+    );
+    // the inner file's prefix is under the outer one's
+    try testing.expect(plan.find(.task, "top.mid.deep") != null);
+    // the resource reference gets the prefix, and so finds nothing
+    try testing.expect(plan.find(.task, "u") != null);
+    try testing.expectEqualStrings("skein_prefix_breaks_references@6 resource_id_expected@1 ", try messages(a, plan));
+    for (plan.messages.items) |m| if (std.mem.eql(u8, m.id, "resource_id_expected")) try testing.expect(std.mem.find(u8, m.text, "'staff.r2'") != null);
+}
+
+test "amounts and dates against the slot, as tj3 checks them" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const plan = try planOf(a,
+        \\project p "P" 2027-03-01 +3m { timingresolution 30min }
+        \\task a "A" { effort 10min }
+        \\task b "B" { length 0d }
+        \\task c "C" { depends a { gaplength 5min } }
+        \\task d "D" { depends a { gapduration 0h } }
+        \\task e "E" { depends a { gapduration 45min } }
+        \\task f "F" { start 2027-03-01-10:15 }
+        \\task g "G" { effort 20min start 2027-03-01-10:30 depends a { gaplength 15min gapduration 1h } }
+    );
+    try testing.expectEqualStrings("effort_zero@2 working_duration_too_small@3 working_duration_too_small@4 zero_duration@5 iv_duration_not_aligned@6 misaligned_date@7 ", try messages(a, plan));
+}
 test "chargeset as tj3 checks it" {
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();

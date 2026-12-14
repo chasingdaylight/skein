@@ -41,8 +41,27 @@ pub fn findAttr(b: *const Builder, p: *const Property, word: []const u8) ?Contex
     return null;
 }
 
+/// `id`, written in the file being read as a reference to a property of
+/// `kind`, under the prefix its include gives that kind, as tj3 reads it
+pub fn prefixed(b: *Builder, kind: Property.Kind, id: []const u8) Error![]const u8 {
+    const prefix = b.prefix[@backingInt(kind)] orelse return id;
+    return b.arena.print("{s}.{s}", .{ b.plan.get(prefix).full_id, id });
+}
+
+/// The property of `kind` a reference `id` names, in the file being read
+pub fn find(b: *Builder, kind: Property.Kind, id: []const u8) Error!?u32 {
+    return b.plan.find(kind, try b.prefixed(kind, id));
+}
+
 /// The task an absolute ID names, under the task prefix of the file it is written in
 pub fn task(b: *Builder, id: []const u8) Error!?u32 {
-    const prefix = b.prefix[@backingInt(Property.Kind.task)] orelse return b.plan.find(.task, id);
-    return b.plan.find(.task, try b.arena.print("{s}.{s}", .{ b.plan.get(prefix).full_id, id }));
+    return b.find(.task, id);
+}
+
+/// Why a reference of `kind` in the file being read finds nothing, where
+/// its include's prefix is the reason; else nothing
+pub fn whyNot(b: *const Builder, kind: Property.Kind) []const u8 {
+    if (kind != .resource and kind != .account) return "";
+    if (b.prefix[@backingInt(kind)] == null) return "";
+    return " (tj3 puts the include's prefix before it, and resource and account IDs are not nested)";
 }
