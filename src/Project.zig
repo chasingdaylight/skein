@@ -72,6 +72,9 @@ schedule_seed: u64 = 0,
 schedule_as_of: ?i32 = null,
 /// the plan's `now`, in minutes from 1970: work begun goes on from it
 schedule_now: ?i64 = null,
+/// the baseline earned value is reckoned against (`[schedule] baseline`, #462):
+/// a scenario of the plan or a baseline's tag
+schedule_baseline: ?[]const u8 = null,
 schema: Schema = .{},
 /// `[serve]`: how a save from `skein serve` reaches git
 workflow: Workflow = .{},
@@ -252,7 +255,8 @@ fn readConfig(self: *Project, r: Schema.Reader) Schema.Reader.Error!void {
         }
     }
     if (try r.child("schedule")) |s| {
-        try s.known(&.{ "file", "also", "slot", "start", "select", "seed", "as_of" });
+        try s.known(&.{ "file", "also", "slot", "start", "select", "seed", "as_of", "baseline" });
+        self.schedule_baseline = try s.string("baseline");
         if (try s.string("file")) |f| {
             if (try pathOk(s, f)) self.schedule_file = f;
         }

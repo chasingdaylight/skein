@@ -167,6 +167,10 @@ pub const Schedule = struct {
     /// the day to set as the plan's (`[schedule] as_of`), or today
     as_of: ?[]const u8 = null,
     today: bool = false,
+    /// the baseline earned value is reckoned against, in place of `[schedule] baseline` (#462)
+    baseline: ?[]const u8 = null,
+    /// earned value as JSON, in place of what was scheduled
+    json: bool = false,
 };
 
 pub const Migrate = struct {
