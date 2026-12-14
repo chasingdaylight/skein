@@ -38,6 +38,27 @@ test "a list refuses its first item again, and only that one" {
     try testing.expectStringEndsWith(got, "| duplicate_in_list@2: the list has its first item again ");
 }
 
+test "in tj3's order: a resource's supplement after the scenario prefix, the user's own attributes by kind" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const got = try parsed(arena.allocator(),
+        \\project p "P" 2027-03-01 +3m { extend resource { text Badge "Badge" number Grade "Grade" { scenariospecific } } }
+        \\resource r "R" { bogus }
+    , .{});
+    try testing.expectStringEndsWith(got, "'warn', 'workinghours', 'Grade', :ID_WITH_COLON, 'supplement', 'Badge', '}' ");
+}
+
+test "the scenario purge gives ends with a new property, or an unprefixed purge" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const got = try parsed(arena.allocator(),
+        \\project p "P" 2027-03-01 +3m { scenario plan "Plan" { scenario late "Late" } }
+        \\task a "A" { purge late:flags effort 5d }
+        \\task b "B" { effort 4d purge late:flags purge effort effort 3d }
+    , .{});
+    try has(got, "task ( b ) B { effort ( 4 d ); purge ( late ) flags; purge _ effort; effort ( 3 d ); }; ");
+}
+
 test "a scenario purge gives stays in effect" {
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
