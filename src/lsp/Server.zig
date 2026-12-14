@@ -662,5 +662,6 @@ test {
     _ = @import("_test/navigate.zig");
     _ = @import("_test/plan_edit.zig");
     _ = @import("_test/plan_items.zig");
+    _ = @import("_test/plan_diagnostics.zig");
     _ = @import("_test/form.zig");
 }

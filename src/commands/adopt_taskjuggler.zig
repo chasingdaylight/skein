@@ -34,7 +34,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Import) !Workspace.Out
     var files: Files = .{ .io = io, .root = root, .project = &project };
     const loaded = try files.loadFile(arena, path) orelse return fail(arena, "cannot read '{s}'", .{path});
     var out: std.ArrayList(u8) = .empty;
-    for (loaded.messages) |msg| try out.print(arena, "{s}:{d}: {t}: {s} ({s})\n", .{ msg.at.file, msg.at.line, msg.severity, msg.text, msg.id });
+    for (loaded.messages) |msg| try out.appendSlice(arena, try msg.line(arena));
     if (loaded.failed) return .{ .text = try arena.print("{s}skein: import taskjuggler: {s} has errors, so it is not taken as the plan\n", .{ out.items, path }), .status = .misuse };
     const m = loaded.model;
 

@@ -134,6 +134,7 @@ test "skein/plan: a bar moved or resized, and a card moved, are written into the
 }
 
 // req: lsp.taskjuggler
+// req: planning.tj.editors
 test "skein/plan and skein/saveItem write a task of the plan in the plan's files" {
     var s: Session = undefined;
     try s.init();

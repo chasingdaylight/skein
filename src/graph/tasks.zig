@@ -52,10 +52,14 @@ pub fn add(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Proje
         try report.add(Project.config_file, 0, 0, "schedule: cannot read the plan '{s}'", .{path});
         return null;
     };
-    for (loaded.messages) |m| switch (m.severity) {
-        .@"error" => try report.add(m.at.file, m.at.line, m.at.column, "{s} ({s})", .{ m.text, m.id }),
-        .warning => try report.warn(m.at.file, m.at.line, m.at.column, "{s} ({s})", .{ m.text, m.id }),
-    };
+    for (loaded.messages) |m| {
+        const at = m.place();
+        const text = try m.describe(arena);
+        switch (m.severity) {
+            .@"error" => try report.add(at.file, at.line, at.column, "{s}", .{text}),
+            .warning => try report.warn(at.file, at.line, at.column, "{s}", .{text}),
+        }
+    }
     for (loaded.model.skipped) |s| {
         const times = if (s.count > 1) try arena.print(" ({d} times, the first here)", .{s.count}) else "";
         try report.warn(s.file, s.line, 1, "Skein does not act on this yet: {s}{s}", .{ s.what, times });
