@@ -84,4 +84,4 @@ Where Skein changes the plan, it changes the text where the value is written, in
 - [`skein import taskjuggler FILE`](commands.md#skein-import-taskjuggler-file) takes a TaskJuggler file as the plan.
 - `skein export tjp` writes the plan in one file, its macros expanded and its included files inlined.
 
-The VS Code extension and `skein serve` show the plan; changing a task there is #480, and until then a task is changed in its file.
+The VS Code extension and `skein serve` show the plan. Their forms write a task's status and links into the task, and in VS Code a drag on the Gantt chart writes its `start` and `length`; see [VS Code](vscode.md).

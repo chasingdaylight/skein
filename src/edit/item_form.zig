@@ -11,6 +11,8 @@ const Schema = @import("../schema/Schema.zig");
 const Workspace = @import("../commands/Workspace.zig");
 const attribute = @import("attribute.zig");
 const form = @import("form.zig");
+const link_plan = @import("../commands/link_plan.zig");
+const plan_task = @import("plan_task.zig");
 const new_command = @import("../commands/new.zig");
 const sources = @import("../sources.zig");
 
@@ -37,6 +39,16 @@ pub fn preview(io: Io, a: Allocator, ws: *Workspace, p: form.Save) Allocator.Err
     if (try invalid(a, schema, t, ws, p)) |why| return .{ .refused = why };
     if (p.new) return .new;
     const item = ws.graph.find(p.id) orelse return .{ .refused = try a.print("skein: there is no item '{s}'", .{p.id}) };
+    if (item.inPlan()) {
+        const files = switch (try planned(io, a, ws, t, item, p)) {
+            .ok => |f| f,
+            .refused => |why| return .{ .refused = why },
+        };
+        for (files) |f| if (std.mem.eql(u8, f.path, item.file)) return .{ .text = .{ .file = f.path, .text = f.text } };
+        if (files.len > 0) return .{ .text = .{ .file = files[0].path, .text = files[0].text } };
+        const text = ws.root.readFileAlloc(io, item.file, a, .limited(1 << 26)) catch return .{ .refused = try a.print("skein: {s} cannot be read", .{item.file}) };
+        return .{ .text = .{ .file = item.file, .text = text } };
+    }
     return switch (try edited(io, a, ws, t, item, p)) {
         .text => |x| .{ .text = .{ .file = item.file, .text = x } },
         .refused => |why| .{ .refused = why },
@@ -50,7 +62,14 @@ pub fn write(io: Io, a: Allocator, ws: *Workspace, p: form.Save) Allocator.Error
     if (!p.new) {
         const item = ws.graph.find(p.id) orelse return refuse(a, "there is no item '{s}'", .{p.id});
         if (ws.project.readOnlySource(item.file)) |src| return refuse(a, "{s} is in the read-only source '{s}'", .{ item.id, src.path });
-        if (item.inPlan()) return refuse(a, "{s} is a task of the plan: change it in {s}:{d}", .{ item.id, item.file, item.line });
+        if (item.inPlan()) {
+            const files = switch (try planned(io, a, ws, t, item, p)) {
+                .ok => |f| f,
+                .refused => |why| return .{ .refused = why },
+            };
+            if (try plan_task.write(io, a, ws, files)) |why| return refuse(a, "{s}", .{why});
+            return .{ .written = .{ .id = item.id, .file = item.file, .line = if (item.line > 0) item.line - 1 else 0 } };
+        }
         return apply(io, a, ws, t, item, p);
     }
 
@@ -147,6 +166,36 @@ fn apply(io: Io, a: Allocator, ws: *const Workspace, t: *const Schema.ItemType, 
     };
     ws.root.writeFile(io, .{ .sub_path = item.file, .data = text }) catch return refuse(a, "{s} cannot be written", .{item.file});
     return .{ .written = .{ .id = item.id, .file = item.file, .line = if (item.line > 0) item.line - 1 else 0 } };
+}
+
+/// The plan's files with the form's values for the task the item is (its
+/// status and links), as `skein link` writes a task's (#480); refused for
+/// what a task of the plan does not keep
+fn planned(io: Io, a: Allocator, ws: *const Workspace, t: *const Schema.ItemType, item: *const Item, p: form.Save) Allocator.Error!plan_task.Result([]const plan_task.File) {
+    if (!std.mem.eql(u8, p.category, item.category orelse "")) return .{ .refused = try keeps(a, item, "category") };
+    if (!std.mem.eql(u8, p.verification, item.verification orelse "")) return .{ .refused = try keeps(a, item, "verification method") };
+    for (t.attributes) |attr| if (p.attributes.map.get(attr.name)) |v| if (v.len > 0) return .{ .refused = try keeps(a, item, try a.print("attribute '{s}'", .{attr.name})) };
+    var values: std.ArrayList(plan_task.Value) = .empty;
+    if (!std.mem.eql(u8, p.status, item.status orelse "")) try values.append(a, .{ .name = "Status", .text = try plan_task.quoted(a, p.status) });
+    for (p.links.map.keys(), p.links.map.values()) |name, targets| {
+        var have: std.ArrayList([]const u8) = .empty;
+        for (item.links) |l| if (std.mem.eql(u8, l.type_name, name)) try have.append(a, l.target);
+        if (std.mem.eql(u8, try std.mem.join(a, ",", have.items), try std.mem.join(a, ",", targets))) continue;
+        try values.append(a, .{ .name = try link_plan.attributeOf(a, name), .text = try plan_task.quoted(a, try std.mem.join(a, ", ", targets)) });
+    }
+    if (values.items.len == 0) return .{ .ok = &.{} };
+    const o = switch (try plan_task.open(io, a, ws, item)) {
+        .ok => |x| x,
+        .refused => |why| return .{ .refused = try a.print("skein: {s}", .{why}) },
+    };
+    return switch (try plan_task.edits(a, ws, o, values.items)) {
+        .ok => |f| .{ .ok = f },
+        .refused => |why| .{ .refused = try a.print("skein: {s}", .{why}) },
+    };
+}
+
+fn keeps(a: Allocator, item: *const Item, what: []const u8) Allocator.Error![]const u8 {
+    return a.print("skein: {s} is a task of the plan, which has no {s}; change the task in {s}:{d}", .{ item.id, what, item.file, item.line });
 }
 
 fn manual(a: Allocator, item: *const Item, what: []const u8) Allocator.Error![]const u8 {

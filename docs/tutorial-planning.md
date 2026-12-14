@@ -300,7 +300,7 @@ skein: 5 pages rendered to site
 
 `site/docs/plan.html` has the Gantt chart, with the critical path marked, the milestone and the holiday left out of the working days, and the board with a column for each person. `site/` is best kept out of git and built in CI (see [in continuous integration](commands.md#in-continuous-integration)). The same requests take other forms: `board` by status (`todo`, `doing`, `done`), `gantt by=assignee`, `roadmap`, and `burndown` and `burnup` of a milestone; see [generated pages](commands.md#generated-pages).
 
-**In VS Code:** **Skein: Show Plan** (on the Items view's title bar, or the **Skein** menu) opens the same Gantt chart and a board by status. A task of the plan is changed in `plan.tjp` for now: dragging its bar or card says where it is written.
+**In VS Code:** **Skein: Show Plan** (on the Items view's title bar, or the **Skein** menu) opens the same Gantt chart and a board by status. Dragging a task's bar writes its `start` and `length` into `plan.tjp`.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="img/vscode/plan-dark.png">

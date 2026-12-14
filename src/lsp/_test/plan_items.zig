@@ -55,3 +55,15 @@ test "the hover on a task names its work item and the days it is scheduled" {
     try testing.expect(std.mem.find(u8, text, "Work item `t.radio` in docs/work.md (task, ") != null);
     try testing.expect(std.mem.find(u8, text, "Scheduled 2027-03-01") != null);
 }
+
+test "a drag on a work item written in a document moves its task, not the document" {
+    var s: Session = undefined;
+    try s.init(&files);
+    defer s.deinit();
+    const a = s.arena.allocator();
+    // the answer is not read: the files say what was written
+    try s.server.handle(a, "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"skein/plan\",\"params\":{\"id\":\"t.radio\",\"start\":\"2027-03-08\"}}");
+    const want = try std.mem.replaceOwned(u8, a, plan, "    length 2d\n", "    length 2d\n    start 2027-03-08\n");
+    try testing.expectEqualStrings(want, try s.tmp.dir.readFileAlloc(testing.io, "plan.tjp", a, .limited(1 << 20)));
+    try testing.expectEqualStrings("%task[t.radio] The radio.\n", try s.tmp.dir.readFileAlloc(testing.io, "docs/work.md", a, .limited(1 << 20)));
+}
