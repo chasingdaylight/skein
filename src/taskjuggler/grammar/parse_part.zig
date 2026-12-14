@@ -211,7 +211,8 @@ fn fits(x: Part, t: Token) bool {
 /// What to name in an error that expects `x`
 pub fn names(p: *Parser, x: Part) Error![]const []const u8 {
     return switch (x) {
-        .id, .scenario => &.{if (x == .id) ":ID" else ":ID_WITH_COLON"},
+        .id => &.{":ID"},
+        .scenario => &.{":ID_WITH_COLON"},
         .absolute_id => &.{ ":ABSOLUTE_ID", ":ID" },
         .task_ref => &.{ "'!'", ":ABSOLUTE_ID", ":ID" },
         .string => &.{":STRING"},

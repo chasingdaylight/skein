@@ -76,6 +76,13 @@ fn a(keyword: *const Keyword, comptime flags: []const u8) Attr {
 /// reading on #457, question 10)
 pub fn attrs(name: Name) []const Attr {
     return switch (name) {
+        inline else => |n| comptime table(n),
+    };
+}
+
+/// Built at compile time, so that each list is static, not on the stack
+fn table(comptime name: Name) []const Attr {
+    return switch (name) {
         .properties => &properties,
         .project => &project_attrs,
         .scenario => &.{ a(&project.active, "p"), a(&project.disabled, ""), a(&project.enabled, ""), a(&project.projection, ""), a(&project.scenario, "") },
