@@ -24,6 +24,8 @@ root: Io.Dir,
 project: ?*const Project = null,
 /// a task's inherited values taken too, as the schedule takes them
 taken: read_plan.Taken = .own,
+/// the files read for includes, from the project's root, in the order read
+included: std.ArrayList([]const u8) = .empty,
 
 /// The file `path` read and scheduled as tj3 would; null when it cannot be read
 pub fn loadFile(self: *Files, arena: std.mem.Allocator, path: []const u8) Parser.Error!?load.Loaded {
@@ -75,7 +77,9 @@ fn text(self: *Files, arena: std.mem.Allocator, path: []const u8) std.mem.Alloca
 fn read(ctx: ?*anyopaque, arena: std.mem.Allocator, from: []const u8, path: []const u8) std.mem.Allocator.Error!?Parser.Loader.Loaded {
     const self: *Files = @ptrCast(@alignCast(ctx.?));
     const full = if (Io.Dir.path.dirnamePosix(from)) |d| try arena.print("{s}/{s}", .{ d, path }) else path;
-    return .{ .path = full, .text = try self.text(arena, full) orelse return null };
+    const found = try self.text(arena, full) orelse return null;
+    try self.included.append(arena, full);
+    return .{ .path = full, .text = found };
 }
 
 fn environment(_: ?*anyopaque, name: []const u8) ?[]const u8 {

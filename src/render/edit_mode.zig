@@ -103,7 +103,7 @@ fn projectFiles(io: Io, arena: std.mem.Allocator, ws: *const Workspace) !struct 
     const w = &out.writer;
     try w.writeAll("{");
     var count: usize = 0;
-    for (try places.list(io, arena, ws.root, try places.of(arena, &ws.project, .check))) |file| {
+    for (try places.list(io, arena, ws.root, try places.of(arena, &ws.project, ws.graph.planFiles(), .check))) |file| {
         const text = ws.root.readFileAlloc(io, file, arena, .limited(largest)) catch continue;
         if (!std.unicode.utf8ValidateSlice(text)) continue;
         if (count > 0) try w.writeAll(",");

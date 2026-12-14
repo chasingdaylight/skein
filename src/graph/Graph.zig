@@ -41,6 +41,11 @@ plan: ?Plan = null,
 
 pub const Plan = tasks.Plan;
 
+/// The files of the plan, the one named and those it includes; none without one
+pub fn planFiles(self: *const Graph) []const []const u8 {
+    return if (self.plan) |p| p.files else &.{};
+}
+
 /// An item of this graph or, for `name:id`, of another repository, with
 /// the graph and schema it is read by
 pub const Target = struct {
