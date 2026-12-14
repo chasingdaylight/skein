@@ -67,6 +67,7 @@ type = "srs"
 | `schedule.select` | Without a plan (with one, each allocation's `select`): how the schedule picks one of alternatives (`ann\|ben`) for each slot, the first free in this order: `"least-asked"` (the default), the one whose time is least asked for; `"least-booked"` or `"most-booked"`, by the hours booked so far; `"first"`, as written; or `"random"`, by `schedule.seed`. |
 | `schedule.seed` | A whole number, 0 by default: the seed of `select = "random"`, so that the same files give the same plan. |
 | `schedule.as_of` | Without a plan (with one, its `now` and `trackingscenario`): a date, the day the plan is as of. Hours logged with `skein time` before it are bookings, finished work books nothing more, and what is left of unfinished work (its `remaining`, else its estimate less the hours logged) is booked from it on. `skein schedule --as-of DATE` or `--today` sets it. Without it, the log is not read. |
+| `schedule.baseline` | The baseline `skein schedule` reckons earned value against: a scenario of the plan, or a baseline's tag. `--baseline NAME` gives one in its place. |
 | `schedule.start` | Without a plan (with one, its start): a date, where float work that follows nothing and has no parent with a start begins. Without it, such work stays unscheduled. |
 
 ```toml

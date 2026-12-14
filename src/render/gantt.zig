@@ -24,7 +24,7 @@ const generated = @import("generated.zig");
 const Time = @import("../planning/Time.zig");
 const Work = @import("../planning/Work.zig");
 const schedule = @import("../planning/schedule.zig");
-const toml = @import("../toml.zig");
+const baseline_schedule = @import("../planning/baseline_schedule.zig");
 
 pub const Error = generated.Error;
 
@@ -80,29 +80,10 @@ fn barsOfEntries(a: std.mem.Allocator, entries: []const schedule.Entry) Error![]
 
 /// The bars of a stored schedule's text; null when it is no schedule
 pub fn barsOf(arena: std.mem.Allocator, text: []const u8) Error!?[]const Bar {
-    var diag: toml.Diagnostic = .{};
-    const root = toml.parse(arena, text, &diag) catch |e| switch (e) {
-        error.OutOfMemory => return error.OutOfMemory,
-        else => return null,
-    };
-    const items = root.get("items") orelse return null;
-    if (items != .table) return null;
-    var out: std.ArrayList(Bar) = .empty;
-    for (items.table.keys()) |id| {
-        const t = items.table.get(id).?;
-        if (t != .table) continue;
-        const start = dateOf(t.table.get("start")) orelse continue;
-        const finish = dateOf(t.table.get("finish")) orelse continue;
-        try out.append(arena, .{ .id = id, .start = start, .finish = finish });
-    }
-    return out.items;
-}
-
-fn dateOf(v: ?toml.Value) ?day.Day {
-    const value = v orelse return null;
-    if (value != .datetime) return null;
-    const d = value.datetime.date orelse return null;
-    return day.fromCivil(d.year, d.month, d.day);
+    const base = try baseline_schedule.ofStored(arena, text) orelse return null;
+    const out = try arena.alloc(Bar, base.len);
+    for (base, out) |b, *bar| bar.* = .{ .id = b.id, .start = b.start, .finish = b.finish };
+    return out;
 }
 
 pub fn render(ctx: generated.Context, args: []const []const u8) Error![]const u8 {

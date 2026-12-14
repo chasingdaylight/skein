@@ -59,9 +59,10 @@ pub const text =
     \\  result ID pass|fail|skip
     \\                    Record a result a person obtained, such as a procedure
     \\                    carried out by hand, in the results the project keeps
-    \\  schedule [--as-of DATE | --today]
+    \\  schedule [--as-of DATE | --today] [--baseline NAME [--json]]
     \\                    Schedule the work items, and write .skein/schedule.toml;
-    \\                    a date sets the day the plan is as of ([schedule] as_of)
+    \\                    a date sets the day the plan is as of ([schedule] as_of);
+    \\                    a baseline (a tag or a scenario) gives earned value
     \\  migrate plan [--write] [--single-file]
     \\                    Move the plan from the work items and .skein/resources.toml
     \\                    to TaskJuggler files: say what it would do, or do it

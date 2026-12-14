@@ -22,6 +22,7 @@ const TemplateCommand = opts.TemplateCommand;
 const options = [_]struct { name: []const u8, takes_value: bool, repeatable: bool = false }{
     .{ .name = "--root", .takes_value = true },
     .{ .name = "--json", .takes_value = false },
+    .{ .name = "--baseline", .takes_value = true },
     .{ .name = "--markdown", .takes_value = false },
     .{ .name = "--profile", .takes_value = true },
     .{ .name = "--all", .takes_value = false },
@@ -260,10 +261,10 @@ fn parseWith(arena: std.mem.Allocator, args: []const []const u8, capture: ?*[]co
         return .{ .misuse = "level is gone: 'skein schedule' now places work where its people have time, and 'skein load' shows it" };
     }
     if (eql(name, "schedule")) {
-        if (try p.allow(&.{ "--root", "--offline", "--as-of", "--today" })) |problem| return .{ .misuse = problem };
+        if (try p.allow(&.{ "--root", "--offline", "--as-of", "--today", "--baseline", "--json" })) |problem| return .{ .misuse = problem };
         if (words.len > 0) return .{ .misuse = "schedule takes no items" };
         if (p.flag("--today") and p.value("--as-of") != null) return .{ .misuse = "give --as-of DATE or --today, not both" };
-        return .{ .schedule = .{ .common = common, .as_of = p.value("--as-of"), .today = p.flag("--today") } };
+        return .{ .schedule = .{ .common = common, .as_of = p.value("--as-of"), .today = p.flag("--today"), .baseline = p.value("--baseline"), .json = p.flag("--json") } };
     }
     if (eql(name, "migrate")) {
         if (try p.allow(&.{ "--root", "--offline", "--write", "--single-file" })) |problem| return .{ .misuse = problem };

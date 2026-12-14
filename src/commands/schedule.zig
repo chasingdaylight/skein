@@ -15,6 +15,11 @@ const approve = @import("approve.zig");
 const cli = @import("../cli.zig");
 const config_key = @import("../edit/config_key.zig");
 const day = @import("../planning/day.zig");
+const Clock = @import("../planning/Clock.zig");
+const Time = @import("../planning/Time.zig");
+const baseline_schedule = @import("../planning/baseline_schedule.zig");
+const earned = @import("../planning/earned.zig");
+const earned_report = @import("../planning/earned_report.zig");
 const planning_forge = @import("../planning/forge.zig");
 const tracking = @import("../planning/tracking.zig");
 const schedule = @import("../planning/schedule.zig");
@@ -96,8 +101,24 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Schedule) !Workspace.O
         try out.print(arena, "; and the scenario{s} {s}", .{ if (others.len == 1) "" else "s", try std.mem.join(arena, ", ", ids.items) });
     }
     try out.print(arena, "; wrote {s}\n", .{try std.mem.join(arena, ", ", files.items)});
+    if (options.baseline orelse ws.project.schedule_baseline) |name| {
+        const as_of = ws.project.schedule_as_of orelse if (ws.project.schedule_now) |m| Clock.dayOf(m) else todayOf(io);
+        const base = try baseline_schedule.load(io, arena, ws.root, &ws.project, &ws.graph, options.common.offline, name) orelse
+            return .{ .text = try arena.print("skein: '{s}' is no baseline: neither a scenario of the plan nor a tag with a stored schedule\n", .{name}), .status = .misuse };
+        const logged = (try Time.load(io, arena, ws.root, &ws.report)).all.items;
+        const spent = try earned.spentOf(arena, works, logged, .{ .slot = ws.project.schedule_slot }, &all.calendar);
+        const result = try earned.compute(arena, .{ .works = works, .base = base, .spent = spent, .resources = all, .as_of = as_of });
+        if (options.json) return .{ .text = try earned_report.json(arena, result, name, all.currency) };
+        try out.appendSlice(arena, try earned_report.text(arena, result, name, all.currency));
+    } else if (options.json) return .{ .text = "skein: --json gives earned value, which takes a baseline: --baseline NAME or [schedule] baseline\n", .status = .misuse };
     if (set_day) |d| try out.print(arena, "skein: the plan is as of {s} ([schedule] as_of in {s})\n", .{ d, Project.config_file });
     if (marked > 0) try out.print(arena, "skein: wrote the mode float into {d} items that named none\n", .{marked});
     if (by_hand.items.len > 0) try out.print(arena, "skein: write the mode float by hand into {s}\n", .{try std.mem.join(arena, ", ", by_hand.items)});
     return .{ .text = out.items };
+}
+
+/// Today, as a day of the plan
+fn todayOf(io: Io) day.Day {
+    const t = approve.today(io);
+    return day.fromCivil(t.year, t.month, t.day);
 }
