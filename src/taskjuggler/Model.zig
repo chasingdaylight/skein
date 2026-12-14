@@ -117,6 +117,8 @@ pub const Task = struct {
     parent: ?[]const u8 = null,
     /// what an `extend`ed text attribute `Skein` gives: the ID it had in Skein
     skein_id: ?[]const u8 = null,
+    /// the line `Skein` is written on
+    skein_line: u32 = 0,
     effort: ?[]const u8 = null,
     /// `effortdone` and `effortleft`, as written
     effort_done: ?[]const u8 = null,
