@@ -9,6 +9,7 @@ const Parser = @import("grammar/Parser.zig");
 const Project = @import("../Project.zig");
 const env = @import("../env.zig");
 const load = @import("load.zig");
+const read_plan = @import("read.zig");
 
 const Files = @This();
 
@@ -16,6 +17,8 @@ io: Io,
 root: Io.Dir,
 /// the project whose unsaved text is read in place of the files; null for none
 project: ?*const Project = null,
+/// a task's inherited values taken too, as the schedule takes them
+taken: read_plan.Taken = .own,
 
 /// The file `path` read and scheduled as tj3 would; null when it cannot be read
 pub fn loadFile(self: *Files, arena: std.mem.Allocator, path: []const u8) Parser.Error!?load.Loaded {
@@ -26,7 +29,7 @@ pub fn loadFile(self: *Files, arena: std.mem.Allocator, path: []const u8) Parser
         .loader = .{ .ctx = self, .read = read },
         .env = .{ .get = environment },
         .now = clock - @mod(clock, 3600),
-    });
+    }, self.taken);
 }
 
 fn text(self: *Files, arena: std.mem.Allocator, path: []const u8) std.mem.Allocator.Error!?[]const u8 {

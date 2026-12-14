@@ -1,7 +1,7 @@
 //! What a TaskJuggler plan (model/) means to Skein (Model.zig): the
 //! project's interval, calendar and currency, its resources, accounts and
-//! tasks. A property's own values are taken, not those it inherits, and
-//! of scenarios the first's. A keyword Skein has no place for is listed,
+//! tasks. A property's own values are taken, and a task's inherited ones
+//! too when asked (`Taken`), and of scenarios the first's. A keyword Skein has no place for is listed,
 //! with how often and where first, not dropped silently.
 
 const std = @import("std");
@@ -18,8 +18,12 @@ const zones = @import("zones.zig");
 const Error = std.mem.Allocator.Error;
 const eql = values.eql;
 
-pub fn read(arena: std.mem.Allocator, plan: *Plan) Error!Model {
-    var r: Reader = .{ .arena = arena, .plan = plan };
+/// Which values of a task are taken: those written for it, as the import
+/// takes them, or those it inherits too, as the plan's schedule does
+pub const Taken = enum { own, inherited };
+
+pub fn read(arena: std.mem.Allocator, plan: *Plan, taken: Taken) Error!Model {
+    var r: Reader = .{ .arena = arena, .plan = plan, .taken = taken };
     try r.project();
     for (plan.properties.items) |*p| switch (p.kind) {
         .resource => try r.resource(p),
@@ -46,6 +50,9 @@ pub fn read(arena: std.mem.Allocator, plan: *Plan) Error!Model {
 pub const Reader = struct {
     arena: std.mem.Allocator,
     plan: *Plan,
+    taken: Taken = .own,
+    /// while an inherited value is read: what it skips was noted where it is written
+    quiet: bool = false,
     model: Model = .{},
     holidays: std.ArrayList(values.Range) = .empty,
     resources: std.ArrayList(Model.Resource) = .empty,
@@ -62,6 +69,7 @@ pub const Reader = struct {
 
     /// Notes what Skein does not take: `what`, written at `t`
     pub fn skip(self: *Reader, t: Token, what: []const u8) Error!void {
+        if (self.quiet) return;
         const e = try self.skips.getOrPut(self.arena, what);
         if (!e.found_existing) {
             e.value_ptr.* = .{ .what = what, .count = 1, .file = t.at.file, .line = t.at.line };
@@ -110,6 +118,42 @@ pub const Reader = struct {
             try self.skip(n.token, "values of scenarios other than the first");
         };
         return out.items;
+    }
+
+    pub const Written = struct { node: *const Tree.Node, inherited: bool };
+
+    /// The nodes of the task `p` that are taken: with `.inherited`, what
+    /// it inherits first, then its own, which come after and so win
+    pub fn taskNodes(self: *Reader, p: *const Property) Error![]const Written {
+        const mine = try self.own(p);
+        var out: std.ArrayList(Written) = .empty;
+        if (self.taken == .inherited) {
+            var taken: std.AutoHashMapUnmanaged(*const Tree.Node, void) = .empty;
+            for (mine) |n| try taken.put(self.arena, n, {});
+            for (p.attrs.items) |a| if (a.scenario == null or a.scenario.? == 0) for (a.nodes) |n| {
+                if ((try taken.getOrPut(self.arena, n)).found_existing) continue;
+                try out.append(self.arena, .{ .node = n, .inherited = true });
+            };
+        }
+        for (mine) |n| try out.append(self.arena, .{ .node = n, .inherited = false });
+        return out.items;
+    }
+
+    /// The task an inherited `n` of `p` is written for: the furthest
+    /// ancestor up to which each holds it
+    pub fn writtenFor(self: *Reader, p: *const Property, n: *const Tree.Node) *const Property {
+        var at = p;
+        while (at.parent) |i| {
+            const up = self.plan.get(i);
+            if (!holds(up, n)) break;
+            at = up;
+        }
+        return at;
+    }
+
+    fn holds(p: *const Property, n: *const Tree.Node) bool {
+        for (p.attrs.items) |a| for (a.nodes) |x| if (x == n) return true;
+        return false;
     }
 
     /// `project [ID] "NAME" ["VERSION"] INTERVAL { ... }`, and the top level
