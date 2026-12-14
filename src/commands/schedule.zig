@@ -17,6 +17,7 @@ const config_key = @import("../edit/config_key.zig");
 const day = @import("../planning/day.zig");
 const Clock = @import("../planning/Clock.zig");
 const Time = @import("../planning/Time.zig");
+const Work = @import("../planning/Work.zig");
 const baseline_schedule = @import("../planning/baseline_schedule.zig");
 const earned = @import("../planning/earned.zig");
 const earned_report = @import("../planning/earned_report.zig");
@@ -79,7 +80,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Schedule) !Workspace.O
     var files: std.ArrayList([]const u8) = .empty;
     try files.append(arena, stored.toml_file);
     for (ws.project.schedule_also) |format| {
-        const data = if (std.mem.eql(u8, format, "json")) try stored.json(arena, entries, others) else try stored.csv(arena, entries, others, first);
+        const data = try stored.also(arena, format, entries, others, first, all);
         try ws.root.writeFile(io, .{ .sub_path = stored.fileOf(format), .data = data });
         try files.append(arena, stored.fileOf(format));
     }
@@ -102,12 +103,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Schedule) !Workspace.O
     }
     try out.print(arena, "; wrote {s}\n", .{try std.mem.join(arena, ", ", files.items)});
     if (options.baseline orelse ws.project.schedule_baseline) |name| {
-        const as_of = ws.project.schedule_as_of orelse if (ws.project.schedule_now) |m| Clock.dayOf(m) else todayOf(io);
-        const base = try baseline_schedule.load(io, arena, ws.root, &ws.project, &ws.graph, options.common.offline, name) orelse
-            return .{ .text = try arena.print("skein: '{s}' is no baseline: neither a scenario of the plan nor a tag with a stored schedule\n", .{name}), .status = .misuse };
-        const logged = (try Time.load(io, arena, ws.root, &ws.report)).all.items;
-        const spent = try earned.spentOf(arena, works, logged, .{ .slot = ws.project.schedule_slot }, &all.calendar);
-        const result = try earned.compute(arena, .{ .works = works, .base = base, .spent = spent, .people = all.people, .calendar = &all.calendar, .as_of = as_of });
+        const result = try earnedOf(io, arena, &ws, works, all, name, options.common.offline) orelse return noBaseline(arena, name);
         if (options.json) return .{ .text = try earned_report.json(arena, result, name, all.currency) };
         try out.appendSlice(arena, try earned_report.text(arena, result, name, all.currency));
     } else if (options.json) return .{ .text = "skein: --json gives earned value, which takes a baseline: --baseline NAME or [schedule] baseline\n", .status = .misuse };
@@ -115,6 +111,20 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Schedule) !Workspace.O
     if (marked > 0) try out.print(arena, "skein: wrote the mode float into {d} items that named none\n", .{marked});
     if (by_hand.items.len > 0) try out.print(arena, "skein: write the mode float by hand into {s}\n", .{try std.mem.join(arena, ", ", by_hand.items)});
     return .{ .text = out.items };
+}
+
+/// Earned value against the baseline `name` as of the plan's day, else
+/// today; null when there is no such baseline
+pub fn earnedOf(io: Io, arena: std.mem.Allocator, ws: *Workspace, works: []const Work, all: *const Resources, name: []const u8, offline: bool) !?earned.Result {
+    const as_of = ws.project.schedule_as_of orelse if (ws.project.schedule_now) |m| Clock.dayOf(m) else todayOf(io);
+    const base = try baseline_schedule.load(io, arena, ws.root, &ws.project, &ws.graph, offline, name) orelse return null;
+    const logged = (try Time.load(io, arena, ws.root, &ws.report)).all.items;
+    const spent = try earned.spentOf(arena, works, logged, .{ .slot = ws.project.schedule_slot }, &all.calendar);
+    return try earned.compute(arena, .{ .works = works, .base = base, .spent = spent, .people = all.people, .calendar = &all.calendar, .as_of = as_of });
+}
+
+pub fn noBaseline(arena: std.mem.Allocator, name: []const u8) !Workspace.Outcome {
+    return .{ .text = try arena.print("skein: '{s}' is no baseline: neither a scenario of the plan nor a tag with a stored schedule\n", .{name}), .status = .misuse };
 }
 
 /// Today, as a day of the plan

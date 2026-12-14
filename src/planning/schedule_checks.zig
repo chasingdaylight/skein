@@ -51,7 +51,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Proje
         try report.warn(stored.toml_file, 0, 0, "the stored schedule is not checked: {d} issue{s} of work items could not be learned from the forge ({s})", .{ collected.unlearned, if (collected.unlearned == 1) "" else "s", collected.why });
         return;
     }
-    try checkStored(io, arena, root, project, entries, others, if (graph.plan) |*plan| plan.model.scenario else "", report);
+    try checkStored(io, arena, root, project, resources, entries, others, if (graph.plan) |*plan| plan.model.scenario else "", report);
 }
 
 /// What is wrong with the schedule `entries` of `project`
@@ -271,11 +271,10 @@ fn milestoneOf(project: *const Project, w: *const Work) ?[]const u8 {
 }
 
 /// Each stored file must be what `skein schedule` writes now
-fn checkStored(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Project, entries: []const schedule.Entry, others: []const scenario_schedules.Scenario, first: []const u8, report: *Report) Error!void {
+fn checkStored(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Project, resources: *const Resources, entries: []const schedule.Entry, others: []const scenario_schedules.Scenario, first: []const u8, report: *Report) !void {
     try compare(io, arena, root, stored.toml_file, try stored.toml(arena, entries, others), report);
     for (project.schedule_also) |format| {
-        const want = if (std.mem.eql(u8, format, "json")) try stored.json(arena, entries, others) else try stored.csv(arena, entries, others, first);
-        try compare(io, arena, root, stored.fileOf(format), want, report);
+        try compare(io, arena, root, stored.fileOf(format), try stored.also(arena, format, entries, others, first, resources), report);
     }
 }
 
@@ -284,7 +283,7 @@ fn compare(io: Io, arena: std.mem.Allocator, root: Io.Dir, file: []const u8, wan
         error.OutOfMemory => return error.OutOfMemory,
         else => return report.add(file, 0, 0, "there is no stored schedule of the work items here: run 'skein schedule'", .{}),
     };
-    // a checkout may have turned the line ends into CRLF
-    const lf = try std.mem.replaceOwned(u8, arena, have, "\r\n", "\n");
+    // a checkout may have turned the line ends of text into CRLF; a workbook is compared as it is
+    const lf = if (std.mem.endsWith(u8, file, ".xlsx")) have else try std.mem.replaceOwned(u8, arena, have, "\r\n", "\n");
     if (!std.mem.eql(u8, lf, want)) try report.add(file, 0, 0, "the stored schedule is not the one the work items give now: run 'skein schedule'", .{});
 }

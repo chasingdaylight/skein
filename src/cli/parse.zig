@@ -286,14 +286,14 @@ fn parseWith(arena: std.mem.Allocator, args: []const []const u8, capture: ?*[]co
         return .{ .diff = .{ .common = common, .revisions = words, .impact = impact, .json = p.flag("--json"), .markdown = p.flag("--markdown") } };
     }
     if (eql(name, "export")) {
-        if (try p.allow(&.{ "--root", "--profile", "--current", "--working", "--offline", "--out" })) |problem| return .{ .misuse = problem };
+        if (try p.allow(&.{ "--root", "--profile", "--current", "--working", "--offline", "--out", "--baseline" })) |problem| return .{ .misuse = problem };
         if (words.len > 1) return .{ .misuse = "export takes one thing to export" };
         const what = if (words.len == 0) .json else std.meta.stringToEnum(Export.What, words[0]) orelse
             return .{ .misuse = "export: json, items, links, citations, gitlab-requirements, reqif, tjp or xlsx" };
         const out = p.value("--out");
         if (what == .xlsx and out == null) return .{ .misuse = "export xlsx: say where the workbook goes, with --out FILE" };
-        if (what != .xlsx and out != null) return .{ .misuse = "export: --out is for xlsx; the others go to standard output" };
-        return .{ .exporting = .{ .common = common, .what = what, .profile = p.value("--profile"), .out = out } };
+        if (what != .xlsx and (out != null or p.value("--baseline") != null)) return .{ .misuse = "export: --out and --baseline are for xlsx; the others go to standard output" };
+        return .{ .exporting = .{ .common = common, .what = what, .profile = p.value("--profile"), .out = out, .baseline = p.value("--baseline") } };
     }
     if (eql(name, "baseline")) {
         if (try p.allow(&.{ "--root", "--message", "--offline" })) |problem| return .{ .misuse = problem };

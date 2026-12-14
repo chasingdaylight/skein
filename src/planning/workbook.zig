@@ -1,5 +1,7 @@
 //! The plan as a workbook whose dates are formulas (#463), for
-//! `skein export xlsx`: `Tasks`, `Links` and `Calendar`. Each link gives
+//! `skein export xlsx` and `[schedule] also`: `Tasks`, `Links`, `Calendar`,
+//! `Gantt`, `People` and `Cost` where the plan has people, and `Earned
+//! value` against a baseline. Each link gives
 //! the first day it lets its task start; a float task starts on the latest
 //! of its links' and its parents' links', and ends after its length. Work
 //! that ends within a day (`Ends at`) lets what follows start that day,
@@ -9,8 +11,13 @@ const std = @import("std");
 
 const Calendar = @import("Calendar.zig");
 const Gap = @import("Gap.zig");
+const Resources = @import("Resources.zig");
 const day = @import("day.zig");
+const earned = @import("earned.zig");
 const schedule = @import("schedule.zig");
+const workbook_cost = @import("workbook_cost.zig");
+const workbook_earned = @import("workbook_earned.zig");
+const workbook_gantt = @import("workbook_gantt.zig");
 const xlsx = @import("../output/xlsx.zig");
 
 const Cell = xlsx.Cell;
@@ -22,14 +29,33 @@ const Link = struct { from: usize, target: []const u8, kind: Kind, gap: Gap };
 
 const workday = "_xlfn.WORKDAY.INTL";
 
-pub fn write(arena: std.mem.Allocator, entries: []const schedule.Entry, calendar: *const Calendar) ![]const u8 {
-    var b: Builder = try .init(arena, entries, calendar);
+pub const Input = struct {
+    entries: []const schedule.Entry,
+    resources: *const Resources,
+    /// earned value against a baseline, for its sheet
+    earned: ?Earned = null,
+
+    pub const Earned = struct { result: earned.Result, baseline: []const u8, unit: []const u8 };
+};
+
+pub fn write(arena: std.mem.Allocator, in: Input) ![]const u8 {
+    const calendar = &in.resources.calendar;
+    var b: Builder = try .init(arena, in.entries, calendar);
+    b.resources = if (in.resources.people.len > 0) in.resources else null;
     const off = try daysOff(arena, calendar);
-    return xlsx.write(arena, &.{
-        .{ .name = "Tasks", .rows = try b.tasks(), .widths = &.{ 16, 40, 22, 8, 12, 12, 13, 13, 9, 10, 10 } },
+    var sheets: std.ArrayList(xlsx.Sheet) = .empty;
+    try sheets.appendSlice(arena, &.{
+        .{ .name = "Tasks", .rows = try b.tasks(), .widths = &.{ 16, 40, 22, 8, 12, 12, 13, 13, 9, 10, 10, 12 } },
         .{ .name = "Links", .rows = try b.linkRows(), .widths = &.{ 16, 16, 16, 8, 8, 18 } },
         .{ .name = "Calendar", .rows = try calendarRows(arena, calendar, off), .widths = &.{ 12, 4, 10, 44 } },
-    }, &.{
+        try workbook_gantt.sheet(arena, in.entries),
+    });
+    if (b.resources) |r| try sheets.appendSlice(arena, &.{
+        .{ .name = "People", .rows = try workbook_cost.people(arena, r), .widths = &.{ 12, 24, 20 } },
+        .{ .name = "Cost", .rows = try workbook_cost.cost(arena, in.entries, r), .widths = &.{ 16, 12, 10, 10, 12 } },
+    });
+    if (in.earned) |e| try sheets.append(arena, try workbook_earned.sheet(arena, e.result, e.baseline, e.unit));
+    return xlsx.write(arena, sheets.items, &.{
         .{ .name = "Holidays", .ref = try arena.print("Calendar!$A$2:$A${d}", .{@max(2, off.len + 1)}) },
         .{ .name = "Weekend", .ref = "Calendar!$C$2" },
     });
@@ -39,6 +65,8 @@ const Builder = struct {
     a: std.mem.Allocator,
     entries: []const schedule.Entry,
     calendar: *const Calendar,
+    /// for the cost of each task, where the plan has people
+    resources: ?*const Resources = null,
     index: std.StringHashMapUnmanaged(usize) = .empty,
     links: std.ArrayList(Link) = .empty,
     /// where the links of each entry begin, and one past the last
@@ -79,11 +107,13 @@ const Builder = struct {
     fn tasks(self: *Builder) ![]const []const Cell {
         const a = self.a;
         var rows: std.ArrayList([]const Cell) = .empty;
-        try rows.append(a, try headings(a, &.{ "ID", "Title", "Mode", "Days", "Start", "End", "Skein's start", "Skein's end", "Differs", "Starts at", "Ends at" }));
+        const names = [_][]const u8{ "ID", "Title", "Mode", "Days", "Start", "End", "Skein's start", "Skein's end", "Differs", "Starts at", "Ends at", "Cost" };
+        const width: usize = if (self.resources == null) names.len - 1 else names.len;
+        try rows.append(a, try xlsx.headings(a, names[0..width]));
         for (self.entries, 0..) |*e, i| {
             const r = i + 2;
             const w = e.work;
-            const row = try a.alloc(Cell, 11);
+            const row = try a.alloc(Cell, width);
             @memset(row, .{});
             row[0] = .{ .value = .{ .text = w.id } };
             row[1] = .{ .value = .{ .text = w.title() } };
@@ -118,6 +148,7 @@ const Builder = struct {
             var buf: [5]u8 = undefined;
             if (e.start_minute) |m| row[9] = .{ .value = .{ .text = try a.dupe(u8, schedule.timeText(&buf, m)) } };
             if (e.end_minute) |m| row[10] = .{ .value = .{ .text = try a.dupe(u8, schedule.timeText(&buf, m)) } };
+            if (self.resources) |res| row[11] = try workbook_cost.taskCell(a, self.entries, res, e, r);
             try rows.append(a, row);
         }
         return rows.items;
@@ -169,7 +200,7 @@ const Builder = struct {
     fn linkRows(self: *const Builder) ![]const []const Cell {
         const a = self.a;
         var rows: std.ArrayList([]const Cell) = .empty;
-        try rows.append(a, try headings(a, &.{ "Task", "Depends on", "Kind", "Lag", "Gap", "Lets it start on" }));
+        try rows.append(a, try xlsx.headings(a, &.{ "Task", "Depends on", "Kind", "Lag", "Gap", "Lets it start on" }));
         for (self.links.items, 0..) |link, l| {
             const r = l + 2;
             const lag = link.gap.lag.signedDays(self.calendar);
@@ -218,12 +249,6 @@ const Builder = struct {
     }
 };
 
-fn headings(a: std.mem.Allocator, names: []const []const u8) ![]const Cell {
-    const row = try a.alloc(Cell, names.len);
-    for (row, names) |*c, n| c.* = .{ .value = .{ .text = n }, .bold = true };
-    return row;
-}
-
 /// `finish to start`
 fn kindText(a: std.mem.Allocator, kind: Kind) ![]const u8 {
     const t = try a.dupe(u8, @tagName(kind));
@@ -251,7 +276,7 @@ fn daysOff(a: std.mem.Allocator, calendar: *const Calendar) ![]const Day {
 
 fn calendarRows(a: std.mem.Allocator, calendar: *const Calendar, off: []const Day) ![]const []const Cell {
     var rows: std.ArrayList([]const Cell) = .empty;
-    try rows.append(a, try headings(a, &.{ "Holidays", "", "Weekend" }));
+    try rows.append(a, try xlsx.headings(a, &.{ "Holidays", "", "Weekend" }));
     var weekend: [7]u8 = undefined;
     for (&weekend, calendar.workdays) |*c, works| c.* = if (calendar.works() and !works) '1' else '0';
     for (0..@max(1, off.len)) |n| {

@@ -160,3 +160,7 @@ spreadsheetml
 Fmts
 Calibri
 xlfn
+sqref
+dxfs
+SUMIF
+IFERROR
