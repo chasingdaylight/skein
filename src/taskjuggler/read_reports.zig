@@ -58,7 +58,7 @@ fn attribute(r: *Reader, rep: *Report, a: Property.Attr, n: *const Tree.Node) Er
         var formats: std.ArrayList(report_model.Format) = .empty;
         for (a.nodes) |x| for (x.values[0].list) |item| {
             const w = item.group[0].token.text;
-            if (eql(w, "html")) try formats.append(r.arena, .html) else if (eql(w, "csv")) try formats.append(r.arena, .csv) else if (eql(w, "tjp")) try formats.append(r.arena, .tjp) else if (!a.inherited) try r.skip(item.group[0].token, try r.arena.print("the report format {s}", .{w}));
+            if (eql(w, "html")) try formats.append(r.arena, .html) else if (eql(w, "csv")) try formats.append(r.arena, .csv) else if (eql(w, "tjp")) try formats.append(r.arena, .tjp) else if (eql(w, "mspxml")) try formats.append(r.arena, .mspxml) else if (!a.inherited) try r.skip(item.group[0].token, try r.arena.print("the report format {s}", .{w}));
         };
         rep.formats = formats.items;
     } else if (eql(k, "columns")) {
