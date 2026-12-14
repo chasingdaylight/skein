@@ -272,6 +272,10 @@ const Writer = struct {
     /// The text of the cell of column `s` on the row `r`, the `no`th
     fn cellText(self: *Writer, s: calendar.Shown, r: rows.Row, no: usize) Error![]const u8 {
         const w: columns.Where = .{ .kind = r.kind, .i = r.index, .scope = r.scope, .days = s.days, .list = try self.listOf(s.column) };
+        if (s.minutes) |m| {
+            const h = w.hoursWithin(self.d, m.from, m.to);
+            return if (h <= 0) "" else columns.load(self.d, self.rep, h);
+        }
         if (s.span and r.kind == .account) {
             const x = self.d.turnover(r.index, s.days, null);
             return if (x == 0) "" else accounts.money(self.d.arena, x);
@@ -387,7 +391,7 @@ const Writer = struct {
         return a.print("{s} {s}", .{ self.d.idOf(r.kind, r.index), try self.columnTitle(s) });
     }
 
-    /// A trace report's lines as a Markdown table
+    /// A trace report's lines as a Markdown table, and its charts
     fn traceTable(self: *Writer) Error![]const u8 {
         const a = self.d.arena;
         const lines = try self.traceLines();
@@ -401,6 +405,7 @@ const Writer = struct {
             }
         }
         try out.append(a, '\n');
+        try out.appendSlice(a, try trace.charts(a, lines));
         return out.items;
     }
 };

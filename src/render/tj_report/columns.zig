@@ -41,6 +41,15 @@ pub const Where = struct {
             .account => 0,
         };
     }
+
+    /// The hours booked in the slots from the minute `from` to before `to`
+    pub fn hoursWithin(self: Where, d: *const Data, from: i64, to: i64) f64 {
+        return switch (self.kind) {
+            .task => d.hoursWithin(self.i, self.scope, from, to),
+            .resource => d.hoursWithin(self.scope, self.i, from, to),
+            .account => 0,
+        };
+    }
 };
 
 /// An item of a list column: a task or a resource

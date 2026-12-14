@@ -1,8 +1,10 @@
 //! TaskJuggler's account and trace reports written by `skein render`
 //! (#482): the accounts of a balance with what is charged to them, month
-//! by month, and the balance; a trace's line added to those its file had.
+//! by month, and the balance; a trace's line added to those its file had,
+//! and its charts (#607).
 
 // req: planning.tj.reports
+// cspell:ignore nxychart
 const std = @import("std");
 const testing = std.testing;
 
@@ -81,5 +83,9 @@ test "an account report with a balance, and a trace kept across renders" {
         \\2027-03-03,2027-03-03,2,2027-03-04,1,2027-03-04,0,2027-03-01,1
         \\
     , trace);
-    try expectContains(try dir.readFileAlloc(testing.io, "out/reports/Progress.md", a, .limited(1 << 16)), "| Date | Design | rel.design Effort |");
+    const page = try dir.readFileAlloc(testing.io, "out/reports/Progress.md", a, .limited(1 << 16));
+    try expectContains(page, "| Date | Design | rel.design Effort |");
+    // a chart of each column of numbers, over the dates that have one; none of dates
+    try expectContains(page, "```mermaid\nxychart-beta\n  title \"rel.design Effort\"\n  x-axis [\"2027-03-03\"]\n  line [2]\n```\n");
+    try testing.expect(std.mem.find(u8, page, "title \"Design\"") == null);
 }

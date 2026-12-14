@@ -6,8 +6,10 @@
 //! #457 says what tj3 does: a column without a title is titled by the ID
 //! of what it follows and its own title (`rel.design End`); a line of the
 //! same date as the new one is replaced; an earlier line's values go
-//! under the titles they had, and are empty under new titles.
+//! under the titles they had, and are empty under new titles. Its page
+//! draws each column of numbers over the dates (#607), a chart each.
 
+// cspell:ignore nxychart
 const std = @import("std");
 
 const Data = @import("Data.zig");
@@ -63,6 +65,29 @@ pub fn merge(a: std.mem.Allocator, earlier: ?[]const u8, header: []const []const
             return std.mem.order(u8, x[0], y[0]) == .lt;
         }
     }.lt);
+    return out.items;
+}
+
+/// A Mermaid line chart of each column of `lines` whose values are all
+/// numbers, over the dates of the lines with one; "" when there is none
+pub fn charts(a: std.mem.Allocator, lines: []const []const []const u8) Error![]const u8 {
+    var out: std.ArrayList(u8) = .empty;
+    if (lines.len < 2) return "";
+    column: for (lines[0][1..], 1..) |title, k| {
+        var dates: std.ArrayList(u8) = .empty;
+        var values: std.ArrayList(u8) = .empty;
+        for (lines[1..]) |line| {
+            if (k >= line.len or line[k].len == 0) continue;
+            _ = std.fmt.parseFloat(f64, line[k]) catch continue :column;
+            const sep = if (values.items.len > 0) ", " else "";
+            try dates.print(a, "{s}\"{s}\"", .{ sep, line[0] });
+            try values.print(a, "{s}{s}", .{ sep, line[k] });
+        }
+        if (values.items.len == 0) continue;
+        const name = try a.dupe(u8, title);
+        std.mem.replaceScalar(u8, name, '"', '\'');
+        try out.print(a, "```mermaid\nxychart-beta\n  title \"{s}\"\n  x-axis [{s}]\n  line [{s}]\n```\n\n", .{ name, dates.items, values.items });
+    }
     return out.items;
 }
 
