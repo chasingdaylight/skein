@@ -122,6 +122,9 @@ test {
     _ = @import("forge/jama_text.zig");
     _ = @import("forge/jama_config.zig");
     _ = @import("output/reqif.zig");
+    _ = @import("output/Zip.zig");
+    _ = @import("output/xlsx.zig");
+    _ = @import("planning/workbook.zig");
     _ = @import("template/Template.zig");
     _ = @import("template/_test/use.zig");
     _ = @import("template/_test/start.zig");

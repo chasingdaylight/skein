@@ -278,6 +278,8 @@ pub const Export = struct {
     common: Common = .{},
     what: What = .json,
     profile: ?[]const u8 = null,
+    /// the file a workbook goes to, from where skein is run
+    out: ?[]const u8 = null,
 
     pub const What = enum {
         /// everything, as JSON
@@ -292,6 +294,8 @@ pub const Export = struct {
         reqif,
         /// a TaskJuggler project file of the plan
         tjp,
+        /// the plan as a workbook with live formulas
+        xlsx,
     };
 };
 

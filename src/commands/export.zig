@@ -1,6 +1,6 @@
 //! `skein export`: the project's graph for other tools. `json` (the
 //! default) is everything; `items`, `links` and `citations` are lists as
-//! CSV, for a spreadsheet.
+//! CSV, for a spreadsheet; `xlsx` is the plan as a workbook, to a file.
 
 // implements: DES-007
 const std = @import("std");
@@ -27,6 +27,8 @@ const tjp_write = @import("../taskjuggler/write.zig");
 const TjFiles = @import("../taskjuggler/Files.zig");
 const flatten = @import("../taskjuggler/flatten.zig");
 const tracking = @import("../planning/tracking.zig");
+const workbook = @import("../planning/workbook.zig");
+const Work = @import("../planning/Work.zig");
 
 pub const What = cli.Export.What;
 
@@ -55,6 +57,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Export) !Workspace.Out
     };
     const exporter: Exporter = .{ .ctx = ctx, .profile = profile };
     if (options.what == .tjp) if (ws.graph.plan) |p| return flattened(io, arena, &ws, p.file);
+    if (options.what == .xlsx) return xlsx(io, arena, &ws, options.out.?, options.common.offline);
     return .{ .text = switch (options.what) {
         .json => try exporter.json(),
         .items => try exporter.items(),
@@ -63,6 +66,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Export) !Workspace.Out
         .@"gitlab-requirements" => try exporter.gitlabRequirements(),
         .reqif => try exporter.reqif(io, ws.root),
         .tjp => try tjp(io, arena, &ws, options.common.offline),
+        .xlsx => unreachable,
     } };
 }
 
@@ -74,19 +78,38 @@ fn flattened(io: Io, arena: std.mem.Allocator, ws: *Workspace, file: []const u8)
     return .{ .text = try arena.print("# {s} as tj3 reads it: macros expanded, included files inlined\n{s}", .{ file, text }) };
 }
 
-/// The work items as a TaskJuggler project file (taskjuggler/write.zig)
-fn tjp(io: Io, arena: std.mem.Allocator, ws: *const Workspace, offline: bool) ![]const u8 {
+const Planned = struct { works: []const Work, resources: *const Resources, settings: schedule.Settings, entries: []const schedule.Entry };
+
+/// The work items, scheduled as `skein schedule` schedules them
+fn planned(io: Io, arena: std.mem.Allocator, ws: *const Workspace, offline: bool) !Planned {
     var ignored: @import("../Report.zig") = .{ .arena = arena };
-    const resources = try Resources.of(io, arena, ws, &ignored) orelse Resources.none;
+    const resources = try arena.create(Resources);
+    resources.* = try Resources.of(io, arena, ws, &ignored) orelse Resources.none;
     const works = (try planning_forge.collect(io, arena, ws.root, &ws.project, &ws.graph, offline)).works;
     const settings = try tracking.settings(io, arena, ws.root, &ws.project);
+    return .{ .works = works, .resources = resources, .settings = settings, .entries = try schedule.compute(arena, works, resources, settings) };
+}
+
+/// The work items as a TaskJuggler project file (taskjuggler/write.zig)
+fn tjp(io: Io, arena: std.mem.Allocator, ws: *const Workspace, offline: bool) ![]const u8 {
+    const p = try planned(io, arena, ws, offline);
     return tjp_write.project(arena, .{
         .name = ws.project.name,
-        .works = works,
-        .resources = &resources,
-        .settings = settings,
-        .entries = try schedule.compute(arena, works, &resources, settings),
+        .works = p.works,
+        .resources = p.resources,
+        .settings = p.settings,
+        .entries = p.entries,
     });
+}
+
+/// The plan as a workbook with formulas, written to `out` (planning/workbook.zig)
+fn xlsx(io: Io, arena: std.mem.Allocator, ws: *const Workspace, out: []const u8, offline: bool) !Workspace.Outcome {
+    const p = try planned(io, arena, ws, offline);
+    if (p.works.len == 0) return .{ .text = "skein: there are no work items: no item type has [planning]\n", .status = .misuse };
+    const bytes = try workbook.write(arena, p.entries, &p.resources.calendar);
+    Io.Dir.cwd().writeFile(io, .{ .sub_path = out, .data = bytes }) catch |e|
+        return .{ .text = try arena.print("skein: cannot write '{s}' ({t})\n", .{ out, e }), .status = .misuse };
+    return .{ .text = try arena.print("skein: wrote the plan to {s}: {d} task{s}\n", .{ out, p.entries.len, if (p.entries.len == 1) "" else "s" }) };
 }
 
 /// The time of the last commit of each file of `items`, and of the last

@@ -206,7 +206,7 @@ const Writer = struct {
         const w = &self.in.works[i];
         const cal = &self.in.resources.calendar;
         const local = self.tj[i][if (std.mem.findScalarLast(u8, self.tj[i], '.')) |d| d + 1 else 0..];
-        try self.out.print(a, "\n{s}task {s} {s} {{\n", .{ indent, local, try quoted(a, title(w)) });
+        try self.out.print(a, "\n{s}task {s} {s} {{\n", .{ indent, local, try quoted(a, w.title()) });
         const in = try a.print("{s}  ", .{indent});
         try self.out.print(a, "{s}Skein {s}\n", .{ in, try quoted(a, w.id) });
         if (w.issue) |issue| try self.out.print(a, "{s}Issue {s}\n", .{ in, try quoted(a, issue) });
@@ -337,12 +337,6 @@ fn indexOf(works: []const Work, id: []const u8) ?usize {
 }
 
 /// The first line of the item's text, else its ID
-fn title(w: *const Work) []const u8 {
-    const text = std.mem.trim(u8, w.item.text, " \t\r\n");
-    const end = std.mem.findScalar(u8, text, '\n') orelse text.len;
-    return if (end > 0) text[0..end] else w.id;
-}
-
 /// A string in TaskJuggler's double quotes, on one line
 pub fn quoted(arena: std.mem.Allocator, s: []const u8) Error![]const u8 {
     const line = try arena.dupe(u8, s);

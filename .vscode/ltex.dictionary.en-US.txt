@@ -155,3 +155,8 @@ VJOURNAL
 DTEND
 nikureport
 xychart
+rels
+spreadsheetml
+Fmts
+Calibri
+xlfn

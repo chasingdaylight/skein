@@ -166,6 +166,13 @@ pub fn spanDays(self: *const Work, calendar: *const Calendar) u32 {
     return size.wholeDays(calendar);
 }
 
+/// The first line of its text, else its ID
+pub fn title(self: *const Work) []const u8 {
+    const text = std.mem.trim(u8, self.item.text, " \t\r\n");
+    const end = std.mem.findAny(u8, text, "\r\n") orelse text.len;
+    return if (end > 0) text[0..end] else self.id;
+}
+
 /// Whether it is a milestone: a duration of nothing
 pub fn isMilestone(self: *const Work) bool {
     return if (self.duration) |d| d.isZero() else false;
