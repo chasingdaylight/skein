@@ -60,6 +60,9 @@ const answers = [_]struct { []const u8, []const u8 }{
     // REQ-7 is work item 17, of an item that is gone
     .{ "\"i\":\"7\"}", lookup("{\"workItemIid\":\"17\"}", item("7", "A bug", "Issue", "")) },
     .{ "\"i\":\"17\"}", one(item("17", "r.deleted: Deleted.", "Requirement", "{\"legacyIid\":7}")) },
+    // REQ-8 is work item 18, of an item outside the profile
+    .{ "\"i\":\"8\"}", lookup("{\"workItemIid\":\"18\"}", item("8", "A task", "Task", "")) },
+    .{ "\"i\":\"18\"}", one(item("18", "r.plan: Planned.", "Requirement", "{\"description\":\"Planned.\"},{\"legacyIid\":8}")) },
     // REQ-9 is work item 19, titled with the item's former ID
     .{ "\"i\":\"9\"}", lookup("{\"workItemIid\":\"19\"}", item("9", "A task", "Task", "")) },
     .{ "\"i\":\"19\"}", one(item("19", "r.was: Moved.", "Requirement", "{\"description\":\"Moved.\"},{\"legacyIid\":9}")) },
@@ -192,6 +195,14 @@ test "under a profile: removed and gone items archived, others left and said so"
     const map = try dir.readFileAlloc(testing.io, ".skein/gitlab-requirements.toml", a, .limited(1 << 16));
     try expectContains(map, "\"r.moved\" = 9\n");
     try testing.expect(std.mem.find(u8, map, "r.was") == null);
+
+    // with --archive-outside, the requirement of the item outside the profile is archived too (#419)
+    sent.clearRetainingCapacity();
+    const outside = try publish_command.run(testing.io, a, .{ .common = .{ .root = root }, .profile = "done", .archive_outside = true });
+    try expectContains(outside.text, "r.plan: archived (REQ-8): the item is not in the profile\n");
+    try testing.expect(std.mem.find(u8, outside.text, "left as it is") == null);
+    try expectContains(sent.items, "\"in\":{\"id\":\"gid://gitlab/WorkItem/918\",\"stateEvent\":\"CLOSE\"}");
+    try expectContains(try dir.readFileAlloc(testing.io, ".skein/gitlab-requirements.toml", a, .limited(1 << 16)), "\"r.plan\" = 8\n");
 }
 
 /// What GitLab answers every request in `unseenFake`

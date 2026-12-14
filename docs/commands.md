@@ -361,9 +361,9 @@ Makes an item file in `DIR` of each item of one item type of a Jama Connect proj
 
 Keeps a Jama Connect project to the items, as `.skein/jama.toml` says, through Jama's REST API: creates the missing Jama items and relationships, brings back those that say otherwise, reports the rest, and keeps `.skein/jama-map.toml`; `--dry-run` says what it would do. See [the forge](forge.md#jama-connect).
 
-## `skein gitlab-requirements [--profile NAME] [--dry-run]`
+## `skein gitlab-requirements [--profile NAME [--archive-outside]] [--dry-run]`
 
-Keeps the GitLab requirements of the project (its forge is GitLab) to its items through GitLab's API: creates the missing ones, updates those that say otherwise, archives those of removed items, and keeps `.skein/gitlab-requirements.toml`, which holds requirement IIDs (`REQ-N`); `--dry-run` says what it would do. An entry of the map that names no requirement of its item is refused and left as it is; one that holds a work item IID, as Skein 0.2.1 and 0.2.2 wrote, is rewritten. See [forges](forge.md#gitlabs-requirements).
+Keeps the GitLab requirements of the project (its forge is GitLab) to its items through GitLab's API: creates the missing ones, updates those that say otherwise, archives those of removed items (and, with `--archive-outside`, of items outside the profile), and keeps `.skein/gitlab-requirements.toml`, which holds requirement IIDs (`REQ-N`); `--dry-run` says what it would do. An entry of the map that names no requirement of its item is refused and left as it is; one that holds a work item IID, as Skein 0.2.1 and 0.2.2 wrote, is rewritten. See [forges](forge.md#gitlabs-requirements).
 
 ## `skein import gitlab-requirements FILE`
 

@@ -41,6 +41,8 @@ pub const State = enum {
     gone,
     /// outside the profile: its requirement is left as it is, and said so
     outside,
+    /// outside the profile, with `--archive-outside`: its requirement is archived (#419)
+    excluded,
 };
 
 pub const Kind = enum { created, updated, reopened, archived, same, refused, outside };
@@ -56,6 +58,8 @@ pub const Done = struct {
     why: []const u8 = "",
     /// whether its item is gone
     gone: bool = false,
+    /// whether its item is outside the profile
+    outside: bool = false,
 };
 
 pub const Outcome = union(enum) {
@@ -113,7 +117,7 @@ pub fn publish(io: Io, arena: std.mem.Allocator, forge: *const Forge, wanted: []
                 })) |why| return .{ .failed = try arena.print("{s}: {s}", .{ w.id, why }) };
             }
             if (req_iid != iid) try map.put(arena, w.id, req_iid);
-            try actions.append(arena, .{ .id = w.id, .kind = kind, .iid = req_iid, .was = if (req_iid != iid) iid else null, .gone = w.state == .gone });
+            try actions.append(arena, .{ .id = w.id, .kind = kind, .iid = req_iid, .was = if (req_iid != iid) iid else null, .gone = w.state == .gone, .outside = w.state == .excluded });
             continue;
         }
         if (closing) continue;

@@ -1,4 +1,4 @@
-//! `skein gitlab-requirements [--profile NAME] [--dry-run]`: GitLab's
+//! `skein gitlab-requirements [--profile NAME [--archive-outside]] [--dry-run]`: GitLab's
 //! requirements brought to the items through GitLab's API
 //! (forge/gitlab_publish.zig), and the map of `.skein/gitlab-requirements.toml`
 //! kept with them. The project's forge is GitLab (`[forge] kind = "gitlab"`).
@@ -32,7 +32,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.GitlabRequirements) !W
         // a removed item of a type the profile takes is archived whatever its status
         const in = if (profile) |p| coverage.inProfile(p, &ws.project.schema, &ws.graph, item) or
             (removed and (p.types.len == 0 or Schema.names.contains(p.types, item.type_name))) else true;
-        try wanted.append(arena, .{ .id = item.id, .aliases = item.aliases, .item = item, .state = if (!in) .outside else if (removed) .removed else .kept });
+        try wanted.append(arena, .{ .id = item.id, .aliases = item.aliases, .item = item, .state = if (!in) (if (options.archive_outside) .excluded else .outside) else if (removed) .removed else .kept });
     }
     const map = try requirements.loadMap(io, arena, ws.root);
     for (map) |e| if (ws.graph.find(e.id) == null and ws.graph.formerly(e.id) == null) {
@@ -60,7 +60,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.GitlabRequirements) !W
             .same => {},
             .refused => try out.print(arena, "{s}: {s}\n", .{ a.id, a.why }),
             .outside => try out.print(arena, "{s}: REQ-{d} left as it is: the item is not in the profile\n", .{ a.id, a.iid }),
-            .archived => try out.print(arena, "{s}: archived (REQ-{d}){s}\n", .{ a.id, a.iid, if (a.gone) ": the item is gone" else "" }),
+            .archived => try out.print(arena, "{s}: archived (REQ-{d}){s}\n", .{ a.id, a.iid, if (a.gone) ": the item is gone" else if (a.outside) ": the item is not in the profile" else "" }),
             else => if (a.iid == 0) try out.print(arena, "{s}: {t}\n", .{ a.id, a.kind }) else try out.print(arena, "{s}: {t} (REQ-{d})\n", .{ a.id, a.kind, a.iid }),
         }
     }
