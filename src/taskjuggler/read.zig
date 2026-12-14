@@ -14,6 +14,8 @@ const Tree = @import("grammar/Tree.zig");
 const Plan = @import("model/Plan.zig");
 const Property = @import("model/Property.zig");
 const read_journal = @import("read_journal.zig");
+const read_reports = @import("read_reports.zig");
+const report_model = @import("report_model.zig");
 const read_sheets = @import("read_sheets.zig");
 const read_shifts = @import("read_shifts.zig");
 const read_task = @import("read_task.zig");
@@ -36,11 +38,17 @@ pub fn read(arena: std.mem.Allocator, plan: *Plan, how: How) Error!Model {
     var r: Reader = .{ .arena = arena, .plan = plan, .taken = how.taken, .scenario = scenario };
     try r.project();
     try read_shifts.weeks(&r);
-    for (plan.properties.items) |*p| switch (p.kind) {
+    var reports: std.ArrayList(report_model.Report) = .empty;
+    const report_index = try arena.alloc(?u32, plan.properties.items.len);
+    @memset(report_index, null);
+    for (plan.properties.items, 0..) |*p, i| switch (p.kind) {
         .resource => try r.resource(p),
         .account => try r.account(p),
         .task => try read_task.task(&r, p),
-        .report => if (p.parent == null) try r.skip(p.token, "reports"),
+        // the import takes no reports; the plan renders them (#482)
+        .report => if (how.taken == .own) {
+            if (p.parent == null) try r.skip(p.token, "reports");
+        } else try read_reports.report(&r, p, &reports, report_index, @intCast(i)),
         .shift => {},
         .project => {},
     };
@@ -59,6 +67,7 @@ pub fn read(arena: std.mem.Allocator, plan: *Plan, how: How) Error!Model {
     for (r.revenue.items) |id| for (r.accounts.items) |*a| if (eql(a.id, id)) {
         a.revenue = true;
     };
+    r.model.reports = reports.items;
     r.model.holidays = r.holidays.items;
     r.model.resources = r.resources.items;
     r.model.accounts = r.accounts.items;
@@ -295,6 +304,8 @@ pub const Reader = struct {
             if (g.len == 2) try self.revenue.append(self.arena, g[1].token.text);
         } else if (eql(k, "leaves") or eql(k, "vacation")) {
             try self.holidays.appendSlice(self.arena, try leaves(self.arena, n));
+        } else if (eql(k, "timeformat")) {
+            self.model.timeformat = v[0].token.text;
         } else if (eql(k, "alertlevels")) {
             var levels: std.ArrayList([]const u8) = .empty;
             if (v[0] == .list) for (v[0].list) |item| {

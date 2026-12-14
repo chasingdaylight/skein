@@ -15,7 +15,9 @@
 
 const std = @import("std");
 
+const Book = @import("../planning/Book.zig");
 const Calendar = @import("../planning/Calendar.zig");
+const Resources = @import("../planning/Resources.zig");
 const burn_points = @import("../planning/burn.zig");
 const day = @import("../planning/day.zig");
 const generated = @import("generated.zig");
@@ -34,6 +36,10 @@ pub const Plan = struct {
     spent: []const Time.Entry = &.{},
     hours_a_day: f64 = 8,
     entries: []const schedule.Entry,
+    /// who is booked to which work, day by day, the hours of a slot, and the people
+    bookings: []const Book.Booking = &.{},
+    slot_hours: f64 = 1,
+    people: []const Resources.Person = &.{},
     calendar: *const Calendar,
     /// the resources file's, for the cost of work
     currency: []const u8 = "",

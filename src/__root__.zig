@@ -66,6 +66,7 @@ test {
     _ = @import("taskjuggler/_test/scenarios.zig");
     _ = @import("taskjuggler/_test/timesheets.zig");
     _ = @import("taskjuggler/_test/journal.zig");
+    _ = @import("taskjuggler/_test/reports.zig");
     _ = @import("taskjuggler/_test/import_export.zig");
     _ = @import("taskjuggler/_test/export_roles.zig");
     _ = @import("taskjuggler/_test/textmate.zig");

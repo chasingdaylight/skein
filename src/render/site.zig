@@ -18,6 +18,7 @@ const inline_html = @import("../html/inline.zig");
 const layout = @import("layout.zig");
 const markdown = @import("markdown.zig");
 const order = @import("order.zig");
+const tj_report = @import("tj_report/report.zig");
 const vendor = @import("vendor");
 const walk = @import("../graph/walk.zig");
 
@@ -118,6 +119,17 @@ fn renderAll(io: Io, arena: std.mem.Allocator, ws: *Workspace, ctx: markdown.Con
             try rendered.append(arena, .{ .file = file, .page = .{ .path = try htmlPath(arena, file), .title = title }, .body = doc.out.items });
         }
         if (out) |dir| try copyAssets(io, arena, ws.root, source.path, dir);
+    }
+    // the plan's TaskJuggler reports (#482): pages, and their tables as CSV
+    for (try tj_report.outputs(arena, &ws.graph, ctx.planning)) |o| {
+        if (!o.page) {
+            if (out) |dir| try write(io, arena, dir, o.path, o.text);
+            continue;
+        }
+        var doc: html.Document = .{ .arena = arena, .options = .{ .md_links_to_html = true } };
+        try doc.render(o.text);
+        const title = if (doc.title) |t| try plain(arena, t) else Io.Dir.path.basenamePosix(o.path);
+        try rendered.append(arena, .{ .file = o.path, .page = .{ .path = try htmlPath(arena, o.path), .title = title }, .body = doc.out.items });
     }
     return rendered.items;
 }

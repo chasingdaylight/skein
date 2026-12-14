@@ -18,6 +18,7 @@ const history = @import("../history.zig");
 const markdown = @import("../render/markdown.zig");
 const order = @import("../render/order.zig");
 const site = @import("../render/site.zig");
+const tj_report = @import("../render/tj_report/report.zig");
 const edit_mode = @import("../render/edit_mode.zig");
 const xml = @import("../xml.zig");
 const Results = @import("../results/Results.zig");
@@ -83,6 +84,12 @@ fn renderInto(io: Io, arena: std.mem.Allocator, ws: *Workspace, options: cli.Ren
             try out.writeFile(io, .{ .sub_path = file, .data = rendered });
             count += 1;
         }
+    }
+    // the plan's TaskJuggler reports (#482)
+    for (try tj_report.outputs(arena, &ws.graph, ctx.planning)) |o| {
+        if (std.Io.Dir.path.dirnamePosix(o.path)) |parent| try out.createDirPath(io, parent);
+        try out.writeFile(io, .{ .sub_path = o.path, .data = o.text });
+        count += 1;
     }
     return .{
         .text = try arena.print("skein: {d} file{s} rendered to {s}\n", .{ count, if (count == 1) "" else "s", out_path }),

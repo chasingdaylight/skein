@@ -178,6 +178,8 @@ The project itself is not changed. `DIR` is created when needed and is best kept
 
 `skein render --format html --out DIR` writes a static site that needs no site generator: each document and item file as an HTML page, with its markers as anchors and its references as links, the images beside them, a front page that lists the pages, and a page of all items with what links to each and what refers to it.
 
+With a plan in TaskJuggler's language, its reports that have `formats` are written too, under `DIR/reports/` by their names: pages beside the documents, and their tables as CSV ([the plan](planning.md)).
+
 Every link is relative, and the styles are inside each page, so `DIR` can be served from any address (GitHub Pages, a file share) or opened straight from disk. The pages follow the reader's light or dark setting.
 
 ### `--editions`: each baseline beside the files as they are
