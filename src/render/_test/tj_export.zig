@@ -1,6 +1,6 @@
 //! TaskJuggler's `export` written by `skein render` (#607): the whole plan
-//! as scheduled, which schedules again to the same dates, and a fragment
-//! of a period's bookings alone.
+//! as scheduled, which schedules again to the same dates, a fragment of
+//! a period's bookings alone, and the plan as Microsoft Project XML.
 
 // req: planning.tj.reports
 const std = @import("std");
@@ -27,6 +27,10 @@ const plan =
     \\}
     \\export full "Full" {
     \\  hideresource 0
+    \\}
+    \\export ms "Plan.xml" {
+    \\  formats mspxml
+    \\  sorttasks name.down
     \\}
     \\export week "Week.tji" {
     \\  definitions -
@@ -80,6 +84,15 @@ test "an export: the plan as scheduled, and a period's bookings" {
     const when = try dates(a, scheduled);
     try testing.expect(std.mem.count(u8, when, "2027-03-0") >= 6);
     try testing.expectEqualStrings(when, try dates(a, try again.schedule()));
+
+    // the breakdown's order, its sorting ignored; the group left out; who does what
+    const xml = try dir.readFileAlloc(testing.io, "out/reports/Plan.xml", a, .limited(1 << 16));
+    try expectContains(xml, "<Project xmlns=\"http://schemas.microsoft.com/project\">\n  <Name>Pilot</Name>\n  <StartDate>2027-03-01T00:00:00</StartDate>\n");
+    try expectContains(xml, "      <UID>2</UID>\n      <ID>2</ID>\n      <Name>Design</Name>\n      <WBS>1.1</WBS>\n      <OutlineNumber>1.1</OutlineNumber>\n      <OutlineLevel>2</OutlineLevel>\n      <Priority>500</Priority>\n      <Start>2027-03-01T09:00:00</Start>\n      <Finish>2027-03-02T17:00:00</Finish>\n      <Duration>PT16H0M0S</Duration>\n      <DurationFormat>7</DurationFormat>\n      <Work>PT16H0M0S</Work>\n      <Milestone>0</Milestone>\n      <Summary>0</Summary>\n      <PercentComplete>100</PercentComplete>\n      <Notes>First</Notes>\n    </Task>\n");
+    try expectContains(xml, "      <PredecessorLink>\n        <PredecessorUID>2</PredecessorUID>\n        <Type>1</Type>\n      </PredecessorLink>\n");
+    try expectContains(xml, "  <Resources>\n    <Resource>\n      <UID>2</UID>\n      <ID>1</ID>\n      <Name>Ann</Name>\n      <Type>1</Type>\n      <StandardRate>50.00</StandardRate>\n");
+    try expectContains(xml, "    <Assignment>\n      <UID>1</UID>\n      <TaskUID>2</TaskUID>\n      <ResourceUID>2</ResourceUID>\n      <Finish>2027-03-02T17:00:00</Finish>\n      <Start>2027-03-01T09:00:00</Start>\n      <Units>1</Units>\n      <Work>PT16H0M0S</Work>\n");
+    try testing.expect(std.mem.find(u8, xml, "<Name>Team</Name>") == null);
 
     // bookings alone, of the period
     try testing.expectEqualStrings(

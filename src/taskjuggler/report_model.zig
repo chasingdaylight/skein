@@ -8,7 +8,7 @@ const Tree = @import("grammar/Tree.zig");
 
 pub const Kind = enum { task, resource, account, text, trace, ical, @"export" };
 
-pub const Format = enum { html, csv, tjp };
+pub const Format = enum { html, csv, tjp, mspxml };
 
 pub const Column = struct {
     /// the column ID, as written: `name`, `start`, or an attribute of the plan's own
@@ -41,7 +41,7 @@ pub const Sort = struct {
 /// extension left off; null when it would leave that directory
 pub fn fileName(name: []const u8) ?[]const u8 {
     var n = name;
-    for ([_][]const u8{ ".html", ".csv", ".tjp", ".tji" }) |ext| if (std.mem.endsWith(u8, n, ext)) {
+    for ([_][]const u8{ ".html", ".csv", ".tjp", ".tji", ".xml" }) |ext| if (std.mem.endsWith(u8, n, ext)) {
         n = n[0 .. n.len - ext.len];
     };
     if (n.len == 0 or n[0] == '/' or n[0] == '\\' or std.mem.findScalar(u8, n, ':') != null) return null;

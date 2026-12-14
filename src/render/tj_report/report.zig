@@ -19,6 +19,7 @@ const accounts = @import("accounts.zig");
 const calendar = @import("calendar.zig");
 const columns = @import("columns.zig");
 const day = @import("../../planning/day.zig");
+const export_mspxml = @import("export_mspxml.zig");
 const export_tjp = @import("export_tjp.zig");
 const gantt = @import("../gantt.zig");
 const ical = @import("ical.zig");
@@ -87,6 +88,9 @@ pub fn outputs(arena: std.mem.Allocator, graph: *const Graph, plan: ?*const gant
             if (rep.formats.len == 0 or std.mem.findScalar(report_model.Format, rep.formats, .tjp) != null) {
                 try out.append(arena, .{ .path = try arena.print("reports/{s}{s}", .{ base, export_tjp.extension(rep) }), .text = try export_tjp.write(&d, rep), .page = false });
             }
+            if (std.mem.findScalar(report_model.Format, rep.formats, .mspxml) != null) {
+                try out.append(arena, .{ .path = try arena.print("reports/{s}.xml", .{base}), .text = try export_mspxml.write(&d, rep), .page = false });
+            }
             continue;
         }
         if (rep.formats.len == 0) continue;
@@ -96,7 +100,7 @@ pub fn outputs(arena: std.mem.Allocator, graph: *const Graph, plan: ?*const gant
         for (rep.formats) |f| switch (f) {
             .html => try out.append(arena, .{ .path = try arena.print("reports/{s}.md", .{base}), .text = try w.page(), .page = true }),
             .csv => csv = csv or rep.kind != .text,
-            .tjp => {},
+            .tjp, .mspxml => {},
         };
         if (csv) try out.append(arena, .{ .path = csv_path, .text = try w.csv(), .page = false });
     }

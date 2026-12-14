@@ -12,21 +12,21 @@ const values = @import("../../taskjuggler/values.zig");
 const Error = Data.Error;
 
 /// A run of booked slots: who, to what, from when, for how many minutes
-const Run = struct { task: usize, resource: usize, from: i64, minutes: i64 };
+pub const Run = struct { task: usize, resource: usize, from: i64, minutes: i64 };
 
 /// `booking` lines of the task `task` (by resource) or of the resource
 /// `resource` (by task), in the report's period
 pub fn write(d: *const Data, rep: *const report_model.Report, out: *std.ArrayList(u8), task: ?usize, resource: ?usize, indent: []const u8) Error!void {
     const a = d.arena;
-    const runs = try runsOf(d, rep, task, resource);
+    const list = try runs(d, rep, task, resource);
     // one line for each of the other kind, in the order first met
-    var done = try a.alloc(bool, runs.len);
+    var done = try a.alloc(bool, list.len);
     @memset(done, false);
-    for (runs, 0..) |first, k| {
+    for (list, 0..) |first, k| {
         if (done[k]) continue;
         const other = if (task != null) first.resource else first.task;
         var parts: std.ArrayList([]const u8) = .empty;
-        for (runs[k..], k..) |r, j| {
+        for (list[k..], k..) |r, j| {
             if ((if (task != null) r.resource else r.task) != other) continue;
             done[j] = true;
             try parts.append(a, try a.print("{s} +{s}", .{ try moment(a, r.from), try length(a, r.minutes) }));
@@ -36,7 +36,9 @@ pub fn write(d: *const Data, rep: *const report_model.Report, out: *std.ArrayLis
     }
 }
 
-fn runsOf(d: *const Data, rep: *const report_model.Report, task: ?usize, resource: ?usize) Error![]const Run {
+/// The runs of booked slots of the task `task` and the resource `resource`
+/// (each null for any) in the report's period, by time
+pub fn runs(d: *const Data, rep: *const report_model.Report, task: ?usize, resource: ?usize) Error![]const Run {
     const plan = d.plan orelse return &.{};
     const slot: i64 = @intFromFloat(@round(plan.slot_hours * 60));
     const period = columns.period(rep);
