@@ -21,6 +21,8 @@ const Schema = @import("../schema/Schema.zig");
 const Workspace = @import("Workspace.zig");
 const fingerprint = @import("../graph/fingerprint.zig");
 const alias = @import("../edit/alias.zig");
+const link_plan = @import("link_plan.zig");
+const move_plan = @import("move_plan.zig");
 const rename = @import("../edit/rename.zig");
 
 pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Move) !Workspace.Outcome {
@@ -71,6 +73,8 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Move) !Workspace.Outco
     const keep = options.alias orelse (ws.project.id != null);
     if (keep) for (renames.keys()) |old_id| {
         const renamed = ws.graph.find(old_id).?;
+        // a task of the plan has no aliases
+        if (link_plan.inPlan(renamed)) continue;
         for (changed.items) |*c| {
             if (!std.mem.eql(u8, c.file, renamed.file)) continue;
             c.text = if (renamed.in_document) try onLine(arena, c.text, renamed.line, old_id) else try alias.frontMatter(arena, c.text, old_id);
@@ -81,8 +85,15 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Move) !Workspace.Outco
     for (changed.items) |c| {
         if (ws.project.readOnlySource(c.file)) |s| return misuse(arena, "the rename would change {s}, which is in the read-only source '{s}'", .{ c.file, s.path });
     }
+    // tasks of the plan given their Skein ID: refused before anything is written
+    const added = switch (try move_plan.toAdd(io, arena, &ws, &renames)) {
+        .refused => |why| return misuse(arena, "{s}", .{why}),
+        .tasks => |t| t,
+    };
     // nothing is written before everything is known to be writable
     for (changed.items) |c| try ws.root.writeFile(io, .{ .sub_path = c.file, .data = c.text });
+    if (try move_plan.add(io, arena, &ws, added)) |why| return misuse(arena, "{s}", .{why});
+    places += added.len;
     try renameItemFiles(io, arena, &ws, &renames);
     try kept.write(io, arena, options.common, &ws, &reviews, &approvals, &renames);
 
@@ -138,12 +149,14 @@ const Edits = struct {
     fn collect(self: *Edits, ws: *const Workspace, renames: *const rename.Renames) !void {
         for (ws.graph.items) |*item| {
             const renamed = renames.contains(item.id);
-            // an item file names its ID and its links in its front matter
-            const own_line: u32 = if (item.in_document) item.line else 0;
-            if (renamed) try self.add(item.file, own_line);
+            // an item file names its ID and its links in its front matter; a
+            // task of the plan in its attributes
+            const in_plan = link_plan.inPlan(item);
+            const own_line: ?u32 = if (in_plan) move_plan.ownLine(ws, item) else if (item.in_document) item.line else 0;
+            if (renamed) if (own_line) |l| try self.add(item.file, l);
             for (item.links) |link| {
                 if (!renames.contains(link.target)) continue;
-                try self.add(item.file, if (!item.in_document) 0 else if (link.line > 0) link.line else item.line);
+                try self.add(item.file, if (in_plan) link.line else if (!item.in_document) 0 else if (link.line > 0) link.line else item.line);
             }
             for (item.references) |r| {
                 if (renames.contains(r.target)) try self.add(item.file, r.line);

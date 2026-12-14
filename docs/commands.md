@@ -311,6 +311,7 @@ skein: lex.keywords is now lex.kw, with 2 parts: 6 places in 3 files
 - **Item files:** a file named after its ID (`SRS-012.md`) is renamed too.
 - **Reviews and approvals survive:** a rename changes no content, so what was reviewed stays reviewed and what was approved stays approved, under the new IDs.
 - **The old ID can stay as an alias:** with `--alias`, and by default in a project that declares an `id` (others may cite it), the old ID is written into the item's `aliases`, so a reference from another repository, an issue or a bookmark still finds the item; `check` warns there that the ID has changed. `--no-alias` leaves it out.
+- **Tasks of the plan** (`[schedule] file`), with no document of their own, keep their TaskJuggler ID, so that what depends on them still does: the new ID goes into the task's attribute `Skein`, renamed where it is written or else added (the plan must declare it: `extend task { text Skein "Skein ID" }`), and links to it in other tasks' attributes (`Delivers`) are renamed. No alias is written for them.
 - **Only whole IDs on the lines that name them** are replaced. `lex.token` is not touched inside `lex.token.kinds`, nor in a line of code that merely contains the same letters.
 
 `skein move` refuses, and changes nothing, when the new ID is taken or is not a valid ID of the item's type. Look at the result with `git diff` before committing; nothing is committed for you.
