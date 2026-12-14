@@ -62,7 +62,7 @@ type = "srs"
 | `maturity.order`, `maturity.milestone`, `maturity.tbd` | The maturities a document may be at, lowest first; the milestone the project is at; the statuses that count as undecided. See [document control](commands.md#document-control). |
 | `maturity.gates.NAME.tbd`, `maturity.gates.NAME.volatility` | A milestone's gate: the most of the requirements, in percent, that may be undecided, and that may have changed since the last baseline. |
 | `schedule.also` | The formats `skein schedule` writes the schedule in besides `.skein/schedule.toml`: `["json", "csv"]` for `.skein/schedule.json` and `.skein/schedule.csv`. |
-| `schedule.slot` | The minutes of a slot, the unit the schedule books people's time in: 5, 10, 15, 30 or 60 (the default). |
+| `schedule.slot` | The minutes of a slot, the unit the schedule books people's time in: 5, 10, 15, 20, 30 or 60 (the default). |
 | `schedule.select` | How the schedule picks one of alternatives (`ann\|ben`): `"least-asked"` (the default), the one whose time is least asked for; `"least-booked"` or `"most-booked"`, by the hours booked so far; or `"first"`, the first written. |
 | `schedule.as_of` | A date: the day the plan is as of. Hours logged with `skein time` before it are bookings, finished work books nothing more, and what is left of unfinished work (its `remaining`, else its estimate less the hours logged) is booked from it on. `skein schedule --as-of DATE` or `--today` sets it. Without it, the log is not read. |
 | `schedule.start` | A date: where float work that follows nothing and has no parent with a start begins. Without it, such work stays unscheduled. |
@@ -156,7 +156,7 @@ assignees = "owner"
 
 The role `issue` ties work to an issue of the forge named in `[forge]`: `issue = "issue"` in `[planning]`, and `issue=#12` in the item. The forge holds an issue's assignees, its milestone with the day it is due, and whether it is closed (GitHub; a start, a duration and effort it does not), so they are read through the adapter, not written again: an item without assignees has the issue's, one that writes others is warned of by `skein check`, a closed issue is finished work, and work with nothing else to place it finishes when its milestone is due (`source = "forge"` in the stored schedule). `--offline` uses what the forge last said.
 
-An amount of working time is a whole number of days in an attribute of type `integer` (`effort=5`), or, in one of type `string`, a number with a unit: `30min`, `6h`, `2.5d`, `1w`. A day is the hours of the calendar's working day, and a week its working days. Effort counts in slots (`schedule.slot`) and a duration or a lag in whole days; an amount that is neither is rounded up, and `skein check` warns of it.
+An amount of working time is a whole number of days in an attribute of type `integer` (`effort=5`), or, in one of type `string`, a number with a unit: `30min`, `6h`, `2.5d`, `1w`. A day is the hours of the calendar's working day, and a week its working days. Effort, a duration and a lag count in slots of working time (`schedule.slot`), to the nearest slot, and a fixed item's span in whole days; `skein check` warns of an amount it rounds.
 
 `done = ["done", "closed"]` in `[planning]` names the statuses of finished work, for burndown and burnup charts; without it, the type's last status before its tombstone.
 
@@ -176,13 +176,15 @@ slack = 0             # working days it can slip without moving the end
 critical = true
 ```
 
+Where work starts or ends within a working day, not at its beginning or end, `start_time` and `end_time` give the time of day (`start_time = "13:00"`): the schedule places work at times of day, and a working day runs from 9:00 for the calendar's hours.
+
 Work with people who are listed in `.skein/resources.toml` has three more lines: `hours`, what they are booked to it (and `wanted`, when that is less than it asks); `criticalness`, how contended its path is; and `booked`, the hours of each (`booked = { "ann" = 24.0, "bob" = 8.0 }`). Where any of them has a rate, `cost` is those hours at their rates.
 
 **How work is placed.** The schedule books people's time, in slots of an hour (`schedule.slot`), each slot of a person once, so that nobody is planned for more than they can work:
 
 - **Fixed work** keeps its dates, and its people are booked on them first. With a start and an estimate only, it runs from its start until the estimate is put in.
-- **Float work** starts no earlier than the first working day after all its predecessors finish, plus its lag; with no predecessors, when its parent starts; else on `schedule.start`. A float parent with neither spans its children.
-- **An estimate is effort:** the people assigned are booked day by day, each for the hours they have free, until it is put in, so the work of someone at half time takes twice as long, and work waits for people who are busy.
+- **Float work** starts no earlier than the slot after all its predecessors end, plus its lag in working time, so the same day when there is time left in it; with no predecessors, when its parent starts; else on `schedule.start`. A float parent with neither spans its children.
+- **An estimate is effort:** the people assigned are booked slot by slot, each in the slots they have free, until it is put in, so the work of someone at half time takes twice as long, and work waits for people who are busy.
 - **A duration is a span:** so many working days, whatever its people have free; they are booked in it where they can be, up to the estimate when it has one too.
 - **The order:** the greater priority first, then the more contended path (its work asks the most of the people asked for most), then the order of the plan. A booking is not taken back for work placed later.
 - Someone who is not listed has no limit, and work nobody is assigned takes its estimate in working days. `skein schedule` writes `float` into float items that name no mode, where the type has a mode. `skein check` reports a stored schedule that is missing or out of date, a fixed item that starts before its predecessors let it, an item outside its parent's dates, and one that finishes after its milestone (the work item its `milestone` names).

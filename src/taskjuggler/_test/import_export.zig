@@ -65,9 +65,9 @@ test "import taskjuggler: tasks as work items, resources, accounts, and what is 
     // the plan when the build ends; the build starts two working days after
     // the design ends, at a time of day (#472)
     const stored = try schedule(a, tmp.dir);
-    try expectContains(stored, "[items.\"release.design\"]\nstart = 2027-03-01\nfinish = 2027-03-23\nmode = \"fixed\"\n");
-    try expectContains(stored, "[items.\"release.build\"]\nstart = 2027-03-25\nfinish = 2027-03-31\n");
-    try expectContains(stored, "[items.\"release\"]\nstart = 2027-03-01\nfinish = 2027-03-31\n");
+    try expectContains(stored, "[items.\"release.design\"]\nstart = 2027-03-01\nfinish = 2027-03-23\nend_time = \"13:00\"\nmode = \"fixed\"\n");
+    try expectContains(stored, "[items.\"release.build\"]\nstart = 2027-03-25\nstart_time = \"13:00\"\nfinish = 2027-03-31\nend_time = \"13:00\"\n");
+    try expectContains(stored, "[items.\"release\"]\nstart = 2027-03-01\nfinish = 2027-03-31\nend_time = \"13:00\"\n");
 }
 
 const plan_type =

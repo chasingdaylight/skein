@@ -6,6 +6,7 @@
 const std = @import("std");
 
 const Calendar = @import("Calendar.zig");
+const Clock = @import("Clock.zig");
 const Graph = @import("../graph/Graph.zig");
 const Report = @import("../Report.zig");
 const Schema = @import("../schema/Schema.zig");
@@ -42,8 +43,8 @@ pub fn run(arena: std.mem.Allocator, schema: *const Schema, graph: *const Graph,
     try loops(arena, works, report, .parents);
 }
 
-/// The amounts of time the item writes: each must be one, a span is in
-/// whole days, and effort in whole slots
+/// The amounts of time the item writes: each must be one; a fixed span is
+/// in whole days, the rest to the nearest slot, and limits in whole slots
 fn amounts(schema: *const Schema, w: *const Work, calendar: *const Calendar, slot_minutes: u16, report: *Report) Error!void {
     const item = w.item;
     const roles = (schema.itemType(item.type_name) orelse return).planning orelse return;
@@ -57,14 +58,16 @@ fn amounts(schema: *const Schema, w: *const Work, calendar: *const Calendar, slo
             try report.add(item.file, item.line, 1, "{s}: {t}: '{s}' is no amount of time: " ++ amount.expected, .{ item.id, role, value });
             continue;
         };
-        switch (role) {
-            .duration, .lag => if (!written.isWholeDays(calendar)) {
-                try report.warn(item.file, item.line, 1, "{s}: its {t} of {s} is counted as {d} working days: a {t} is in whole days", .{ item.id, role, value, written.wholeDays(calendar), role });
-            },
-            else => {
-                const slots = written.hours(calendar) * 60.0 / @as(f64, @floatFromInt(slot_minutes));
-                if (@abs(slots - @round(slots)) > 1e-9) try report.warn(item.file, item.line, 1, "{s}: its {t} of {s} is counted as {d} slots of {d} minutes ([schedule] slot)", .{ item.id, role, value, @as(u32, @intFromFloat(if (role == .daily or role == .weekly) @floor(slots) else @ceil(slots - 1e-9))), slot_minutes });
-            },
+        if (role == .duration and w.mode() == .fixed and !written.isWholeDays(calendar)) {
+            try report.warn(item.file, item.line, 1, "{s}: its {t} of {s} is counted as {d} working days: a fixed item's span is in whole days", .{ item.id, role, value, written.wholeDays(calendar) });
+            continue;
+        }
+        const clock: Clock = .{ .slot = slot_minutes };
+        const hours = written.hours(calendar);
+        const slots = hours * 60.0 / @as(f64, @floatFromInt(slot_minutes));
+        if (@abs(slots - @round(slots)) > 1e-9) {
+            const n = if (role == .daily or role == .weekly) @as(u32, @intFromFloat(@floor(slots))) else clock.nearest(hours);
+            try report.warn(item.file, item.line, 1, "{s}: its {t} of {s} is counted as {d} slots of {d} minutes ([schedule] slot)", .{ item.id, role, value, n, slot_minutes });
         }
     }
 }

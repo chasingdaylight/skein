@@ -103,9 +103,13 @@ pub fn render(ctx: generated.Context, args: []const []const u8) Error![]const u8
 
     var out: std.ArrayList(u8) = .empty;
     if (shown.items.len > 0) {
-        try out.appendSlice(a, "```mermaid\ngantt\n  dateFormat YYYY-MM-DD\n");
+        // times of day, where a bar starts or ends within a working day
+        const timed = for (shown.items) |e| {
+            if (e.start_minute != null or e.end_minute != null) break true;
+        } else false;
+        try out.print(a, "```mermaid\ngantt\n  dateFormat {s}\n", .{if (timed) "YYYY-MM-DD HH:mm" else "YYYY-MM-DD"});
         try excludes(a, &out, plan.calendar);
-        var rows: Rows = .{ .a = a, .out = &out, .old = old, .baseline = baseline orelse "" };
+        var rows: Rows = .{ .a = a, .out = &out, .old = old, .baseline = baseline orelse "", .timed = timed };
         switch (by) {
             .parent => try byParent(&rows, shown.items),
             .assignee => try byAssignee(&rows, shown.items),
@@ -144,6 +148,8 @@ const Rows = struct {
     out: *std.ArrayList(u8),
     old: ?[]const Bar,
     baseline: []const u8,
+    /// whether the chart gives times of day
+    timed: bool = false,
     n: usize = 0,
 
     fn section(self: *Rows, name: []const u8) Error!void {
@@ -155,20 +161,28 @@ const Rows = struct {
         const id = e.work.id;
         const label = try safe(a, id);
         self.n += 1;
-        const start = e.start.?;
-        const finish = e.finish.?;
+        var s: [16]u8 = undefined;
+        var f: [16]u8 = undefined;
+        const start = self.at(&s, e.start.?, e.start_minute);
         if (e.work.isMilestone()) {
-            try self.out.print(a, "  {s} :milestone, t{d}, {s}, 0d\n", .{ label, self.n, &day.format(start) });
+            try self.out.print(a, "  {s} :milestone, t{d}, {s}, 0d\n", .{ label, self.n, start });
         } else {
-            // the end Mermaid takes is the day after the last
-            try self.out.print(a, "  {s} :{s}t{d}, {s}, {s}\n", .{ label, if (e.critical()) "crit, " else "", self.n, &day.format(start), &day.format(finish + 1) });
+            // the end Mermaid takes is the first moment after the bar
+            const end = if (e.end_minute) |m| self.at(&f, e.finish.?, m) else self.at(&f, e.finish.? + 1, null);
+            try self.out.print(a, "  {s} :{s}t{d}, {s}, {s}\n", .{ label, if (e.critical()) "crit, " else "", self.n, start, end });
         }
         const old = self.old orelse return;
         for (old) |b| if (std.mem.eql(u8, b.id, id)) {
             self.n += 1;
-            try self.out.print(a, "  {s} at {s} :done, t{d}, {s}, {s}\n", .{ label, self.baseline, self.n, &day.format(b.start), &day.format(b.finish + 1) });
+            try self.out.print(a, "  {s} at {s} :done, t{d}, {s}, {s}\n", .{ label, self.baseline, self.n, self.at(&s, b.start, null), self.at(&f, b.finish + 1, null) });
             break;
         };
+    }
+
+    /// `d` as the chart takes it, at `minute` or the start of the day
+    fn at(self: *const Rows, buf: *[16]u8, d: day.Day, minute: ?u16) []const u8 {
+        if (!self.timed) return schedule.dayTime(buf, d, null);
+        return schedule.dayTime(buf, d, minute orelse 0);
     }
 };
 
@@ -248,7 +262,9 @@ fn table(ctx: generated.Context, out: *std.ArrayList(u8), entries: []const *cons
     for (entries) |e| {
         try out.appendSlice(a, "| ");
         try generated.linkWork(ctx, out, e.work);
-        try out.print(a, " | {s} | {s} | ", .{ &day.format(e.start.?), &day.format(e.finish.?) });
+        var from: [16]u8 = undefined;
+        var to: [16]u8 = undefined;
+        try out.print(a, " | {s} | {s} | ", .{ e.startText(&from), e.finishText(&to) });
         if (e.slack) |s| try out.print(a, "{s}{d}", .{ if (e.critical()) "**critical** " else "", s });
         try out.appendSlice(a, " | ");
         for (e.work.after, 0..) |id, i| {
