@@ -57,6 +57,28 @@ test "skein agents: a section of CLAUDE.md, written again in place, and a skill 
     try expectContains(skill, "## Skein\n");
 }
 
+test "where the work is planned: the plan's file and its commands, or the items' attributes" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    try write(tmp.dir, ".skein/config.toml", "[[sources]]\npath = \"docs\"\n");
+    try write(tmp.dir, ".skein/types/task.toml", "[planning]\nestimate = \"effort\"\n[attributes.effort]\n");
+    const root = try tmp.dir.realPathFileAlloc(testing.io, ".", a);
+    _ = try agents.run(testing.io, a, .{ .common = .{ .root = root } });
+    try expectContains(try tmp.dir.readFileAlloc(testing.io, "AGENTS.md", a, .limited(1 << 16)), "Work is planned in the work items' attributes and `.skein/resources.toml`");
+
+    try write(tmp.dir, ".skein/config.toml", "[[sources]]\npath = \"docs\"\n\n[schedule]\nfile = \"plan.tjp\"\n");
+    try write(tmp.dir, ".skein/types/task.toml", "[planning]\n");
+    try write(tmp.dir, "plan.tjp", "project p \"P\" 2027-03-01 - 2027-06-01\n");
+    _ = try agents.run(testing.io, a, .{ .common = .{ .root = root } });
+    const text = try tmp.dir.readFileAlloc(testing.io, "AGENTS.md", a, .limited(1 << 16));
+    try expectContains(text, "The plan is `plan.tjp`, a TaskJuggler project file");
+    try expectContains(text, "`skein time ITEM HOURS --by NAME` books time in `.skein/bookings.tji`");
+    try testing.expect(std.mem.find(u8, text, "Work is planned in") == null);
+}
+
 test "skein init writes AGENTS.md" {
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();

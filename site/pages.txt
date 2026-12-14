@@ -13,6 +13,7 @@ guides Guides
 reference Reference
   writing-items Writing items
   project-files Project files
+  planning Planning
   commands Commands
   vscode VS Code
   reviewing Reviewing and approvals

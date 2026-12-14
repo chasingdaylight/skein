@@ -450,9 +450,9 @@ Skein runs none of them: the project's test driver reads the index, compiles or 
 
 ## `skein schedule`
 
-Schedules the work items (item types with `[planning]`, see [project files](project-files.md#work-planning)) and writes the schedule to `.skein/schedule.toml`, and to the formats `[schedule] also` names. It places the work where the people assigned to it have time ([how work is placed](project-files.md#the-schedule-skeinscheduletoml)), says how many items it scheduled, how many are on the critical path and how many did not get the hours they ask, and writes `float` into float items that name no mode. Run it after a change to the plan, and commit what it writes: `skein check` reports a stored schedule that is not the one the items give.
+Schedules the work items (the tasks of the plan, `[schedule] file`, see [planning](planning.md); without a plan, the items of types with `[planning]`, see [project files](project-files.md#work-planning)) and writes the schedule to `.skein/schedule.toml`, and to the formats `[schedule] also` names. It places the work where the people assigned to it have time ([how work is placed](project-files.md#the-schedule-skeinscheduletoml)), says how many items it scheduled, how many are on the critical path and how many did not get the hours they ask, and, without a plan, writes `float` into float items that name no mode. Run it after a change to the plan, and commit what it writes: `skein check` reports a stored schedule that is not the one the items give.
 
-`skein schedule --as-of DATE` (or `--today`) sets `[schedule] as_of` in `.skein/config.toml` and schedules as of that day: the hours logged before it with `skein time` stay where they were logged, and what is left of unfinished work is booked from that day on. It is a date in a file, so that the same files give the same schedule on any day; set it again to move the plan on.
+Without a plan, `skein schedule --as-of DATE` (or `--today`) sets `[schedule] as_of` in `.skein/config.toml` and schedules as of that day: the hours logged before it with `skein time` stay where they were logged, and what is left of unfinished work is booked from that day on. It is a date in a file, so that the same files give the same schedule on any day; set it again to move the plan on. A plan says its day itself: `now` with `trackingscenario plan` in its header.
 
 ## `skein migrate plan [--write] [--single-file]`
 
@@ -482,13 +482,13 @@ The plan's schedule, charts and `skein load` see the issue with the overlay appl
 
 ## `skein time`
 
-`skein time ITEM HOURS [--by NAME] [--on DATE] [--note TEXT]` logs time spent on a work item: by a person (default git's `user.name`) on a day (default today). It is kept in git under `.skein/time/`, one line per item, person and day, in the file of the item's document; logging the same day again adds to it. Without arguments, `skein time` sets what was spent against each work item's estimate (its estimate in days in the hours of the calendar's working day), with who spent it and the totals, and, where anyone has a rate, the cost planned (the schedule's) against the cost spent (the hours logged at the rates of those who logged them); `--json` gives the same as JSON. In a document, a `time [TYPE...] [conditions]` request gives it as a table.
+`skein time ITEM HOURS [--by NAME] [--on DATE] [--note TEXT]` logs time spent on a work item: by a person (default git's `user.name`) on a day (default today). Without a plan, it is kept in git under `.skein/time/`, one line per item, person and day, in the file of the item's document; logging the same day again adds to it. Without arguments, `skein time` sets what was spent against each work item's estimate (its estimate in days in the hours of the calendar's working day), with who spent it and the totals, and, where anyone has a rate, the cost planned (the schedule's) against the cost spent (the hours logged at the rates of those who logged them); `--json` gives the same as JSON. In a document, a `time [TYPE...] [conditions]` request gives it as a table.
 
 Where the plan is a TaskJuggler file (`[schedule] file`), the time is TaskJuggler's: a `booking` of the person's resource (`--by` is its `Login`, else its ID) to the item's task, written into `.skein/bookings.tji` as `supplement task ID { booking RESOURCE ... }`, the note as a comment before it; the plan is given `include ".skein/bookings.tji"` (`"../.skein/bookings.tji"` from a plan in a folder) where it has none. The hours fill that day's working hours from the first not yet booked, an interval for each span worked, and a day without room for them is refused. Without arguments, it sums the plan's bookings.
 
 ## `skein load`
 
-Each person of `.skein/resources.toml` with the hours the schedule books them week by week (ISO weeks) and the hours they can work that week:
+Each person of the plan's resources (without a plan, of `.skein/resources.toml`) with the hours the schedule books them week by week (ISO weeks) and the hours they can work that week:
 
 ```text
 ann (Ann Example)
@@ -500,7 +500,7 @@ The schedule books each person's time once, so nobody has more hours than they c
 
 ## `skein cost`
 
-What the plan costs and brings in, for each account of `.skein/resources.toml` in the order of its tree, month by month, with what names no account and the totals:
+What the plan costs and brings in, for each account of the plan (without a plan, of `.skein/resources.toml`) in the order of its tree, month by month, with what names no account and the totals:
 
 ```text
 dev (Development)
