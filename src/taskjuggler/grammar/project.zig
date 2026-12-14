@@ -23,7 +23,7 @@ const number_format: []const P.Part = &.{ string("negativeprefix"), string("nega
 pub const project: Keyword = .{ .word = "project", .parts = header ++ &[_]P.Part{ optional(&.{string("version")}), .{ .interval = .end_required }, block(.project) } };
 
 // in the project header
-pub const alertlevels: Keyword = .{ .word = "alertlevels", .parts = &.{list(&.{ id("ID"), string("color name"), string("color") })} };
+pub const alertlevels: Keyword = .{ .word = "alertlevels", .parts = &.{P.set(&.{ id("ID"), string("color name"), string("color") })} };
 pub const currency: Keyword = .{ .word = "currency", .parts = &.{string("symbol")} };
 pub const currencyformat: Keyword = .{ .word = "currencyformat", .parts = number_format };
 pub const dailyworkinghours: Keyword = .{ .word = "dailyworkinghours", .parts = &.{.{ .number = "hours" }} };
@@ -49,13 +49,13 @@ pub const yearlyworkingdays: Keyword = .{ .word = "yearlyworkingdays", .parts = 
 
 // scenarios
 pub const active: Keyword = .{ .word = "active", .parts = &.{word(&.{ "yes", "no" })} };
-pub const disabled: Keyword = .{ .word = "disabled" };
-pub const enabled: Keyword = .{ .word = "enabled" };
-pub const projection: Keyword = .{ .word = "projection", .parts = &.{block(.projection)} };
-pub const sloppy_projection: Keyword = .{ .word = "sloppy", .id = "sloppy.projection" };
-pub const strict_projection: Keyword = .{ .word = "strict", .id = "strict.projection" };
+pub const disabled: Keyword = .{ .word = "disabled", .support = .deprecated };
+pub const enabled: Keyword = .{ .word = "enabled", .support = .deprecated };
+pub const projection: Keyword = .{ .word = "projection", .support = .deprecated, .parts = &.{block(.projection)} };
+pub const sloppy_projection: Keyword = .{ .word = "sloppy", .id = "sloppy.projection", .support = .deprecated };
+pub const strict_projection: Keyword = .{ .word = "strict", .id = "strict.projection", .support = .deprecated };
 
-// attributes of a user's own, `extend task { text ... }`
+// attributes of a user's own, `extend task { text ... }`; their values in Parser.zig
 fn extension(comptime w: []const u8) Keyword {
     return .{ .word = w, .id = w ++ ".extend", .parts = &.{ id("id"), string("name"), block(.extension) } };
 }
@@ -66,12 +66,14 @@ pub const richtext_extend = extension("richtext");
 pub const text_extend = extension("text");
 pub const inherit_extend: Keyword = .{ .word = "inherit", .id = "inherit.extend" };
 pub const scenariospecific_extend: Keyword = .{ .word = "scenariospecific", .id = "scenariospecific.extend" };
+/// in the block after a `reference` attribute's URL
+pub const label_reference: Keyword = .{ .word = "label", .id = "label.reference", .parts = &.{string("label")} };
 
 // the file's top level
 pub const auxdir: Keyword = .{ .word = "auxdir", .parts = &.{string("STRING")} };
 pub const balance: Keyword = .{ .word = "balance", .parts = &.{.{ .choice = &.{ &.{.{ .literal = "-" }}, &.{ id("cost account"), id("revenue account") } } }} };
 pub const copyright: Keyword = .{ .word = "copyright", .parts = &.{string("STRING")} };
-pub const flags: Keyword = .{ .word = "flags", .parts = &.{list(&.{id("ID")})} };
+pub const flags: Keyword = .{ .word = "flags", .parts = &.{P.set(&.{id("ID")})} };
 pub const include_properties: Keyword = .{ .word = "include", .id = "include.properties", .parts = &.{ string("filename"), block(.include) } };
 pub const include_macro: Keyword = .{ .word = "include", .id = "include.macro", .parts = &.{string("filename")} };
 pub const leaves: Keyword = .{ .word = "leaves", .list = true, .parts = &.{list(&.{ leave_kinds, optional(&.{string("name")}), .{ .interval = .end_optional } })} };
@@ -87,7 +89,7 @@ pub const supplement: Keyword = .{ .word = "supplement", .parts = &.{.{ .choice 
     &.{ word(&.{"resource"}), id("resource ID"), block(.resource) },
     &.{ word(&.{"task"}), .{ .absolute_id = "task ID" }, block(.task) },
 } }} };
-pub const vacation: Keyword = .{ .word = "vacation", .parts = &.{ string("name"), list(&.{.{ .interval = .end_optional }}) } };
+pub const vacation: Keyword = .{ .word = "vacation", .parts = &.{ string("name"), P.set(&.{.{ .interval = .end_optional }}) } };
 
 // in an include's block
 pub const accountprefix: Keyword = .{ .word = "accountprefix", .parts = &.{.{ .absolute_id = "account ID" }} };
@@ -101,4 +103,4 @@ pub const alert: Keyword = .{ .word = "alert", .parts = &.{id("alert level")} };
 pub const author: Keyword = .{ .word = "author", .parts = &.{id("resource")} };
 pub const details: Keyword = .{ .word = "details", .parts = &.{string("text")} };
 pub const summary: Keyword = .{ .word = "summary", .parts = &.{string("text")} };
-pub const flags_journalentry: Keyword = .{ .word = "flags", .id = "flags.journalentry", .parts = &.{list(&.{id("ID")})} };
+pub const flags_journalentry: Keyword = .{ .word = "flags", .id = "flags.journalentry", .parts = &.{P.set(&.{id("ID")})} };

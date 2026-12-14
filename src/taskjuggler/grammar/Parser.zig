@@ -3,17 +3,25 @@
 //! its syntax, as a tree (`Tree.zig`). Errors are tj3's `no_reduce`, with
 //! what was expected instead; Skein reports each one and reads on.
 
+// cspell:ignore unexpctd
+
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const Message = @import("../Message.zig");
 const Scanner = @import("../Scanner.zig");
 const Token = @import("../Token.zig");
 const Context = @import("Context.zig");
 const Keyword = @import("Keyword.zig");
-const P = @import("Part.zig");
 const Tree = @import("Tree.zig");
-const project = @import("project.zig");
+const parse_extend = @import("parse_extend.zig");
+const parse_include = @import("parse_include.zig");
 const parse_part = @import("parse_part.zig");
+const predefined = @import("predefined.zig");
+const project = @import("project.zig");
+const report = @import("report.zig");
+const retired = @import("retired.zig");
+const task = @import("task.zig");
 
 const Parser = @This();
 
@@ -31,18 +39,30 @@ pub const Loader = struct {
     }
 };
 
+pub const Options = struct {
+    loader: Loader = .{},
+    env: Scanner.Env = .{},
+    /// the moment of the `now` and `today` macros, until the file sets `now`:
+    /// tj3 takes the clock, cut to the hour
+    now: i64 = 0,
+};
+
 pub const Parsed = struct {
     nodes: []const Tree.Node,
-    messages: []const @import("../Message.zig"),
+    messages: []const Message,
+    /// the attributes `extend` declares, of tasks and of resources
+    extensions: [2][]const Context.Attr,
 };
+
+/// Where a body ends: at the end of the text, at its `}`, or at the end of an included file
+pub const End = enum { text, brace, file };
 
 arena: Allocator,
 scanner: *Scanner,
 loader: Loader,
+clock: predefined.Clock,
 /// the next token, once looked at
 look: ?Token = null,
-/// tokens looked at before a file was included, read again after it
-held: std.ArrayList(Token) = .empty,
 /// what optional parts passed over would have taken, for the next error
 skipped: std.ArrayList([]const u8) = .empty,
 /// the scenarios declared, for `plan:` before a value
@@ -51,32 +71,42 @@ scenarios: std.ArrayList([]const u8) = .empty,
 extensions: [2]std.ArrayList(Context.Attr) = .{ .empty, .empty },
 /// whether the project header has been read
 has_project: bool = false,
+/// whether a macro or an include has come before the header
+prolog: bool = false,
+/// the scenario a `purge` gave, which stays in effect after it, as in tj3
+purged: ?Token = null,
+/// the file read and the files it includes, to the one read now
+including: std.ArrayList([]const u8) = .empty,
 
-pub fn parse(arena: Allocator, file: []const u8, text: []const u8, loader: Loader, env: Scanner.Env) Error!Parsed {
+pub fn parse(arena: Allocator, file: []const u8, text: []const u8, options: Options) Error!Parsed {
     const scanner = try arena.create(Scanner);
-    scanner.* = try .init(arena, file, text, env);
-    var p: Parser = .{ .arena = arena, .scanner = scanner, .loader = loader };
-    const nodes = try p.body(.properties, false);
-    return .{ .nodes = nodes, .messages = scanner.messages.items };
+    scanner.* = try .init(arena, file, text, options.env);
+    var p: Parser = .{ .arena = arena, .scanner = scanner, .loader = options.loader, .clock = .{ .now = options.now } };
+    try p.including.append(arena, file);
+    const nodes = try p.body(.properties, .text);
+    return .{ .nodes = nodes, .messages = scanner.messages.items, .extensions = .{ p.extensions[0].items, p.extensions[1].items } };
 }
 
-/// The keywords of `context` up to its `}`, or to the end when not `closed`
-pub fn body(p: *Parser, context: Context.Name, closed: bool) Error![]const Tree.Node {
+/// The keywords of `context` up to where it ends
+pub fn body(p: *Parser, context: Context.Name, end: End) Error![]const Tree.Node {
     var out: std.ArrayList(Tree.Node) = .empty;
     while (true) {
         const t = try p.peek();
         switch (t.kind) {
-            .end_of_text => {
-                if (closed) try p.unexpected(t, try p.keywordsOf(context, true));
+            .end_of_text, .end_of_file => {
+                if (end == .file and t.kind == .end_of_file) {
+                    _ = try p.take();
+                } else if (end != .text) try p.unexpected(t, try p.keywordsOf(context, end));
                 return out.items;
             },
-            .literal => if (closed and t.is(.literal, "}")) {
+            .literal => if (end == .brace and t.is(.literal, "}")) {
                 _ = try p.take();
                 return out.items;
             },
             .id_with_colon => if (hasScenarios(context)) {
                 _ = try p.take();
                 try p.checkScenario(t);
+                p.purged = null;
                 const next = try p.peek();
                 if (p.find(context, next)) |at| if (at.scenario) {
                     if (try p.keyword(at.keyword, t, context)) |n| try out.append(p.arena, n);
@@ -87,12 +117,15 @@ pub fn body(p: *Parser, context: Context.Name, closed: bool) Error![]const Tree.
                 continue;
             },
             .id => if (p.find(context, t)) |at| {
-                if (try p.keyword(at.keyword, null, context)) |n| try out.append(p.arena, n);
+                const scenario = if (at.scenario) try p.stillPurged(t) else null;
+                if (try p.keyword(at.keyword, scenario, context)) |n| try out.append(p.arena, n);
                 continue;
             },
             else => {},
         }
-        try p.unexpected(t, try p.keywordsOf(context, closed));
+        if (context == .properties and !p.has_project and !p.prolog) {
+            try p.unexpectedAs(t, "unexpctd_token", try p.keywordsOf(context, end));
+        } else try p.unexpected(t, try p.keywordsOf(context, end));
         _ = try p.take();
         try p.recover(context);
     }
@@ -103,24 +136,24 @@ fn find(p: *Parser, context: Context.Name, t: Token) ?Context.Attr {
     if (t.kind != .id) return null;
     if (context == .properties and !p.has_project) {
         if (t.is(.id, "project")) return .{ .keyword = &project.project };
-        if (!t.is(.id, "macro") and !t.is(.id, "include")) return null;
+        if (t.is(.id, "macro")) return .{ .keyword = &project.macro };
+        if (t.is(.id, "include")) return .{ .keyword = &project.include_macro };
+        return null;
     }
     if (Context.find(context, t.text)) |at| return at;
-    if (std.mem.eql(u8, t.text, "include")) return .{ .keyword = &project.include_macro };
-    const ext: ?usize = switch (context) {
-        .task => 0,
-        .resource => 1,
-        else => null,
-    };
-    if (ext) |e| for (p.extensions[e].items) |at| if (std.mem.eql(u8, at.keyword.word, t.text)) return at;
-    return null;
+    return parse_extend.find(p, parse_extend.index(context) orelse return null, t.text);
 }
 
-/// A keyword and its parts; null when they are not written as its syntax says
+/// A keyword and its parts; null when they are not written as its syntax says, or it is removed
 fn keyword(p: *Parser, kw: *const Keyword, scenario: ?Token, context: Context.Name) Error!?Tree.Node {
     const t = try p.take();
+    const current = try retired.check(p, kw, t);
     var values: std.ArrayList(Tree.Value) = .empty;
     for (kw.parts) |part| {
+        if (kw == &project.project and part == .block) {
+            try predefined.header(p, t, values.items[values.items.len - 1]);
+            p.has_project = true;
+        }
         const v = try parse_part.part(p, part) orelse {
             try p.recover(context);
             return null;
@@ -128,51 +161,23 @@ fn keyword(p: *Parser, kw: *const Keyword, scenario: ?Token, context: Context.Na
         try values.append(p.arena, v);
         if (part == .macro_body) try p.scanner.define(values.items[0].token, v.token);
     }
-    const node: Tree.Node = .{ .keyword = kw, .token = t, .scenario = scenario, .values = values.items };
     if (kw == &project.project) p.has_project = true;
+    if (kw == &project.macro or kw == &project.include_macro) p.prolog = true;
     if (kw == &project.scenario) try p.scenarios.append(p.arena, values.items[0].token.text);
-    if (kw == &project.extend) try p.extend(node);
-    if (std.mem.eql(u8, kw.word, "include")) try p.include(node);
-    return node;
+    if (kw == &task.purge and values.items[0] != .absent) p.purged = values.items[0].group[0].token;
+    if (std.mem.eql(u8, kw.word, "include")) try values.append(p.arena, try parse_include.include(p, .{ .keyword = kw, .token = t, .values = values.items }, context));
+    const node: Tree.Node = .{ .keyword = kw, .token = t, .scenario = scenario, .values = values.items };
+    if (kw == &project.extend) try parse_extend.extend(p, node);
+    if (kw == &project.now or kw == &project.markdate or kw == &project.timeformat) try predefined.attribute(p, node);
+    if (kw == &report.columns) try retired.checkColumns(p, node);
+    return if (current) node else null;
 }
 
-/// Reads the file an `include` names next, then what follows the include
-fn include(p: *Parser, node: Tree.Node) Error!void {
-    const name = node.values[0].token;
-    if (!p.has_project) return p.scanner.report(.@"error", "include_before_project", name.at, name.call, "a file is included before the project header", .{});
-    const loaded = try p.loader.read(p.loader.ctx, p.arena, name.at.file, name.text) orelse
-        return p.scanner.report(.@"error", "bad_include", name.at, name.call, "cannot read the included file '{s}'", .{name.text});
-    for (try p.scanner.source.files(p.arena)) |f| if (std.mem.eql(u8, f, loaded.path))
-        return p.scanner.report(.@"error", "include_recursion", name.at, name.call, "'{s}' includes itself", .{loaded.path});
-    if (p.look) |l| try p.held.append(p.arena, l);
-    p.look = null;
-    try p.scanner.include(loaded.path, loaded.text);
-}
-
-/// Adds the attributes an `extend` declares to the tasks' or the resources'
-fn extend(p: *Parser, node: Tree.Node) Error!void {
-    const e: usize = if (node.values[0].token.is(.id, "task")) 0 else 1;
-    const declared = switch (node.values[1]) {
-        .block => |b| b,
-        else => return,
-    };
-    for (declared) |d| {
-        const value: P.Part = switch (d.keyword.word[0]) {
-            'd' => P.date,
-            'n' => .{ .number = "value" },
-            else => P.string("STRING"),
-        };
-        var specific = false;
-        switch (d.values[2]) {
-            .block => |b| for (b) |x| {
-                if (std.mem.eql(u8, x.keyword.word, "scenariospecific")) specific = true;
-            },
-            else => {},
-        }
-        const k = try p.arena.create(Keyword);
-        k.* = .{ .word = d.values[0].token.text, .id = d.keyword.name(), .parts = try p.arena.dupe(P.Part, &.{value}) };
-        try p.extensions[e].append(p.arena, .{ .keyword = k, .scenario = specific });
-    }
+/// The scenario a `purge` before gave, which tj3 keeps for the keyword `t`, warned of
+fn stillPurged(p: *Parser, t: Token) Error!?Token {
+    const s = p.purged orelse return null;
+    try p.scanner.report(.warning, "skein_purge_scenario", t.at, t.call, "'{s}' is for the scenario '{s}' that a purge before gave; tj3 keeps it in effect", .{ t.text, s.text });
+    return s;
 }
 
 fn hasScenarios(context: Context.Name) bool {
@@ -191,8 +196,7 @@ fn checkScenario(p: *Parser, t: Token) Error!void {
 /// The next token, looked at, not taken
 pub fn peek(p: *Parser) Error!Token {
     if (p.look) |t| return t;
-    var t = try p.scanner.next();
-    while (t.kind == .end_of_file) t = p.held.pop() orelse try p.scanner.next();
+    const t = try p.scanner.next();
     p.look = t;
     return t;
 }
@@ -206,6 +210,10 @@ pub fn take(p: *Parser) Error!Token {
 
 /// Reports `t` where one of `expected` should be, as tj3 does
 pub fn unexpected(p: *Parser, t: Token, expected: []const []const u8) Error!void {
+    try p.unexpectedAs(t, "no_reduce", expected);
+}
+
+fn unexpectedAs(p: *Parser, t: Token, id: []const u8, expected: []const []const u8) Error!void {
     var all: std.ArrayList([]const u8) = .empty;
     try all.appendSlice(p.arena, p.skipped.items);
     for (expected) |e| {
@@ -214,16 +222,16 @@ pub fn unexpected(p: *Parser, t: Token, expected: []const []const u8) Error!void
         } else try all.append(p.arena, e);
     }
     const list = try std.mem.join(p.arena, ", ", all.items);
-    try p.scanner.report(.@"error", "no_reduce", t.at, t.call, "Unexpected token '{s}' found. Expecting {s}{s}", .{ t.text, if (all.items.len > 1) "one of " else "", list });
+    try p.scanner.report(.@"error", id, t.at, t.call, "Unexpected token '{s}' found. Expecting {s}{s}", .{ t.text, if (all.items.len > 1) "one of " else "", list });
     p.skipped.clearRetainingCapacity();
 }
 
-/// Passes over what follows an error, to the next keyword of `context`, its `}` or the end
+/// Passes over what follows an error, to the next keyword of `context`, its `}` or a file's end
 pub fn recover(p: *Parser, context: Context.Name) Error!void {
     var depth: usize = 0;
     while (true) {
         const t = try p.peek();
-        if (t.kind == .end_of_text) return;
+        if (t.kind == .end_of_text or t.kind == .end_of_file) return;
         if (depth == 0) {
             if (t.is(.literal, "}")) return;
             if (p.find(context, t) != null) return;
@@ -235,22 +243,24 @@ pub fn recover(p: *Parser, context: Context.Name) Error!void {
     }
 }
 
-/// `'}'` and the keywords of `context`, quoted, for an error
-fn keywordsOf(p: *Parser, context: Context.Name, closed: bool) Error![]const []const u8 {
+/// The keywords of `context`, quoted, then `'}'` where a block ends, for an error
+fn keywordsOf(p: *Parser, context: Context.Name, end: End) Error![]const []const u8 {
     var out: std.ArrayList([]const u8) = .empty;
-    if (closed) try out.append(p.arena, "'}'");
     if (context == .properties and !p.has_project) {
-        try out.appendSlice(p.arena, &.{ "'include'", "'macro'", "'project'" });
-        return out.items;
+        if (p.prolog) return &.{"'project'"};
+        return &.{ "'include'", "'macro'", "'project'" };
     }
     for (Context.attrs(context)) |at| try appendQuoted(p, &out, at.keyword.word);
+    if (parse_extend.index(context)) |e| for (p.extensions[e].items) |at| try appendQuoted(p, &out, at.keyword.word);
     if (hasScenarios(context)) try out.append(p.arena, ":ID_WITH_COLON");
+    if (end == .brace) try out.append(p.arena, "'}'");
     return out.items;
 }
 
 fn scenarioKeywords(p: *Parser, context: Context.Name) Error![]const []const u8 {
     var out: std.ArrayList([]const u8) = .empty;
     for (Context.attrs(context)) |at| if (at.scenario) try appendQuoted(p, &out, at.keyword.word);
+    if (parse_extend.index(context)) |e| for (p.extensions[e].items) |at| if (at.scenario) try appendQuoted(p, &out, at.keyword.word);
     return out.items;
 }
 

@@ -22,11 +22,14 @@ pub fn part(p: *Parser, x: Part) Error!?Tree.Value {
             }
             return group(p, parts);
         },
-        .list => |parts| {
+        .list, .set => |parts| {
             var items: std.ArrayList(Tree.Value) = .empty;
             while (true) {
                 const item = try group(p, parts) orelse return null;
-                try checkDuplicate(p, items.items, item);
+                if (x == .set and items.items.len > 0 and same(items.items[0], item)) {
+                    const t = firstToken(item).?;
+                    try p.scanner.report(.@"error", "duplicate_in_list", t.at, t.call, "the list has its first item again", .{});
+                }
                 try items.append(p.arena, item);
                 if (!(try p.peek()).is(.literal, ",")) break;
                 _ = try p.take();
@@ -50,7 +53,7 @@ pub fn part(p: *Parser, x: Part) Error!?Tree.Value {
                 return null;
             }
             _ = try p.take();
-            return .{ .block = try p.body(b.context, true) };
+            return .{ .block = try p.body(b.context, .brace) };
         },
         .expression => return parse_expr.expression(p, false),
         .flag_expression => return parse_expr.expression(p, true),
@@ -138,16 +141,32 @@ fn reckoned(p: *Parser) Error!?Tree.Value {
     return .{ .group = try p.arena.dupe(Tree.Value, &.{ .{ .token = pct }, .{ .token = from }, .{ .token = op }, span }) };
 }
 
-/// tj3 refuses a repeated item in a list of single values
-fn checkDuplicate(p: *Parser, items: []const Tree.Value, item: Tree.Value) Error!void {
-    const one = single(item) orelse return;
-    for (items) |i| if (single(i)) |t| if (std.mem.eql(u8, t.text, one.text))
-        return p.scanner.report(.@"error", "duplicate_in_list", one.at, one.call, "'{s}' is in the list twice", .{one.text});
+/// Whether two items are written the same: tj3 compares the values they make,
+/// Skein their tokens (an interval written two ways differs here)
+fn same(a: Tree.Value, b: Tree.Value) bool {
+    return switch (a) {
+        .token => |t| b == .token and std.mem.eql(u8, t.text, b.token.text),
+        .absent => b == .absent,
+        .group, .list => |xs| {
+            const ys = switch (b) {
+                .group, .list => |ys| ys,
+                else => return false,
+            };
+            if (xs.len != ys.len) return false;
+            for (xs, ys) |x, y| if (!same(x, y)) return false;
+            return true;
+        },
+        else => false,
+    };
 }
 
-fn single(item: Tree.Value) ?Token {
-    return switch (item) {
-        .group => |g| if (g.len == 1 and g[0] == .token) g[0].token else null,
+/// The first token of a value, for where to report it
+fn firstToken(v: Tree.Value) ?Token {
+    return switch (v) {
+        .token => |t| t,
+        .group, .list => |xs| for (xs) |x| {
+            if (firstToken(x)) |t| break t;
+        } else null,
         else => null,
     };
 }
@@ -156,7 +175,7 @@ fn single(item: Tree.Value) ?Token {
 pub fn startsWith(p: *Parser, x: Part) Error!bool {
     const t = try p.peek();
     return switch (x) {
-        .optional, .list => |parts| startsWith(p, parts[0]),
+        .optional, .list, .set => |parts| startsWith(p, parts[0]),
         .choice => |alts| for (alts) |alt| {
             if (try startsWith(p, alt[0])) break true;
         } else false,
@@ -206,7 +225,7 @@ pub fn names(p: *Parser, x: Part) Error![]const []const u8 {
         .block => &.{"'{'"},
         .expression => &.{ "'('", "'~'", "'@'", "'%'", ":ABSOLUTE_ID", ":DATE", ":ID", ":INTEGER", ":FLOAT", ":STRING" },
         .flag_expression => &.{":ID"},
-        .optional, .list => |parts| names(p, parts[0]),
+        .optional, .list, .set => |parts| names(p, parts[0]),
         .choice => |alts| blk: {
             var out: std.ArrayList([]const u8) = .empty;
             for (alts) |alt| try out.appendSlice(p.arena, try names(p, alt[0]));

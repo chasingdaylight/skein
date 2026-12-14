@@ -12,7 +12,7 @@ pub const Node = struct {
     token: Token,
     /// `plan:` written before it: the scenario its value is for
     scenario: ?Token = null,
-    /// one for each part of the keyword's syntax
+    /// one for each part of the keyword's syntax; an include's last is the included file's nodes
     values: []const Value,
 };
 

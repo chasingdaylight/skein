@@ -28,7 +28,7 @@ pub const textreport = report("textreport");
 pub const tracereport = report("tracereport");
 pub const export_: Keyword = .{ .word = "export", .parts = project.header ++ &[_]P.Part{block(.@"export")} };
 pub const icalreport: Keyword = .{ .word = "icalreport", .parts = project.header ++ &[_]P.Part{block(.icalreport)} };
-pub const nikureport: Keyword = .{ .word = "nikureport", .parts = project.header ++ &[_]P.Part{block(.nikureport)} };
+pub const nikureport: Keyword = .{ .word = "nikureport", .parts = project.header ++ &[_]P.Part{P.required(.nikureport)} };
 pub const statussheetreport: Keyword = .{ .word = "statussheetreport", .parts = project.header ++ &[_]P.Part{block(.sheetreport)} };
 pub const timesheetreport: Keyword = .{ .word = "timesheetreport", .parts = project.header ++ &[_]P.Part{block(.sheetreport)} };
 pub const tagfile: Keyword = .{ .word = "tagfile", .parts = project.header ++ &[_]P.Part{block(.tagfile)} };
@@ -41,7 +41,7 @@ fn expression(comptime w: []const u8) Keyword {
 }
 /// `*`, `-`, or a list of these words
 fn selection(comptime w: []const u8, comptime words: []const []const u8) Keyword {
-    return .{ .word = w, .parts = &.{.{ .choice = &.{ &.{.{ .literal = "*" }}, &.{.{ .literal = "-" }}, &.{list(&.{word(words)})} } }} };
+    return .{ .word = w, .parts = &.{.{ .choice = &.{ &.{.{ .literal = "*" }}, &.{.{ .literal = "-" }}, &.{P.set(&.{word(words)})} } }} };
 }
 
 pub const accountroot: Keyword = .{ .word = "accountroot", .parts = &.{.{ .absolute_id = "ID" }} };
@@ -51,7 +51,7 @@ pub const center = strings("center");
 pub const columns: Keyword = .{ .word = "columns", .list = true, .parts = &.{list(&.{ id("columnid"), block(.column) })} };
 pub const end_report: Keyword = .{ .word = "end", .id = "end.report", .parts = &.{date} };
 pub const epilog = strings("epilog");
-pub const flags_report: Keyword = .{ .word = "flags", .id = "flags.report", .list = true, .parts = &.{list(&.{id("ID")})} };
+pub const flags_report: Keyword = .{ .word = "flags", .id = "flags.report", .list = true, .parts = &.{P.set(&.{id("ID")})} };
 pub const footer = strings("footer");
 pub const formats: Keyword = .{ .word = "formats", .list = true, .parts = &.{list(&.{word(&.{ "csv", "html", "niku" })})} };
 pub const header = strings("header");
@@ -66,7 +66,8 @@ pub const journalattributes = selection("journalattributes", &.{ "alert", "autho
 pub const journalmode: Keyword = .{ .word = "journalmode", .parts = &.{word(&.{ "journal", "journal_sub", "status_dep", "status_down", "status_up", "alerts_dep", "alerts_down" })} };
 pub const left = strings("left");
 pub const loadunit: Keyword = .{ .word = "loadunit", .parts = &.{word(&.{ "days", "hours", "longauto", "minutes", "months", "quarters", "shortauto", "weeks", "years" })} };
-pub const opennodes: Keyword = .{ .word = "opennodes", .parts = &.{.{ .choice = &.{ &.{.{ .literal = "-" }}, &.{list(&.{ optional(&.{.scenario}), .{ .absolute_id = "ID" } })} } }} };
+/// a task, and a resource after a colon written apart; a lone `-` is none
+pub const opennodes: Keyword = .{ .word = "opennodes", .parts = &.{.{ .choice = &.{ &.{.{ .literal = "-" }}, &.{P.set(&.{ .{ .absolute_id = "task" }, optional(&.{ .{ .literal = ":" }, id("resource") }) })} } }} };
 pub const period_report: Keyword = .{ .word = "period", .id = "period.report", .parts = &.{interval2} };
 pub const prolog = strings("prolog");
 pub const rawhtmlhead = strings("rawhtmlhead");
@@ -75,7 +76,7 @@ pub const right = strings("right");
 pub const rollupaccount = expression("rollupaccount");
 pub const rollupresource = expression("rollupresource");
 pub const rolluptask = expression("rolluptask");
-pub const scenarios: Keyword = .{ .word = "scenarios", .list = true, .parts = &.{list(&.{id("ID")})} };
+pub const scenarios: Keyword = .{ .word = "scenarios", .list = true, .parts = &.{P.set(&.{id("ID")})} };
 pub const selfcontained: Keyword = .{ .word = "selfcontained", .parts = &.{word(&.{ "yes", "no" })} };
 pub const sortaccounts: Keyword = .{ .word = "sortaccounts", .parts = &.{list(&.{.{ .absolute_id = "criteria" }})} };
 pub const sortjournalentries: Keyword = .{ .word = "sortjournalentries", .parts = &.{list(&.{.{ .absolute_id = "ABSOLUTE_ID" }})} };
@@ -112,7 +113,7 @@ pub const width_column: Keyword = .{ .word = "width", .id = "width.column", .par
 pub const definitions = selection("definitions", &.{ "flags", "project", "projecids", "tasks", "resources" });
 pub const formats_export: Keyword = .{ .word = "formats", .id = "formats.export", .parts = &.{list(&.{word(&.{ "tjp", "mspxml" })})} };
 pub const resourceattributes = selection("resourceattributes", &.{ "booking", "leaves", "workinghours" });
-pub const scenarios_export: Keyword = .{ .word = "scenarios", .id = "scenarios.export", .parts = &.{list(&.{id("ID")})} };
+pub const scenarios_export: Keyword = .{ .word = "scenarios", .id = "scenarios.export", .parts = &.{P.set(&.{id("ID")})} };
 pub const taskattributes = selection("taskattributes", &.{ "booking", "complete", "depends", "flags", "maxend", "maxstart", "minend", "minstart", "note", "priority", "responsible" });
 pub const taskroot_export: Keyword = .{ .word = "taskroot", .id = "taskroot.export", .parts = &.{.{ .absolute_id = "task" }} };
 pub const timezone_export: Keyword = .{ .word = "timezone", .id = "timezone.export", .parts = &.{string("STRING")} };

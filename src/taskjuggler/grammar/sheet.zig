@@ -6,7 +6,6 @@ const P = @import("Part.zig");
 
 const id = P.id;
 const string = P.string;
-const list = P.list;
 const block = P.block;
 const date = P.date;
 
@@ -21,9 +20,9 @@ pub const end_timesheet: Keyword = .{ .word = "end", .id = "end.timesheet", .par
 pub const priority_timesheet: Keyword = .{ .word = "priority", .id = "priority.timesheet", .parts = &.{.{ .integer = "INTEGER" }} };
 pub const remaining: Keyword = .{ .word = "remaining", .parts = &.{P.duration} };
 pub const work: Keyword = .{ .word = "work", .parts = &.{.{ .duration = &.{ "%", "min", "h", "d" } }} };
-pub const flags_timesheet: Keyword = .{ .word = "flags", .id = "flags.timesheet", .list = true, .parts = &.{list(&.{id("ID")})} };
+pub const flags_timesheet: Keyword = .{ .word = "flags", .id = "flags.timesheet", .list = true, .parts = &.{P.set(&.{id("ID")})} };
 
 pub const statussheet: Keyword = .{ .word = "statussheet", .parts = &.{ id("reporter"), interval4, block(.statussheet) } };
 pub const task_statussheet: Keyword = .{ .word = "task", .id = "task.statussheet", .parts = &.{ .{ .absolute_id = "task" }, block(.statussheet_task) } };
 pub const status_statussheet: Keyword = .{ .word = "status", .id = "status.statussheet", .parts = &.{ id("alert level"), string("STRING"), block(.statussheet_status) } };
-pub const flags_statussheet: Keyword = .{ .word = "flags", .id = "flags.statussheet", .list = true, .parts = &.{list(&.{id("ID")})} };
+pub const flags_statussheet: Keyword = .{ .word = "flags", .id = "flags.statussheet", .list = true, .parts = &.{P.set(&.{id("ID")})} };
