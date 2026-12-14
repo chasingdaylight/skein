@@ -114,7 +114,9 @@ fn walk(arena: std.mem.Allocator, works: []Work, state: []u8, path: *std.ArrayLi
         try text.appendSlice(arena, works[i].item.id);
         const first = works[i].item;
         const what = if (field == .after) "predecessors" else "parents";
-        try report.add(first.file, first.line, 1, "{s}: a loop of {s}: {s}", .{ first.id, what, text.items });
+        // a task of the plan's file: tj3's ID for it
+        const tag = if (first.task != null and field == .after) " (loop_end)" else "";
+        try report.add(first.file, first.line, 1, "{s}: a loop of {s}: {s}{s}", .{ first.id, what, text.items, tag });
         return;
     }
     state[i] = 1;

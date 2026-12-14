@@ -84,3 +84,15 @@ test "fixed dates before a predecessor or outside the plan: reported under TaskJ
     try expectContains(said, "plan.tjp:4:1: error: e: it starts on 2027-02-25, before the plan's first day, 2027-03-01 (task_start_range)\n");
     try expectContains(said, "plan.tjp:5:1: error: l: it finishes on 2027-04-01, after the plan's last day, 2027-03-30 (task_end_range)\n");
 }
+
+test "a loop of dependencies: reported under TaskJuggler's ID" {
+    var r: Run = undefined;
+    defer r.deinit();
+    try r.init(
+        \\project p "P" 2027-03-01 - 2027-03-31
+        \\task a "A" { length 1d depends !b }
+        \\task b "B" { length 1d depends !a }
+        \\
+    );
+    try expectContains(try r.check(), "plan.tjp:2:1: error: a: a loop of predecessors: a -> b -> a (loop_end)\n");
+}
