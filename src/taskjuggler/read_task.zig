@@ -124,11 +124,11 @@ fn dependencies(self: *Reader, n: *const Tree.Node, t: *Model.Task, here: []cons
         if (item.group[1] == .block) for (item.group[1].block) |*s| {
             const k = s.keyword.word;
             if (eql(k, "gaplength") or eql(k, "gapduration")) {
-                if (values.calendarDays(s.values[0])) |d| dep.gap = @intCast(@max(d, 0));
+                if (values.calendarDays(s.values[0])) |d| dep.gap = d;
                 if (eql(k, "gaplength")) {
                     dep.gap_length = try values.amountText(self.arena, s.values[0]);
                     if (dep.gap_length == null) try self.skip(s.token, "amounts of working time in months or years");
-                } else dep.gap_duration = values.calendarMinutes(s.values[0]);
+                } else dep.gap_duration = values.signedMinutes(s.values[0]);
             } else if (eql(k, "onstart")) {
                 dep.on_start = true;
             } else if (!eql(k, "onend")) try self.skip(s.token, try self.arena.print("depends {s}", .{k}));

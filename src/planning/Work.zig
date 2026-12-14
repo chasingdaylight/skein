@@ -16,6 +16,7 @@ const Project = @import("../Project.zig");
 const Schema = @import("../schema/Schema.zig");
 const Calendar = @import("Calendar.zig");
 const Clock = @import("Clock.zig");
+const Gap = @import("Gap.zig");
 const amount = @import("amount.zig");
 const assign = @import("assign.zig");
 const day = @import("day.zig");
@@ -38,10 +39,14 @@ end_minute: ?u16 = null,
 duration: ?Amount = null,
 /// the effort expected, in days
 estimate: ?Amount = null,
+/// working time to wait after what it depends on, negative for a lead
 lag: Amount = .none,
-/// calendar time to wait after its predecessors, in minutes, as well as
-/// `lag` (TaskJuggler's `gapduration`)
-gap: u32 = 0,
+/// calendar time to wait after what it depends on, in minutes, as well as
+/// `lag` (TaskJuggler's `gapduration`), negative for a lead
+gap: i32 = 0,
+/// the waits of single links, where the plan gives them (TaskJuggler's
+/// gaps on `depends`); the others wait `lag` and `gap`
+link_gaps: []const LinkGap = &.{},
 /// its span in calendar time, in minutes, in place of a duration of
 /// working time (TaskJuggler's `duration`)
 elapsed: ?u32 = null,
@@ -108,6 +113,9 @@ pub const Booking = struct {
     line: u32,
 };
 
+/// What a link to `target` waits
+pub const LinkGap = struct { target: []const u8, gap: Gap };
+
 /// A dependency other than finish to start, written on the dependent work
 pub const Bound = struct {
     kind: enum { start_to_start, finish_to_finish, start_to_finish },
@@ -163,15 +171,20 @@ pub fn isMilestone(self: *const Work) bool {
     return if (self.duration) |d| d.isZero() else false;
 }
 
-/// The first moment it may start after a predecessor's end `m`: its lag
-/// of working time and its gap of calendar time both passed
-pub fn afterGap(self: *const Work, c: Clock, calendar: *const Calendar, m: Clock.Moment) Clock.Moment {
-    return @max(c.afterWorking(calendar, m, c.nearest(self.lag.hours(calendar))), m + self.gap);
+/// What its link to `target` waits
+pub fn gapTo(self: *const Work, target: []const u8) Gap {
+    for (self.link_gaps) |g| if (std.mem.eql(u8, g.target, target)) return g.gap;
+    return .{ .lag = self.lag, .gap = self.gap };
 }
 
-/// The last moment a predecessor may end for it to start at `m`
-pub fn beforeGap(self: *const Work, c: Clock, calendar: *const Calendar, m: Clock.Moment) Clock.Moment {
-    return @min(c.beforeWorking(calendar, m, c.nearest(self.lag.hours(calendar))), m - self.gap);
+/// The first moment it may start after the predecessor `target` ends at `m`
+pub fn afterGap(self: *const Work, c: Clock, calendar: *const Calendar, target: []const u8, m: Clock.Moment) Clock.Moment {
+    return self.gapTo(target).after(c, calendar, m);
+}
+
+/// The last moment the predecessor `target` may end for it to start at `m`
+pub fn beforeGap(self: *const Work, c: Clock, calendar: *const Calendar, target: []const u8, m: Clock.Moment) Clock.Moment {
+    return self.gapTo(target).before(c, calendar, m);
 }
 
 /// Whether it takes its people's effort until done: an estimate and no span
@@ -270,7 +283,7 @@ fn fromAttributes(arena: std.mem.Allocator, w: *Work, t: *const Schema.ItemType,
     if (p.attribute(.finish)) |a| w.finish = if (item.attribute(a)) |v| day.parse(v) else null;
     if (p.attribute(.duration)) |a| w.duration = if (item.attribute(a)) |v| amount.parse(v) else null;
     if (p.attribute(.estimate)) |a| w.estimate = if (item.attribute(a)) |v| amount.parse(v) else null;
-    if (p.attribute(.lag)) |a| w.lag = if (item.attribute(a)) |v| amount.parse(v) orelse .none else .none;
+    if (p.attribute(.lag)) |a| w.lag = if (item.attribute(a)) |v| amount.parseSigned(v) orelse .none else .none;
     if (p.attribute(.remaining)) |a| w.remaining = if (item.attribute(a)) |v| amount.parse(v) else null;
     if (p.attribute(.daily)) |a| w.daily = if (item.attribute(a)) |v| amount.parse(v) else null;
     if (p.attribute(.weekly)) |a| w.weekly = if (item.attribute(a)) |v| amount.parse(v) else null;

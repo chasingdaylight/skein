@@ -250,7 +250,8 @@ test "amounts with units: effort in hours and minutes, spans in weeks, and what 
     try write(bad.tmp.dir, ".skein/types/task.toml", sized_type ++ "\n[attributes.sure]\ntype = \"boolean\"\n");
     const problems = try bad.check();
     try expectContains(problems, "t.f: estimate: 'soon' is no amount of time: a number of days, or a number with a unit: 30min, 6h, 2.5d, 1w");
-    try expectContains(problems, "t.f: lag: '-1' is no amount of time");
+    // a negative lag is a lead (#461)
+    try testing.expect(std.mem.find(u8, problems, "t.f: lag:") == null);
     try write(bad.tmp.dir, ".skein/types/task.toml", try std.mem.replaceOwned(u8, bad.arena.allocator(), sized_type ++ "\n[attributes.sure]\ntype = \"boolean\"\n", "estimate = \"size\"", "estimate = \"sure\""));
     try expectContains(try bad.check(), "the attribute 'sure' must be of type \"integer\" for estimate, or \"string\" for amounts with units");
 }

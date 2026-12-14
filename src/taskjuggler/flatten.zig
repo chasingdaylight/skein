@@ -4,7 +4,8 @@
 //! project with a plan. A file included with a prefix (#582) has its
 //! top-level properties put under the prefix's (`supplement task top { ... }`)
 //! and each reference the plan read under the prefix written as it was read,
-//! in full, so that the file reads as the plan does.
+//! in full, so that the file reads as the plan does. A lead, a negative
+//! gap (#461), is Skein's alone: it is left out, and listed at the end.
 
 const std = @import("std");
 
@@ -21,6 +22,10 @@ pub fn plan(arena: std.mem.Allocator, nodes: []const Tree.Node, prefixed: []cons
     var p: Printer = .{ .arena = arena };
     for (prefixed) |r| try p.full.put(arena, try keyOf(arena, r.token), r.id);
     try p.nodes(nodes, 0);
+    if (p.leads.items.len > 0) {
+        try p.out.appendSlice(arena, "\n# leads left out, which tj3 cannot read, so it schedules the work after what it depends on:\n");
+        for (p.leads.items) |l| try p.out.print(arena, "#   {s}\n", .{l});
+    }
     return p.out.items;
 }
 
@@ -34,6 +39,8 @@ const Printer = struct {
     prefix: [4]?[]const u8 = @splat(null),
     /// the references read under a prefix, by where they are written
     full: std.StringHashMapUnmanaged([]const u8) = .empty,
+    /// where the leads left out are written, `file:line`
+    leads: std.ArrayList([]const u8) = .empty,
 
     fn nodes(self: *Printer, list: []const Tree.Node, depth: usize) Error!void {
         for (list) |*n| try self.node(n, depth);
@@ -44,6 +51,10 @@ const Printer = struct {
         // expanded where called
         if (eql(name, "macro") or eql(name, "include.macro")) return;
         if (eql(name, "include.properties")) return self.include(n, depth);
+        if (isLead(n)) {
+            const at = n.token.at;
+            return self.leads.append(self.arena, try self.arena.print("{s}:{d}: {s}", .{ at.file, at.line, name }));
+        }
         if (depth == 0) if (propertyKind(name)) |k| if (self.prefix[@backingInt(k)]) |p| {
             // a property of a file under a prefix: under the prefix's
             try self.out.print(self.arena, "supplement {t} {s} {{\n", .{ k, p });
@@ -182,6 +193,14 @@ fn isEmpty(v: Tree.Value) bool {
         } else true,
         else => false,
     };
+}
+
+/// Whether `n` is a negative gap, a lead
+fn isLead(n: *const Tree.Node) bool {
+    const word = n.keyword.word;
+    if (!eql(word, "gaplength") and !eql(word, "gapduration")) return false;
+    const v = n.values[0];
+    return v == .group and v.group.len == 3 and v.group[0] == .token and v.group[0].token.is(.literal, "-");
 }
 
 fn isUnit(prev: ?Tree.Value, part: Tree.Value) bool {

@@ -73,8 +73,8 @@ pub const limits_allocate: Keyword = .{ .word = "limits", .id = "limits.allocate
 pub const shifts_allocate: Keyword = .{ .word = "shifts", .id = "shifts.allocate", .parts = &.{shift_list} };
 
 // in a dependency
-pub const gapduration: Keyword = .{ .word = "gapduration", .parts = &.{duration} };
-pub const gaplength: Keyword = .{ .word = "gaplength", .parts = &.{duration} };
+pub const gapduration: Keyword = .{ .word = "gapduration", .parts = &.{P.gap} };
+pub const gaplength: Keyword = .{ .word = "gaplength", .parts = &.{P.gap} };
 pub const onend: Keyword = .{ .word = "onend" };
 pub const onstart: Keyword = .{ .word = "onstart" };
 

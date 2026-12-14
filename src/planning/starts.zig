@@ -24,14 +24,15 @@ pub const Floors = struct { start: ?day.Day = null, finish: ?day.Day = null };
 
 /// What the other dependencies of `w` ask; null while work it depends on
 /// has no dates yet
-pub fn floorsOf(entries: []Entry, w: *const Work) ?Floors {
+pub fn floorsOf(entries: []Entry, w: *const Work, calendar: *const Calendar) ?Floors {
     var out: Floors = .{};
     for (w.bounds) |b| {
         const t = find(entries, b.target) orelse continue;
-        const date = (switch (b.kind) {
+        const on = (switch (b.kind) {
             .start_to_start, .start_to_finish => t.start,
             .finish_to_finish => t.finish,
         }) orelse return null;
+        const date = w.gapTo(b.target).onDay(calendar, on);
         const floor = switch (b.kind) {
             .start_to_start => &out.start,
             .finish_to_finish, .start_to_finish => &out.finish,
@@ -46,7 +47,7 @@ pub fn floorsOf(entries: []Entry, w: *const Work) ?Floors {
 /// parent, on the plan's start; and no earlier than what it starts with.
 /// Null while what it waits for, late work too, has no dates.
 pub fn startOf(entries: []Entry, e: *const Entry, clock: Clock, calendar: *const Calendar, settings: schedule.Settings, parent_of_others: bool) ?Clock.Moment {
-    const floors = floorsOf(entries, e.work) orelse return null;
+    const floors = floorsOf(entries, e.work, calendar) orelse return null;
     const base = baseOf(entries, e, clock, calendar, settings, parent_of_others) catch return null;
     const start = Clock.at(calendar.atOrAfter(floors.start orelse return base), 0);
     return @max(base orelse start, start);
@@ -54,13 +55,10 @@ pub fn startOf(entries: []Entry, e: *const Entry, clock: Clock, calendar: *const
 
 fn baseOf(entries: []Entry, e: *const Entry, clock: Clock, calendar: *const Calendar, settings: schedule.Settings, parent_of_others: bool) error{Waiting}!?Clock.Moment {
     if (e.work.after.len > 0) {
-        var latest: ?Clock.Moment = null;
-        for (e.work.after) |id| {
-            const before = find(entries, id) orelse continue;
-            const end = before.endMoment() orelse return error.Waiting;
-            if (latest == null or end > latest.?) latest = end;
-        }
-        return e.work.afterGap(clock, calendar, latest orelse return null);
+        const a = try afterAll(entries, e, clock, calendar) orelse return null;
+        if (a.may >= a.latest) return a.may;
+        // a lead starts no earlier than the plan and its parent (#461)
+        return @max(a.may, @min(a.latest, try leadFloor(entries, e, calendar, settings) orelse return a.may));
     }
     for (e.work.parents) |id| {
         const parent = find(entries, id) orelse continue;
@@ -72,6 +70,56 @@ fn baseOf(entries: []Entry, e: *const Entry, clock: Clock, calendar: *const Cale
     }
     if (parent_of_others) return null;
     return Clock.at(calendar.atOrAfter(settings.start orelse return null), 0);
+}
+
+/// When the predecessors of `e` let it start, by its links' waits, and
+/// the last moment one of them ends
+pub const After = struct { may: Clock.Moment, latest: Clock.Moment };
+
+/// When the predecessors of `e` let it start; null when it has none
+pub fn afterAll(entries: []Entry, e: *const Entry, clock: Clock, calendar: *const Calendar) error{Waiting}!?After {
+    var out: ?After = null;
+    for (e.work.after) |id| {
+        const before = find(entries, id) orelse continue;
+        const end = before.endMoment() orelse return error.Waiting;
+        const may = e.work.afterGap(clock, calendar, id, end);
+        out = if (out) |o| .{ .may = @max(o.may, may), .latest = @max(o.latest, end) } else .{ .may = may, .latest = end };
+    }
+    return out;
+}
+
+/// The moment a lead of `e` would start it, before what it may start on,
+/// `floor`; null when it has no such lead
+pub const Clipped = struct { would: Clock.Moment, floor: Clock.Moment };
+
+pub fn clippedLead(entries: []Entry, e: *const Entry, clock: Clock, calendar: *const Calendar, settings: schedule.Settings) ?Clipped {
+    const floor = (leadFloor(entries, e, calendar, settings) catch return null) orelse return null;
+    var would: ?Clock.Moment = null;
+    if (afterAll(entries, e, clock, calendar) catch null) |a| if (a.may < a.latest and a.may < floor) {
+        would = a.may;
+    };
+    // what it starts with
+    for (e.work.bounds) |b| if (b.kind == .start_to_start and e.work.gapTo(b.target).isLead()) {
+        const s = (find(entries, b.target) orelse continue).start orelse continue;
+        const m = Clock.at(e.work.gapTo(b.target).onDay(calendar, s), 0);
+        if (m < floor) would = @min(would orelse m, m);
+    };
+    return .{ .would = would orelse return null, .floor = floor };
+}
+
+/// The first moment a lead may start `e`: the plan's start, and its
+/// parent's where the parent has a start of its own; null for neither
+pub fn leadFloor(entries: []Entry, e: *const Entry, calendar: *const Calendar, settings: schedule.Settings) error{Waiting}!?Clock.Moment {
+    var out: ?Clock.Moment = if (settings.start) |s| Clock.at(calendar.atOrAfter(s), 0) else null;
+    for (e.work.parents) |id| {
+        const parent = find(entries, id) orelse continue;
+        if (parent.source == .written or (parent.source == .computed and parent.work.after.len > 0)) {
+            const s = parent.start orelse return error.Waiting;
+            const m = parent.start_at orelse Clock.at(calendar.atOrAfter(s), 0);
+            out = if (out) |o| @max(o, m) else m;
+        }
+    }
+    return out;
 }
 
 /// What the children of `e` span: from the first moment one starts to the

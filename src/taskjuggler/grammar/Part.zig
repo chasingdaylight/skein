@@ -27,6 +27,8 @@ pub const Part = union(enum) {
     literal: []const u8,
     /// a number and a unit of these: `5 d`
     duration: []const []const u8,
+    /// a duration that may be negative, a lead: `-2 d`, Skein's extension (#461)
+    gap: []const []const u8,
     /// `<date> - <date>` or `<date> + <duration>`; `.end_optional` the date alone too
     interval: enum { end_required, end_optional },
     /// a logical expression: `@all`, `isleaf()`, `a & ~b`
@@ -87,4 +89,5 @@ pub fn required(context: Context) Part {
 }
 
 pub const duration: Part = .{ .duration = units };
+pub const gap: Part = .{ .gap = units };
 pub const date: Part = .{ .date = "date" };

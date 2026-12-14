@@ -82,7 +82,7 @@ test "the work and the people of a plan" {
     const build = Work.find(works, "t.build").?;
     try testing.expectEqualStrings("Build the farm.", build.item.text);
     try testing.expectEqualStrings("t.design", build.after[0]);
-    try testing.expectEqual(1, build.lag.wholeDays(&.every_day));
+    try testing.expectEqual(1, build.gapTo("t.design").lag.wholeDays(&.every_day));
     try testing.expectEqual(2, build.duration.?.wholeDays(&.every_day));
     try testing.expectEqual(700, build.priority);
     try testing.expectEqualStrings("late", build.written_mode.?);

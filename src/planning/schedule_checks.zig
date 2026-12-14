@@ -9,6 +9,7 @@ const std = @import("std");
 const Io = std.Io;
 
 const Calendar = @import("Calendar.zig");
+const Clock = @import("Clock.zig");
 const Resources = @import("Resources.zig");
 const Graph = @import("../graph/Graph.zig");
 const Project = @import("../Project.zig");
@@ -99,11 +100,14 @@ fn entryChecks(arena: std.mem.Allocator, project: *const Project, graph: *const 
             try report.add(item.file, item.line, 1, "{s}: it finishes on {s}, after the plan's last day, {s}{s}", .{ item.id, &day.format(finish), &day.format(last), tj.of("task_end_range") });
         };
         if (e.mode == .fixed and e.work.after.len > 0) {
-            if (earliest(entries, e, calendar)) |may| if (start < may) {
-                try report.add(item.file, item.line, 1, "{s}: it starts on {s}, and its predecessors let it start on {s} at the earliest{s}", .{ item.id, &day.format(start), &day.format(may), tj.of("task_pred_before") });
+            if (earliest(entries, e, .{ .slot = project.schedule_slot }, calendar)) |may| if (e.startMoment().? < may.at) {
+                try report.add(item.file, item.line, 1, "{s}: it starts on {s}, and its predecessors let it start on {s} at the earliest{s}", .{ item.id, &day.format(start), &day.format(may.on), tj.of("task_pred_before") });
             };
         }
-        if (e.mode == .fixed) if (starts.floorsOf(entries, e.work)) |floors| {
+        if (e.mode != .fixed) if (starts.clippedLead(entries, e, .{ .slot = project.schedule_slot }, calendar, schedule.Settings.of(project))) |c| {
+            try report.warn(item.file, item.line, 1, "{s}: its lead would start it on {s}, before the plan or its parent starts; it starts on {s} at the earliest", .{ item.id, &day.format(Clock.dayOf(c.would)), &day.format(Clock.dayOf(c.floor)) });
+        };
+        if (e.mode == .fixed) if (starts.floorsOf(entries, e.work, calendar)) |floors| {
             if (floors.start) |may| if (start < may) {
                 try report.add(item.file, item.line, 1, "{s}: it starts on {s}, before what it starts with, on {s}{s}", .{ item.id, &day.format(start), &day.format(may), tj.of("task_pred_before") });
             };
@@ -246,14 +250,17 @@ fn idle(resources: *const Resources, assigned: []const []const u8) bool {
     return true;
 }
 
-/// The first day the predecessors of `e` let it start; null when one has no dates
-fn earliest(entries: []schedule.Entry, e: *const schedule.Entry, calendar: *const Calendar) ?day.Day {
-    var latest: ?day.Day = null;
+/// The first moment the predecessors of `e` let it start, by its links'
+/// waits, and the working day of it; null when one has no dates
+fn earliest(entries: []schedule.Entry, e: *const schedule.Entry, c: Clock, calendar: *const Calendar) ?struct { at: Clock.Moment, on: day.Day } {
+    var latest: ?Clock.Moment = null;
     for (e.work.after) |id| {
-        const f = (find(entries, id) orelse continue).finish orelse return null;
-        if (latest == null or f > latest.?) latest = f;
+        const end = (find(entries, id) orelse continue).endMoment() orelse return null;
+        const may = e.work.afterGap(c, calendar, id, end);
+        if (latest == null or may > latest.?) latest = may;
     }
-    return calendar.forward(calendar.next(latest orelse return null), e.work.lag.wholeDays(calendar));
+    const at = latest orelse return null;
+    return .{ .at = at, .on = Clock.dayOf(c.nextWorking(calendar, at)) };
 }
 
 /// The value of the item's milestone role, when its type has one

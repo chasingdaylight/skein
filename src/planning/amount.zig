@@ -47,6 +47,11 @@ pub const Amount = struct {
         return @intFromFloat(@ceil(self.inDays(calendar) - 1e-9));
     }
 
+    /// In whole working days, up, with its sign: a lead of 2.5 days is -2
+    pub fn signedDays(self: Amount, calendar: *const Calendar) i32 {
+        return @intFromFloat(@ceil(self.inDays(calendar) - 1e-9));
+    }
+
     /// Whether it is a whole number of working days
     pub fn isWholeDays(self: Amount, calendar: *const Calendar) bool {
         const d = self.inDays(calendar);
@@ -56,6 +61,16 @@ pub const Amount = struct {
 
 /// What the units are, for a message
 pub const expected = "a number of days, or a number with a unit: 30min, 6h, 2.5d, 1w";
+
+/// The amount `text` writes, which may be negative (`-2d`, a lead, #461);
+/// null when it writes none
+pub fn parseSigned(text: []const u8) ?Amount {
+    const t = std.mem.trim(u8, text, " ");
+    if (t.len == 0 or t[0] != '-') return parse(t);
+    if (t.len == 1 or !std.ascii.isDigit(t[1])) return null;
+    const a = parse(t[1..]) orelse return null;
+    return .{ .value = -a.value, .unit = a.unit };
+}
 
 /// The amount `text` writes; null when it writes none
 pub fn parse(text: []const u8) ?Amount {
@@ -90,4 +105,14 @@ test "amounts: days by default, and minutes, hours, days and weeks of the calend
     // a calendar that counts every day has weeks of seven
     try testing.expectEqual(7, parse("1w").?.wholeDays(&Calendar.every_day));
     for ([_][]const u8{ "", "h", "-1", "5 days", "1e3", "2x", "soon" }) |bad| try testing.expect(parse(bad) == null);
+}
+
+// req: planning.amounts
+test "amounts: a lag may be negative, a lead" {
+    const week: Calendar = .{ .workdays = .{ true, true, true, true, true, false, false }, .hours = 8 };
+    try testing.expectEqual(-16, parseSigned("-2d").?.hours(&week));
+    try testing.expectEqual(-2, parseSigned("-2.5d").?.signedDays(&week));
+    try testing.expectEqual(3, parseSigned("2.5d").?.signedDays(&week));
+    try testing.expectEqual(-5, parseSigned(" -1w ").?.signedDays(&week));
+    for ([_][]const u8{ "-", "--1", "- 1", "-h" }) |bad| try testing.expect(parseSigned(bad) == null);
 }

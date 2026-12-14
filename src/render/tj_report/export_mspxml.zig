@@ -73,8 +73,8 @@ pub fn write(d: *const Data, rep: *const Report) Error![]const u8 {
             try element(a, &out, 4, "PredecessorUID", try a.print("{d}", .{target + 1}));
             // start to start, else finish to start
             try element(a, &out, 4, "Type", if (dep.on_start) "3" else "1");
-            if (dep.gap > 0) {
-                // tenths of a minute, in working days
+            if (dep.gap != 0) {
+                // tenths of a minute, in working days; a lead is negative
                 try element(a, &out, 4, "LinkLag", try a.print("{d:.0}", .{@as(f64, @floatFromInt(dep.gap)) * m.hours_a_day * 600}));
                 try element(a, &out, 4, "LagFormat", "7");
             }

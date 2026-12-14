@@ -116,7 +116,7 @@ test "a project: its interval, calendar, accounts, resources and tasks" {
     try testing.expectEqual(@as(?u32, 700), design.priority);
     const build = m.tasks[2];
     try testing.expectEqualStrings("release.design", build.depends[0].target);
-    try testing.expectEqual(@as(u32, 2), build.depends[0].gap);
+    try testing.expectEqual(@as(i32, 2), build.depends[0].gap);
     try testing.expectEqualStrings("ben|ann", build.allocate[0]);
     try testing.expectEqualStrings("3d", build.effort.?);
     try testing.expectEqualStrings("4h", build.daily.?);

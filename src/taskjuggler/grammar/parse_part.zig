@@ -57,6 +57,13 @@ pub fn part(p: *Parser, x: Part) Error!?Tree.Value {
         },
         .expression => return parse_expr.expression(p, false),
         .flag_expression => return parse_expr.expression(p, true),
+        .gap => |units| {
+            const sign = try p.peek();
+            if (!sign.is(.literal, "-")) return part(p, .{ .duration = units });
+            _ = try p.take();
+            const d = try part(p, .{ .duration = units }) orelse return null;
+            return .{ .group = try p.arena.dupe(Tree.Value, &.{ .{ .token = sign }, d.group[0], d.group[1] }) };
+        },
         .duration => |units| {
             const n = try p.peek();
             if (n.kind != .integer and n.kind != .float) return fail(p, x);
@@ -183,6 +190,7 @@ pub fn startsWith(p: *Parser, x: Part) Error!bool {
         .expression => parse_expr.startsOperand(t, false) or t.is(.literal, "@"),
         .flag_expression => parse_expr.startsOperand(t, true),
         .duration => t.kind == .integer or t.kind == .float,
+        .gap => t.kind == .integer or t.kind == .float or t.is(.literal, "-"),
         .interval, .date => t.kind == .date or t.is(.literal, "%"),
         .task_ref => t.kind == .id or t.kind == .absolute_id or t.is(.literal, "!"),
         else => fits(x, t),
@@ -217,7 +225,7 @@ pub fn names(p: *Parser, x: Part) Error![]const []const u8 {
         .task_ref => &.{ "'!'", ":ABSOLUTE_ID", ":ID" },
         .string => &.{":STRING"},
         .integer => &.{":INTEGER"},
-        .number, .duration => &.{ ":INTEGER", ":FLOAT" },
+        .number, .duration, .gap => &.{ ":INTEGER", ":FLOAT" },
         .date, .interval => &.{ ":DATE", "'%'" },
         .time => &.{":TIME"},
         .word => |words| quoted(p, words),

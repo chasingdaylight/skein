@@ -36,14 +36,6 @@ pub fn fill(arena: std.mem.Allocator, w: *Work, model: *const Model, t: *const M
     }
     w.daily = if (t.daily) |d| amount.parse(d) else null;
     w.weekly = if (t.weekly) |d| amount.parse(d) else null;
-    // Skein waits once after all of them: the largest gaps
-    const day: Calendar = .{ .hours = model.hours_a_day };
-    for (t.depends) |d| if (!d.on_start) {
-        if (d.gap_length) |text| if (amount.parse(text)) |a| if (a.hours(&day) > w.lag.hours(&day)) {
-            w.lag = a;
-        };
-        if (d.gap_duration) |m| w.gap = @max(w.gap, @as(u32, @intCast(@min(m, std.math.maxInt(u32)))));
-    };
     w.priority = t.priority orelse Work.default_priority;
     const assignees = try arena.alloc([]const u8, t.allocate.len);
     for (t.allocate, assignees) |x, *a| a.* = try model.handles(arena, x);
@@ -107,11 +99,17 @@ pub const Ids = std.StringHashMapUnmanaged([]const u8);
 pub fn order(arena: std.mem.Allocator, w: *Work, t: *const Model.Task, ids: *const Ids, repo: ?[]const u8) Error![]const []const u8 {
     var after: std.ArrayList([]const u8) = .empty;
     var bounds: std.ArrayList(Work.Bound) = .empty;
+    var gaps: std.ArrayList(Work.LinkGap) = .empty;
     for (t.depends) |d| {
         const target = try Work.qualify(arena, repo, ids.get(d.target) orelse continue);
+        // each link waits its own gaps
+        const lag = if (d.gap_length) |text| amount.parseSigned(text) orelse amount.Amount.none else amount.Amount.none;
+        const gap: i32 = if (d.gap_duration) |m| @intCast(std.math.clamp(m, std.math.minInt(i32), std.math.maxInt(i32))) else 0;
+        if (!lag.isZero() or gap != 0) try gaps.append(arena, .{ .target = target, .gap = .{ .lag = lag, .gap = gap } });
         if (d.on_start) try bounds.append(arena, .{ .kind = .start_to_start, .target = target }) else try after.append(arena, target);
     }
     w.bounds = bounds.items;
+    w.link_gaps = gaps.items;
     if (t.parent) |p| if (ids.get(p)) |id| {
         w.parents = try arena.dupe([]const u8, &.{try Work.qualify(arena, repo, id)});
     };

@@ -50,7 +50,7 @@ Each task is scheduled with the values TaskJuggler's keywords give it, its own a
 
 - **Size:** `effort` (the effort expected), `length` (working days), `duration` (calendar time), `milestone`. A task with no size, no children and no allocation is a milestone where one end alone places it.
 - **Dates:** `start` and `end`, which fix it, with their times of day; `scheduling alap`, placed as late as what follows it allows; `minstart`, `maxstart`, `minend` and `maxend`, which `skein check` warns of when the schedule passes them.
-- **Order:** `depends` and `precedes`, with `onstart` and gaps (`gaplength` in working time, `gapduration` in calendar time); `priority` (500 unless written), then path criticalness, as TaskJuggler orders work.
+- **Order:** `depends` and `precedes`, with `onstart` and gaps (`gaplength` in working time, `gapduration` in calendar time, each dependency its own; a negative gap is a lead, Skein's extension, which tj3 cannot read: Skein warns at each, starts no work before the plan or its parent starts, and leaves leads out of `skein export tjp`); `priority` (500 unless written), then path criticalness, as TaskJuggler orders work.
 - **People:** `allocate`, with alternatives, `select`, `persistent` and `mandatory`; `limits`; `shifts`.
 - **Money:** `chargeset` and `charge`.
 - **Work done:** `booking` (with `overtime` and `sloppy`), `effortdone` and `effortleft`, and time sheets (`timesheet`): each task's `work` booked in the resource's working hours of the sheet's period, the greater `priority` first, unless the resource has bookings there already; in the tracking scenario.

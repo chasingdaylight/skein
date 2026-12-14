@@ -141,12 +141,12 @@ pub const Dependency = struct {
     target: []const u8,
     /// on the target's start, not its end
     on_start: bool = false,
-    /// working days to wait after it, up: of `gaplength` or `gapduration`
-    gap: u32 = 0,
+    /// days to wait after it, up, negative for a lead: of `gaplength` or `gapduration`
+    gap: i32 = 0,
     /// `gaplength`: working time to wait, as Skein writes an amount
     gap_length: ?[]const u8 = null,
-    /// `gapduration`: calendar time to wait, in minutes
-    gap_duration: ?u64 = null,
+    /// `gapduration`: calendar time to wait, in minutes, negative for a lead
+    gap_duration: ?i64 = null,
 };
 
 pub const Task = struct {

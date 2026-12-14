@@ -164,7 +164,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Import) !Workspace.Out
         if (t.start_charge) |c| try w.text(.start_charge, try arena.print("{d}", .{c}));
         if (t.end_charge) |c| try w.text(.finish_charge, try arena.print("{d}", .{c}));
         for (t.attributes) |a| try unwritten.put(arena, try arena.print("the task attribute {s} (extend)", .{a.name}), {});
-        var gap: u32 = 0;
+        var gap: ?i32 = null;
         var after: std.ArrayList([]const u8) = .empty;
         var with: std.ArrayList([]const u8) = .empty;
         for (t.depends) |d| {
@@ -173,15 +173,14 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Import) !Workspace.Out
                 try unwritten.put(arena, try arena.print("{s}:{d}: a dependency on '{s}', which is no task", .{ path, t.line, d.target }), {});
                 continue;
             };
+            // a lag is the item's, on all its links
+            if (gap) |g| if (g != d.gap) try unwritten.put(arena, "gaps that differ among one task's dependencies (the largest is its lag)", {});
+            gap = @max(gap orelse d.gap, d.gap);
             if (d.on_start) {
                 if (ss_link) |_| try with.append(arena, target);
-            } else {
-                if (gap != 0 and d.gap != gap) try unwritten.put(arena, "gaps that differ among one task's dependencies (the largest is its lag)", {});
-                gap = @max(gap, d.gap);
-                try after.append(arena, target);
-            }
+            } else try after.append(arena, target);
         }
-        if (gap > 0) try w.raw(.lag, try arena.print("{d}", .{gap}));
+        if (gap orelse 0 != 0) try w.raw(.lag, try arena.print("{d}", .{gap.?}));
         if (after.items.len > 0 and follows.?.role == .follows) try w.out.print(arena, "{s} = {s}\n", .{ follows.?.name, try write.strings(arena, after.items) });
         if (with.items.len > 0) try w.out.print(arena, "{s} = {s}\n", .{ ss_link.?.name, try write.strings(arena, with.items) });
         if (t.parent) |p| try w.out.print(arena, "{s} = {s}\n", .{ parent_link.?.name, try write.strings(arena, &.{ids.get(p).?}) });
