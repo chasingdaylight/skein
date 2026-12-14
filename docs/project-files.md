@@ -149,7 +149,7 @@ assignees = "owner"
 | `estimate`, `remaining` | an amount | The effort expected, and still to do, in days. Work with an estimate and no duration is finished when its people have put the estimate in. `remaining` is what is left, as of the plan's day (`schedule.as_of`). |
 | `lag` | an amount | Days to wait after the predecessors finish. |
 | `daily`, `weekly` | an amount | The most the work takes of each of its people a day, and a week: `4h` for half of each day. |
-| `mode` | `"fixed"`, `"float"` or `"late"` | Fixed work keeps the dates written for it; float work is scheduled from its predecessors and its parent; late work is placed last, as late as what follows it allows, with the time other work left. Without it, work with a start is fixed and work without is float. |
+| `mode` | `"fixed"`, `"float"` or `"late"` | Fixed work keeps the dates written for it; float work is scheduled from its predecessors and its parent; late work is placed as late as what follows it allows, in the same order as the rest, once what follows it has dates. Without it, work with a start is fixed and work without is float. |
 | `issue` | a string | The issue on the forge that is this work, `#12`: see below. |
 | `account` | a string | The account its cost is charged to, of the resources file (below); without it, its nearest parent's. |
 | `start_charge`, `finish_charge` | a number | An amount charged to its account on its first day, and on its last: a fee, or a payment at a milestone. A string attribute takes decimals (`1250.50`). |
@@ -187,7 +187,7 @@ Work with people who are listed in `.skein/resources.toml` has three more lines:
 - **Float work** starts no earlier than the slot after all its predecessors end, plus its lag in working time, so the same day when there is time left in it; with no predecessors, when its parent starts; else on `schedule.start`. A float parent with neither spans its children.
 - **An estimate is effort:** the people assigned are booked slot by slot, each in the slots they have free, until it is put in, so the work of someone at half time takes twice as long, and work waits for people who are busy.
 - **A duration is a span:** so many working days, whatever its people have free; they are booked in it where they can be, up to the estimate when it has one too.
-- **The order:** the greater priority first, then the more contended path (its work asks the most of the people asked for most), then the order of the plan. A booking is not taken back for work placed later.
+- **The order:** the greater priority first, then the more contended path (it and what follows it ask the most of the people asked for most), then the order of the plan; late work among the rest, once what follows it has dates. A booking is not taken back for work placed later.
 - Someone who is not listed has no limit, and work nobody is assigned takes its estimate in working days. `skein schedule` writes `float` into float items that name no mode, where the type has a mode. `skein check` reports a stored schedule that is missing or out of date, a fixed item that starts before its predecessors let it, an item outside its parent's dates, and one that finishes after its milestone (the work item its `milestone` names).
 
 ## `.skein/resources.toml`: people and the calendar

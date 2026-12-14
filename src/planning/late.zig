@@ -1,19 +1,21 @@
-//! Late work (`mode = "late"`): placed after all other work, backward,
-//! with what that left. Each is placed once what follows it has dates, in
-//! the order of the plan (priority, then contention): it ends by the
-//! moment the first of what follows it starts (less that one's lag in
-//! working time); with nothing after it, by the end of its written finish,
-//! else of its issue's due day, else by the end of the plan; at the end of
-//! a working slot. Its effort is booked slot by slot backward from there
-//! until put in; a span ends there. It starts no earlier than its
-//! predecessors and what it starts with allow: when its effort does not
-//! fit, it stays unscheduled.
+//! Late work (`mode = "late"`, TaskJuggler's `alap`): placed backward,
+//! in the one order of all float work (schedule.zig), once the moment it
+//! ends by is known: the first start of what follows it (less that one's
+//! lag in working time), once all that has dates; with nothing after it,
+//! the end of its written finish, else of its issue's due day, else of
+//! its parent's written finish. Late work with none of these ends by the
+//! plan's last day, or else by the end of all work placed, and is placed
+//! only when no other work can be. It waits for its predecessors that are
+//! not late. Its effort is booked slot by slot backward from the end of a
+//! working slot until put in; a span ends there. When its effort does not
+//! fit after its predecessors, it stays unscheduled.
 
 const std = @import("std");
 
 const Clock = @import("Clock.zig");
 const Offer = @import("Offer.zig");
 const Placer = @import("Placer.zig");
+const day = @import("day.zig");
 const schedule = @import("schedule.zig");
 const starts = @import("starts.zig");
 
@@ -21,65 +23,63 @@ const Entry = schedule.Entry;
 const Error = std.mem.Allocator.Error;
 const Moment = Clock.Moment;
 
-/// Places every late item, in `order`; each gets its rank among them
-pub fn placeAll(placer: *Placer, order: []const usize) Error!void {
+/// When late work ends by: not yet known, given by nothing, or the moment
+pub const End = union(enum) { waiting, none, by: Moment };
+
+/// When the late work `e` ends by, as far as is known yet
+pub fn endOf(placer: *const Placer, e: *const Entry) End {
     const entries = placer.entries;
-    var rank: u32 = 0;
-    while (true) {
-        // what follows it first; in a loop of late work, the first left
-        const next = pick(placer, order, true) orelse pick(placer, order, false) orelse break;
-        try place(placer, next);
-        entries[next].late_rank = rank;
-        rank += 1;
-    }
-}
-
-fn pick(placer: *Placer, order: []const usize, wait: bool) ?usize {
-    for (order) |i| {
-        const e = &placer.entries[i];
-        if (e.mode != .late or placer.has_children[i] or e.source != .unscheduled or e.stuck or e.late_rank != null) continue;
-        if (wait and waiting(placer.entries, e)) continue;
-        return i;
-    }
-    return null;
-}
-
-/// Whether late work that follows `e` is still to be placed
-fn waiting(entries: []Entry, e: *const Entry) bool {
-    for (entries) |*after| {
-        if (after.mode != .late or after.source != .unscheduled or after.stuck or after.late_rank != null) continue;
-        for (after.work.after) |id| if (std.mem.eql(u8, id, e.work.id)) return true;
-    }
-    return false;
-}
-
-/// The moment `e` ends by; null when nothing gives one
-fn deadline(placer: *const Placer, e: *const Entry) ?Moment {
-    const entries = placer.entries;
-    const calendar = placer.calendar;
     const c = placer.clock();
+    const calendar = placer.calendar;
+    for (e.work.after) |id| {
+        const before = starts.find(entries, id) orelse continue;
+        if (before.mode != .late and before.endMoment() == null) return .waiting;
+    }
     var out: ?Moment = null;
     for (entries) |*after| {
         const follows = for (after.work.after) |id| {
             if (std.mem.eql(u8, id, e.work.id)) break true;
         } else false;
         if (!follows) continue;
-        const s = after.startMoment() orelse continue;
+        const s = after.startMoment() orelse return .waiting;
         const by = after.work.beforeGap(c, calendar, s);
         out = if (out) |o| @min(o, by) else by;
     }
-    if (out == null) if (e.work.finish orelse e.work.forge_due) |d| {
+    if (out == null) if (e.work.finish orelse e.work.forge_due orelse parentFinish(entries, e)) |d| {
         out = Clock.at(d + 1, 0);
     };
-    if (out == null) for (entries) |*other| {
+    return .{ .by = out orelse return .none };
+}
+
+/// The written finish of a parent of `e`
+fn parentFinish(entries: []Entry, e: *const Entry) ?day.Day {
+    for (e.work.parents) |id| {
+        const parent = starts.find(entries, id) orelse continue;
+        if (parent.source == .written) if (parent.finish) |f| return f;
+    }
+    return null;
+}
+
+/// The moment late work with nothing to end it by ends by: the end of the
+/// plan's last day, or else of all work placed; null when there is none
+pub fn planEnd(placer: *const Placer, last: ?day.Day) ?Moment {
+    if (last) |l| return Clock.at(l + 1, 0);
+    var out: ?Moment = null;
+    for (placer.entries) |*other| {
         const f = other.endMoment() orelse continue;
         if (out == null or f > out.?) out = f;
+    }
+    return out;
+}
+
+/// The moment `e` ends at, by `by`: no earlier than what it finishes
+/// with, at the end of a working slot
+fn deadline(placer: *const Placer, e: *const Entry, by: Moment) Moment {
+    var out = by;
+    if (starts.floorsOf(placer.entries, e.work)) |floors| if (floors.finish) |f| {
+        out = @max(out, Clock.at(f + 1, 0));
     };
-    // what it finishes with: no earlier
-    if (starts.floorsOf(entries, e.work)) |floors| if (floors.finish) |f| if (out) |o| {
-        out = @max(o, Clock.at(f + 1, 0));
-    };
-    return c.prevWorking(calendar, out orelse return null);
+    return placer.clock().prevWorking(placer.calendar, out);
 }
 
 /// The first moment `e` may start: after its predecessors that are not
@@ -102,12 +102,13 @@ fn earliest(placer: *const Placer, e: *const Entry) ?Moment {
     return out;
 }
 
-fn place(placer: *Placer, i: usize) Error!void {
+/// Places the late work `i` backward from `by`
+pub fn place(placer: *Placer, i: usize, by: Moment) Error!void {
     const e = &placer.entries[i];
     const w = e.work;
     const calendar = placer.calendar;
     const c = placer.clock();
-    const last = deadline(placer, e) orelse return;
+    const last = deadline(placer, e, by);
     const floor: ?Moment = if (earliest(placer, e)) |f| placer.notBeforeAt(f) else if (placer.as_of) |a| Clock.at(calendar.atOrAfter(a), 0) else null;
     e.source = .computed;
     if (placer.finished(i)) {
