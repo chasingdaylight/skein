@@ -24,6 +24,7 @@ pub const Schedule = options.Schedule;
 pub const Migrate = options.Migrate;
 pub const OverlayCommand = options.OverlayCommand;
 pub const Apply = options.Apply;
+pub const Journal = options.Journal;
 pub const Mirror = options.Mirror;
 pub const Sync = options.Sync;
 pub const Publish = options.Publish;

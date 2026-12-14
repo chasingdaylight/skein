@@ -23,6 +23,7 @@ const schedule = @import("commands/schedule.zig");
 const migrate = @import("commands/migrate.zig");
 const gitlab_publish = @import("commands/gitlab_publish.zig");
 const time_spent = @import("commands/time.zig");
+const journal = @import("commands/journal.zig");
 const overlay = @import("commands/overlay.zig");
 const apply = @import("commands/apply.zig");
 const mirror = @import("commands/mirror.zig");
@@ -102,6 +103,7 @@ pub fn main(init: std.process.Init) !void {
         .jama => |options| try jama_publish.run(io, arena, options),
         .time => |options| try time_spent.run(io, arena, options),
         .overlay => |options| try overlay.run(io, arena, options),
+        .journal => |options| try journal.run(io, arena, options),
         .apply => |options| try apply.run(io, arena, options),
         .mirror => |options| try mirror.run(io, arena, options),
         .sync => |options| try sync.run(io, arena, options),

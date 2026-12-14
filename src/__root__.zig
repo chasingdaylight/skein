@@ -126,6 +126,8 @@ test {
     _ = @import("graph/_test/maturity.zig");
     _ = @import("commands/new.zig");
     _ = @import("commands/rewrite_refs.zig");
+    _ = @import("forge/JournalLinks.zig");
+    _ = @import("commands/_test/journal.zig");
     _ = @import("commands/link.zig");
     _ = @import("commands/baseline.zig");
     _ = @import("network/Network.zig");

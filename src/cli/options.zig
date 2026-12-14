@@ -27,6 +27,7 @@ pub const Command = union(enum) {
     time: TimeSpent,
     overlay: OverlayCommand,
     apply: Apply,
+    journal: Journal,
     mirror: Mirror,
     sync: Sync,
     publish: Publish,
@@ -198,6 +199,19 @@ pub const Apply = struct {
 
 pub const Mirror = struct {
     common: Common = .{},
+};
+
+/// `journal post|take [TASK...]`
+pub const Journal = struct {
+    common: Common = .{},
+    direction: Direction,
+    /// the tasks, by full ID or item ID; none for every one
+    tasks: []const []const u8 = &.{},
+    /// say what would be written, and write nothing
+    dry_run: bool = false,
+
+    /// `post`: entries as comments; `take`: comments as entries
+    pub const Direction = enum { post, take };
 };
 
 pub const Sync = struct {

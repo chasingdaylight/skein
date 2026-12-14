@@ -213,6 +213,12 @@ fn parseWith(arena: std.mem.Allocator, args: []const []const u8, capture: ?*[]co
         if (words.len > 0) return .{ .misuse = "apply takes no items" };
         return .{ .apply = .{ .common = common, .dry_run = p.flag("--dry-run"), .force = p.flag("--force") } };
     }
+    if (eql(name, "journal")) {
+        if (try p.allow(&.{ "--root", "--offline", "--dry-run" })) |problem| return .{ .misuse = problem };
+        const direction = if (words.len > 0) std.meta.stringToEnum(opts.Journal.Direction, words[0]) else null;
+        if (direction == null) return .{ .misuse = "journal: post (entries as comments) or take (comments as entries), then the tasks, if not every one" };
+        return .{ .journal = .{ .common = common, .direction = direction.?, .tasks = words[1..], .dry_run = p.flag("--dry-run") } };
+    }
     if (eql(name, "mirror")) {
         if (try p.allow(&.{ "--root", "--offline" })) |problem| return .{ .misuse = problem };
         if (words.len > 0) return .{ .misuse = "mirror takes no items" };
