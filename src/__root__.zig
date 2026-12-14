@@ -47,6 +47,7 @@ test {
     _ = @import("planning/_test/plan_bookings.zig");
     _ = @import("planning/_test/plan_shifts.zig");
     _ = @import("taskjuggler/edit/edit.zig");
+    _ = @import("taskjuggler/flatten.zig");
     _ = @import("planning/_test/plan_inherit.zig");
     _ = @import("planning/_test/cost.zig");
     _ = @import("planning/accounts.zig");
@@ -126,6 +127,7 @@ test {
     _ = @import("commands/_test/link_plan.zig");
     _ = @import("commands/_test/move_plan.zig");
     _ = @import("commands/_test/new_plan.zig");
+    _ = @import("commands/_test/export_plan.zig");
     _ = @import("html/blocks.zig");
     _ = @import("commands/lsp.zig");
     _ = @import("commands/mcp.zig");
