@@ -39,6 +39,9 @@ test {
     _ = @import("planning/_test/cost.zig");
     _ = @import("planning/accounts.zig");
     _ = @import("taskjuggler/lex.zig");
+    _ = @import("taskjuggler/Source.zig");
+    _ = @import("taskjuggler/Macros.zig");
+    _ = @import("taskjuggler/Scanner.zig");
     _ = @import("taskjuggler/parse.zig");
     _ = @import("taskjuggler/values.zig");
     _ = @import("taskjuggler/read_task.zig");

@@ -424,6 +424,9 @@ Skein's first scheduler placed work by its duration and its predecessors, and le
 - **Ties between candidates** go to the first written; TaskJuggler's sort is not stable (emanspeaks, 2026-12-06).
 - **The slot and the time zone:** counted in the plan's local wall-clock time and the project's `timezone`, never the host's (above). The one difference this makes: a calendar `duration` that spans a change of daylight saving can end an hour from where tj3 ends it, as tj3 counts real hours.
 - **Lower limits** (`dailymin` and the rest) are checked, as TaskJuggler's manual says, though tj3 checks none.
+- **Every error, not only the first.** tj3 stops at its first error; Skein reports each one it finds and reads on, so that one run shows them all.
+- **Reading's quirks** are kept, each with a warning: the text written right before a macro call that expands to nothing is dropped, a `${n}` right after the same `${n}` in a body stays as written, and a time's minutes may pass 59 (`9:75`). Where what tj3 does is not settled, Skein has a rule of its own: an argument with a backslash before a digit or a backslash is put in as written (a warning), and a date's day is checked against its month (an error). In a string, a call that expands to nothing keeps the string's text before it on its line, which tj3 drops with the string's opening quote, so that what follows is misread (a warning; #471).
+- **Environment variables** (`$(NAME)`) are read as tj3 reads them, with a warning, since the same files then give a different plan where the variable is set differently.
 - **`$(ENV)`** in a plan is read, with a warning: the same files should give the same plan on any machine.
 
 **What stays Skein's, beside TaskJuggler's:**
