@@ -15,6 +15,9 @@ const Report = @import("Report.zig");
 const planning_assign = @import("planning/assign.zig");
 const planning_day = @import("planning/day.zig");
 const Schema = @import("schema/Schema.zig");
+
+/// The formats `[schedule] also` may name, besides the TOML
+pub const schedule_formats = [_][]const u8{ "json", "csv", "xlsx" };
 const Workflow = @import("serve/Workflow.zig");
 const source_files = @import("sources.zig");
 const toml = @import("toml.zig");
@@ -280,7 +283,7 @@ fn readConfig(self: *Project, r: Schema.Reader) Schema.Reader.Error!void {
         }
         self.schedule_also = try s.strings("also");
         for (self.schedule_also) |f| {
-            if (!std.mem.eql(u8, f, "json") and !std.mem.eql(u8, f, "csv")) try s.complain("also", "'{s}' is no format skein writes the schedule in: \"json\" or \"csv\"", .{f});
+            if (!Schema.names.contains(&schedule_formats, f)) try s.complain("also", "'{s}' is no format skein writes the schedule in: \"json\", \"csv\" or \"xlsx\"", .{f});
         }
     }
     if (try r.child("results")) |results| {

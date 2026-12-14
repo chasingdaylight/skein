@@ -23,15 +23,24 @@ pub const Cell = struct {
     value: Value = .none,
     /// without its `=`; `value` is its cached result
     formula: ?[]const u8 = null,
-    bold: bool = false,
+    style: Style = .auto,
 };
+
+/// `auto`: a date as `yyyy-mm-dd`, else plain
+pub const Style = enum { auto, bold, month_day };
 
 pub const Sheet = struct {
     name: []const u8,
     rows: []const []const Cell,
     /// the widths of the first columns, in characters
     widths: []const f64 = &.{},
+    /// cells filled where a formula holds, such as the bars of a Gantt chart
+    conditional: []const Conditional = &.{},
 };
+
+/// The cells of `range` (`D2:Z9`) filled where `formula` holds, written
+/// for the range's first cell
+pub const Conditional = struct { range: []const u8, formula: []const u8 };
 
 /// A name for a range, such as `Holidays` for `Calendar!$A$2:$A$9`
 pub const Name = struct { name: []const u8, ref: []const u8 };
@@ -103,17 +112,20 @@ fn workbookRels(arena: std.mem.Allocator, count: usize) ![]const u8 {
     return buf.written();
 }
 
-/// Style 0 is plain, 1 a date, 2 bold
+/// Style 0 is plain, 1 a date, 2 bold, 3 a month and day; one fill for
+/// conditional formatting
 const styles = decl ++ "<styleSheet xmlns=\"" ++ main_ns ++ "\">" ++
-    "<numFmts count=\"1\"><numFmt numFmtId=\"164\" formatCode=\"yyyy-mm-dd\"/></numFmts>" ++
+    "<numFmts count=\"2\"><numFmt numFmtId=\"164\" formatCode=\"yyyy-mm-dd\"/><numFmt numFmtId=\"165\" formatCode=\"mm-dd\"/></numFmts>" ++
     "<fonts count=\"2\"><font><sz val=\"11\"/><name val=\"Calibri\"/></font><font><b/><sz val=\"11\"/><name val=\"Calibri\"/></font></fonts>" ++
     "<fills count=\"2\"><fill><patternFill patternType=\"none\"/></fill><fill><patternFill patternType=\"gray125\"/></fill></fills>" ++
     "<borders count=\"1\"><border><left/><right/><top/><bottom/><diagonal/></border></borders>" ++
     "<cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs>" ++
-    "<cellXfs count=\"3\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\"/>" ++
+    "<cellXfs count=\"4\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\"/>" ++
     "<xf numFmtId=\"164\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\"/>" ++
-    "<xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\"/></cellXfs>" ++
-    "<cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/></cellStyles></styleSheet>";
+    "<xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\"/>" ++
+    "<xf numFmtId=\"165\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\"/></cellXfs>" ++
+    "<cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/></cellStyles>" ++
+    "<dxfs count=\"1\"><dxf><fill><patternFill patternType=\"solid\"><bgColor rgb=\"FF4472C4\"/></patternFill></fill></dxf></dxfs></styleSheet>";
 
 /// The sheet, its first row frozen as headings
 fn sheet(arena: std.mem.Allocator, s: Sheet) ![]const u8 {
@@ -132,13 +144,23 @@ fn sheet(arena: std.mem.Allocator, s: Sheet) ![]const u8 {
         for (row, 0..) |cell, c| try cellXml(w, cell, try ref(arena, c, r));
         try w.writeAll("</row>");
     }
-    try w.writeAll("</sheetData></worksheet>");
+    try w.writeAll("</sheetData>");
+    for (s.conditional, 1..) |c, i| {
+        try w.print("<conditionalFormatting sqref=\"{s}\"><cfRule type=\"expression\" dxfId=\"0\" priority=\"{d}\"><formula>", .{ c.range, i });
+        try xml.escape(w, c.formula);
+        try w.writeAll("</formula></cfRule></conditionalFormatting>");
+    }
+    try w.writeAll("</worksheet>");
     return buf.written();
 }
 
 fn cellXml(w: *Writer, cell: Cell, at: []const u8) !void {
     if (cell.value == .none and cell.formula == null) return;
-    const style: u8 = if (cell.value == .date) 1 else if (cell.bold) 2 else 0;
+    const style: u8 = switch (cell.style) {
+        .auto => if (cell.value == .date) 1 else 0,
+        .bold => 2,
+        .month_day => 3,
+    };
     try w.print("<c r=\"{s}\"", .{at});
     if (style != 0) try w.print(" s=\"{d}\"", .{style});
     switch (cell.value) {
@@ -179,6 +201,13 @@ fn text(w: *Writer, t: []const u8) !void {
         start = i + 1;
     }
     try xml.escape(w, t[start..]);
+}
+
+/// A row of bold headings
+pub fn headings(arena: std.mem.Allocator, names: []const []const u8) ![]Cell {
+    const row = try arena.alloc(Cell, names.len);
+    for (row, names) |*c, n| c.* = .{ .value = .{ .text = n }, .style = .bold };
+    return row;
 }
 
 /// The column's letters: 0 is `A`, 26 is `AA`

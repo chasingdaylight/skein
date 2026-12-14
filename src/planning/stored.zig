@@ -1,7 +1,8 @@
 //! The stored schedule: `.skein/schedule.toml`, which skein writes and the
 //! project commits, the one source of the schedule offline; and, beside it
 //! when the configuration asks (`[schedule] also`), the same as JSON and
-//! CSV for tools that read those. skein reads only the TOML. The plan's
+//! CSV for tools that read those, and the plan as a workbook (#463). skein
+//! reads only the TOML. The plan's
 //! first scenario is the schedule; each other active one is beside it
 //! (#481): `[scenarios.ID.items."X"]`, `"scenarios": {"ID": {"items": ...}}`,
 //! and a column `scenario`.
@@ -10,9 +11,11 @@ const std = @import("std");
 
 const Json = @import("../output/Json.zig");
 const Project = @import("../Project.zig");
+const Resources = @import("Resources.zig");
 const day = @import("day.zig");
 const schedule = @import("schedule.zig");
 const scenario_schedules = @import("scenario_schedules.zig");
+const workbook = @import("workbook.zig");
 
 const Others = []const scenario_schedules.Scenario;
 
@@ -22,7 +25,16 @@ pub const toml_file = Project.dir_name ++ "/schedule.toml";
 
 /// The files of the formats `also` names, besides the TOML
 pub fn fileOf(format: []const u8) []const u8 {
-    return if (std.mem.eql(u8, format, "json")) Project.dir_name ++ "/schedule.json" else Project.dir_name ++ "/schedule.csv";
+    if (std.mem.eql(u8, format, "json")) return Project.dir_name ++ "/schedule.json";
+    if (std.mem.eql(u8, format, "xlsx")) return Project.dir_name ++ "/schedule.xlsx";
+    return Project.dir_name ++ "/schedule.csv";
+}
+
+/// The schedule in a format `also` names
+pub fn also(arena: std.mem.Allocator, format: []const u8, entries: []const schedule.Entry, others: Others, first: []const u8, resources: *const Resources) ![]const u8 {
+    if (std.mem.eql(u8, format, "json")) return json(arena, entries, others);
+    if (std.mem.eql(u8, format, "xlsx")) return workbook.write(arena, .{ .entries = entries, .resources = resources });
+    return csv(arena, entries, others, first);
 }
 
 pub fn toml(arena: std.mem.Allocator, entries: []const schedule.Entry, others: Others) Error![]const u8 {

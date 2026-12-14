@@ -280,6 +280,8 @@ pub const Export = struct {
     profile: ?[]const u8 = null,
     /// the file a workbook goes to, from where skein is run
     out: ?[]const u8 = null,
+    /// the baseline of a workbook's earned value, in place of `[schedule] baseline`
+    baseline: ?[]const u8 = null,
 
     pub const What = enum {
         /// everything, as JSON

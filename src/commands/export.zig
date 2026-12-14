@@ -28,6 +28,8 @@ const TjFiles = @import("../taskjuggler/Files.zig");
 const flatten = @import("../taskjuggler/flatten.zig");
 const tracking = @import("../planning/tracking.zig");
 const workbook = @import("../planning/workbook.zig");
+const earned_report = @import("../planning/earned_report.zig");
+const schedule_command = @import("schedule.zig");
 const Work = @import("../planning/Work.zig");
 
 pub const What = cli.Export.What;
@@ -57,7 +59,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Export) !Workspace.Out
     };
     const exporter: Exporter = .{ .ctx = ctx, .profile = profile };
     if (options.what == .tjp) if (ws.graph.plan) |p| return flattened(io, arena, &ws, p.file);
-    if (options.what == .xlsx) return xlsx(io, arena, &ws, options.out.?, options.common.offline);
+    if (options.what == .xlsx) return xlsx(io, arena, &ws, options);
     return .{ .text = switch (options.what) {
         .json => try exporter.json(),
         .items => try exporter.items(),
@@ -102,11 +104,18 @@ fn tjp(io: Io, arena: std.mem.Allocator, ws: *const Workspace, offline: bool) ![
     });
 }
 
-/// The plan as a workbook with formulas, written to `out` (planning/workbook.zig)
-fn xlsx(io: Io, arena: std.mem.Allocator, ws: *const Workspace, out: []const u8, offline: bool) !Workspace.Outcome {
-    const p = try planned(io, arena, ws, offline);
+/// The plan as a workbook with formulas, written to `--out`, with earned
+/// value where there is a baseline (planning/workbook.zig)
+fn xlsx(io: Io, arena: std.mem.Allocator, ws: *Workspace, options: cli.Export) !Workspace.Outcome {
+    const out = options.out.?;
+    const p = try planned(io, arena, ws, options.common.offline);
     if (p.works.len == 0) return .{ .text = "skein: there are no work items: no item type has [planning]\n", .status = .misuse };
-    const bytes = try workbook.write(arena, p.entries, &p.resources.calendar);
+    var ev: ?workbook.Input.Earned = null;
+    if (options.baseline orelse ws.project.schedule_baseline) |name| {
+        const result = try schedule_command.earnedOf(io, arena, ws, p.works, p.resources, name, options.common.offline) orelse return schedule_command.noBaseline(arena, name);
+        ev = .{ .result = result, .baseline = name, .unit = earned_report.unitOf(result, p.resources.currency) };
+    }
+    const bytes = try workbook.write(arena, .{ .entries = p.entries, .resources = p.resources, .earned = ev });
     Io.Dir.cwd().writeFile(io, .{ .sub_path = out, .data = bytes }) catch |e|
         return .{ .text = try arena.print("skein: cannot write '{s}' ({t})\n", .{ out, e }), .status = .misuse };
     return .{ .text = try arena.print("skein: wrote the plan to {s}: {d} task{s}\n", .{ out, p.entries.len, if (p.entries.len == 1) "" else "s" }) };

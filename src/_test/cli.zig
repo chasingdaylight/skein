@@ -145,7 +145,8 @@ test "export takes what to export" {
     try testing.expectEqualStrings("export: json, items, links, citations, gitlab-requirements, reqif, tjp or xlsx", (try f.run(&.{ "export", "everything" })).misuse);
     try testing.expectEqualStrings("book.xlsx", (try f.run(&.{ "export", "xlsx", "--out", "book.xlsx" })).exporting.out.?);
     try testing.expectEqualStrings("export xlsx: say where the workbook goes, with --out FILE", (try f.run(&.{ "export", "xlsx" })).misuse);
-    try testing.expectEqualStrings("export: --out is for xlsx; the others go to standard output", (try f.run(&.{ "export", "items", "--out", "x.csv" })).misuse);
+    try testing.expectEqualStrings("export: --out and --baseline are for xlsx; the others go to standard output", (try f.run(&.{ "export", "items", "--out", "x.csv" })).misuse);
+    try testing.expectEqualStrings("v1", (try f.run(&.{ "export", "xlsx", "--out", "b.xlsx", "--baseline", "v1" })).exporting.baseline.?);
 }
 
 test "lsp takes nothing but the transport" {
