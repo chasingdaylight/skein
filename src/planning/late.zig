@@ -160,7 +160,8 @@ fn backward(placer: *Placer, i: usize, last: Moment, floor: ?Moment) Error!bool 
     if (!offer.works()) return false;
     const c = placer.clock();
     const end_day = Clock.lastDayOf(last);
-    const stop = c.alignUp(floor orelse Clock.at(end_day - schedule.horizon, 0));
+    const first_day = if (placer.frame) |f| f.first orelse end_day - schedule.horizon else end_day - schedule.horizon;
+    const stop = c.alignUp(floor orelse Clock.at(first_day, 0));
     var left = all;
     const mark = placer.book.all.items.len;
     var first: ?Moment = null;
