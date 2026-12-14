@@ -18,6 +18,8 @@ const cost = @import("../planning/cost.zig");
 const planning_forge = @import("../planning/forge.zig");
 const schedule = @import("../planning/schedule.zig");
 const tracking = @import("../planning/tracking.zig");
+const time_plan = @import("time_plan.zig");
+const day = @import("../planning/day.zig");
 
 pub fn run(io: Io, arena: std.mem.Allocator, options: cli.TimeSpent) !Workspace.Outcome {
     var ws = switch (try Workspace.open(io, arena, options.common)) {
@@ -34,6 +36,8 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.TimeSpent) !Workspace.
     if (works.len == 0) return misuse(arena, "there are no work items: no item type has [planning]", .{});
 
     const calendar: *const Calendar = if (resources) |*r| &r.calendar else &Calendar.every_day;
+    // a plan's time spent is its bookings
+    if (ws.graph.plan != null) time.all.items = @constCast(try time_plan.logged(arena, works));
     const id = options.id orelse {
         const rows = try Time.summarize(arena, works, time.all.items, calendar);
         const r = if (resources) |*r| r else return report(arena, rows, &.{}, "", options.json);
@@ -50,6 +54,12 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.TimeSpent) !Workspace.
     const on = if (options.on) |d| approve.parseDate(d) orelse return misuse(arena, "'{s}' is no date; write it like 2027-03-01", .{d}) else approve.today(io);
     const on_text = try arena.print("{d:0>4}-{d:0>2}-{d:0>2}", .{ on.year, on.month, on.day });
 
+    if (ws.graph.plan) |*plan| if (item.task) |task| {
+        switch (try time_plan.log(io, arena, ws.root, plan, task, by, day.fromCivil(on.year, on.month, on.day), hours, options.note)) {
+            .refused => |why| return misuse(arena, "{s}", .{why}),
+            .wrote => |w| return .{ .text = try arena.print("skein: booked {d} hours of {s} to {s} on {s}, in {s}\n", .{ hours, by, item.id, on_text, w.file }) },
+        }
+    };
     const file = try Time.fileOf(arena, item);
     switch (try time.log(io, arena, ws.root, file, item.id, by, on_text, hours, options.note)) {
         .refused => |why| return misuse(arena, "{s}", .{why}),
