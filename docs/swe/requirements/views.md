@@ -226,6 +226,9 @@ A fenced code block of the language `skein` in a document shall be a request for
 %req[render.burn]
 `burndown MILESTONE [weight] [from=DATE] [to=DATE]` and `burnup ...` shall give a milestone's charts, as GitLab draws them, as `mermaid` blocks: over its days (from the first start of its work, else `from`, to its finish, else `to`; the dates of the work win, and `from` and `to` fill in only what it lacks, #351) up to today, the burndown shows what remains beside a straight guideline from the starting total to none on the last day; the burnup shows the scope and what is done. Under each, a table of the days with the scope, what is done and what remains. A milestone whose days are not known is said so.
 
+%req[render.earned-value]
+`earned-value BASELINE [tasks]` shall give the earned value of `planning.earned-value` against BASELINE (a scenario of the plan, else a baseline's tag), as of the plan's day, else today: a `mermaid` S-curve of the planned value, the earned value and the actual cost before each day from the baseline's first start to that day (each day over a month or less, else each week, and that day last), and a table of BAC, PV, EV, AC, SV, CV, SPI, CPI, EAC, ETC and VAC for the plan, each milestone and account, and with `tasks` each task. What a task earned on a past day is its share done now in step with the hours spent on it by then; one with no hours spent earned it when it finished, else by the plan's day. A name that is no baseline is said so. (#462.)
+
 %req[render.board]
 `board [TYPE...] [conditions] [by=status|assignee|milestone]` shall give a board of the work items that pass the conditions, as a table with a column for each status (the work types' statuses in their order, the tombstone left out), assignee or milestone, headed with how many cards it has, and a card for each item in its column: its ID, linked, and the first line of its text. (Design, section 10.3.)
 

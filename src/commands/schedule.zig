@@ -107,7 +107,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Schedule) !Workspace.O
             return .{ .text = try arena.print("skein: '{s}' is no baseline: neither a scenario of the plan nor a tag with a stored schedule\n", .{name}), .status = .misuse };
         const logged = (try Time.load(io, arena, ws.root, &ws.report)).all.items;
         const spent = try earned.spentOf(arena, works, logged, .{ .slot = ws.project.schedule_slot }, &all.calendar);
-        const result = try earned.compute(arena, .{ .works = works, .base = base, .spent = spent, .resources = all, .as_of = as_of });
+        const result = try earned.compute(arena, .{ .works = works, .base = base, .spent = spent, .people = all.people, .calendar = &all.calendar, .as_of = as_of });
         if (options.json) return .{ .text = try earned_report.json(arena, result, name, all.currency) };
         try out.appendSlice(arena, try earned_report.text(arena, result, name, all.currency));
     } else if (options.json) return .{ .text = "skein: --json gives earned value, which takes a baseline: --baseline NAME or [schedule] baseline\n", .status = .misuse };

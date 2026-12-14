@@ -15,6 +15,7 @@ const amount = @import("../amount.zig");
 const baseline_schedule = @import("../baseline_schedule.zig");
 const day = @import("../day.zig");
 const earned = @import("../earned.zig");
+const earned_curve = @import("../earned_curve.zig");
 const earned_report = @import("../earned_report.zig");
 
 const week: [7]bool = .{ true, true, true, true, true, false, false };
@@ -69,7 +70,7 @@ test "earned value: planned, earned and actual, per task, milestone, account and
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     // as of the second Monday: a's two days and three of b's five working days are past
-    const r = try earned.compute(arena.allocator(), .{ .works = &works, .base = &base, .spent = &spent, .resources = &resources, .as_of = monday + 7 });
+    const r = try earned.compute(arena.allocator(), .{ .works = &works, .base = &base, .spent = &spent, .people = resources.people, .calendar = &resources.calendar, .as_of = monday + 7 });
     try testing.expect(r.money);
     const a = rowOf(r, .task, "a");
     try testing.expectEqual(1600, a.pv);
@@ -107,13 +108,13 @@ test "earned value: in hours where the baseline has no costs; nothing spent, no 
     defer arena.deinit();
     const a = arena.allocator();
     const hourly = [_]earned.Base{.{ .id = "b", .start = monday + 2, .finish = monday + 8, .hours = 40 }};
-    const r = try earned.compute(a, .{ .works = &works, .base = &hourly, .spent = &spent, .resources = &resources, .as_of = monday + 7 });
+    const r = try earned.compute(a, .{ .works = &works, .base = &hourly, .spent = &spent, .people = resources.people, .calendar = &resources.calendar, .as_of = monday + 7 });
     try testing.expect(!r.money);
     try testing.expectEqual(24, r.plan().pv);
     // the hours of work not in the baseline count too
     try testing.expectEqual(20 + 8 + 2, r.plan().ac);
     try testing.expectEqualStrings("hours", earned_report.unitOf(r, "EUR"));
-    const early = try earned.compute(a, .{ .works = &works, .base = &hourly, .spent = &.{}, .resources = &resources, .as_of = monday });
+    const early = try earned.compute(a, .{ .works = &works, .base = &hourly, .spent = &.{}, .people = resources.people, .calendar = &resources.calendar, .as_of = monday });
     try testing.expect(early.plan().spi() == null);
     try testing.expect(early.plan().cpi() == null and early.plan().eac() == null);
     const cells = try earned_report.cells(a, early.plan());
@@ -133,6 +134,29 @@ test "earned value: what is spent, logged and booked by the plan" {
     // a day and a half of working time
     try testing.expectEqual(12, got[1].hours);
     try testing.expectEqual(monday, got[1].on);
+}
+
+test "earned value over time: in step with the hours spent, to the plan's day" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const in: earned.Input = .{ .works = &works, .base = &base, .spent = &spent, .people = resources.people, .calendar = &resources.calendar, .as_of = monday + 7 };
+    const on = try earned_curve.days(a, &base, in.as_of);
+    try testing.expectEqual(7, on.len);
+    try testing.expectEqual(monday + 7, on[6]);
+    const points = try earned_curve.curve(a, in, &.{}, on);
+    // the last is the plan's
+    const p = (try earned.compute(a, in)).plan();
+    try testing.expectApproxEqAbs(p.pv, points[6].pv, 1e-9);
+    try testing.expectApproxEqAbs(p.ev, points[6].ev, 1e-9);
+    try testing.expectApproxEqAbs(p.ac, points[6].ac, 1e-9);
+    // before the 2nd: a's first day and its 20 hours, all of its share
+    try testing.expectEqual(800, points[0].pv);
+    try testing.expectEqual(1600, points[0].ev);
+    try testing.expectEqual(2000, points[0].ac);
+    // over a month, each week
+    try testing.expectEqual(2, (try earned_curve.days(a, &base, monday + 40)).len - 4);
+    try testing.expectEqual(0, (try earned_curve.days(a, &base, monday)).len);
 }
 
 test "earned value: the baseline's planned share is by its working days" {

@@ -36,6 +36,7 @@ const boards = @import("boards.zig");
 const burnchart = @import("burnchart.zig");
 const gantt = @import("gantt.zig");
 const journal = @import("journal.zig");
+const earned_view = @import("earned_view.zig");
 const measures = @import("measures.zig");
 const walk = @import("../graph/walk.zig");
 
@@ -104,6 +105,7 @@ pub fn render(ctx: Context, text: []const u8) Error![]const u8 {
     if (std.mem.eql(u8, what, "time")) return boards.timeTable(ctx, args);
     if (std.mem.eql(u8, what, "history")) return measures.render(ctx, args);
     if (std.mem.eql(u8, what, "journal")) return journal.render(ctx, args);
+    if (std.mem.eql(u8, what, "earned-value")) return earned_view.render(ctx, args);
     return problem(a, "'{s}' is no request skein knows: list, matrix, coverage, documents, gantt, burndown, burnup, board, roadmap, time, history or journal", .{what});
 }
 

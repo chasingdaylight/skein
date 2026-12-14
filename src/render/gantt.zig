@@ -25,6 +25,7 @@ const Time = @import("../planning/Time.zig");
 const Work = @import("../planning/Work.zig");
 const schedule = @import("../planning/schedule.zig");
 const baseline_schedule = @import("../planning/baseline_schedule.zig");
+const earned = @import("../planning/earned.zig");
 
 pub const Error = generated.Error;
 
@@ -57,6 +58,11 @@ pub const Plan = struct {
     scenario: *const fn (ctx: *const anyopaque, id: []const u8) Error!?[]const schedule.Entry = noScenario,
     /// the day it is, for what is drawn up to today
     today: day.Day,
+    /// the plan's day, where it has one: `[schedule] as_of`, else its `now`
+    as_of: ?day.Day = null,
+    /// The tasks of the baseline `name` (#462): the plan's scenario of that
+    /// ID, else a baseline's tag; null for neither
+    base: *const fn (ctx: *const anyopaque, name: []const u8) Error!?[]const earned.Base = noBase,
 
     /// The schedule of the scenario `id`
     fn scenarioEntries(self: *const Plan, id: []const u8) Error!?[]const schedule.Entry {
@@ -68,6 +74,10 @@ pub const Plan = struct {
 pub const Bar = struct { id: []const u8, start: day.Day, finish: day.Day };
 
 fn noScenario(_: *const anyopaque, _: []const u8) Error!?[]const schedule.Entry {
+    return null;
+}
+
+fn noBase(_: *const anyopaque, _: []const u8) Error!?[]const earned.Base {
     return null;
 }
 
