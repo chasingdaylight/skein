@@ -153,6 +153,8 @@ pub fn number(v: Tree.Value) ?f64 {
 pub const day_names = [_][]const u8{ "mon", "tue", "wed", "thu", "fri", "sat", "sun" };
 
 pub const Span = Calendar.Span;
+/// A shift's working hours for an interval (#559)
+pub const Shift = Calendar.Shift;
 
 /// The working hours of each day of the week, Monday first, as spans of the day (#554)
 pub const Week = struct {

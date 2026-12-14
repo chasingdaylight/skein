@@ -11,6 +11,7 @@ const Token = @import("Token.zig");
 const Tree = @import("grammar/Tree.zig");
 const Plan = @import("model/Plan.zig");
 const Property = @import("model/Property.zig");
+const read_shifts = @import("read_shifts.zig");
 const read_task = @import("read_task.zig");
 const values = @import("values.zig");
 const zones = @import("zones.zig");
@@ -25,12 +26,13 @@ pub const Taken = enum { own, inherited };
 pub fn read(arena: std.mem.Allocator, plan: *Plan, taken: Taken) Error!Model {
     var r: Reader = .{ .arena = arena, .plan = plan, .taken = taken };
     try r.project();
+    try read_shifts.weeks(&r);
     for (plan.properties.items) |*p| switch (p.kind) {
         .resource => try r.resource(p),
         .account => try r.account(p),
         .task => try read_task.task(&r, p),
         .report => if (p.parent == null) try r.skip(p.token, "reports"),
-        .shift => if (p.parent == null) try r.skip(p.token, "shift"),
+        .shift => {},
         .project => {},
     };
     for (r.pending_bookings.items) |x| for (r.tasks.items) |*t| if (eql(t.id, x.task)) {
@@ -112,6 +114,8 @@ pub const Reader = struct {
     files: std.ArrayList([]const u8) = .empty,
     /// `timingresolution`, when written
     slot_set: ?u16 = null,
+    /// the working hours of each shift, by its ID
+    shift_weeks: std.StringHashMapUnmanaged(values.Week) = .empty,
 
     /// Notes what Skein does not take: `what`, written at `t`
     pub fn skip(self: *Reader, t: Token, what: []const u8) Error!void {
@@ -286,6 +290,7 @@ pub const Reader = struct {
     fn resource(self: *Reader, p: *const Property) Error!void {
         var r: Model.Resource = .{ .id = p.id, .name = p.name, .parent = if (p.parent) |i| self.plan.get(i).id else null, .line = p.token.at.line };
         r.week = try self.weekOf(p);
+        r.shifts = try read_shifts.of(self, p);
         for (try self.own(p)) |n| {
             const k = n.keyword.word;
             if (eql(k, "rate")) {
@@ -296,8 +301,8 @@ pub const Reader = struct {
                 try self.limits(n, .{ .hours = &r.limits, .text = null, .hours_a_day = self.model.hours_a_day });
             } else if (eql(k, "leaves") or eql(k, "vacation")) {
                 r.absent = try std.mem.concat(self.arena, values.Range, &.{ r.absent, try leaves(self.arena, n) });
-            } else if (eql(k, "workinghours")) {
-                // in `weekOf`
+            } else if (eql(k, "workinghours") or read_shifts.isShifts(k)) {
+                // in `weekOf` and `read_shifts.of`
             } else if (eql(k, "Login")) {
                 r.login = n.values[0].token.text;
             } else if (eql(k, "flags")) {
@@ -314,7 +319,7 @@ pub const Reader = struct {
     /// A resource's week: tj3 copies the project's (or its group's) where
     /// the resource is declared, and each `workinghours` of its own sets
     /// the days it names; null when nothing sets any (#554)
-    fn weekOf(self: *Reader, p: *const Property) Error!?values.Week {
+    pub fn weekOf(self: *Reader, p: *const Property) Error!?values.Week {
         var week = values.default_week;
         var any = false;
         for (p.attrs.items) |a| {

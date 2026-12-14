@@ -91,6 +91,8 @@ bookings: []const Booking = &.{},
 /// (TaskJuggler's `effortdone`, `effortleft`)
 effort_done: ?Amount = null,
 effort_left: ?Amount = null,
+/// the shifts it is worked in, in their intervals (TaskJuggler's `shifts`)
+shifts: []const Calendar.Shift = &.{},
 
 /// A person booked to it from one moment to another, as the plan writes it
 pub const Booking = struct {

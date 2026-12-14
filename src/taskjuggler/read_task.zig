@@ -9,6 +9,7 @@ const Model = @import("Model.zig");
 const Tree = @import("grammar/Tree.zig");
 const Property = @import("model/Property.zig");
 const read = @import("read.zig");
+const read_shifts = @import("read_shifts.zig");
 const values = @import("values.zig");
 
 const Error = std.mem.Allocator.Error;
@@ -42,6 +43,8 @@ pub fn task(self: *Reader, p: *const Property) Error!void {
             } else if (eql(k, "effortleft")) {
                 t.effort_left = text;
             } else t.length = text;
+        } else if (read_shifts.isShifts(k)) {
+            t.shifts = try std.mem.concat(self.arena, values.Shift, &.{ t.shifts, try read_shifts.list(self, n) });
         } else if (eql(k, "duration")) {
             t.duration = values.calendarMinutes(v[0]);
         } else if (eql(k, "milestone")) {
@@ -169,6 +172,8 @@ fn allocations(self: *Reader, n: *const Tree.Node, t: *Model.Task) Error!void {
                 how.mandatory = true;
             } else if (eql(k, "select")) {
                 how.select = s.values[0].token.text;
+            } else if (read_shifts.isShifts(k)) {
+                how.shifts = try std.mem.concat(self.arena, values.Shift, &.{ how.shifts, try read_shifts.list(self, s) });
             } else try self.skip(s.token, try self.arena.print("allocate {s}", .{k}));
         };
         try out.append(self.arena, written);

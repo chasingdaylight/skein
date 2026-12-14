@@ -20,11 +20,45 @@ hours: f64 = 8,
 /// gives them as spans of the day (TaskJuggler's `workinghours`, #554);
 /// else a working day runs from 9:00 for its hours (Clock.zig)
 spans: ?[7][]const Span = null,
+/// working hours of their own in intervals (TaskJuggler's shifts, #559),
+/// in place of the spans there
+shifts: []const Shift = &.{},
 
 pub const Range = struct { first: Day, last: Day };
 
 /// Minutes of the day, from the first to the one after the last
 pub const Span = struct { from: u16, to: u16 };
+
+/// A shift's working hours, each day of the week's, from one moment
+/// (minutes from 1970) to the one after the last
+pub const Shift = struct { from: i64, to: i64, spans: [7][]const Span };
+
+/// The shift of `shifts` at the moment `m`, if one is
+pub fn shiftAt(shifts: []const Shift, m: i64) ?*const Shift {
+    for (shifts) |*s| if (m >= s.from and m < s.to) return s;
+    return null;
+}
+
+/// Whether a shift of `shifts` is on some part of `d`
+pub fn shiftOver(shifts: []const Shift, d: Day) bool {
+    const start = dayStart(d);
+    for (shifts) |s| if (s.from < start + day_minutes and s.to > start) return true;
+    return false;
+}
+
+const day_minutes = 24 * 60;
+
+fn dayStart(d: Day) i64 {
+    return @as(i64, d) * day_minutes;
+}
+
+/// The spans of `d`: its shift's, where a shift is on at its start, else
+/// the calendar's; null when it has none
+pub fn spansOn(self: *const Calendar, d: Day) ?[]const Span {
+    if (shiftAt(self.shifts, dayStart(d))) |s| return s.spans[day.weekday(d)];
+    const s = self.spans orelse return null;
+    return s[day.weekday(d)];
+}
 
 /// The hours of `spans`
 pub fn hoursIn(spans: []const Span) f64 {
@@ -36,8 +70,7 @@ pub fn hoursIn(spans: []const Span) f64 {
 /// The hours of the day `d` when it is a working day: its spans', else the calendar's
 pub fn hoursOn(self: *const Calendar, d: Day) f64 {
     if (!self.isWorking(d)) return 0;
-    const s = self.spans orelse return self.hours;
-    return hoursIn(s[day.weekday(d)]);
+    return hoursIn(self.spansOn(d) orelse return self.hours);
 }
 
 /// Every day a working day of 8 hours
@@ -56,7 +89,9 @@ pub fn weekDays(self: *const Calendar) u32 {
 }
 
 pub fn isWorking(self: *const Calendar, d: Day) bool {
-    if (!self.workdays[day.weekday(d)]) return false;
+    if (shiftAt(self.shifts, dayStart(d))) |s| {
+        if (s.spans[day.weekday(d)].len == 0) return false;
+    } else if (!self.workdays[day.weekday(d)]) return false;
     for (self.holidays) |h| if (h == d) return false;
     for (self.absences) |r| if (d >= r.first and d <= r.last) return false;
     return true;

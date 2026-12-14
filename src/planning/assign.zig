@@ -7,6 +7,7 @@
 
 const std = @import("std");
 
+const Calendar = @import("Calendar.zig");
 const Resources = @import("Resources.zig");
 
 const Error = std.mem.Allocator.Error;
@@ -54,6 +55,8 @@ pub const Options = struct {
     mandatory: bool = false,
     /// how one is picked; null for the project's way
     select: ?Select = null,
+    /// the shifts it books in (TaskJuggler's `shifts` of an allocation)
+    shifts: []const Calendar.Shift = &.{},
 };
 
 /// One of alternatives: a person, or a team and its members

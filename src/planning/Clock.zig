@@ -124,6 +124,7 @@ pub const Window = struct {
 pub fn working(self: Clock, cal: *const Calendar, d: Day) Window {
     var w: Window = .{};
     if (cal.works() and !cal.isWorking(d)) return w;
+    if (Calendar.shiftOver(cal.shifts, d)) return self.shifted(cal, d);
     if (cal.spans) |spans| if (cal.works()) {
         for (spans[day.weekday(d)]) |s| w.add(self.slotAtOrAfter(s.from), self.slotAtOrAfter(s.to));
         return w;
@@ -131,6 +132,34 @@ pub fn working(self: Clock, cal: *const Calendar, d: Day) Window {
     const first = day_start / self.slot;
     w.add(first, first + self.workingDay(cal));
     return w;
+}
+
+/// A day a shift is on some part of: each slot in a shift by the shift's
+/// spans, the others by the calendar's
+fn shifted(self: Clock, cal: *const Calendar, d: Day) Window {
+    var plain = cal.*;
+    plain.shifts = &.{};
+    const base = self.working(&plain, d);
+    var w: Window = .{};
+    for (0..self.perDay()) |n| {
+        const i: u32 = @intCast(n);
+        const in = if (Calendar.shiftAt(cal.shifts, at(d, i * self.slot))) |s| self.inSpans(s.spans[day.weekday(d)], i) else base.contains(i);
+        if (in) w.add(i, i + 1);
+    }
+    return w;
+}
+
+/// Whether the slot `i` is a working one of `spans`
+fn inSpans(self: Clock, spans: []const Calendar.Span, i: u32) bool {
+    for (spans) |s| if (i >= self.slotAtOrAfter(s.from) and i < self.slotAtOrAfter(s.to)) return true;
+    return false;
+}
+
+/// Whether the slot `i` of `d` is one `shifts` let work be booked in:
+/// outside their intervals every slot is, inside them their working ones
+pub fn allows(self: Clock, shifts: []const Calendar.Shift, d: Day, i: u32) bool {
+    const s = Calendar.shiftAt(shifts, at(d, i * self.slot)) orelse return true;
+    return self.inSpans(s.spans[day.weekday(d)], i);
 }
 
 /// The first slot that starts at or after `minute` of the day
