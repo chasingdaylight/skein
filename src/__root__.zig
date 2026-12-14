@@ -128,6 +128,7 @@ test {
     _ = @import("commands/_test/move_plan.zig");
     _ = @import("commands/_test/new_plan.zig");
     _ = @import("commands/_test/export_plan.zig");
+    _ = @import("commands/_test/adopt_taskjuggler.zig");
     _ = @import("html/blocks.zig");
     _ = @import("commands/lsp.zig");
     _ = @import("commands/mcp.zig");

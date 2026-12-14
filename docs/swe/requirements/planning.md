@@ -66,6 +66,9 @@ With `[schedule] file`, `skein time ITEM HOURS --by NAME` shall book the person'
 %req[planning.tj.links-written]
 With `[schedule] file`, `skein link` from a work item that is a task of the plan alone shall write the link into the task, as %[planning.tj.edit] says: the target added to the task's attribute of the link type (`Delivers` for `delivers`, its targets one string, comma-separated), else the attribute added; an attribute the plan does not declare with `extend task` is refused, naming the declaration to add. (#478.)
 
+%req[planning.tj.adopt]
+`skein import taskjuggler FILE` without `--to` shall take the TaskJuggler project in FILE, which is in the project, as its plan: `[schedule] file` names it (refused where it names another, unless `--replace`); the type of work is `--type`, else the project's one type of work, else `task`, made with `[planning]` where it is not there (refused where the project has several); a task whose ID is no ID of that type gets the attribute `Skein` with its full ID in lowercase, added as %[planning.tj.edit] says, and the plan's header `extend task { text Skein "Skein ID" }` where it does not declare it; a file with errors is refused, its messages listed; what Skein does not act on yet is listed. (#478.)
+
 %req[planning.tj.export]
 With `[schedule] file`, `skein export tjp` shall write the plan in one file as tj3 reads it, as its own export does: macros expanded, included files inlined, comments and layout not kept, a comment at the top naming the plan; the plan so written schedules as the plan does. An include that sets a prefix is refused, naming where it is, until Skein rewrites the IDs its file names under the prefix. (#478.)
 

@@ -21,6 +21,7 @@ const Report = @import("../Report.zig");
 const Resources = @import("../planning/Resources.zig");
 const Schema = @import("../schema/Schema.zig");
 const Workspace = @import("Workspace.zig");
+const adopt = @import("adopt_taskjuggler.zig");
 const cli = @import("../cli.zig");
 const config_key = @import("../edit/config_key.zig");
 const day = @import("../planning/day.zig");
@@ -70,8 +71,10 @@ const new_type =
 ;
 
 pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Import) !Workspace.Outcome {
+    // with no directory for items, the file is the plan
+    if (options.to == null) return adopt.run(io, arena, options);
     const type_name = options.item_type orelse return fail(arena, "import taskjuggler: name the item type with --type", .{});
-    const to = std.mem.trimEnd(u8, options.to orelse return fail(arena, "import taskjuggler: name the directory for the items with --to", .{}), "/");
+    const to = std.mem.trimEnd(u8, options.to.?, "/");
     if (!Schema.names.valid(type_name)) return fail(arena, "'{s}' cannot be an item type: {s}", .{ type_name, Schema.names.rule });
     const root_path = Io.Dir.cwd().realPathFileAlloc(io, options.common.root, arena) catch return fail(arena, "cannot find the directory '{s}'", .{options.common.root});
     var root = try Io.Dir.cwd().openDir(io, root_path, .{});

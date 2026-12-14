@@ -44,6 +44,9 @@ pub const text =
     \\  import jama PROJECT --jama-type KEY --type TYPE --to DIR
     \\                    Make an item file in DIR of each item of a Jama Connect
     \\                    project, through its REST API
+    \\  import taskjuggler FILE [--type TYPE]
+    \\                    Take a TaskJuggler project in the project as its plan
+    \\                    ([schedule] file), with Skein IDs where its tasks need them
     \\  import taskjuggler FILE --type TYPE --to DIR
     \\                    Make a work item file in DIR of each task of a TaskJuggler
     \\                    project, and .skein/resources.toml of its resources
