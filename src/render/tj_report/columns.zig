@@ -11,6 +11,7 @@ const std = @import("std");
 
 const Data = @import("Data.zig");
 const Model = @import("../../taskjuggler/Model.zig");
+const calendar = @import("calendar.zig");
 const day = @import("../../planning/day.zig");
 const report_model = @import("../../taskjuggler/report_model.zig");
 const timeformat = @import("../../taskjuggler/timeformat.zig");
@@ -20,6 +21,23 @@ const Report = report_model.Report;
 const eql = std.mem.eql;
 
 pub const Kind = enum { task, resource };
+
+/// What a cell is of: a task or a resource, the one of the other kind its
+/// row is under, and the days it counts
+pub const Where = struct {
+    kind: Kind,
+    i: usize,
+    scope: ?usize = null,
+    days: ?Data.Days = null,
+
+    /// The hours booked in its days, of its scope too
+    pub fn hours(self: Where, d: *const Data, days: ?Data.Days) f64 {
+        return switch (self.kind) {
+            .task => d.hours(self.i, self.scope, days, null),
+            .resource => d.hours(self.scope, self.i, days, null),
+        };
+    }
+};
 
 /// The title of a column: its own, else its ID capitalized
 pub fn title(a: std.mem.Allocator, c: report_model.Column) Error![]const u8 {
@@ -38,41 +56,40 @@ pub fn title(a: std.mem.Allocator, c: report_model.Column) Error![]const u8 {
 
 /// The days of the report's period; null for all
 pub fn period(rep: *const Report) ?Data.Days {
-    if (rep.start == null and rep.end == null) return null;
-    return .{
-        .first = if (rep.start) |s| @intCast(@divFloor(s, 24 * 60)) else std.math.minInt(day.Day),
-        .last = if (rep.end) |e| @intCast(@divFloor(e - 1, 24 * 60)) else std.math.maxInt(day.Day),
-    };
+    return calendar.daysOf(rep.start, rep.end);
 }
 
-/// The text of the cell of column `id` for the task or resource `i`, on the report's row `no`
-pub fn cell(d: *const Data, rep: *const Report, kind: Kind, i: usize, no: usize, id: []const u8) Error![]const u8 {
+/// The text of the cell of column `id` for `w`, on the report's row `no`
+pub fn cell(d: *const Data, rep: *const Report, w: Where, no: usize, id: []const u8) Error![]const u8 {
     const a = d.arena;
+    const kind = w.kind;
+    const i = w.i;
     if (eql(u8, id, "no") or eql(u8, id, "line")) return a.print("{d}", .{no});
     if (eql(u8, id, "seqno")) return a.print("{d}", .{i + 1});
     if (eql(u8, id, "bsi") or eql(u8, id, "wbs") or eql(u8, id, "hierarchindex")) return bsi(d, kind, i);
     if (eql(u8, id, "scenario")) return d.model.scenario;
     if (eql(u8, id, "journal")) return journal(d, rep, kind, i);
     if (eql(u8, id, "alert")) return alert(d, rep, kind, i);
+    if (eql(u8, id, "effort")) return load(d, rep, w.hours(d, w.days));
     return switch (kind) {
-        .task => taskCell(d, rep, i, id),
-        .resource => resourceCell(d, rep, i, id),
+        .task => taskCell(d, rep, w, id),
+        .resource => resourceCell(d, rep, w, id),
     };
 }
 
-fn taskCell(d: *const Data, rep: *const Report, i: usize, id: []const u8) Error![]const u8 {
+fn taskCell(d: *const Data, rep: *const Report, w: Where, id: []const u8) Error![]const u8 {
     const a = d.arena;
+    const i = w.i;
     const t = &d.model.tasks[i];
     const e = d.entries[i];
-    const days = period(rep);
+    const days = w.days;
     if (eql(u8, id, "id")) return t.id;
     if (eql(u8, id, "name")) return t.name;
     if (eql(u8, id, "start")) return if (d.span(i)) |s| date(d, rep, s.start) else "";
     if (eql(u8, id, "end")) return if (d.span(i)) |s| date(d, rep, s.end) else "";
     if (eql(u8, id, "duration")) return if (d.span(i)) |s| amount(a, @as(f64, @floatFromInt(s.end - s.start)) / (24 * 60), "d") else "";
-    if (eql(u8, id, "effort")) return load(d, rep, d.hours(i, null, days, null));
-    if (eql(u8, id, "effortdone")) return load(d, rep, d.hours(i, null, null, d.today()));
-    if (eql(u8, id, "effortleft")) return load(d, rep, d.hours(i, null, null, null) - d.hours(i, null, null, d.today()));
+    if (eql(u8, id, "effortdone")) return load(d, rep, d.hours(i, w.scope, null, d.today()));
+    if (eql(u8, id, "effortleft")) return load(d, rep, d.hours(i, w.scope, null, null) - d.hours(i, w.scope, null, d.today()));
     if (eql(u8, id, "complete") or eql(u8, id, "completed")) return if (complete(d, i)) |c| a.print("{d:.0}%", .{c}) else "";
     if (eql(u8, id, "resources")) {
         var names: std.ArrayList([]const u8) = .empty;
@@ -109,13 +126,13 @@ fn taskCell(d: *const Data, rep: *const Report, i: usize, id: []const u8) Error!
     return "";
 }
 
-fn resourceCell(d: *const Data, rep: *const Report, i: usize, id: []const u8) Error![]const u8 {
+fn resourceCell(d: *const Data, rep: *const Report, w: Where, id: []const u8) Error![]const u8 {
     const a = d.arena;
+    const i = w.i;
     const r = &d.model.resources[i];
-    const days = period(rep);
+    const days = w.days;
     if (eql(u8, id, "id")) return r.id;
     if (eql(u8, id, "name")) return r.name;
-    if (eql(u8, id, "effort")) return load(d, rep, d.hours(null, i, days, null));
     if (eql(u8, id, "rate")) return if (r.rate orelse d.model.rate) |x| a.print("{d:.2}", .{x}) else "";
     if (eql(u8, id, "efficiency")) return amount(a, r.efficiency orelse 1, "");
     if (eql(u8, id, "flags")) return std.mem.join(a, ", ", r.flags);
@@ -320,7 +337,7 @@ pub fn sortKey(d: *const Data, rep: *const Report, k: Kind, i: usize, by: []cons
         if (eql(u8, by, "criticalness")) return if (d.entries[i]) |e| .{ .number = e.criticalness } else .none;
         if (eql(u8, by, "complete")) return if (complete(d, i)) |c| .{ .number = c } else .none;
     } else if (eql(u8, by, "effort")) return .{ .number = d.hours(null, i, period(rep), null) };
-    const text = cell(d, rep, k, i, 0, by) catch return .none;
+    const text = cell(d, rep, .{ .kind = k, .i = i, .days = period(rep) }, 0, by) catch return .none;
     return if (text.len == 0) .none else .{ .text = text };
 }
 

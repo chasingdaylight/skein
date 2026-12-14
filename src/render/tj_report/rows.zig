@@ -5,6 +5,9 @@
 //! period is left out. In the tree (`sorttasks tree`, the default) each
 //! row's children follow it, sorted among themselves by the criteria
 //! after `tree`; without `tree`, every row is sorted by the criteria.
+//! Under each row come those of the other kind booked to it in the
+//! period that `hideresource` (of a task report) or `hidetask` (of a
+//! resource report) shows; none where it is not written.
 
 const std = @import("std");
 
@@ -22,10 +25,13 @@ const eql = std.mem.eql;
 pub const Kind = columns.Kind;
 
 pub const Row = struct {
+    kind: Kind,
     /// the task's or resource's place in the model
     index: usize,
     /// how deep in the tree it is shown, 0 at the top
     level: usize,
+    /// the row of the other kind it is under
+    scope: ?usize = null,
 };
 
 /// The rows of the report `rep`, of tasks or of resources
@@ -47,20 +53,48 @@ pub fn of(d: *const Data, rep: *const Report, kind: Kind) Error![]const Row {
     const tops = try children(d, kind, root);
     if (tree) {
         try walk(d, rep, kind, tops, criteria, shown, rolled, 0, &out);
-        return out.items;
+        return withNested(d, rep, kind, out.items);
     }
     // every row shown, by the criteria alone
     var all: std.ArrayList(usize) = .empty;
     try gather(d, kind, tops, rolled, &all);
-    for (all.items) |i| if (shown[i]) try out.append(d.arena, .{ .index = i, .level = 0 });
+    for (all.items) |i| if (shown[i]) try out.append(d.arena, .{ .kind = kind, .index = i, .level = 0 });
     const ctx: SortCtx = .{ .d = d, .rep = rep, .kind = kind, .criteria = criteria };
     std.mem.sort(Row, out.items, ctx, rowLess);
+    return withNested(d, rep, kind, out.items);
+}
+
+/// `main`, each row followed by the rows of the other kind under it
+fn withNested(d: *const Data, rep: *const Report, kind: Kind, main: []const Row) Error![]const Row {
+    const expr = (if (kind == .task) rep.hideresource else rep.hidetask) orelse return main;
+    const other: Kind = if (kind == .task) .resource else .task;
+    const count = if (other == .task) d.model.tasks.len else d.model.resources.len;
+    const days = columns.period(rep);
+    var out: std.ArrayList(Row) = .empty;
+    for (main) |r| {
+        try out.append(d.arena, r);
+        for (0..count) |j| {
+            if (!isLeaf(d, other, j)) continue;
+            const booked = if (kind == .task) d.hours(r.index, j, days, null) else d.hours(j, r.index, days, null);
+            if (booked <= 0 or try isTrue(d, other, j, expr)) continue;
+            try out.append(d.arena, .{ .kind = other, .index = j, .level = r.level + 1, .scope = r.index });
+        }
+    }
     return out.items;
+}
+
+fn isLeaf(d: *const Data, kind: Kind, i: usize) bool {
+    const id = idOf(d, kind, i);
+    switch (kind) {
+        .task => for (d.model.tasks) |t| if (t.parent) |p| if (eql(u8, p, id)) return false,
+        .resource => return !d.model.isGroup(id),
+    }
+    return true;
 }
 
 /// Whether `e` is true for the task or resource `i`; false without one,
 /// and where Skein cannot tell
-fn isTrue(d: *const Data, kind: Kind, i: usize, e: ?*const Tree.Expr) Error!bool {
+pub fn isTrue(d: *const Data, kind: Kind, i: usize, e: ?*const Tree.Expr) Error!bool {
     const expr = e orelse return false;
     const outcome = switch (kind) {
         .task => blk: {
@@ -113,7 +147,7 @@ fn walk(d: *const Data, rep: *const Report, kind: Kind, nodes: []const usize, cr
     std.mem.sort(usize, sorted, ctx, indexLess);
     for (sorted) |i| {
         const mark = out.items.len;
-        try out.append(d.arena, .{ .index = i, .level = level });
+        try out.append(d.arena, .{ .kind = kind, .index = i, .level = level });
         if (!rolled[i]) try walk(d, rep, kind, try children(d, kind, idOf(d, kind, i)), criteria, shown, rolled, level + 1, out);
         // hidden, it stays only for the rows under it
         if (!shown[i] and out.items.len == mark + 1) out.items.len = mark;

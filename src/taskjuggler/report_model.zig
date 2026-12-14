@@ -15,7 +15,17 @@ pub const Column = struct {
     id: []const u8,
     /// `title`, when given
     title: ?[]const u8 = null,
+    /// `celltext`: the text of a cell its expression is true for, the first that is
+    celltext: []const CellText = &.{},
+    /// its own period (`start`, `end`, `period`), over the report's
+    start: ?i64 = null,
+    end: ?i64 = null,
+    /// the formats of a calendar column's titles (`timeformat1`, `timeformat2`)
+    timeformat1: ?[]const u8 = null,
+    timeformat2: ?[]const u8 = null,
 };
+
+pub const CellText = struct { expr: *const Tree.Expr, text: []const u8 };
 
 /// A sort criterion: `tree`, or a column ID up or down
 pub const Sort = struct {

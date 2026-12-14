@@ -14,6 +14,7 @@ const std = @import("std");
 
 const Data = @import("Data.zig");
 const Graph = @import("../../graph/Graph.zig");
+const calendar = @import("calendar.zig");
 const columns = @import("columns.zig");
 const day = @import("../../planning/day.zig");
 const gantt = @import("../gantt.zig");
@@ -60,6 +61,10 @@ const Writer = struct {
     rep: *const Report,
     /// how deep reports are put in each other's text, against loops
     depth: usize = 0,
+    /// the cell a `celltext` is written for, which its queries answer from
+    at: ?At = null,
+
+    const At = struct { w: columns.Where, no: usize };
 
     fn page(self: *Writer) Error![]const u8 {
         const a = self.d.arena;
@@ -120,6 +125,10 @@ const Writer = struct {
         const self = of(ctx);
         const m = self.d.model;
         const a = self.d.arena;
+        if (self.at) |at| {
+            const text = try columns.cell(self.d, self.rep, at.w, at.no, attribute);
+            if (text.len > 0) return text;
+        }
         if (eql(u8, attribute, "name")) return m.name;
         if (eql(u8, attribute, "projectid")) return m.id;
         if (eql(u8, attribute, "currency")) return m.currency;
@@ -141,40 +150,68 @@ const Writer = struct {
         return if (self.rep.kind == .resource) .resource else .task;
     }
 
-    /// The rows as a Markdown table, names indented by their depth
+    /// The title of a column as shown
+    fn columnTitle(self: *const Writer, s: calendar.Shown) Error![]const u8 {
+        return s.title orelse columns.title(self.d.arena, s.column.*);
+    }
+
+    /// The text of the cell of column `s` on the row `r`, the `no`th
+    fn cellText(self: *Writer, s: calendar.Shown, r: rows.Row, no: usize) Error![]const u8 {
+        const w: columns.Where = .{ .kind = r.kind, .i = r.index, .scope = r.scope, .days = s.days };
+        if (s.span) {
+            const h = w.hours(self.d, s.days);
+            return if (h <= 0) "" else columns.load(self.d, self.rep, h);
+        }
+        for (s.column.celltext) |ct| if (try rows.isTrue(self.d, r.kind, r.index, ct.expr)) {
+            var inner: Writer = .{ .d = self.d, .rep = self.rep, .depth = self.depth, .at = .{ .w = w, .no = no } };
+            return std.mem.trim(u8, try richtext.spans(self.d.arena, ct.text, inner.generators()), " \n");
+        };
+        return columns.cell(self.d, self.rep, w, no, s.column.id);
+    }
+
+    /// The rows as a Markdown table, names indented by their depth, and
+    /// the chart under it
     fn table(self: *Writer) Error![]const u8 {
         const a = self.d.arena;
-        const cols = self.columnList();
+        const shown = try calendar.expand(self.d, self.rep, self.columnList());
+        const list = try rows.of(self.d, self.rep, self.kind());
         var out: std.ArrayList(u8) = .empty;
-        for (cols) |c| try out.print(a, "| {s} ", .{try escape(a, try columns.title(a, c))});
-        try out.appendSlice(a, "|\n");
-        for (cols) |_| try out.appendSlice(a, "| --- ");
-        try out.appendSlice(a, "|\n");
-        for (try rows.of(self.d, self.rep, self.kind()), 1..) |r, no| {
-            for (cols) |c| {
-                var text = try columns.cell(self.d, self.rep, self.kind(), r.index, no, c.id);
-                if (eql(u8, c.id, "name") and r.level > 0) {
-                    var pad: std.ArrayList(u8) = .empty;
-                    for (0..r.level) |_| try pad.appendSlice(a, "\u{a0}\u{a0}\u{a0}");
-                    text = try a.print("{s}{s}", .{ pad.items, text });
-                }
-                try out.print(a, "| {s} ", .{try escape(a, text)});
-            }
+        if (shown.len > 0) {
+            for (shown) |s| try out.print(a, "| {s} ", .{try escape(a, try self.columnTitle(s))});
             try out.appendSlice(a, "|\n");
+            for (shown) |_| try out.appendSlice(a, "| --- ");
+            try out.appendSlice(a, "|\n");
+            for (list, 1..) |r, no| {
+                for (shown) |s| {
+                    var text = try self.cellText(s, r, no);
+                    if (eql(u8, s.column.id, "name") and r.level > 0) {
+                        var pad: std.ArrayList(u8) = .empty;
+                        for (0..r.level) |_| try pad.appendSlice(a, "\u{a0}\u{a0}\u{a0}");
+                        text = try a.print("{s}{s}", .{ pad.items, text });
+                    }
+                    try out.print(a, "| {s} ", .{try escape(a, text)});
+                }
+                try out.appendSlice(a, "|\n");
+            }
+            try out.append(a, '\n');
         }
-        try out.append(a, '\n');
+        if (calendar.hasChart(self.columnList())) {
+            var tasks: std.ArrayList(usize) = .empty;
+            for (list) |r| if (r.kind == .task and std.mem.findScalar(usize, tasks.items, r.index) == null) try tasks.append(a, r.index);
+            try out.appendSlice(a, try calendar.chart(self.d, tasks.items));
+        }
         return out.items;
     }
 
     /// The rows as comma-separated values, with a line of titles
     fn csv(self: *Writer) Error![]const u8 {
         const a = self.d.arena;
-        const cols = self.columnList();
+        const shown = try calendar.expand(self.d, self.rep, self.columnList());
         var out: std.ArrayList(u8) = .empty;
-        for (cols, 0..) |c, k| try out.print(a, "{s}{s}", .{ if (k > 0) "," else "", try field(a, try columns.title(a, c)) });
+        for (shown, 0..) |s, k| try out.print(a, "{s}{s}", .{ if (k > 0) "," else "", try field(a, try self.columnTitle(s)) });
         try out.append(a, '\n');
         for (try rows.of(self.d, self.rep, self.kind()), 1..) |r, no| {
-            for (cols, 0..) |c, k| try out.print(a, "{s}{s}", .{ if (k > 0) "," else "", try field(a, try columns.cell(self.d, self.rep, self.kind(), r.index, no, c.id)) });
+            for (shown, 0..) |s, k| try out.print(a, "{s}{s}", .{ if (k > 0) "," else "", try field(a, try self.cellText(s, r, no)) });
             try out.append(a, '\n');
         }
         return out.items;
