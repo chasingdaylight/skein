@@ -6,6 +6,7 @@
 // cspell:ignore alap onend
 const std = @import("std");
 
+const Message = @import("Message.zig");
 const day = @import("../planning/day.zig");
 const values = @import("values.zig");
 const Tree = @import("grammar/Tree.zig");
@@ -43,6 +44,8 @@ accounts: []const Account = &.{},
 tasks: []const Task = &.{},
 /// what Skein has no place for, by keyword, in the order first met
 skipped: []const Skip = &.{},
+/// the warnings of what is read, besides the plan's (read_sheets.zig)
+messages: []const Message = &.{},
 
 pub const Resource = struct {
     id: []const u8,

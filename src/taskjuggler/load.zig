@@ -26,5 +26,7 @@ pub fn load(arena: std.mem.Allocator, file: []const u8, text: []const u8, option
     for (plan.messages.items) |m| if (m.severity == .@"error") {
         failed = true;
     };
-    return .{ .model = try read.read(arena, plan, how), .scenarios = plan.scenarios.items, .messages = plan.messages.items, .failed = failed };
+    const model = try read.read(arena, plan, how);
+    const messages = try std.mem.concat(arena, Message, &.{ plan.messages.items, model.messages });
+    return .{ .model = model, .scenarios = plan.scenarios.items, .messages = messages, .failed = failed };
 }
