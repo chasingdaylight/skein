@@ -33,6 +33,9 @@ pub fn read(arena: std.mem.Allocator, plan: *Plan, taken: Taken) Error!Model {
         .shift => if (p.parent == null) try r.skip(p.token, "shift"),
         .project => {},
     };
+    for (r.pending_bookings.items) |x| for (r.tasks.items) |*t| if (eql(t.id, x.task)) {
+        t.bookings = try std.mem.concat(arena, Model.Booking, &.{ t.bookings, &.{x.booking} });
+    };
     for (r.pending_precedes.items) |x| for (r.tasks.items) |*t| if (eql(t.id, x.task)) {
         t.depends = try std.mem.concat(arena, Model.Dependency, &.{ t.depends, &.{x.dependency} });
     };
@@ -49,6 +52,25 @@ pub fn read(arena: std.mem.Allocator, plan: *Plan, taken: Taken) Error!Model {
     r.model.tasks = r.tasks.items;
     r.model.skipped = try r.skipped();
     return r.model;
+}
+
+/// The spans of a `booking` node, of `resource`, with its `overtime` and `sloppy`
+pub fn bookingsOf(arena: std.mem.Allocator, n: *const Tree.Node, resource: []const u8) Error![]const Model.Booking {
+    var how: Model.Booking = .{ .resource = resource, .from = 0, .to = 0, .file = n.token.at.file, .line = n.token.at.line };
+    if (n.values.len > 2 and n.values[2] == .block) for (n.values[2].block) |s| {
+        const x: u8 = if (values.number(s.values[0])) |f| @intFromFloat(std.math.clamp(f, 0, 9)) else 0;
+        if (eql(s.keyword.word, "overtime")) how.overtime = x else if (eql(s.keyword.word, "sloppy")) how.sloppy = x;
+    };
+    var out: std.ArrayList(Model.Booking) = .empty;
+    for (n.values[1].list) |item| {
+        const g = item.group;
+        const span = values.momentsOf(g[g.len - 1]) orelse continue;
+        var b = how;
+        b.from = span.from;
+        b.to = span.to;
+        try out.append(arena, b);
+    }
+    return out.items;
 }
 
 /// `flags a, b` added to `before`
@@ -81,6 +103,8 @@ pub const Reader = struct {
     accounts: std.ArrayList(Model.Account) = .empty,
     tasks: std.ArrayList(Model.Task) = .empty,
     revenue: std.ArrayList([]const u8) = .empty,
+    /// a resource's `booking`s, of tasks which may come later
+    pending_bookings: std.ArrayList(struct { task: []const u8, booking: Model.Booking }) = .empty,
     /// `precedes`: dependencies of other tasks, which may come later
     pending_precedes: std.ArrayList(struct { task: []const u8, dependency: Model.Dependency }) = .empty,
     skips: std.array_hash_map.String(Model.Skip) = .empty,
@@ -273,6 +297,8 @@ pub const Reader = struct {
                 r.login = n.values[0].token.text;
             } else if (eql(k, "flags")) {
                 r.flags = try flagsOf(self.arena, r.flags, n.values[0]);
+            } else if (eql(k, "booking")) {
+                for (try bookingsOf(self.arena, n, p.id)) |b| try self.pending_bookings.append(self.arena, .{ .task = n.values[0].token.text, .booking = b });
             } else if (eql(k, "fail") or eql(k, "warn")) {
                 r.checks = try checkOf(self.arena, r.checks, n);
             } else try self.skip(n.token, try self.arena.print("resource {s}", .{k}));

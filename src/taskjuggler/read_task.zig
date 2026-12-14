@@ -85,6 +85,8 @@ pub fn task(self: *Reader, p: *const Property) Error!void {
             t.flags = try read.flagsOf(self.arena, t.flags, v[0]);
         } else if (eql(k, "fail") or eql(k, "warn")) {
             t.checks = try read.checkOf(self.arena, t.checks, n);
+        } else if (eql(k, "booking")) {
+            t.bookings = try std.mem.concat(self.arena, Model.Booking, &.{ t.bookings, try read.bookingsOf(self.arena, n, v[0].token.text) });
         } else if (eql(k, "note")) {
             t.note = v[0].token.text;
         } else if (read.isSkein(k)) {

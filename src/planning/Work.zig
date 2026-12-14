@@ -85,6 +85,22 @@ after: []const []const u8 = &.{},
 parents: []const []const u8 = &.{},
 /// its dependencies other than finish to start
 bounds: []const Bound = &.{},
+/// work done that the plan books to it (TaskJuggler's `booking`, #476)
+bookings: []const Booking = &.{},
+
+/// A person booked to it from one moment to another, as the plan writes it
+pub const Booking = struct {
+    handle: []const u8,
+    /// the first moment and the one after the last
+    from: Clock.Moment,
+    to: Clock.Moment,
+    /// 1 books hours off duty too, 2 days of leave too
+    overtime: u8 = 0,
+    /// 1 lets hours off duty go unbooked, 2 days of leave too
+    sloppy: u8 = 0,
+    file: []const u8,
+    line: u32,
+};
 
 /// A dependency other than finish to start, written on the dependent work
 pub const Bound = struct {

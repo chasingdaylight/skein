@@ -60,6 +60,20 @@ pub const Resource = struct {
     line: u32 = 0,
 };
 
+/// Work done: a resource booked to a task for a span of time (`booking`)
+pub const Booking = struct {
+    resource: []const u8,
+    /// minutes from the epoch's midnight: the first, and the one after the last
+    from: i64,
+    to: i64,
+    /// `overtime`: 1 books off-duty hours too, 2 leave too
+    overtime: u8 = 0,
+    /// `sloppy`: 1 lets off-duty hours go unbooked, 2 leave too
+    sloppy: u8 = 0,
+    file: []const u8,
+    line: u32,
+};
+
 /// A `fail` or `warn` of a task or a resource: a logical expression tj3
 /// evaluates after scheduling, reported when it is true
 pub const Check = struct {
@@ -132,6 +146,8 @@ pub const Task = struct {
     note: []const u8 = "",
     flags: []const []const u8 = &.{},
     checks: []const Check = &.{},
+    /// its own and those its resources' `booking`s give it
+    bookings: []const Booking = &.{},
     /// the values of the attributes `extend` declares for tasks, but `Skein`
     attributes: []const Attribute = &.{},
     file: []const u8 = "",

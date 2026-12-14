@@ -14,6 +14,7 @@ const Project = @import("../Project.zig");
 const Report = @import("../Report.zig");
 const Work = @import("Work.zig");
 const assign = @import("assign.zig");
+const bookings = @import("bookings.zig");
 const Overlay = @import("../forge/Overlay.zig");
 const planning_forge = @import("forge.zig");
 const day = @import("day.zig");
@@ -57,6 +58,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Proje
             continue;
         }
         if (e.broken) |who| try report.warn(item.file, item.line, 1, "{s}: {s}, kept for it (persistent), has no time left for it, so others do the rest{s}", .{ item.id, who, if (tj.on) tj.of("broken_persistence") else " (TaskJuggler's broken_persistence)" });
+        try bookings.check(e, calendar, report);
         if (e.short()) try report.warn(item.file, item.line, 1, "{s}: its people have {d:.1} of the {d:.1} hours it asks of them on its dates{s}", .{ item.id, e.hours, e.wanted, try bookedOf(arena, e) });
         try tracked(e, project, calendar, report);
         if (e.source == .unscheduled) if (try waitsOn(arena, entries, e)) |others| {
@@ -144,7 +146,7 @@ fn bookedOf(arena: std.mem.Allocator, e: *const schedule.Entry) Error![]const u8
 fn tracked(e: *const schedule.Entry, project: *const Project, calendar: *const Calendar, report: *Report) Error!void {
     const as_of = project.schedule_as_of orelse return;
     const w = e.work;
-    if (w.estimate) |estimate| if (e.logged > estimate.hours(calendar) + 0.01) {
+    if (w.estimate) |estimate| if (w.bookings.len == 0 and e.logged > estimate.hours(calendar) + 0.01) {
         try report.warn(w.item.file, w.item.line, 1, "{s}: {d:.1} hours are logged on it, beyond its estimate of {d:.1}", .{ w.item.id, e.logged, estimate.hours(calendar) });
     };
     if (w.done) return;
