@@ -83,6 +83,17 @@ pub const Session = struct {
         return json.parseFromSliceLeaky(json.Value, a, body, .{});
     }
 
+    /// The messages the server sends for the notification `method` with `params`
+    pub fn notify(self: *Session, method: []const u8, params: []const u8) ![]json.Value {
+        const a = self.arena.allocator();
+        self.out.clearRetainingCapacity();
+        try self.server.handle(a, try a.print("{{\"jsonrpc\":\"2.0\",\"method\":\"{s}\",\"params\":{s}}}", .{ method, params }));
+        var reader: Io.Reader = .fixed(self.out.written());
+        var messages: std.ArrayList(json.Value) = .empty;
+        while (try jsonrpc.readMessage(a, &reader)) |body| try messages.append(a, try json.parseFromSliceLeaky(json.Value, a, body, .{}));
+        return messages.items;
+    }
+
     /// The result of `textDocument/METHOD` about `file`; null for an error
     pub fn result(self: *Session, method: []const u8, file: []const u8, more: []const u8) !json.Value {
         return (try self.call(method, file, more)).object.get("result") orelse .null;

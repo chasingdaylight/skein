@@ -86,7 +86,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Import) !Workspace.Out
     var files: Files = .{ .io = io, .root = root };
     const loaded = try files.loadFile(arena, path) orelse return fail(arena, "cannot read '{s}'", .{path});
     var messages: std.ArrayList(u8) = .empty;
-    for (loaded.messages) |msg| try messages.print(arena, "{s}:{d}: {t}: {s} ({s})\n", .{ msg.at.file, msg.at.line, msg.severity, msg.text, msg.id });
+    for (loaded.messages) |msg| try messages.appendSlice(arena, try msg.line(arena));
     if (loaded.failed) return .{ .text = try arena.print("{s}skein: import taskjuggler: {s} has errors, so nothing is imported\n", .{ messages.items, path }), .status = .misuse };
     const m = loaded.model;
     if (m.tasks.len == 0) return fail(arena, "{s}: there are no tasks", .{path});

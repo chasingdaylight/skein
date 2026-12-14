@@ -2,7 +2,7 @@
 //! lens goes to its task in the plan, and above the task one goes to the
 //! work item; the hover on the task names the work item and its days.
 
-// req: lsp.taskjuggler
+// req: lsp.taskjuggler, planning.tj.editors
 const std = @import("std");
 const testing = std.testing;
 const json = std.json;
