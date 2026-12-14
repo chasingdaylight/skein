@@ -53,11 +53,21 @@ pub fn find(b: *Builder, kind: Property.Kind, id: []const u8) Error!?u32 {
     return b.plan.find(kind, try b.prefixed(kind, id));
 }
 
-/// The property of `kind` the reference `t` names, recorded as a use of it
+/// The property of `kind` the reference `t` names, recorded as a use of it;
+/// read under a prefix, recorded as such
 pub fn ref(b: *Builder, kind: Property.Kind, t: Token) Error!?u32 {
-    const i = try b.find(kind, t.text) orelse return null;
+    const full = try b.underPrefix(kind, t);
+    const i = b.plan.find(kind, full) orelse return null;
     try b.use(t, i);
     return i;
+}
+
+/// `t`, a reference to a property of `kind`, under the prefix of the file
+/// it is written in; recorded where there is one
+pub fn underPrefix(b: *Builder, kind: Property.Kind, t: Token) Error![]const u8 {
+    const full = try b.prefixed(kind, t.text);
+    if (b.prefix[@backingInt(kind)] != null) try b.plan.prefixed.append(b.arena, .{ .token = t, .id = full });
+    return full;
 }
 
 /// Records that `t` names the property `i`

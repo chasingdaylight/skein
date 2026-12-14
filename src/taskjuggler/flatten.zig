@@ -1,34 +1,39 @@
 //! A plan as tj3 reads it, in one file (#478): macros expanded, included
 //! files inlined, written from the parser's nodes, two spaces to a level;
 //! comments and layout are not kept. What `skein export tjp` writes for a
-//! project with a plan. An include that sets a prefix is not inlined: its
-//! file's absolute IDs are read under the prefix.
+//! project with a plan. A file included with a prefix (#582) has its
+//! top-level properties put under the prefix's (`supplement task top { ... }`)
+//! and each reference the plan read under the prefix written as it was read,
+//! in full, so that the file reads as the plan does.
 
 const std = @import("std");
 
-const Source = @import("Source.zig");
+const Plan = @import("model/Plan.zig");
+const Token = @import("Token.zig");
 const Tree = @import("grammar/Tree.zig");
 const write = @import("write.zig");
 
 const Error = std.mem.Allocator.Error;
 
-pub const Result = union(enum) {
-    text: []const u8,
-    /// an include with a prefix, where it is written
-    prefixed: Source.Position,
-};
-
-pub fn plan(arena: std.mem.Allocator, nodes: []const Tree.Node) Error!Result {
+/// The plan of `nodes` in one file; `prefixed`, the plan's references read
+/// under a prefix (`Plan.prefixed`)
+pub fn plan(arena: std.mem.Allocator, nodes: []const Tree.Node, prefixed: []const Plan.Prefixed) Error![]const u8 {
     var p: Printer = .{ .arena = arena };
+    for (prefixed) |r| try p.full.put(arena, try keyOf(arena, r.token), r.id);
     try p.nodes(nodes, 0);
-    if (p.prefixed) |at| return .{ .prefixed = at };
-    return .{ .text = p.out.items };
+    return p.out.items;
 }
+
+/// The kinds a prefix puts properties under, as `supplement` names them
+const Kind = enum { task, resource, account, report };
 
 const Printer = struct {
     arena: std.mem.Allocator,
     out: std.ArrayList(u8) = .empty,
-    prefixed: ?Source.Position = null,
+    /// the full IDs the includes' prefixes give, by kind
+    prefix: [4]?[]const u8 = @splat(null),
+    /// the references read under a prefix, by where they are written
+    full: std.StringHashMapUnmanaged([]const u8) = .empty,
 
     fn nodes(self: *Printer, list: []const Tree.Node, depth: usize) Error!void {
         for (list) |*n| try self.node(n, depth);
@@ -38,14 +43,37 @@ const Printer = struct {
         const name = n.keyword.name();
         // expanded where called
         if (eql(name, "macro") or eql(name, "include.macro")) return;
-        if (eql(name, "include.properties")) {
-            if (n.values[1] == .block and n.values[1].block.len > 0) {
-                if (self.prefixed == null) self.prefixed = n.token.at;
-                return;
-            }
-            if (n.values[2] == .block) try self.nodes(n.values[2].block, depth);
+        if (eql(name, "include.properties")) return self.include(n, depth);
+        if (depth == 0) if (propertyKind(name)) |k| if (self.prefix[@backingInt(k)]) |p| {
+            // a property of a file under a prefix: under the prefix's
+            try self.out.print(self.arena, "supplement {t} {s} {{\n", .{ k, p });
+            try self.statement(n, 1);
+            try self.out.appendSlice(self.arena, "}\n");
             return;
-        }
+        };
+        try self.statement(n, depth);
+    }
+
+    /// An included file's nodes, under the prefixes the include gives, each
+    /// named as the plan read it, and the enclosing file's where it gives
+    /// none; an include is written only at the top level
+    fn include(self: *Printer, n: *const Tree.Node, depth: usize) Error!void {
+        const saved = self.prefix;
+        defer self.prefix = saved;
+        if (n.values[1] == .block) for (n.values[1].block) |x| {
+            const k: Kind = switch (x.keyword.word[0]) {
+                'a' => .account,
+                't' => .task,
+                else => if (x.keyword.word[2] == 'p') .report else .resource,
+            };
+            const id = x.values[0].token;
+            self.prefix[@backingInt(k)] = self.full.get(try keyOf(self.arena, id)) orelse id.text;
+        };
+        if (n.values[2] == .block) try self.nodes(n.values[2].block, depth);
+    }
+
+    fn statement(self: *Printer, n: *const Tree.Node, depth: usize) Error!void {
+        const name = n.keyword.name();
         if (eql(name, "include.project")) {
             if (n.values[1] == .block) try self.nodes(n.values[1].block, depth);
             return;
@@ -65,7 +93,7 @@ const Printer = struct {
     fn value(self: *Printer, v: Tree.Value, depth: usize) Error!void {
         const a = self.arena;
         switch (v) {
-            .token => |t| try self.out.appendSlice(a, if (t.kind == .string) try write.string(a, t.text) else t.text),
+            .token => |t| try self.out.appendSlice(a, if (t.kind == .string) try write.string(a, t.text) else try named(self, t)),
             .absent => {},
             .block => |inner| {
                 if (inner.len == 0) return self.out.appendSlice(a, "{}");
@@ -123,6 +151,27 @@ const Printer = struct {
         }
     }
 };
+
+/// A token, or the full ID a reference was read as under a prefix
+fn named(self: *const Printer, t: Token) Error![]const u8 {
+    if (self.full.size == 0) return t.text;
+    return self.full.get(try keyOf(self.arena, t)) orelse t.text;
+}
+
+/// Where a token is written: its place, and the macro call it came of
+fn keyOf(arena: std.mem.Allocator, t: Token) Error![]const u8 {
+    return arena.print("{s}\x00{d}:{d}:{x}", .{ t.at.file, t.at.line, t.at.column, if (t.call) |c| @intFromPtr(c) else 0 });
+}
+
+/// The kind of property the keyword `name` declares, of those a prefix puts under another
+fn propertyKind(name: []const u8) ?Kind {
+    if (eql(name, "task")) return .task;
+    if (eql(name, "resource")) return .resource;
+    if (eql(name, "account")) return .account;
+    const reports = [_][]const u8{ "accountreport", "resourcereport", "taskreport", "textreport", "tracereport", "export", "icalreport", "nikureport", "statussheetreport", "timesheetreport", "tagfile" };
+    for (reports) |r| if (eql(name, r)) return .report;
+    return null;
+}
 
 /// Whether nothing of `v` is written
 fn isEmpty(v: Tree.Value) bool {

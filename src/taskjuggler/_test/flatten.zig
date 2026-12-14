@@ -7,6 +7,7 @@ const testing = std.testing;
 const Allocator = std.mem.Allocator;
 
 const Parser = @import("../grammar/Parser.zig");
+const build = @import("../model/build.zig");
 const flatten = @import("../flatten.zig");
 
 const files = [_][2][]const u8{
@@ -19,13 +20,14 @@ fn read(_: ?*anyopaque, _: Allocator, _: []const u8, name: []const u8) Parser.Er
     return null;
 }
 
-fn flat(a: Allocator, text: []const u8) !flatten.Result {
+fn flat(a: Allocator, text: []const u8) ![]const u8 {
     const parsed = try Parser.parse(a, "p.tjp", text, .{ .loader = .{ .read = read } });
     for (parsed.messages) |m| if (m.severity == .@"error") {
         std.debug.print("{s}:{d}: {s}\n", .{ m.at.file, m.at.line, m.text });
         return error.TestUnexpectedResult;
     };
-    return flatten.plan(a, parsed.nodes);
+    const built = try build.build(a, parsed);
+    return flatten.plan(a, parsed.nodes, built.prefixed.items);
 }
 
 const plan_text =
@@ -59,7 +61,7 @@ test "macros are expanded, included files inlined, the rest written as the parse
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
-    const out = (try flat(a, plan_text)).text;
+    const out = try flat(a, plan_text);
     try testing.expectEqualStrings(
         \\project p "P" 2027-03-01 - 2027-06-30 {
         \\  timezone "UTC"
@@ -91,13 +93,13 @@ test "macros are expanded, included files inlined, the rest written as the parse
         \\
     , out);
     // read again, it is written the same
-    try testing.expectEqualStrings(out, (try flat(a, out)).text);
+    try testing.expectEqualStrings(out, try flat(a, out));
 }
 
-test "an include that sets a prefix is not inlined" {
+test "a file included with a prefix: its properties under the prefix's" {
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
-    const r = try flat(a, "project p \"P\" 2027-03-01 - 2027-06-30\ntask t \"T\"\ninclude \"under.tji\" { taskprefix t }\n");
-    try testing.expectEqual(3, r.prefixed.line);
+    const text = try flat(a, "project p \"P\" 2027-03-01 - 2027-06-30\ntask t \"T\"\ninclude \"under.tji\" { taskprefix t }\n");
+    try testing.expectEqualStrings("project p \"P\" 2027-03-01 - 2027-06-30\ntask t \"T\"\nsupplement task t {\n  task d \"D\"\n}\n", text);
 }

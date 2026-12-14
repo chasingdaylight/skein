@@ -131,7 +131,7 @@ fn include(b: *Builder, n: *const Tree.Node) Error!void {
             else => if (x.keyword.word[2] == 'p') .report else .resource,
         };
         const id = x.values[0].token;
-        const full = try b.prefixed(kind, id.text);
+        const full = try b.underPrefix(kind, id);
         const found = b.plan.find(kind, full) orelse {
             try b.report(.@"error", unknown(kind), id, "there is no {t} '{s}' to put the included file's under", .{ kind, full });
             continue;

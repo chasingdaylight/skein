@@ -28,6 +28,9 @@ pub const Journal = struct { node: *const Tree.Node, property: ?u32 };
 /// A reference to a property: the token that names it, and which
 pub const Use = struct { token: Token, property: u32 };
 
+/// A reference read under an include's prefix: the token, and the full ID it was read as
+pub const Prefixed = struct { token: Token, id: []const u8 };
+
 /// the project header's node
 header: ?*const Tree.Node = null,
 scenarios: std.ArrayList(Scenario) = .empty,
@@ -36,6 +39,8 @@ global: Property,
 properties: std.ArrayList(Property) = .empty,
 /// the references written to properties, each as resolved (#480)
 uses: std.ArrayList(Use) = .empty,
+/// the references read under an include's prefix, found or not, for an export to write in full (#582)
+prefixed: std.ArrayList(Prefixed) = .empty,
 /// the flags declared with `flags`
 flags: std.ArrayList([]const u8) = .empty,
 /// kept but belonging to no property: time and status sheets, navigators, macros
