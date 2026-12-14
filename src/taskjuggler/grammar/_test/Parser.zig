@@ -1,6 +1,6 @@
 //! TaskJuggler's language parsed by the table of keywords (#471).
 
-// cspell:ignore efort isleaf unexpctd
+// cspell:ignore colums efort isleaf unexpctd
 
 // req: planning.tj.language
 const std = @import("std");
@@ -60,6 +60,15 @@ test "errors, as tj3 gives them, and reading goes on" {
     try testing.expectStringEndsWith(got, "| no_reduce@5: Unexpected token 'parsecs' found. Expecting one of 'min', 'h', 'd', 'w', 'm', 'y' ");
 }
 
+test "a report's keywords in tj3's order: rawhtmlhead after purge, and before the nested reports" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const got = try parsed(arena.allocator(),
+        \\project p "P" 2027-03-01 +3m
+        \\taskreport r "R" { colums name }
+    , .{});
+    try has(got, "'prolog', 'purge', 'rawhtmlhead', 'accountreport', 'export', 'resourcereport', 'taskreport', 'textreport', 'tracereport', 'right',");
+}
 test {
     _ = @import("include.zig");
     _ = @import("keywords.zig");

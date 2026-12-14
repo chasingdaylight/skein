@@ -18,6 +18,7 @@ const files = [_][2][]const u8{
     .{ "open.tji", "task o \"O\" {\n" },
     .{ "m.tji", "macro late [ task late \"Late\" ]\n" },
     .{ "self.tji", "include \"self.tji\"\n" },
+    .{ "nest.tji", "task n \"N\"\ninclude \"r.tji\"\n" },
 };
 
 fn read(_: ?*anyopaque, _: Allocator, _: []const u8, name: []const u8) Parser.Error!?Parser.Loader.Loaded {
@@ -54,6 +55,16 @@ test "no block spans two files, and include before the header" {
     try has(got, "| include_before_project@1: a file is included before the project header ");
     try has(got, "| no_reduce@2: Unexpected token '<END>' found.");
     try has(got, "| include_recursion@1: 'self.tji' includes itself ");
+}
+
+test "an include that ends its file, the first or an included one" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const got = try parsed(arena.allocator(),
+        \\project p "P" 2027-03-01 +3m
+        \\include "nest.tji"
+    , .{ .loader = .{ .read = read } });
+    try testing.expectEqualStrings("project ( p ) P _ ( 2027-03-01 + ( 3 m ) ) _; include.properties nest.tji _ { task ( n ) N _; include.properties r.tji _ { resource ( r ) R _; }; }; ", got);
 }
 
 test "the token after an include is read before the included file, as tj3 does" {

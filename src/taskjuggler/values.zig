@@ -107,7 +107,8 @@ pub fn number(v: Tree.Value) ?f64 {
 
 pub const day_names = [_][]const u8{ "mon", "tue", "wed", "thu", "fri", "sat", "sun" };
 
-/// TaskJuggler's week when nothing says otherwise: Monday to Friday, 9 to 12 and 13 to 18
+/// tj3's week when nothing says otherwise: Monday to Friday, 9:00 to 17:00 in
+/// one span (the sixth reading on #457; its manual says 9 to 12 and 13 to 18)
 pub const default_week: [7]f64 = .{ 8, 8, 8, 8, 8, 0, 0 };
 
 /// Sets the hours of the days a `workinghours` node names: `mon - fri 9:00 -

@@ -158,10 +158,11 @@ pub fn atFileEnd(self: *Source) bool {
     return f.kind == .file and f.i >= f.text.len;
 }
 
-/// Leaves the file read to its end; whether any is left to read
+/// Leaves the included file read to its end; false at the end of the first file
 pub fn leaveFile(self: *Source) bool {
-    if (self.frames.items.len > 1) _ = self.frames.pop();
-    return self.frames.items.len > 1 or !self.atFileEnd();
+    if (self.frames.items.len <= 1) return false;
+    _ = self.frames.pop();
+    return true;
 }
 
 /// The files being read, the outermost first
