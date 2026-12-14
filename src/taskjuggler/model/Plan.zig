@@ -1,0 +1,67 @@
+//! A TaskJuggler plan as tj3 understands its file (#471): the project, its
+//! scenarios, and its tasks, resources, accounts, shifts and reports with
+//! every attribute written or inherited, each traced to where it is written.
+
+const std = @import("std");
+
+const Message = @import("../Message.zig");
+const Tree = @import("../grammar/Tree.zig");
+const Token = @import("../Token.zig");
+const Property = @import("Property.zig");
+
+const Plan = @This();
+
+pub const Scenario = struct {
+    id: []const u8,
+    name: []const u8,
+    parent: ?u32 = null,
+    /// where it is declared; null for the one tj3 makes when none is
+    token: ?Token = null,
+};
+
+/// the project header's node
+header: ?*const Tree.Node = null,
+scenarios: std.ArrayList(Scenario) = .empty,
+/// the top level: the project header's attributes and those written outside any property
+global: Property,
+properties: std.ArrayList(Property) = .empty,
+/// the flags declared with `flags`
+flags: std.ArrayList([]const u8) = .empty,
+/// kept but belonging to no property: the journal, time and status sheets, navigators, macros
+others: std.ArrayList(*const Tree.Node) = .empty,
+messages: std.ArrayList(Message) = .empty,
+
+/// The scenario `id`, by index
+pub fn scenario(self: *const Plan, id: []const u8) ?u32 {
+    for (self.scenarios.items, 0..) |s, i| if (std.mem.eql(u8, s.id, id)) return @intCast(i);
+    return null;
+}
+
+/// Whether scenario `s` is `of` or derives from it
+pub fn derives(self: *const Plan, s: u32, of: u32) bool {
+    var c: ?u32 = s;
+    while (c) |x| : (c = self.scenarios.items[x].parent) if (x == of) return true;
+    return false;
+}
+
+/// The property of `kind` with the full ID `full_id`, by index
+pub fn find(self: *const Plan, kind: Property.Kind, full_id: []const u8) ?u32 {
+    for (self.properties.items, 0..) |p, i| if (p.kind == kind and std.mem.eql(u8, p.full_id, full_id)) return @intCast(i);
+    return null;
+}
+
+pub fn get(self: *Plan, i: u32) *Property {
+    return &self.properties.items[i];
+}
+
+/// The property at the top of the tree `i` is in
+pub fn root(self: *Plan, i: u32) u32 {
+    var r = i;
+    while (self.get(r).parent) |p| r = p;
+    return r;
+}
+
+pub fn hasFlag(self: *const Plan, flag: []const u8) bool {
+    for (self.flags.items) |f| if (std.mem.eql(u8, f, flag)) return true;
+    return false;
+}
