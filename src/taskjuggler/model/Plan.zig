@@ -20,12 +20,17 @@ pub const Scenario = struct {
     token: ?Token = null,
 };
 
+/// A reference to a property: the token that names it, and which
+pub const Use = struct { token: Token, property: u32 };
+
 /// the project header's node
 header: ?*const Tree.Node = null,
 scenarios: std.ArrayList(Scenario) = .empty,
 /// the top level: the project header's attributes and those written outside any property
 global: Property,
 properties: std.ArrayList(Property) = .empty,
+/// the references written to properties, each as resolved (#480)
+uses: std.ArrayList(Use) = .empty,
 /// the flags declared with `flags`
 flags: std.ArrayList([]const u8) = .empty,
 /// kept but belonging to no property: the journal, time and status sheets, navigators, macros

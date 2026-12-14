@@ -1,16 +1,15 @@
 //! `textDocument/documentSymbol` of a TaskJuggler file (#480): the tasks,
 //! resources, accounts and shifts it declares, in their tree, for the
-//! editor's outline and breadcrumbs. The file is read as part of the plan
-//! (`[schedule] file`) when the plan includes it, else by itself.
+//! editor's outline and breadcrumbs.
 
 const std = @import("std");
 const json = std.json;
 
-const Files = @import("../taskjuggler/Files.zig");
 const Plan = @import("../taskjuggler/model/Plan.zig");
 const Property = @import("../taskjuggler/model/Property.zig");
 const Server = @import("Server.zig");
 const place = @import("../taskjuggler/edit/place.zig");
+const plan_file = @import("plan_file.zig");
 const protocol = @import("protocol.zig");
 
 const Allocator = std.mem.Allocator;
@@ -31,21 +30,9 @@ const kind_object = 19;
 
 pub fn documentSymbol(s: *Server, a: Allocator, id: json.Value, params: json.Value) Server.Error!void {
     const p = Server.parse(protocol.TextDocumentParams, a, params) orelse return s.respond(a, id, null);
-    var ws = s.open(a, params) orelse return s.respond(a, id, null);
-    defer ws.close();
-    const file = try s.fileOf(a, &ws, p.textDocument.uri) orelse return s.respond(a, id, null);
-    if (!isTaskJuggler(file)) return s.respond(a, id, null);
-    var files: Files = .{ .io = s.io, .root = ws.root, .project = &ws.project };
-    var opened = if (ws.project.schedule_file) |plan| try files.open(a, plan) else null;
-    if (opened == null or !opened.?.texts.contains(file)) opened = try files.open(a, file);
-    const o = opened orelse return s.respond(a, id, &[_]Symbol{});
-    const text = o.texts.get(file) orelse return s.respond(a, id, &[_]Symbol{});
-    try s.respond(a, id, try of(a, o.plan, file, text));
-}
-
-/// Whether `file` is one of TaskJuggler's
-pub fn isTaskJuggler(file: []const u8) bool {
-    return std.mem.endsWith(u8, file, ".tjp") or std.mem.endsWith(u8, file, ".tji");
+    var o = try plan_file.open(s, a, params, p.textDocument.uri) orelse return s.respond(a, id, null);
+    defer o.close();
+    try s.respond(a, id, try of(a, o.plan.plan, o.file, o.text));
 }
 
 /// The symbols of `plan` declared in `file`, whose text is `text`, in their tree
@@ -99,16 +86,4 @@ fn symbolOf(a: Allocator, plan: *const Plan, i: u32, file: []const u8, text: []c
     };
 }
 
-/// The line and character of the byte `at` of `text`, characters counted
-/// as the plan's columns are
-fn positionOf(text: []const u8, at: usize) protocol.Position {
-    var line: usize = 0;
-    var character: usize = 0;
-    for (text[0..@min(at, text.len)]) |c| {
-        if (c == '\n') {
-            line += 1;
-            character = 0;
-        } else if (c != '\r' and c & 0xC0 != 0x80) character += 1;
-    }
-    return .{ .line = line, .character = character };
-}
+const positionOf = plan_file.positionOf;

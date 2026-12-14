@@ -5,6 +5,7 @@
 const std = @import("std");
 const Io = std.Io;
 
+const Macros = @import("Macros.zig");
 const Parser = @import("grammar/Parser.zig");
 const Plan = @import("model/Plan.zig");
 const Tree = @import("grammar/Tree.zig");
@@ -38,7 +39,7 @@ pub fn loadFile(self: *Files, arena: std.mem.Allocator, path: []const u8) Parser
 
 /// The plan of `path` as tj3 builds it, with the text of each of its
 /// files, to edit them (#478); null when it cannot be read
-pub const Opened = struct { plan: *Plan, texts: edit.Texts, nodes: []const Tree.Node };
+pub const Opened = struct { plan: *Plan, texts: edit.Texts, nodes: []const Tree.Node, macros: *const Macros };
 
 pub fn open(self: *Files, arena: std.mem.Allocator, path: []const u8) Parser.Error!?Opened {
     var rec: Recorder = .{ .files = self };
@@ -50,7 +51,7 @@ pub fn open(self: *Files, arena: std.mem.Allocator, path: []const u8) Parser.Err
         .env = .{ .get = environment },
         .now = clock - @mod(clock, 3600),
     });
-    return .{ .plan = try build.build(arena, parsed), .texts = rec.texts, .nodes = parsed.nodes };
+    return .{ .plan = try build.build(arena, parsed), .texts = rec.texts, .nodes = parsed.nodes, .macros = parsed.macros };
 }
 
 /// Reads files as `read` does, keeping each text

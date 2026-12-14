@@ -8,6 +8,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const Macros = @import("../Macros.zig");
 const Message = @import("../Message.zig");
 const Scanner = @import("../Scanner.zig");
 const Token = @import("../Token.zig");
@@ -54,6 +55,8 @@ pub const Parsed = struct {
     messages: []const Message,
     /// the attributes `extend` declares, of tasks and of resources
     extensions: [2][]const Context.Attr,
+    /// the macros as defined at the end, tj3's own among them
+    macros: *const Macros,
 };
 
 /// Where a body ends: at the end of the text, at its `}`, or at the end of an included file
@@ -87,7 +90,7 @@ pub fn parse(arena: Allocator, file: []const u8, text: []const u8, options: Opti
     var p: Parser = .{ .arena = arena, .scanner = scanner, .loader = options.loader, .clock = .{ .now = options.now } };
     try p.including.append(arena, file);
     const nodes = try p.body(.properties, .text);
-    return .{ .nodes = nodes, .messages = scanner.messages.items, .extensions = .{ p.extensions[0].items, p.extensions[1].items } };
+    return .{ .nodes = nodes, .messages = scanner.messages.items, .extensions = .{ p.extensions[0].items, p.extensions[1].items }, .macros = &scanner.macros };
 }
 
 /// The keywords of `context` up to where it ends
