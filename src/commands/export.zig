@@ -70,10 +70,8 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Export) !Workspace.Out
 fn flattened(io: Io, arena: std.mem.Allocator, ws: *Workspace, file: []const u8) !Workspace.Outcome {
     var files: TjFiles = .{ .io = io, .root = ws.root, .project = &ws.project };
     const opened = try files.open(arena, file) orelse return .{ .text = try arena.print("skein: cannot read the plan {s}\n", .{file}), .status = .misuse };
-    return switch (try flatten.plan(arena, opened.nodes)) {
-        .text => |t| .{ .text = try arena.print("# {s} as tj3 reads it: macros expanded, included files inlined\n{s}", .{ file, t }) },
-        .prefixed => |at| .{ .text = try arena.print("skein: the include at {s}:{d} sets a prefix, under which its file's IDs are read; skein export tjp cannot inline it yet\n", .{ at.file, at.line }), .status = .misuse },
-    };
+    const text = try flatten.plan(arena, opened.nodes, opened.plan.prefixed.items);
+    return .{ .text = try arena.print("# {s} as tj3 reads it: macros expanded, included files inlined\n{s}", .{ file, text }) };
 }
 
 /// The work items as a TaskJuggler project file (taskjuggler/write.zig)
