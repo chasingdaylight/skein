@@ -167,7 +167,7 @@ fn property(b: *Builder, kind: Property.Kind, context: Context.Name, n: *const T
         }
     }
     const i: u32 = @intCast(b.plan.properties.items.len);
-    try b.plan.properties.append(b.arena, .{ .kind = kind, .context = context, .id = id, .full_id = full_id, .name = n.values[1].token.text, .token = n.token, .parent = parent });
+    try b.plan.properties.append(b.arena, .{ .kind = kind, .context = context, .id = id, .full_id = full_id, .name = n.values[1].token.text, .token = n.token, .node = n, .parent = parent });
     if (parent) |pi| {
         try b.plan.get(pi).children.append(b.arena, i);
         try attrs.inherit(b, i, b.plan.get(pi), .parent);
