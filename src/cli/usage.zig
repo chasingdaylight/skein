@@ -62,6 +62,9 @@ pub const text =
     \\  schedule [--as-of DATE | --today]
     \\                    Schedule the work items, and write .skein/schedule.toml;
     \\                    a date sets the day the plan is as of ([schedule] as_of)
+    \\  migrate plan [--write] [--single-file]
+    \\                    Move the plan from the work items and .skein/resources.toml
+    \\                    to TaskJuggler files: say what it would do, or do it
     \\  gitlab-requirements [--profile NAME [--archive-outside]] [--dry-run]
     \\                    Bring the project's GitLab requirements to its items, through
     \\                    GitLab's API: create, update, archive; and keep the map
@@ -128,6 +131,9 @@ pub const text =
     \\  --as-of DATE, --today
     \\                    schedule: schedule as of that day, or today, and keep it in
     \\                    the configuration
+    \\  --write           migrate: do it, rather than say what it would do
+    \\  --single-file     migrate plan: the whole plan in plan.tjp, its resources
+    \\                    and bookings too
     \\  --skill           agents: write a skill file rather than agent instructions
     \\  --file PATH       agents: the file of agent instructions to write
     \\  --issuer URL      serve --sign-in oidc: the OpenID Connect provider

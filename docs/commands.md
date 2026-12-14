@@ -454,6 +454,14 @@ Schedules the work items (item types with `[planning]`, see [project files](proj
 
 `skein schedule --as-of DATE` (or `--today`) sets `[schedule] as_of` in `.skein/config.toml` and schedules as of that day: the hours logged before it with `skein time` stay where they were logged, and what is left of unfinished work is booked from that day on. It is a date in a file, so that the same files give the same schedule on any day; set it again to move the plan on.
 
+## `skein migrate plan [--write] [--single-file]`
+
+Moves a project's plan from its work items' attributes and `.skein/resources.toml` to TaskJuggler files, which Skein reads from then on. Without `--write` it lists what it would write, change and remove, and touches nothing; with it, it does that, and refuses while any of those files has changes not committed, so that `git diff` shows the whole migration and `git checkout` undoes it.
+
+It writes `plan.tjp`, as `skein export tjp` writes the plan, including `.skein/resources.tji` (the people, holidays and accounts) and `.skein/bookings.tji` (the hours logged with `skein time` before `[schedule] as_of`, as bookings); `--single-file` puts them all in `plan.tjp`. `as_of` becomes the plan's `now`, with `trackingscenario plan`, so that it is scheduled as of that day as before; work begun or finished gets the effort its hours and its effort left say. `[schedule] file` names the plan, and `as_of`, `slot`, `start` and `select` leave `[schedule]`, the plan saying them; the types of work lose their `[planning]` roles, and the work items those attributes, keeping their text, links and status; `.skein/resources.toml` and the files of time booked are removed. Then run `skein schedule` and `skein check`: the schedule is the one the project had, but for criticalness, which is TaskJuggler's.
+
+What it could not map is listed: hours logged on or after the plan's day, or in a plan with no day, which it did not count and which stay in `.skein/time/` (give the plan a day with `skein schedule --as-of DATE` before migrating, to have those before it booked); effort left in a plan with no day; finished work with no hours logged. A project that has a plan already, or that plans with others (`[planning] span` or `repository`), is refused.
+
 ## `skein overlay` and `skein apply`
 
 A what-if plan is a branch whose deviations from what the forge holds are kept as an overlay, in `.skein/overlay.toml`: only the fields that differ, each with the upstream value it was based on. For work items that are issues (the planning role `issue`):

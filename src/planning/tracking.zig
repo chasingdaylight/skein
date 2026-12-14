@@ -17,11 +17,11 @@ const schedule = @import("schedule.zig");
 const Error = std.mem.Allocator.Error;
 
 /// The settings of the project's `[schedule]`, with the hours logged when
-/// the plan has a day it is as of. What is wrong with the log is for
-/// `check` to report.
+/// the plan has a day it is as of; a TaskJuggler plan's hours are its
+/// bookings. What is wrong with the log is for `check` to report.
 pub fn settings(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Project) Error!schedule.Settings {
     var s: schedule.Settings = .of(project);
-    if (s.as_of == null) return s;
+    if (s.as_of == null or project.schedule_file != null) return s;
     var ignored: Report = .{ .arena = arena };
     s.logged = (try Time.load(io, arena, root, &ignored)).all.items;
     return s;

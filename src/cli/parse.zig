@@ -55,6 +55,7 @@ const options = [_]struct { name: []const u8, takes_value: bool, repeatable: boo
     .{ .name = "--wasm", .takes_value = true },
     // the former `skein level --write`, so that it hears that level is gone
     .{ .name = "--write", .takes_value = false },
+    .{ .name = "--single-file", .takes_value = false },
     .{ .name = "--from-pull-request", .takes_value = true },
     .{ .name = "--evidence", .takes_value = true, .repeatable = true },
     .{ .name = "--as", .takes_value = true },
@@ -255,6 +256,11 @@ fn parseWith(arena: std.mem.Allocator, args: []const []const u8, capture: ?*[]co
         if (words.len > 0) return .{ .misuse = "schedule takes no items" };
         if (p.flag("--today") and p.value("--as-of") != null) return .{ .misuse = "give --as-of DATE or --today, not both" };
         return .{ .schedule = .{ .common = common, .as_of = p.value("--as-of"), .today = p.flag("--today") } };
+    }
+    if (eql(name, "migrate")) {
+        if (try p.allow(&.{ "--root", "--offline", "--write", "--single-file" })) |problem| return .{ .misuse = problem };
+        if (words.len != 1 or std.meta.stringToEnum(opts.Migrate.What, words[0]) == null) return .{ .misuse = "migrate: what is migrated: plan" };
+        return .{ .migrate = .{ .common = common, .write = p.flag("--write"), .single_file = p.flag("--single-file") } };
     }
     if (eql(name, "load") or eql(name, "cost")) {
         if (try p.allow(&.{ "--root", "--json", "--offline" })) |problem| return .{ .misuse = problem };

@@ -35,6 +35,7 @@ const arguments = [_]struct { command: []const u8, args: []const Arg, rest: bool
     .{ .command = "new", .args = &.{.{ .need = .item_types }} },
     .{ .command = "time", .args = &.{.{ .need = .items }} },
     .{ .command = "template", .args = &.{ .{ .choices = namesOf(opts.TemplateCommand.What) }, .{ .need = .templates } } },
+    .{ .command = "migrate", .args = &.{.{ .choices = namesOf(opts.Migrate.What) }} },
     .{ .command = "export", .args = &.{.{ .choices = namesOf(opts.Export.What) }} },
     .{ .command = "import", .args = &.{ .{ .choices = namesOf(opts.Import.Format) }, .{ .need = .files } }, .rest = true },
     .{ .command = "completion", .args = &.{.{ .choices = namesOf(opts.Shell) }} },

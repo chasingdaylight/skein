@@ -21,6 +21,7 @@ pub const Coverage = options.Coverage;
 pub const Load = options.Load;
 pub const GitlabRequirements = options.GitlabRequirements;
 pub const Schedule = options.Schedule;
+pub const Migrate = options.Migrate;
 pub const OverlayCommand = options.OverlayCommand;
 pub const Apply = options.Apply;
 pub const Mirror = options.Mirror;
