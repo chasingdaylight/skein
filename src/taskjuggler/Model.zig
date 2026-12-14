@@ -51,6 +51,8 @@ messages: []const Message = &.{},
 journal: []const Entry = &.{},
 /// the reports Skein renders (read_reports.zig)
 reports: []const report_model.Report = &.{},
+/// `balance`: the accounts of a profit and loss
+balance: ?report_model.Balance = null,
 /// `timeformat`: how the reports write dates
 timeformat: ?[]const u8 = null,
 /// the alert levels, the least first (`alertlevels`)

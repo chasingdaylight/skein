@@ -302,6 +302,7 @@ pub const Reader = struct {
             // `balance COST REVENUE`: the second is of income
             const g = v[0].group;
             if (g.len == 2) try self.revenue.append(self.arena, g[1].token.text);
+            self.model.balance = read_reports.balanceOf(v);
         } else if (eql(k, "leaves") or eql(k, "vacation")) {
             try self.holidays.appendSlice(self.arena, try leaves(self.arena, n));
         } else if (eql(k, "timeformat")) {

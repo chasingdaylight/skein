@@ -24,7 +24,15 @@ test "reports read with what they inherit, and what Skein does not render listed
         \\    opennodes -
         \\  }
         \\}
-        \\accountreport money "Money"
+        \\account cost "Cost"
+        \\account income "Income"
+        \\balance cost income
+        \\accountreport money "Money" {
+        \\  balance -
+        \\  hideaccount 0
+        \\  sortaccounts tree, turnover.down
+        \\  accountroot cost
+        \\}
         \\icalreport cal "Cal"
         \\
     , .{}, .{ .taken = .inherited });
@@ -44,14 +52,23 @@ test "reports read with what they inherit, and what Skein does not render listed
     try testing.expect(tasks.sorttasks[1].down);
     try testing.expectEqualStrings("hours", tasks.loadunit);
     try testing.expect(tasks.start.? < tasks.end.?);
-    var listed: [5]bool = @splat(false);
+    // the plan's balance, and the report's taken away
+    try testing.expectEqualStrings("income", loaded.model.balance.?.revenue);
+    const money = reports[2];
+    try testing.expectEqual(.account, money.kind);
+    try testing.expect(money.no_balance);
+    try testing.expect(money.hideaccount != null);
+    try testing.expectEqual(2, money.sortaccounts.len);
+    try testing.expectEqualStrings("cost", money.accountroot.?);
+    var listed: [4]bool = @splat(false);
     for (loaded.model.skipped) |s| {
         if (std.mem.eql(u8, s.what, "the report column hourly")) listed[0] = true;
         if (std.mem.eql(u8, s.what, "the report column bogus")) listed[1] = true;
         if (std.mem.eql(u8, s.what, "report opennodes")) listed[2] = true;
-        if (std.mem.eql(u8, s.what, "reports of the kind accountreport")) listed[3] = true;
-        if (std.mem.eql(u8, s.what, "reports of the kind icalreport")) listed[4] = true;
+        if (std.mem.eql(u8, s.what, "reports of the kind icalreport")) listed[3] = true;
+        // account reports are rendered
+        try testing.expect(!std.mem.eql(u8, s.what, "reports of the kind accountreport"));
         // a criterion with no direction is listed too
     }
-    try testing.expectEqual([5]bool{ true, true, true, true, true }, listed);
+    try testing.expectEqual([4]bool{ true, true, true, true }, listed);
 }

@@ -1,19 +1,21 @@
 //! TaskJuggler's reports as `skein render` writes them (#482): each report
 //! the plan defines with `formats` (its own or the report's it is in),
 //! under `reports/` by its name: `html` as a page of the site (a Markdown
-//! file in Markdown), `csv` as a table. A task or resource report is its
+//! file in Markdown), `csv` as a table. A task, resource or account report is its
 //! prolog, its table, its caption and its epilog; a text report its left,
 //! center and right; each under its headline and header, over its
 //! footer. A report another's text names (`<[report id="x"]>`) is put
 //! in its place. Skein's own rules until #457 says what tj3 does: the
 //! columns of a report that gives none are `bsi, name, start, end,
-//! effort` of tasks and `no, name, effort` of resources; CSV is separated
-//! by commas.
+//! effort` of tasks, `no, name, effort` of resources and `bsi, name,
+//! turnover` of accounts; CSV is separated by commas; a trace report
+//! written in any format is written as CSV too, which keeps its lines.
 
 const std = @import("std");
 
 const Data = @import("Data.zig");
 const Graph = @import("../../graph/Graph.zig");
+const accounts = @import("accounts.zig");
 const calendar = @import("calendar.zig");
 const columns = @import("columns.zig");
 const day = @import("../../planning/day.zig");
@@ -21,6 +23,7 @@ const gantt = @import("../gantt.zig");
 const report_model = @import("../../taskjuggler/report_model.zig");
 const richtext = @import("richtext.zig");
 const rows = @import("rows.zig");
+const trace = @import("trace.zig");
 
 const Error = Data.Error;
 const Report = report_model.Report;
@@ -34,9 +37,37 @@ pub const Output = struct {
     page: bool,
 };
 
+/// What a file of the output had before: the text at a path, null for none
+pub const Earlier = struct {
+    ctx: *const anyopaque,
+    read: *const fn (ctx: *const anyopaque, path: []const u8) ?[]const u8,
+};
+
+/// What a directory had before, as an `Earlier`
+pub const FromDir = struct {
+    io: std.Io,
+    dir: std.Io.Dir,
+    arena: std.mem.Allocator,
+
+    pub fn earlier(self: *const FromDir) Earlier {
+        return .{ .ctx = self, .read = read };
+    }
+
+    fn read(ctx: *const anyopaque, path: []const u8) ?[]const u8 {
+        const self: *const FromDir = @ptrCast(@alignCast(ctx));
+        return self.readFile(path);
+    }
+
+    /// The text of the file at `path`; null for none, or one that cannot be read
+    pub fn readFile(self: FromDir, path: []const u8) ?[]const u8 {
+        return self.dir.readFileAlloc(self.io, path, self.arena, .limited(1 << 26)) catch null;
+    }
+};
+
 /// The files of the plan's reports; none without a plan. One whose name
 /// is no file name under `reports/` is left out, as `skein check` warns.
-pub fn outputs(arena: std.mem.Allocator, graph: *const Graph, plan: ?*const gantt.Plan) Error![]const Output {
+/// A trace report's lines come after those its file had (`earlier`).
+pub fn outputs(arena: std.mem.Allocator, graph: *const Graph, plan: ?*const gantt.Plan, earlier: ?Earlier) Error![]const Output {
     const p = graph.plan orelse return &.{};
     const model = &p.model;
     if (model.reports.len == 0) return &.{};
@@ -45,13 +76,14 @@ pub fn outputs(arena: std.mem.Allocator, graph: *const Graph, plan: ?*const gant
     for (model.reports) |*rep| {
         if (rep.formats.len == 0) continue;
         const base = report_model.fileName(rep.name) orelse continue;
-        var w: Writer = .{ .d = &d, .rep = rep };
+        const csv_path = try arena.print("reports/{s}.csv", .{base});
+        var w: Writer = .{ .d = &d, .rep = rep, .earlier = if (rep.kind != .trace) null else if (earlier) |e| e.read(e.ctx, csv_path) else null };
+        var csv = rep.kind == .trace;
         for (rep.formats) |f| switch (f) {
             .html => try out.append(arena, .{ .path = try arena.print("reports/{s}.md", .{base}), .text = try w.page(), .page = true }),
-            .csv => if (rep.kind == .task or rep.kind == .resource) {
-                try out.append(arena, .{ .path = try arena.print("reports/{s}.csv", .{base}), .text = try w.csv(), .page = false });
-            },
+            .csv => csv = csv or rep.kind != .text,
         };
+        if (csv) try out.append(arena, .{ .path = csv_path, .text = try w.csv(), .page = false });
     }
     return out.items;
 }
@@ -61,6 +93,8 @@ const Writer = struct {
     rep: *const Report,
     /// how deep reports are put in each other's text, against loops
     depth: usize = 0,
+    /// a trace report's file as an earlier render wrote it
+    earlier: ?[]const u8 = null,
     /// the cell a `celltext` is written for, which its queries answer from
     at: ?At = null,
 
@@ -82,8 +116,8 @@ const Writer = struct {
         const a = self.d.arena;
         var out: std.ArrayList(u8) = .empty;
         switch (self.rep.kind) {
-            .text, .account, .trace => for ([_][]const u8{ self.rep.left, self.rep.center, self.rep.right }) |t| try out.appendSlice(a, try self.rich(t)),
-            .task, .resource => {
+            .text => for ([_][]const u8{ self.rep.left, self.rep.center, self.rep.right }) |t| try out.appendSlice(a, try self.rich(t)),
+            .task, .resource, .account, .trace => {
                 try out.appendSlice(a, try self.rich(self.rep.prolog));
                 try out.appendSlice(a, try self.table());
                 if (self.rep.caption.len > 0) try out.print(a, "*{s}*\n\n", .{std.mem.trim(u8, try richtext.spans(a, self.rep.caption, self.generators()), " \n")});
@@ -142,12 +176,18 @@ const Writer = struct {
         if (self.rep.columns.len > 0) return self.rep.columns;
         return switch (self.rep.kind) {
             .resource => &.{ .{ .id = "no" }, .{ .id = "name" }, .{ .id = "effort" } },
+            .account => &.{ .{ .id = "bsi" }, .{ .id = "name" }, .{ .id = "turnover" } },
+            .trace => &.{},
             else => &.{ .{ .id = "bsi" }, .{ .id = "name" }, .{ .id = "start" }, .{ .id = "end" }, .{ .id = "effort" } },
         };
     }
 
     fn kind(self: *const Writer) rows.Kind {
-        return if (self.rep.kind == .resource) .resource else .task;
+        return switch (self.rep.kind) {
+            .resource => .resource,
+            .account => .account,
+            .task, .text, .trace => .task,
+        };
     }
 
     /// The title of a column as shown
@@ -158,6 +198,10 @@ const Writer = struct {
     /// The text of the cell of column `s` on the row `r`, the `no`th
     fn cellText(self: *Writer, s: calendar.Shown, r: rows.Row, no: usize) Error![]const u8 {
         const w: columns.Where = .{ .kind = r.kind, .i = r.index, .scope = r.scope, .days = s.days };
+        if (s.span and r.kind == .account) {
+            const x = self.d.turnover(r.index, s.days, null);
+            return if (x == 0) "" else accounts.money(self.d.arena, x);
+        }
         if (s.span) {
             const h = w.hours(self.d, s.days);
             return if (h <= 0) "" else columns.load(self.d, self.rep, h);
@@ -173,6 +217,7 @@ const Writer = struct {
     /// the chart under it
     fn table(self: *Writer) Error![]const u8 {
         const a = self.d.arena;
+        if (self.rep.kind == .trace) return self.traceTable();
         const shown = try calendar.expand(self.d, self.rep, self.columnList());
         const list = try rows.of(self.d, self.rep, self.kind());
         var out: std.ArrayList(u8) = .empty;
@@ -193,6 +238,10 @@ const Writer = struct {
                 }
                 try out.appendSlice(a, "|\n");
             }
+            if (try self.balanceLine(shown)) |cells| {
+                for (cells) |c| try out.print(a, "| {s} ", .{try escape(a, c)});
+                try out.appendSlice(a, "|\n");
+            }
             try out.append(a, '\n');
         }
         if (calendar.hasChart(self.columnList())) {
@@ -206,6 +255,11 @@ const Writer = struct {
     /// The rows as comma-separated values, with a line of titles
     fn csv(self: *Writer) Error![]const u8 {
         const a = self.d.arena;
+        if (self.rep.kind == .trace) {
+            var out: std.ArrayList(u8) = .empty;
+            for (try self.traceLines()) |line| try csvLine(a, &out, line);
+            return out.items;
+        }
         const shown = try calendar.expand(self.d, self.rep, self.columnList());
         var out: std.ArrayList(u8) = .empty;
         for (shown, 0..) |s, k| try out.print(a, "{s}{s}", .{ if (k > 0) "," else "", try field(a, try self.columnTitle(s)) });
@@ -214,6 +268,63 @@ const Writer = struct {
             for (shown, 0..) |s, k| try out.print(a, "{s}{s}", .{ if (k > 0) "," else "", try field(a, try self.cellText(s, r, no)) });
             try out.append(a, '\n');
         }
+        if (try self.balanceLine(shown)) |cells| try csvLine(a, &out, cells);
+        return out.items;
+    }
+
+    /// The cells of the line of an account report's balance; null without one
+    fn balanceLine(self: *Writer, shown: []const calendar.Shown) Error!?[]const []const u8 {
+        if (self.rep.kind != .account) return null;
+        const b = rows.balanceOf(self.d, self.rep) orelse return null;
+        const cells = try self.d.arena.alloc([]const u8, shown.len);
+        for (shown, cells) |s, *c| c.* = try accounts.balanceCell(self.d, b.cost, b.revenue, s.column.id, s.days, s.span);
+        return cells;
+    }
+
+    /// A trace report's lines: the titles, then the values, the date first
+    fn traceLines(self: *Writer) Error![]const []const []const u8 {
+        const a = self.d.arena;
+        // values without units
+        var plain = self.rep.*;
+        plain.loadunit = "";
+        var inner: Writer = .{ .d = self.d, .rep = &plain, .depth = self.depth };
+        const shown = try calendar.expand(self.d, &plain, self.columnList());
+        var header: std.ArrayList([]const u8) = .empty;
+        var line: std.ArrayList([]const u8) = .empty;
+        try header.append(a, "Date");
+        try line.append(a, try a.dupe(u8, &day.format(self.d.today())));
+        for (try trace.followed(self.d, self.rep)) |f| for (shown) |s| {
+            const r: rows.Row = .{ .kind = f.kind, .index = f.i, .level = 0 };
+            try header.append(a, try inner.traceTitle(s, r));
+            try line.append(a, try inner.cellText(s, r, 0));
+        };
+        return trace.merge(a, self.earlier, header.items, line.items);
+    }
+
+    /// A trace column's title: its own, its queries of what it follows, else that's ID and the column's title
+    fn traceTitle(self: *Writer, s: calendar.Shown, r: rows.Row) Error![]const u8 {
+        const a = self.d.arena;
+        if (!s.span) if (s.column.title) |t| {
+            var at: Writer = .{ .d = self.d, .rep = self.rep, .depth = self.depth, .at = .{ .w = .{ .kind = r.kind, .i = r.index, .days = s.days }, .no = 0 } };
+            return std.mem.trim(u8, try richtext.spans(a, t, at.generators()), " \n");
+        };
+        return a.print("{s} {s}", .{ self.d.idOf(r.kind, r.index), try self.columnTitle(s) });
+    }
+
+    /// A trace report's lines as a Markdown table
+    fn traceTable(self: *Writer) Error![]const u8 {
+        const a = self.d.arena;
+        const lines = try self.traceLines();
+        var out: std.ArrayList(u8) = .empty;
+        for (lines, 0..) |line, k| {
+            for (line) |c| try out.print(a, "| {s} ", .{try escape(a, c)});
+            try out.appendSlice(a, "|\n");
+            if (k == 0) {
+                for (line) |_| try out.appendSlice(a, "| --- ");
+                try out.appendSlice(a, "|\n");
+            }
+        }
+        try out.append(a, '\n');
         return out.items;
     }
 };
@@ -233,6 +344,11 @@ fn escape(a: std.mem.Allocator, s: []const u8) Error![]const u8 {
         else => try out.append(a, c),
     };
     return out.items;
+}
+
+fn csvLine(a: std.mem.Allocator, out: *std.ArrayList(u8), cells: []const []const u8) Error!void {
+    for (cells, 0..) |c, k| try out.print(a, "{s}{s}", .{ if (k > 0) "," else "", try field(a, c) });
+    try out.append(a, '\n');
 }
 
 /// A CSV field, quoted where it must be

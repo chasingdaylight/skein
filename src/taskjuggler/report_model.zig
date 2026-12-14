@@ -27,6 +27,9 @@ pub const Column = struct {
 
 pub const CellText = struct { expr: *const Tree.Expr, text: []const u8 };
 
+/// `balance COST REVENUE`: the accounts of a profit and loss, by ID
+pub const Balance = struct { cost: []const u8, revenue: []const u8 };
+
 /// A sort criterion: `tree`, or a column ID up or down
 pub const Sort = struct {
     tree: bool = false,
@@ -70,10 +73,17 @@ pub const Report = struct {
     hideresource: ?*const Tree.Expr = null,
     rolluptask: ?*const Tree.Expr = null,
     rollupresource: ?*const Tree.Expr = null,
+    hideaccount: ?*const Tree.Expr = null,
+    rollupaccount: ?*const Tree.Expr = null,
     sorttasks: []const Sort = &.{},
     sortresources: []const Sort = &.{},
+    sortaccounts: []const Sort = &.{},
     taskroot: ?[]const u8 = null,
     resourceroot: ?[]const u8 = null,
+    accountroot: ?[]const u8 = null,
+    /// its own `balance`; `balance -` sets `no_balance`; else the plan's
+    balance: ?Balance = null,
+    no_balance: bool = false,
     /// its period, minutes from the epoch's midnight: the first, and the one after the last
     start: ?i64 = null,
     end: ?i64 = null,

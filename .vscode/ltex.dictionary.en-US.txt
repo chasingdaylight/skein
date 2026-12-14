@@ -144,3 +144,6 @@ mspxml
 fcol
 rolluptask
 rollupresource
+rollupaccount
+isaccount
+onend

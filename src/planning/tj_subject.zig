@@ -1,6 +1,7 @@
 //! What a logical expression of a TaskJuggler plan sees of a task or a
-//! resource on the schedule (#567): its flags, its attributes and the
-//! functions of it, for `fail` and `warn` and for the reports' filters.
+//! resource on the schedule (#567), or of an account: its flags, its
+//! attributes and the functions of it, for `fail` and `warn` and for the
+//! reports' filters.
 
 // cspell:ignore isvalid isleaf istask isresource treelevel ischildof isdutyof isdependencyof isfeatureof isactive isongoing
 const std = @import("std");
@@ -216,6 +217,58 @@ pub const Resource = struct {
                 if (eql(u8, x.id, p)) break x.parent;
             } else null;
             if (n > self.model.resources.len) break;
+        }
+        return if (until != null) 0 else n;
+    }
+};
+
+/// An account: no flags or attributes, its place in the tree
+pub const Account = struct {
+    model: *const Model,
+    a: *const Model.Account,
+
+    pub fn subject(self: *const Account) eval.Subject {
+        return .{ .ctx = self, .flag = flag, .attribute = attribute, .function = function };
+    }
+
+    fn of(ctx: *const anyopaque) *const Account {
+        return @ptrCast(@alignCast(ctx));
+    }
+
+    fn flag(_: *const anyopaque, _: []const u8) bool {
+        return false;
+    }
+
+    fn attribute(_: *const anyopaque, _: []const u8, _: []const u8) ?Value {
+        return null;
+    }
+
+    fn function(ctx: *const anyopaque, name: []const u8, args: []const Tree.Value) ?Value {
+        const self = of(ctx);
+        const accounts = self.model.accounts;
+        if (eql(u8, name, "isaccount")) return .{ .truth = true };
+        for ([_][]const u8{ "istask", "isresource", "isdutyof", "isdependencyof", "isfeatureof", "isongoing", "isactive" }) |w| if (eql(u8, name, w)) return .{ .truth = false };
+        if (eql(u8, name, "isleaf")) {
+            for (accounts) |c| if (c.parent) |p| if (eql(u8, p, self.a.id)) return .{ .truth = false };
+            return .{ .truth = true };
+        }
+        if (eql(u8, name, "treelevel")) return .{ .number = @floatFromInt(self.ancestors(null) + 1) };
+        if (eql(u8, name, "ischildof")) return .{ .truth = self.ancestors(idArg(args, 0) orelse return null) > 0 };
+        return null;
+    }
+
+    /// Its parents, up to `until` when given: how many; with `until`, 0
+    /// when it is not among them
+    fn ancestors(self: *const Account, until: ?[]const u8) usize {
+        var n: usize = 0;
+        var at = self.a.parent;
+        while (at) |p| {
+            n += 1;
+            if (until) |u| if (eql(u8, p, u)) return n;
+            at = for (self.model.accounts) |x| {
+                if (eql(u8, x.id, p)) break x.parent;
+            } else null;
+            if (n > self.model.accounts.len) break;
         }
         return if (until != null) 0 else n;
     }
