@@ -40,7 +40,8 @@ These pages are of the release their menu names, the latest by default; the menu
 | --- | --- |
 | [Writing items](writing-items.md) | Markers, parts, item files, references in text, citations in code and tests. |
 | [Project files](project-files.md) | The `.skein/` directory: configuration, item types, link types, profiles. |
-| [Commands](commands.md) | `check`, `trace`, `coverage`, `diff`, `impact`, `export`, `render`, `baseline`, `pin`, `examples`, `result`, `template`, `move`, `new`, `link`, `import`, `review`, `approve`, `serve`, `api`, `jama`, `gitlab-requirements`, `init`, `schedule`, `lsp`, `mcp`. |
+| [Planning](planning.md) | The plan in TaskJuggler's language: what Skein reads of it, schedules and checks, and the commands that change it. |
+| [Commands](commands.md) | `check`, `trace`, `coverage`, `diff`, `impact`, `export`, `render`, `baseline`, `pin`, `examples`, `result`, `template`, `move`, `new`, `link`, `import`, `review`, `approve`, `serve`, `api`, `jama`, `gitlab-requirements`, `init`, `schedule`, `migrate`, `time`, `load`, `cost`, `lsp`, `mcp`. |
 | [Reviewing](reviewing.md) | Fingerprints, suspect links, reviews and approvals. |
 | [The web interface](web.md) | `skein serve`: the site in a browser, with its files and items edited from there. |
 | [Other repositories](repositories.md) | Items of other repositories, `pin`, and the state of the network. |

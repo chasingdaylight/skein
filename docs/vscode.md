@@ -130,7 +130,7 @@ VS Code's Markdown preview (**Open Preview to the Side**, the button at the top 
 
 ## Plan
 
-For a project with work items (item types with `[planning]`, as in the [planning tutorial](tutorial-planning.md)), **Show Plan** opens a Gantt chart of the schedule, with the critical path in red, and a board by status. Drag a bar to move an item, its right end to change its length, or a card to another column: the change is written into the item's marker or front matter, and the stored schedule follows.
+For a project with a plan (`[schedule] file`, as in the [planning tutorial](tutorial-planning.md)), **Show Plan** opens a Gantt chart of the schedule, with the critical path in red, and a board by status. A task of the plan is changed in its TaskJuggler file for now (#480): dragging its bar or card says where it is written. In a project that plans with its items' attributes, not yet moved to a plan by `skein migrate plan`, drag a bar to move an item, its right end to change its length, or a card to another column: the change is written into the item's marker or front matter, and the stored schedule follows.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="img/vscode/plan-dark.png">

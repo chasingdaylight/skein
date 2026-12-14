@@ -52,8 +52,8 @@ type = "srs"
 | `citations.to` | The item types the citations may name; leave out for any. |
 | `citations.review` | `true` to review the citations as links of a reviewed type are: one of an item that has changed since is suspect. See [reviewing](reviewing.md#reviewed-citations). |
 | `citations.expected` | Every item of a `to` type should be cited by the set; coverage counts the ones that are not. |
-| `planning.repository` | The project's planning repository, one of its `repositories`: its `.skein/resources.toml` (people and calendar) is used when the project has none. |
-| `planning.span` | `true` in a planning repository: its schedule and its Gantt charts, boards, roadmap and time reports include the work of the repositories it declares, as `repository:ID`, and its work can precede theirs (`precedes=compiler:t.parse`). |
+| `planning.repository` | Without a plan (#588): the project's planning repository, one of its `repositories`: its `.skein/resources.toml` (people and calendar) is used when the project has none. |
+| `planning.span` | Without a plan (#588): `true` in a planning repository: its schedule and its Gantt charts, boards, roadmap and time reports include the work of the repositories it declares, as `repository:ID`, and its work can precede theirs (`precedes=compiler:t.parse`). |
 | `serve.save` | How a save from `skein serve` reaches git: `"pull-request"` (the default with a `forge`), `"branch"` (the default without one) or `"commit"`. See [the web interface](web.md#how-a-save-reaches-git). |
 | `serve.branch` | The branch changes go to; by default the branch checked out when `skein serve` started. |
 | `serve.approve_sign_in` | `"session"` (the default) or `"again"`: an approval that must be signed, given in `skein serve` or on the forge, needs the approver to have signed in again to give it. See [reviewing](reviewing.md#approvals-given-in-skein-serve-or-on-the-forge). |
@@ -61,13 +61,13 @@ type = "srs"
 | `serve.maintainers` | Who may merge, propose or abandon a change in `skein serve` that someone else started, by login or e-mail. |
 | `maturity.order`, `maturity.milestone`, `maturity.tbd` | The maturities a document may be at, lowest first; the milestone the project is at; the statuses that count as undecided. See [document control](commands.md#document-control). |
 | `maturity.gates.NAME.tbd`, `maturity.gates.NAME.volatility` | A milestone's gate: the most of the requirements, in percent, that may be undecided, and that may have changed since the last baseline. |
-| `schedule.file` | The plan's TaskJuggler file, from the project's root (`"plan.tjp"`): each of its tasks is a work item, its ID its attribute `Skein` (else its TaskJuggler ID), its type, status and links the attributes `Type`, `Status` and one for each link type (`Delivers "REQ-003"` for `delivers`), declared with `extend task`. A work item of the documents with the task's ID holds its text; one with no task is not scheduled. The schedule takes each task's values from TaskJuggler's keywords (`effort`, `length`, `depends`, `allocate`, ...) and the attribute `Issue`, and the people, calendar and accounts from the plan's resources, each person named by its attribute `Login` (`extend resource`), else its ID, in place of `.skein/resources.toml`; the plan's start replaces `schedule.start`, and its `now` `schedule.as_of` where its `trackingscenario` names its first scenario (else only work already begun goes on from `now`), and its `timingresolution` (else an hour, or 30 or 15 minutes in a `timezone` off the hour) replaces `schedule.slot`. A task's `duration` and a dependency's `gapduration` are calendar time, `length` and `gaplength` working time. Commands that write the plan come with #478, and the move of a project's items to it with #479. |
+| `schedule.file` | The plan's TaskJuggler file, from the project's root (`"plan.tjp"`): its tasks are the work items, its resources the people, calendar and accounts, in place of the work items' attributes and `.skein/resources.toml`. See [planning](planning.md). |
 | `schedule.also` | The formats `skein schedule` writes the schedule in besides `.skein/schedule.toml`: `["json", "csv"]` for `.skein/schedule.json` and `.skein/schedule.csv`. |
-| `schedule.slot` | The minutes of a slot, the unit the schedule books people's time in: 5, 10, 15, 20, 30 or 60 (the default). |
-| `schedule.select` | How the schedule picks one of alternatives (`ann\|ben`) for each slot, the first free in this order: `"least-asked"` (the default), the one whose time is least asked for; `"least-booked"` or `"most-booked"`, by the hours booked so far; `"first"`, as written; or `"random"`, by `schedule.seed`. |
+| `schedule.slot` | Without a plan (with one, its `timingresolution`): the minutes of a slot, the unit the schedule books people's time in: 5, 10, 15, 20, 30 or 60 (the default). |
+| `schedule.select` | Without a plan (with one, each allocation's `select`): how the schedule picks one of alternatives (`ann\|ben`) for each slot, the first free in this order: `"least-asked"` (the default), the one whose time is least asked for; `"least-booked"` or `"most-booked"`, by the hours booked so far; `"first"`, as written; or `"random"`, by `schedule.seed`. |
 | `schedule.seed` | A whole number, 0 by default: the seed of `select = "random"`, so that the same files give the same plan. |
-| `schedule.as_of` | A date: the day the plan is as of. Hours logged with `skein time` before it are bookings, finished work books nothing more, and what is left of unfinished work (its `remaining`, else its estimate less the hours logged) is booked from it on. `skein schedule --as-of DATE` or `--today` sets it. Without it, the log is not read. |
-| `schedule.start` | A date: where float work that follows nothing and has no parent with a start begins. Without it, such work stays unscheduled. |
+| `schedule.as_of` | Without a plan (with one, its `now` and `trackingscenario`): a date, the day the plan is as of. Hours logged with `skein time` before it are bookings, finished work books nothing more, and what is left of unfinished work (its `remaining`, else its estimate less the hours logged) is booked from it on. `skein schedule --as-of DATE` or `--today` sets it. Without it, the log is not read. |
+| `schedule.start` | Without a plan (with one, its start): a date, where float work that follows nothing and has no parent with a start begins. Without it, such work stays unscheduled. |
 
 ```toml
 [[citations]]
@@ -127,7 +127,9 @@ An empty file is a valid type: hierarchical IDs, no categories, the default stat
 
 ### Work: `[planning]`
 
-A type with a `[planning]` table is work: tasks, epics, milestones. The table says which of the type's attributes holds each planning role, so a project names its attributes as it likes:
+A type with a `[planning]` table is work: tasks, epics, milestones. With a plan (`schedule.file`), the plan's tasks are the items of the type, and the table holds only `done` (below): the plan says the rest, in TaskJuggler's language (see [planning](planning.md)).
+
+Without a plan, as Skein planned before v0.3.0, the table says which of the type's attributes holds each planning role, so a project names its attributes as it likes, until `skein migrate plan` moves it to a plan ([commands](commands.md#skein-migrate-plan---write---single-file)):
 
 ```toml
 # .skein/types/task.toml
@@ -182,7 +184,7 @@ Where work starts or ends within a working day, not at its beginning or end, `st
 
 Work with people who are listed in `.skein/resources.toml` has three more lines: `hours`, what they are booked to it (and `wanted`, when that is less than it asks); `criticalness`, how contended its path is; and `booked`, the hours of each (`booked = { "ann" = 24.0, "bob" = 8.0 }`). Where any of them has a rate, `cost` is those hours at their rates.
 
-**How work is placed.** The schedule books people's time, in slots of an hour (`schedule.slot`), each slot of a person once, so that nobody is planned for more than they can work:
+**How work is placed.** With a plan, as TaskJuggler places it: see [planning](planning.md). Without one, the schedule books people's time, in slots of an hour (`schedule.slot`), each slot of a person once, so that nobody is planned for more than they can work:
 
 - **Fixed work** keeps its dates, and its people are booked on them first. With a start and an estimate only, it runs from its start until the estimate is put in.
 - **Float work** starts no earlier than the slot after all its predecessors end, plus its lag in working time, so the same day when there is time left in it; with no predecessors, when its parent starts; else on `schedule.start`. A float parent with neither spans its children.
@@ -192,6 +194,8 @@ Work with people who are listed in `.skein/resources.toml` has three more lines:
 - Someone who is not listed has no limit, and work nobody is assigned takes its estimate in working days. `skein schedule` writes `float` into float items that name no mode, where the type has a mode. `skein check` reports a stored schedule that is missing or out of date, a fixed item that starts before its predecessors let it, an item outside its parent's dates, and one that finishes after its milestone (the work item its `milestone` names).
 
 ## `.skein/resources.toml`: people and the calendar
+
+Without a plan. With one, the people, the calendar and the accounts are the plan's resources, and `skein migrate plan` moves this file into `.skein/resources.tji`.
 
 ```toml
 [calendar]
