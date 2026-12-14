@@ -2,8 +2,8 @@
 //! person's handle; a team of the resources file, which stands for all its
 //! members; or alternatives (`ann|ben`), of which the schedule picks one
 //! for each slot (Offer.zig), as TaskJuggler's `allocate` with
-//! `alternative` does. A team among alternatives stands for each of its
-//! members as one.
+//! `alternative` does. A team among alternatives is one of them, which
+//! books each of its members who is free.
 
 const std = @import("std");
 
@@ -56,8 +56,12 @@ pub const Options = struct {
     select: ?Select = null,
 };
 
-/// A choice, with the options of the allocation it came from
-pub const Pick = struct { options: Choice, how: Options };
+/// One of alternatives: a person, or a team and its members
+pub const Candidate = struct { name: []const u8, members: []const []const u8 };
+
+/// A choice: every handle it names, its candidates, and the options of
+/// the allocation it came from
+pub const Pick = struct { options: Choice, candidates: []const Candidate, how: Options };
 
 /// The choices `assignees` make, in their order: a team written alone
 /// gives one for each member, and a handle given twice counts once
@@ -76,20 +80,28 @@ pub fn picks(arena: std.mem.Allocator, resources: *const Resources, assignees: [
         const options: Options = if (n < how.len) how[n] else .{};
         if (std.mem.findScalar(u8, written, '|') == null) {
             const named: []const []const u8 = if (resources.team(written)) |t| t.members else &.{written};
-            for (named) |h| if (!has(out.items, h)) try out.append(arena, .{ .options = try arena.dupe([]const u8, &.{h}), .how = options });
+            for (named) |h| if (!has(out.items, h)) {
+                const one = try arena.dupe([]const u8, &.{h});
+                try out.append(arena, .{ .options = one, .candidates = try arena.dupe(Candidate, &.{.{ .name = h, .members = one }}), .how = options });
+            };
             continue;
         }
         var alternatives: std.ArrayList([]const u8) = .empty;
+        var candidates: std.ArrayList(Candidate) = .empty;
         var parts = std.mem.splitScalar(u8, written, '|');
         while (parts.next()) |raw| {
             const part = std.mem.trim(u8, raw, " ");
             if (part.len == 0) continue;
-            const named: []const []const u8 = if (resources.team(part)) |t| t.members else &.{part};
+            const named: []const []const u8 = if (resources.team(part)) |t| t.members else try arena.dupe([]const u8, &.{part});
+            const seen = for (candidates.items) |c| {
+                if (std.mem.eql(u8, c.name, part)) break true;
+            } else false;
+            if (!seen) try candidates.append(arena, .{ .name = part, .members = named });
             for (named) |h| if (!among(alternatives.items, h)) {
                 try alternatives.append(arena, h);
             };
         }
-        if (alternatives.items.len > 0) try out.append(arena, .{ .options = alternatives.items, .how = options });
+        if (alternatives.items.len > 0) try out.append(arena, .{ .options = alternatives.items, .candidates = candidates.items, .how = options });
     }
     return out.items;
 }

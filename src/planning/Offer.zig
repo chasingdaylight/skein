@@ -8,7 +8,9 @@
 //! TaskJuggler picks (#475): the first free in the order its way of
 //! picking gives, ties to the first written; with `persistent`, the one
 //! picked first while they have time left; with `mandatory`, no slot is
-//! booked unless one of the choice is free.
+//! booked unless one of the choice is free. A team picked books each of
+//! its members who is free (with `mandatory`, all must be); it goes by
+//! the mean of its members' values.
 
 const std = @import("std");
 
@@ -41,7 +43,7 @@ in_week: []u32,
 slots: []u32,
 /// for a random pick, the order of a choice's people
 scratch: []usize,
-/// one kept for the task (`persistent`) who had no time left for it
+/// one kept for the task (`persistent`) who had no time left for it, by name
 broken: ?[]const u8 = null,
 
 /// How the project picks among alternatives where an allocation does not say
@@ -53,10 +55,11 @@ pub const Way = struct {
 };
 
 const Choice = struct {
-    /// its people, by their place in `people`
-    of: []const usize,
+    /// its candidates, each its people by their place in `people`
+    of: []const []const usize,
+    names: []const []const u8,
     how: assign.Options,
-    /// the one kept, with `persistent`
+    /// the candidate kept, with `persistent`
     kept: ?usize = null,
     /// a day the one kept has time on, that far from the slot
     free_on: ?day.Day = null,
@@ -67,18 +70,24 @@ pub fn init(arena: std.mem.Allocator, book: *Book, calendar: *const Calendar, wo
     var handles: std.ArrayList([]const u8) = .empty;
     var widest: usize = 0;
     for (picks) |p| {
-        widest = @max(widest, p.options.len);
+        widest = @max(widest, p.candidates.len);
         for (p.options) |h| if (!assign.among(handles.items, h)) try handles.append(arena, h);
     }
     const people = try arena.alloc(?usize, handles.items.len);
     for (handles.items, people) |handle, *p| p.* = book.personOf(handle);
     const choices = try arena.alloc(Choice, picks.len);
     for (picks, choices) |p, *c| {
-        const of = try arena.alloc(usize, p.options.len);
-        for (p.options, of) |h, *k| k.* = for (handles.items, 0..) |x, n| {
-            if (std.mem.eql(u8, x, h)) break n;
-        } else unreachable;
-        c.* = .{ .of = of, .how = p.how };
+        const of = try arena.alloc([]const usize, p.candidates.len);
+        const names = try arena.alloc([]const u8, p.candidates.len);
+        for (p.candidates, of, names) |candidate, *members, *name| {
+            const list = try arena.alloc(usize, candidate.members.len);
+            for (candidate.members, list) |h, *k| k.* = for (handles.items, 0..) |x, n| {
+                if (std.mem.eql(u8, x, h)) break n;
+            } else unreachable;
+            members.* = list;
+            name.* = candidate.name;
+        }
+        c.* = .{ .of = of, .names = names, .how = p.how };
     }
     const in_week = try arena.alloc(u32, people.len);
     @memset(in_week, 0);
@@ -140,99 +149,137 @@ pub fn can(self: *const Offer, k: usize, d: day.Day, i: u32, used: usize) bool {
 /// work, has nobody free.
 pub fn choose(self: *Offer, d: day.Day, i: u32, at: []const std.ArrayList(u16), chosen: []bool, order: Placer.Order) Error!bool {
     @memset(chosen, false);
+    const slot: Slot = .{ .d = d, .i = i, .at = at, .chosen = chosen };
     for (self.choices) |*c| {
-        const must = c.how.mandatory or for (c.of) |k| {
-            if (self.efficiency(k) > 0) break false;
-        } else true;
-        if (c.how.persistent) if (c.kept) |k| {
-            if (open(self, k, d, i, at, chosen)) {
-                chosen[k] = true;
+        const must = c.how.mandatory or !self.anyWorks(c);
+        if (c.how.persistent) if (c.kept) |x| {
+            if (self.isOpen(c, x, slot)) {
+                mark(self, c.of[x], slot);
                 continue;
             }
             // kept while they have time left
-            if (try self.hasLater(c, k, d, i, order)) {
+            if (try self.hasLater(c, x, d, i, order)) {
                 if (must) return false;
                 continue;
             }
-            self.broken = self.handles[k];
+            self.broken = c.names[x];
             c.kept = null;
+            c.free_on = null;
         };
-        const picked = self.first(c, d, i, at, chosen) orelse {
+        const picked = self.first(c, slot) orelse {
             if (must) return false;
             continue;
         };
-        chosen[picked] = true;
+        mark(self, c.of[picked], slot);
         if (c.how.persistent) c.kept = picked;
     }
     return true;
 }
 
+/// A slot being picked for: its day and place, what each gave that day,
+/// and who is picked in it so far
+const Slot = struct { d: day.Day, i: u32, at: []const std.ArrayList(u16), chosen: []bool };
+
 /// Whether person `k` can give the slot and no other choice has them in it
-fn open(self: *const Offer, k: usize, d: day.Day, i: u32, at: []const std.ArrayList(u16), chosen: []const bool) bool {
-    return !chosen[k] and self.can(k, d, i, at[k].items.len);
+fn open(self: *const Offer, k: usize, slot: Slot) bool {
+    return !slot.chosen[k] and self.can(k, slot.d, slot.i, slot.at[k].items.len);
 }
 
-/// The first of choice `c` who is free, in the order its way gives
-fn first(self: *Offer, c: *const Choice, d: day.Day, i: u32, at: []const std.ArrayList(u16), chosen: []const bool) ?usize {
+/// Whether candidate `x` of `c` can give the slot: one of its people,
+/// or, mandatory, all
+fn isOpen(self: *const Offer, c: *const Choice, x: usize, slot: Slot) bool {
+    for (c.of[x]) |k| {
+        if (open(self, k, slot) != c.how.mandatory) return !c.how.mandatory;
+    }
+    return c.how.mandatory;
+}
+
+/// Picks those of `members` who can give the slot
+fn mark(self: *const Offer, members: []const usize, slot: Slot) void {
+    for (members) |k| if (open(self, k, slot)) {
+        slot.chosen[k] = true;
+    };
+}
+
+/// Whether one of the people of `c` does work
+fn anyWorks(self: *const Offer, c: *const Choice) bool {
+    for (c.of) |members| for (members) |k| if (self.efficiency(k) > 0) return true;
+    return false;
+}
+
+/// The first candidate of `c` who can give the slot, in the order its way gives
+fn first(self: *Offer, c: *const Choice, slot: Slot) ?usize {
     const select = c.how.select orelse self.way.select;
     if (select == .random) {
         const order = self.scratch[0..c.of.len];
-        @memcpy(order, c.of);
+        for (order, 0..) |*o, x| o.* = x;
         if (self.way.random) |r| {
             var n = order.len;
             while (n > 1) : (n -= 1) std.mem.swap(usize, &order[n - 1], &order[@intCast(r.next() % n)]);
         }
-        for (order) |k| if (open(self, k, d, i, at, chosen)) return k;
+        for (order) |x| if (self.isOpen(c, x, slot)) return x;
         return null;
     }
     var best: ?usize = null;
-    for (c.of) |k| {
-        if (!open(self, k, d, i, at, chosen)) continue;
-        if (best == null or self.before(c, select, at, k, best.?)) best = k;
+    for (0..c.of.len) |x| {
+        if (!self.isOpen(c, x, slot)) continue;
+        if (best == null or self.before(c, select, slot.at, x, best.?)) best = x;
     }
     return best;
 }
 
-/// Whether person `a` goes before `b` in choice `c`, picking by `select`;
-/// one who is not listed only when nobody else is left. What each is
-/// booked counts the slots of the day picked so far, `at`.
+/// What candidate `x` of `c` goes by: the mean slots booked of its
+/// people who are listed, with those of the day picked so far, and their
+/// mean criticalness; null when none is listed
+fn valuesOf(self: *const Offer, c: *const Choice, x: usize, at: []const std.ArrayList(u16)) ?struct { booked: f64, contention: f64 } {
+    var booked: f64 = 0;
+    var critical: f64 = 0;
+    var n: f64 = 0;
+    for (c.of[x]) |k| {
+        const p = self.people[k] orelse continue;
+        booked += @floatFromInt(self.book.totals[p] + at[k].items.len);
+        critical += if (p < self.way.contention.len) self.way.contention[p] else 0;
+        n += 1;
+    }
+    if (n == 0) return null;
+    return .{ .booked = booked / n, .contention = critical / n };
+}
+
+/// Whether candidate `a` goes before `b` in choice `c`, picking by
+/// `select`; one with nobody listed only when nobody else is left
 fn before(self: *const Offer, c: *const Choice, select: assign.Select, at: []const std.ArrayList(u16), a: usize, b: usize) bool {
-    const pa = self.people[a] orelse return false;
-    const pb = self.people[b] orelse return true;
-    const ba = self.book.totals[pa] + at[a].items.len;
-    const bb = self.book.totals[pb] + at[b].items.len;
+    const va = self.valuesOf(c, a, at) orelse return false;
+    const vb = self.valuesOf(c, b, at) orelse return true;
     return switch (select) {
         .first, .random => false,
-        .least_asked => if (c.how.persistent and ba != bb) ba < bb else self.contention(pa) < self.contention(pb),
-        .least_booked => ba < bb,
-        .most_booked => ba > bb,
+        .least_asked => if (c.how.persistent and va.booked != vb.booked) va.booked < vb.booked else va.contention < vb.contention,
+        .least_booked => va.booked < vb.booked,
+        .most_booked => va.booked > vb.booked,
     };
 }
 
-fn contention(self: *const Offer, p: usize) f64 {
-    return if (p < self.way.contention.len) self.way.contention[p] else 0;
-}
-
-/// Whether the person `k` kept for choice `c` has a slot free after the
-/// slot `i` of `d`, in `order`, within the horizon
-fn hasLater(self: *Offer, c: *Choice, k: usize, d: day.Day, i: u32, order: Placer.Order) Error!bool {
-    const p = self.people[k] orelse return true;
+/// Whether one of the people of candidate `x` of `c`, kept, has a slot
+/// free after the slot `i` of `d`, in `order`, within the horizon
+fn hasLater(self: *Offer, c: *Choice, x: usize, d: day.Day, i: u32, order: Placer.Order) Error!bool {
     const forward = order == .forward;
     if (c.free_on) |f| if (if (forward) f > d else f < d) return true;
-    if (try self.book.free(p, d) > 0) {
-        const per = self.book.clock.perDay();
-        var s = i;
-        while (if (forward) s + 1 < per else s > 0) {
-            s = if (forward) s + 1 else s - 1;
-            if (self.book.freeAt(p, d, s)) return true;
+    for (c.of[x]) |k| {
+        const p = self.people[k] orelse return true;
+        if (try self.book.free(p, d) > 0) {
+            const per = self.book.clock.perDay();
+            var s = i;
+            while (if (forward) s + 1 < per else s > 0) {
+                s = if (forward) s + 1 else s - 1;
+                if (self.book.freeAt(p, d, s)) return true;
+            }
         }
-    }
-    var x = d;
-    for (0..schedule.horizon) |_| {
-        x = if (forward) x + 1 else x - 1;
-        if (try self.book.free(p, x) > 0) {
-            c.free_on = x;
-            return true;
+        var y = d;
+        for (0..schedule.horizon) |_| {
+            y = if (forward) y + 1 else y - 1;
+            if (try self.book.free(p, y) > 0) {
+                c.free_on = y;
+                return true;
+            }
         }
     }
     return false;
