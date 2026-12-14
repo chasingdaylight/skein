@@ -1,8 +1,9 @@
 //! What a TaskJuggler plan (model/) means to Skein (Model.zig): the
 //! project's interval, calendar and currency, its resources, accounts and
 //! tasks. A property's own values are taken, and a task's inherited ones
-//! too when asked (`Taken`), and of scenarios the first's. A keyword Skein has no place for is listed,
-//! with how often and where first, not dropped silently.
+//! too when asked (`Taken`), and of scenarios the one asked for, else the
+//! first. A keyword Skein has no place for is listed, with how often and
+//! where first, not dropped silently.
 
 const std = @import("std");
 
@@ -23,8 +24,13 @@ const eql = values.eql;
 /// takes them, or those it inherits too, as the plan's schedule does
 pub const Taken = enum { own, inherited };
 
-pub fn read(arena: std.mem.Allocator, plan: *Plan, taken: Taken) Error!Model {
-    var r: Reader = .{ .arena = arena, .plan = plan, .taken = taken };
+/// What is read: which values, and of which scenario, by its ID (#481);
+/// the first when none is named or the one named is not there
+pub const How = struct { taken: Taken = .own, scenario: ?[]const u8 = null };
+
+pub fn read(arena: std.mem.Allocator, plan: *Plan, how: How) Error!Model {
+    const scenario = if (how.scenario) |id| plan.scenario(id) orelse 0 else 0;
+    var r: Reader = .{ .arena = arena, .plan = plan, .taken = how.taken, .scenario = scenario };
     try r.project();
     try read_shifts.weeks(&r);
     for (plan.properties.items) |*p| switch (p.kind) {
@@ -97,6 +103,8 @@ pub const Reader = struct {
     arena: std.mem.Allocator,
     plan: *Plan,
     taken: Taken = .own,
+    /// the scenario read, by index
+    scenario: u32 = 0,
     /// while an inherited value is read: what it skips was noted where it is written
     quiet: bool = false,
     model: Model = .{},
@@ -116,6 +124,12 @@ pub const Reader = struct {
     slot_set: ?u16 = null,
     /// the working hours of each shift, by its ID
     shift_weeks: std.StringHashMapUnmanaged(values.Week) = .empty,
+
+    /// Whether `a` holds a value of the scenario read: its own, one it
+    /// inherits from the scenario above, or one of every scenario
+    pub fn inScenario(self: *const Reader, a: Property.Attr) bool {
+        return a.scenario == null or a.scenario.? == self.scenario;
+    }
 
     /// Notes what Skein does not take: `what`, written at `t`
     pub fn skip(self: *Reader, t: Token, what: []const u8) Error!void {
@@ -148,8 +162,8 @@ pub const Reader = struct {
     }
 
     /// The nodes written for `p` itself, not held by what it inherits from,
-    /// of the first scenario or of all; those of other scenarios noted as
-    /// not taken
+    /// of the scenario read or of all; for the import, which takes one
+    /// scenario, those of the others noted as not taken
     pub fn own(self: *Reader, p: *const Property) Error![]const *const Tree.Node {
         const Set = std.AutoHashMapUnmanaged(*const Tree.Node, void);
         var inherited: Set = .empty;
@@ -159,11 +173,11 @@ pub const Reader = struct {
         }
         var seen: Set = .empty;
         var out: std.ArrayList(*const Tree.Node) = .empty;
-        for (p.attrs.items) |a| if (a.scenario == null or a.scenario.? == 0) for (a.nodes) |n| {
+        for (p.attrs.items) |a| if (self.inScenario(a)) for (a.nodes) |n| {
             if (inherited.contains(n) or (try seen.getOrPut(self.arena, n)).found_existing) continue;
             try out.append(self.arena, n);
         };
-        for (p.attrs.items) |a| if (a.scenario != null and a.scenario.? != 0 and !a.inherited) for (a.nodes) |n| {
+        if (self.taken == .own) for (p.attrs.items) |a| if (!self.inScenario(a) and !a.inherited) for (a.nodes) |n| {
             if (inherited.contains(n) or (try seen.getOrPut(self.arena, n)).found_existing) continue;
             try self.skip(n.token, "values of scenarios other than the first");
         };
@@ -180,7 +194,7 @@ pub const Reader = struct {
         if (self.taken == .inherited) {
             var taken: std.AutoHashMapUnmanaged(*const Tree.Node, void) = .empty;
             for (mine) |n| try taken.put(self.arena, n, {});
-            for (p.attrs.items) |a| if (a.scenario == null or a.scenario.? == 0) for (a.nodes) |n| {
+            for (p.attrs.items) |a| if (self.inScenario(a)) for (a.nodes) |n| {
                 if ((try taken.getOrPut(self.arena, n)).found_existing) continue;
                 try out.append(self.arena, .{ .node = n, .inherited = true });
             };
@@ -217,8 +231,9 @@ pub const Reader = struct {
             }
         }
         const scenarios = self.plan.scenarios.items;
-        if (scenarios.len > 0) self.model.scenario = scenarios[0].id;
-        for (scenarios[@min(1, scenarios.len)..]) |s| if (s.token) |t| try self.skip(t, "scenarios other than the first");
+        if (scenarios.len > 0) self.model.scenario = scenarios[self.scenario].id;
+        // the plan's schedule takes each scenario (#481); the import one
+        if (self.taken == .own) for (scenarios[@min(1, scenarios.len)..]) |s| if (s.token) |t| try self.skip(t, "scenarios other than the first");
         for (self.plan.others.items) |n| try self.other(n);
         for (try self.own(&self.plan.global)) |n| try self.global(n);
         self.model.slot = self.slot_set orelse zones.largestSlot(self.model.timezone);
@@ -248,7 +263,8 @@ pub const Reader = struct {
                 self.model.now_minute = values.minuteOf(v[0]) orelse 0;
             }
         } else if (eql(k, "trackingscenario")) {
-            self.model.projection = eql(v[0].token.text, self.model.scenario);
+            // that scenario and those derived from it
+            self.model.projection = if (self.plan.scenario(v[0].token.text)) |t| self.plan.derives(self.scenario, t) else false;
         } else if (eql(k, "rate")) {
             self.model.rate = values.number(v[0]);
         } else if (eql(k, "balance")) {
@@ -323,7 +339,7 @@ pub const Reader = struct {
         var week = values.default_week;
         var any = false;
         for (p.attrs.items) |a| {
-            if (!eql(a.keyword.word, "workinghours") or (a.scenario != null and a.scenario.? != 0)) continue;
+            if (!eql(a.keyword.word, "workinghours") or !self.inScenario(a)) continue;
             for (a.nodes) |n| try values.workingHours(self.arena, n, &week);
             any = any or a.nodes.len > 0;
         }

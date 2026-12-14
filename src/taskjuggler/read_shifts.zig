@@ -30,7 +30,7 @@ pub fn weeks(r: *Reader) Error!void {
 pub fn of(r: *Reader, p: *const Property) Error![]const values.Shift {
     var out: std.ArrayList(values.Shift) = .empty;
     for (p.attrs.items) |a| {
-        if (!isShifts(a.keyword.word) or (a.scenario != null and a.scenario.? != 0)) continue;
+        if (!isShifts(a.keyword.word) or !r.inScenario(a)) continue;
         for (a.nodes) |n| try out.appendSlice(r.arena, try list(r, n));
     }
     return out.items;

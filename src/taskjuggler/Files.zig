@@ -24,6 +24,8 @@ root: Io.Dir,
 project: ?*const Project = null,
 /// a task's inherited values taken too, as the schedule takes them
 taken: read_plan.Taken = .own,
+/// the scenario read, by its ID; null for the first
+scenario: ?[]const u8 = null,
 /// the files read for includes, from the project's root, in the order read
 included: std.ArrayList([]const u8) = .empty,
 
@@ -36,7 +38,7 @@ pub fn loadFile(self: *Files, arena: std.mem.Allocator, path: []const u8) Parser
         .loader = .{ .ctx = self, .read = read },
         .env = .{ .get = environment },
         .now = clock - @mod(clock, 3600),
-    }, self.taken);
+    }, .{ .taken = self.taken, .scenario = self.scenario });
 }
 
 /// The plan of `path` as tj3 builds it, with the text of each of its

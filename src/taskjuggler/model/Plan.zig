@@ -18,6 +18,8 @@ pub const Scenario = struct {
     parent: ?u32 = null,
     /// where it is declared; null for the one tj3 makes when none is
     token: ?Token = null,
+    /// scheduled and reported (`active`, else its parent's; #481)
+    active: bool = true,
 };
 
 /// A reference to a property: the token that names it, and which

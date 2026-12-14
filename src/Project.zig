@@ -81,6 +81,8 @@ unsaved: []const Unsaved = &.{},
 /// the baseline the project is read as, whose frozen forge values its plan
 /// takes (planning/frozen.zig); null for the files as they are
 baseline: ?[]const u8 = null,
+/// the scenario of the plan read (`--scenario`, #481); null for the first
+scenario: ?[]const u8 = null,
 
 pub const Unsaved = struct { file: []const u8, text: []const u8 };
 

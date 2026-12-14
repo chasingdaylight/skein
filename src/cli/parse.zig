@@ -80,6 +80,7 @@ const options = [_]struct { name: []const u8, takes_value: bool, repeatable: boo
     .{ .name = "--listen", .takes_value = true },
     .{ .name = "--as-of", .takes_value = true },
     .{ .name = "--today", .takes_value = false },
+    .{ .name = "--scenario", .takes_value = true },
 };
 
 /// The command `args` (without the program's name) ask for; help when
@@ -132,6 +133,7 @@ fn parseWith(arena: std.mem.Allocator, args: []const []const u8, capture: ?*[]co
         .root = p.value("--root") orelse ".",
         .state = if (p.flag("--working")) .working else if (p.flag("--current")) .current else .recorded,
         .offline = p.flag("--offline"),
+        .scenario = p.value("--scenario"),
     };
     const words = p.words.items;
 
@@ -184,7 +186,7 @@ fn parseWith(arena: std.mem.Allocator, args: []const []const u8, capture: ?*[]co
         return .{ .pin = .{ .common = common, .name = if (words.len > 0) words[0] else null, .revision = if (words.len == 2) words[1] else null } };
     }
     if (eql(name, "trace")) {
-        if (try p.allow(&.{ "--root", "--json", "--current", "--working", "--offline", "--results", "--implementation", "--implementation-version" })) |problem| return .{ .misuse = problem };
+        if (try p.allow(&.{ "--root", "--json", "--current", "--working", "--offline", "--results", "--implementation", "--implementation-version", "--scenario" })) |problem| return .{ .misuse = problem };
         if (words.len != 1) return .{ .misuse = "trace takes one item" };
         return .{ .trace = .{ .common = common, .id = words[0], .json = p.flag("--json"), .results = try p.results() } };
     }
@@ -263,7 +265,7 @@ fn parseWith(arena: std.mem.Allocator, args: []const []const u8, capture: ?*[]co
         return .{ .migrate = .{ .common = common, .write = p.flag("--write"), .single_file = p.flag("--single-file") } };
     }
     if (eql(name, "load") or eql(name, "cost")) {
-        if (try p.allow(&.{ "--root", "--json", "--offline" })) |problem| return .{ .misuse = problem };
+        if (try p.allow(&.{ "--root", "--json", "--offline", "--scenario" })) |problem| return .{ .misuse = problem };
         const load_options: opts.Load = .{ .common = common, .json = p.flag("--json") };
         if (eql(name, "cost")) return if (words.len > 0) .{ .misuse = "cost takes no items" } else .{ .cost = load_options };
         return if (words.len > 0) .{ .misuse = "load takes no items" } else .{ .load = load_options };
@@ -307,7 +309,7 @@ fn parseWith(arena: std.mem.Allocator, args: []const []const u8, capture: ?*[]co
         return .{ .move = .{ .common = common, .old = words[0], .new = words[1], .alias = keep } };
     }
     if (eql(name, "render")) {
-        if (try p.allow(&.{ "--root", "--out", "--format", "--profile", "--current", "--working", "--offline", "--results", "--implementation", "--implementation-version", "--editions", "--controlled", "--edit", "--wasm" })) |problem| return .{ .misuse = problem };
+        if (try p.allow(&.{ "--root", "--out", "--format", "--profile", "--current", "--working", "--offline", "--results", "--implementation", "--implementation-version", "--editions", "--controlled", "--edit", "--wasm", "--scenario" })) |problem| return .{ .misuse = problem };
         if (words.len > 0) return .{ .misuse = "render takes no items" };
         const format: Render.Format = if (p.value("--format")) |f| std.meta.stringToEnum(Render.Format, f) orelse
             return .{ .misuse = "render: the formats are markdown, html and document" } else .markdown;
@@ -324,7 +326,7 @@ fn parseWith(arena: std.mem.Allocator, args: []const []const u8, capture: ?*[]co
         return .{ .api = .{ .common = common, .method = method, .path = words[1], .query = if (words.len == 3) words[2] else "" } };
     }
     if (eql(name, "serve")) {
-        if (try p.allow(&.{ "--root", "--port", "--profile", "--current", "--working", "--offline", "--results", "--implementation", "--implementation-version", "--listen", "--url", "--sign-in", "--user-header", "--email-header", "--proxy", "--issuer", "--session-hours", "--session-days" })) |problem| return .{ .misuse = problem };
+        if (try p.allow(&.{ "--root", "--port", "--profile", "--current", "--working", "--offline", "--results", "--implementation", "--implementation-version", "--listen", "--url", "--sign-in", "--user-header", "--email-header", "--proxy", "--issuer", "--session-hours", "--session-days", "--scenario" })) |problem| return .{ .misuse = problem };
         if (words.len > 0) return .{ .misuse = "serve takes no items" };
         const port = if (p.value("--port")) |n| std.fmt.parseInt(u16, n, 10) catch return .{ .misuse = "serve --port: a port's number, as 8080" } else Serve.default_port;
         const sign_in: Serve.SignIn = if (p.value("--sign-in")) |s| std.meta.stringToEnum(Serve.SignIn, s) orelse return .{ .misuse = "serve --sign-in: proxy, forge or oidc" } else .none;

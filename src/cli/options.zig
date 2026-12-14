@@ -84,6 +84,8 @@ pub const Common = struct {
     /// the baseline the project is read as (an edition of it): its plan takes
     /// the forge's values frozen then, not the forge's now
     baseline: ?[]const u8 = null,
+    /// the scenario of the plan read (#481); null for the first
+    scenario: ?[]const u8 = null,
 };
 
 pub const TemplateCommand = struct {
