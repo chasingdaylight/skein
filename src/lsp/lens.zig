@@ -1,12 +1,16 @@
 //! Code lenses: above each item declared in a file, its links, when it has
 //! any, which open a pick of the items they lead to (`skein.pickLinked`),
-//! and "Trace" (`skein.trace`). The commands are the extension's.
+//! and "Trace" (`skein.trace`); above a work item that is a task of the
+//! plan, the task (`skein.openAt`), and above the task, the work item
+//! (`skein.openItem`). The commands are the extension's.
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const json = std.json;
 
 const Item = @import("../graph/Item.zig");
+const Model = @import("../taskjuggler/Model.zig");
+const Workspace = @import("../commands/Workspace.zig");
 const Server = @import("Server.zig");
 const protocol = @import("protocol.zig");
 const walk = @import("../graph/walk.zig");
@@ -36,8 +40,32 @@ pub fn codeLens(s: *Server, a: Allocator, id: json.Value, params: json.Value) Se
             .command = "skein.trace",
             .arguments = try a.dupe(json.Value, &.{.{ .string = item.id }}),
         } });
+        if (taskOf(&ws, item)) |task| try out.append(a, .{ .range = range, .command = .{
+            .title = try a.print("task {s}", .{task.id}),
+            .command = "skein.openAt",
+            .arguments = try a.dupe(json.Value, &.{ .{ .string = try s.uriOf(a, &ws, task.file) }, .{ .integer = task.line -| 1 } }),
+        } });
+    }
+    // in the plan's files: above a task, the work item it is
+    for (ws.graph.items) |*item| {
+        const task = taskOf(&ws, item) orelse continue;
+        if (!std.mem.eql(u8, task.file, file)) continue;
+        const line: usize = task.line -| 1;
+        try out.append(a, .{ .range = .{ .start = .{ .line = line, .character = 0 }, .end = .{ .line = line, .character = 0 } }, .command = .{
+            .title = try a.print("work item {s}", .{item.id}),
+            .command = "skein.openItem",
+            .arguments = try a.dupe(json.Value, &.{.{ .string = item.id }}),
+        } });
     }
     try s.respond(a, id, out.items);
+}
+
+/// The task of the plan a work item written in a document is; null for another item
+fn taskOf(ws: *const Workspace, item: *const Item) ?*const Model.Task {
+    const t = item.task orelse return null;
+    if (item.inPlan()) return null;
+    const plan = ws.graph.plan orelse return null;
+    return &plan.model.tasks[t];
 }
 
 /// "verifies lex.a · refines from sys.b, sys.c +2"

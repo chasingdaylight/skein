@@ -165,6 +165,20 @@ pub fn plan(s: *Server, a: Allocator, id: json.Value, params: json.Value) Server
     try s.publishAll(a);
 }
 
+/// The days the schedule gives an item now
+pub const Dates = struct { start: ?day.Day, finish: ?day.Day };
+
+/// The days the schedule gives the item `item_id` now; null when it is not scheduled
+pub fn datesOf(s: *Server, a: Allocator, ws: *Workspace, item_id: []const u8) Server.Error!?Dates {
+    if (!ws.items_read) return null;
+    const resources = try resourcesOf(s, a, ws);
+    const works = (try planning_forge.collect(s.io, a, ws.root, &ws.project, &ws.graph, true)).works;
+    for (try schedule.compute(a, works, resources, try tracking.settings(s.io, a, ws.root, &ws.project))) |e| {
+        if (std.mem.eql(u8, e.work.item.id, item_id)) return .{ .start = e.start, .finish = e.finish };
+    }
+    return null;
+}
+
 /// The start the schedule gives an item now
 fn currentStart(a: Allocator, works: []Work, resources: *const Resources, settings: schedule.Settings, item_id: []const u8) Allocator.Error!?day.Day {
     for (try schedule.compute(a, works, resources, settings)) |e| {

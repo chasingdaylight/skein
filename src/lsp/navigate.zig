@@ -15,6 +15,8 @@ const place = @import("../taskjuggler/edit/place.zig");
 const Server = @import("Server.zig");
 const plan_file = @import("plan_file.zig");
 const plan_ids = @import("plan_ids.zig");
+const planning = @import("planning.zig");
+const day = @import("../planning/day.zig");
 const protocol = @import("protocol.zig");
 
 const Allocator = std.mem.Allocator;
@@ -180,7 +182,7 @@ pub fn hover(s: *Server, a: Allocator, id: json.Value, params: json.Value) Serve
     const o = &found.o;
     var text: std.ArrayList(u8) = .empty;
     if (found.target) |target| switch (target) {
-        .property => |i| try describe(a, o, o.plan.plan.get(i), &text),
+        .property => |i| try describe(s, a, o, o.plan.plan.get(i), &text),
         .macro => |name| if (o.plan.macros.get(name)) |m| {
             // tj3's own are defined by no `macro`: their token has no text
             const own = macroToken(o, name).?.text.len > 0;
@@ -195,11 +197,12 @@ pub fn hover(s: *Server, a: Allocator, id: json.Value, params: json.Value) Serve
     return true;
 }
 
-fn describe(a: Allocator, o: *const plan_file.Opened, prop: *Property, out: *std.ArrayList(u8)) Allocator.Error!void {
+fn describe(s: *Server, a: Allocator, o: *plan_file.Opened, prop: *Property, out: *std.ArrayList(u8)) Server.Error!void {
     try out.print(a, "**{t}** `{s}`", .{ prop.kind, prop.full_id });
     if (prop.name.len > 0) try out.print(a, " {s}", .{prop.name});
     if (prop.children.items.len > 0) try out.print(a, ", {d} under it", .{prop.children.items.len});
     try out.appendSlice(a, "\n\n");
+    if (prop.kind == .task) try workItem(s, a, o, prop.full_id, out);
     // what is written for it, as written, not what it inherits
     var written: std.ArrayList(u8) = .empty;
     var lines: usize = 0;
@@ -220,6 +223,30 @@ fn describe(a: Allocator, o: *const plan_file.Opened, prop: *Property, out: *std
         }
     }
     if (written.items.len > 0) try codeBlock(a, out, written.items);
+}
+
+/// The work item the task `full_id` is: its ID, where it is written, its
+/// type and status, its links, and its days as scheduled now
+fn workItem(s: *Server, a: Allocator, o: *plan_file.Opened, full_id: []const u8, out: *std.ArrayList(u8)) Server.Error!void {
+    const plan = o.ws.graph.plan orelse return;
+    const item = for (o.ws.graph.items) |*item| {
+        const t = item.task orelse continue;
+        if (eql(u8, plan.model.tasks[t].id, full_id)) break item;
+    } else return;
+    try out.print(a, "Work item `{s}`", .{item.id});
+    if (!item.inPlan()) try out.print(a, " in {s}", .{item.file});
+    if (o.ws.project.schema.itemType(item.type_name)) |t| try out.print(a, " ({s}, {s})", .{ item.type_name, item.effectiveStatus(t) });
+    try out.appendSlice(a, "\n\n");
+    if (item.links.len > 0) {
+        try out.appendSlice(a, "Links:");
+        for (item.links, 0..) |l, k| try out.print(a, "{s} {s} `{s}`", .{ if (k > 0) "," else "", l.type_name, l.target });
+        try out.appendSlice(a, "\n\n");
+    }
+    const dates = try planning.datesOf(s, a, &o.ws, item.id) orelse return;
+    const start = dates.start orelse return;
+    try out.print(a, "Scheduled {s}", .{&day.format(start)});
+    if (dates.finish) |f| try out.print(a, " to {s}", .{&day.format(f)});
+    try out.appendSlice(a, "\n\n");
 }
 
 fn codeBlock(a: Allocator, out: *std.ArrayList(u8), body: []const u8) Allocator.Error!void {

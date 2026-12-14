@@ -194,6 +194,11 @@
         "category": "Skein"
       },
       {
+        "command": "skein.openAt",
+        "title": "Go to a Place",
+        "category": "Skein"
+      },
+      {
         "command": "skein.newItemHere",
         "title": "New Item in This Document...",
         "category": "Skein",
@@ -268,6 +273,10 @@
         },
         {
           "command": "skein.pickLinked",
+          "when": "false"
+        },
+        {
+          "command": "skein.openAt",
           "when": "false"
         },
         {

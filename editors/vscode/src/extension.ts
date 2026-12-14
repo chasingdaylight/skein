@@ -143,7 +143,7 @@ let running: Server | undefined;
 const docs = "https://skein.chasingdaylight.dev/";
 
 /** The commands left out of the list of all commands: those that need an argument, and the list itself */
-const unlisted = new Set(["skein.copyId", "skein.pickLinked", "skein.showCommands"]);
+const unlisted = new Set(["skein.copyId", "skein.openAt", "skein.pickLinked", "skein.showCommands"]);
 
 /** A list of Skein's commands, Show Coverage first, to run one; Choose Project only where there are several */
 async function showCommands(context: vscode.ExtensionContext, several: boolean): Promise<void> {

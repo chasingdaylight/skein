@@ -661,5 +661,6 @@ test {
     _ = @import("_test/symbols.zig");
     _ = @import("_test/navigate.zig");
     _ = @import("_test/plan_edit.zig");
+    _ = @import("_test/plan_items.zig");
     _ = @import("_test/form.zig");
 }
