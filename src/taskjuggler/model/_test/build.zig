@@ -228,3 +228,16 @@ test "the task tree as tj3 checks it before scheduling" {
     );
     try testing.expectEqualStrings("container_duration@3 container_milestone@3 task_depend_self@4 task_depend_parent@5 task_depend_multi@6 milestone_duration@9 milestone_start_end@9 task_depend_child@10 ", try messages(a, plan));
 }
+
+test "a start, an end and a length: too many, unless the task is scheduled or sized by effort" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const plan = try planOf(a,
+        \\project p "P" 2027-03-01 +3m
+        \\task a "A" { start 2027-03-01 end 2027-03-05 length 2d }
+        \\task b "B" { start 2027-03-01 end 2027-03-05 effort 2d }
+        \\task c "C" { start 2027-03-01 end 2027-03-05 duration 2d scheduled }
+    );
+    try testing.expectEqualStrings("task_overspecified@2 ", try messages(a, plan));
+}
