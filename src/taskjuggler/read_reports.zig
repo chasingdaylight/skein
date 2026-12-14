@@ -1,5 +1,5 @@
 //! TaskJuggler's reports read (#482): `taskreport`, `resourcereport`,
-//! `textreport`, `accountreport` and `tracereport`, each with what it
+//! `textreport`, `accountreport`, `tracereport` and `icalreport`, each with what it
 //! inherits from the report it is in, for `skein render` to write. The
 //! other kinds, and what Skein does not render yet, are listed.
 
@@ -25,7 +25,7 @@ pub const known_columns = [_][]const u8{
 /// The report `p`, in `out`; null for one of a kind Skein does not render
 pub fn report(r: *Reader, p: *const Property, out: *std.ArrayList(Report), index: []?u32, at: u32) Error!void {
     const word = if (p.node) |n| n.keyword.word else return;
-    const kind: report_model.Kind = if (eql(word, "taskreport")) .task else if (eql(word, "resourcereport")) .resource else if (eql(word, "textreport")) .text else if (eql(word, "accountreport")) .account else if (eql(word, "tracereport")) .trace else {
+    const kind: report_model.Kind = if (eql(word, "taskreport")) .task else if (eql(word, "resourcereport")) .resource else if (eql(word, "textreport")) .text else if (eql(word, "accountreport")) .account else if (eql(word, "tracereport")) .trace else if (eql(word, "icalreport")) .ical else {
         return r.skip(p.token, try r.arena.print("reports of the kind {s}", .{word}));
     };
     var rep: Report = .{ .kind = kind, .id = p.full_id, .name = p.name, .file = p.token.at.file, .line = p.token.at.line };
@@ -34,7 +34,7 @@ pub fn report(r: *Reader, p: *const Property, out: *std.ArrayList(Report), index
         const last = a.nodes[a.nodes.len - 1];
         try attribute(r, &rep, a, last);
     };
-    if (rep.formats.len > 0 and report_model.fileName(rep.name) == null) {
+    if ((rep.formats.len > 0 or kind == .ical) and report_model.fileName(rep.name) == null) {
         try r.note(p.node.?, "skein_report_name", "the report '{s}' is not written: '{s}' is no file name under the output's reports/", .{ rep.id, rep.name });
     }
     index[at] = @intCast(out.items.len);
@@ -70,6 +70,13 @@ fn attribute(r: *Reader, rep: *Report, a: Property.Attr, n: *const Tree.Node) Er
         rep.rolluptask = exprOf(v);
     } else if (eql(k, "rollupresource")) {
         rep.rollupresource = exprOf(v);
+    } else if (eql(k, "hidejournalentry")) {
+        rep.hidejournalentry = exprOf(v);
+    } else if (eql(k, "novevents")) {
+        rep.novevents = true;
+    } else if (eql(k, "scenario")) {
+        // an iCalendar report's: Skein schedules one
+        if (!eql(v[0].token.text, r.model.scenario) and !a.inherited) try r.skip(n.token, "a report's scenarios");
     } else if (eql(k, "hideaccount")) {
         rep.hideaccount = exprOf(v);
     } else if (eql(k, "rollupaccount")) {

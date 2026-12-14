@@ -20,6 +20,7 @@ const calendar = @import("calendar.zig");
 const columns = @import("columns.zig");
 const day = @import("../../planning/day.zig");
 const gantt = @import("../gantt.zig");
+const ical = @import("ical.zig");
 const report_model = @import("../../taskjuggler/report_model.zig");
 const richtext = @import("richtext.zig");
 const rows = @import("rows.zig");
@@ -74,8 +75,13 @@ pub fn outputs(arena: std.mem.Allocator, graph: *const Graph, plan: ?*const gant
     const d = try Data.init(arena, model, graph, plan);
     var out: std.ArrayList(Output) = .empty;
     for (model.reports) |*rep| {
-        if (rep.formats.len == 0) continue;
         const base = report_model.fileName(rep.name) orelse continue;
+        // an iCalendar report has no formats: it is written as one
+        if (rep.kind == .ical) {
+            try out.append(arena, .{ .path = try arena.print("reports/{s}.ics", .{base}), .text = try ical.write(&d, rep), .page = false });
+            continue;
+        }
+        if (rep.formats.len == 0) continue;
         const csv_path = try arena.print("reports/{s}.csv", .{base});
         var w: Writer = .{ .d = &d, .rep = rep, .earlier = if (rep.kind != .trace) null else if (earlier) |e| e.read(e.ctx, csv_path) else null };
         var csv = rep.kind == .trace;
@@ -116,6 +122,7 @@ const Writer = struct {
         const a = self.d.arena;
         var out: std.ArrayList(u8) = .empty;
         switch (self.rep.kind) {
+            .ical => {},
             .text => for ([_][]const u8{ self.rep.left, self.rep.center, self.rep.right }) |t| try out.appendSlice(a, try self.rich(t)),
             .task, .resource, .account, .trace => {
                 try out.appendSlice(a, try self.rich(self.rep.prolog));
@@ -186,7 +193,7 @@ const Writer = struct {
         return switch (self.rep.kind) {
             .resource => .resource,
             .account => .account,
-            .task, .text, .trace => .task,
+            .task, .text, .trace, .ical => .task,
         };
     }
 

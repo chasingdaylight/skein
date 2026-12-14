@@ -6,7 +6,7 @@ const std = @import("std");
 
 const Tree = @import("grammar/Tree.zig");
 
-pub const Kind = enum { task, resource, account, text, trace };
+pub const Kind = enum { task, resource, account, text, trace, ical };
 
 pub const Format = enum { html, csv };
 
@@ -75,6 +75,9 @@ pub const Report = struct {
     rollupresource: ?*const Tree.Expr = null,
     hideaccount: ?*const Tree.Expr = null,
     rollupaccount: ?*const Tree.Expr = null,
+    hidejournalentry: ?*const Tree.Expr = null,
+    /// an iCalendar report's: no events, to-dos alone
+    novevents: bool = false,
     sorttasks: []const Sort = &.{},
     sortresources: []const Sort = &.{},
     sortaccounts: []const Sort = &.{},
