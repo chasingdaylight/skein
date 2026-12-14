@@ -21,6 +21,11 @@ last: ?day.Day = null,
 scenario: []const u8 = "plan",
 /// `now`: the day the plan is as of
 now: ?day.Day = null,
+/// the minute of the day of `now`
+now_minute: u16 = 0,
+/// whether `trackingscenario` names the scenario Skein schedules: it is
+/// projected from `now`, nothing booked before it
+projection: bool = false,
 currency: []const u8 = "",
 /// a day's, for resources that give none
 rate: ?f64 = null,
@@ -111,6 +116,9 @@ pub const Task = struct {
     /// what an `extend`ed text attribute `Skein` gives: the ID it had in Skein
     skein_id: ?[]const u8 = null,
     effort: ?[]const u8 = null,
+    /// `effortdone` and `effortleft`, as written
+    effort_done: ?[]const u8 = null,
+    effort_left: ?[]const u8 = null,
     length: ?[]const u8 = null,
     /// `duration`: calendar time, in minutes
     duration: ?u64 = null,
