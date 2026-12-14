@@ -25,7 +25,10 @@ pub fn task(self: *Reader, p: *const Property) Error!void {
     };
     var accounts: usize = 0;
     var attributes: std.ArrayList(Model.Attribute) = .empty;
-    for (try self.own(p)) |n| {
+    defer self.quiet = false;
+    for (try self.taskNodes(p)) |w| {
+        const n = w.node;
+        self.quiet = w.inherited;
         const k = n.keyword.word;
         const v = n.values;
         if (eql(k, "effort") or eql(k, "length")) {
@@ -54,7 +57,7 @@ pub fn task(self: *Reader, p: *const Property) Error!void {
         } else if (eql(k, "scheduling")) {
             t.late = eql(v[0].token.text, "alap");
         } else if (eql(k, "depends") or eql(k, "precedes")) {
-            try dependencies(self, n, &t);
+            try dependencies(self, n, &t, if (w.inherited) self.writtenFor(p, n).full_id else t.id);
         } else if (eql(k, "allocate")) {
             try allocations(self, n, &t);
         } else if (eql(k, "chargeset")) {
@@ -89,12 +92,12 @@ pub fn task(self: *Reader, p: *const Property) Error!void {
     try self.tasks.append(self.arena, t);
 }
 
-/// `depends a, !b { gaplength 2d }`; `precedes` is the same seen from the
-/// other task
-fn dependencies(self: *Reader, n: *const Tree.Node, t: *Model.Task) Error!void {
+/// `depends a, !b { gaplength 2d }`, its references from the task `here`
+/// it is written for; `precedes` is the same seen from the other task
+fn dependencies(self: *Reader, n: *const Tree.Node, t: *Model.Task, here: []const u8) Error!void {
     for (n.values[0].list) |item| {
         const ref = item.group[0].token.text;
-        var dep: Model.Dependency = .{ .target = try resolve(self.arena, t.id, ref) };
+        var dep: Model.Dependency = .{ .target = try resolve(self.arena, here, ref) };
         if (item.group[1] == .block) for (item.group[1].block) |*s| {
             const k = s.keyword.word;
             if (eql(k, "gaplength") or eql(k, "gapduration")) {

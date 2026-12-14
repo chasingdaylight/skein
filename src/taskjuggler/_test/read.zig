@@ -75,7 +75,7 @@ pub const project =
 
 /// What `text` means to Skein; a test fails on an error in it
 pub fn readText(arena: std.mem.Allocator, text: []const u8) !Model {
-    const loaded = try load.load(arena, "acme.tjp", text, .{});
+    const loaded = try load.load(arena, "acme.tjp", text, .{}, .own);
     for (loaded.messages) |m| if (m.severity == .@"error") std.debug.print("acme.tjp:{d}: {s} ({s})\n", .{ m.at.line, m.text, m.id });
     try testing.expect(!loaded.failed);
     return loaded.model;
@@ -155,7 +155,7 @@ test "a plan Skein exported before #536 and #540: read, with warnings" {
         \\extend task { text skein "Skein ID" }
         \\task a "A" { skein "REQ-1" }
     ;
-    const loaded = try load.load(arena.allocator(), "old.tjp", text, .{});
+    const loaded = try load.load(arena.allocator(), "old.tjp", text, .{}, .own);
     try testing.expect(!loaded.failed);
     var lines: [3]u32 = undefined;
     for (loaded.messages, 0..) |m, i| {

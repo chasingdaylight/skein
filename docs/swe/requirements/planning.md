@@ -36,6 +36,9 @@ Allocation shall be TaskJuggler's: of alternatives, one picked for each slot (`p
 %req[planning.tj.checks]
 `skein check` shall report the plan's task tree as tj3 checks it before scheduling: a container with a duration (`effort`, `length` or `duration`) or written as a milestone, a milestone with a duration, or with both `start` and `end`, and a task that depends on itself, on one of its parents or on one of its children, as errors; and a task that depends on another more than once as a warning. After scheduling, it shall warn of a task that starts before its `minstart` or after its `maxstart`, or ends before its `minend` or after its `maxend`, an end being the moment after a task's last day, as TaskJuggler's ends are; these bounds move nothing. (Part of #477.)
 
+%req[planning.tj.inheritance]
+With `[schedule] file`, each task shall be scheduled with the values it inherits as TaskJuggler gives them: what its parent, or the top level for a task at the top, holds of the keywords TaskJuggler passes down (`allocate`, `chargeset`, `depends`, `precedes`, `priority`, `minstart`, `maxend` and the others it marks so, and attributes of the user's own declared with `inherit`) when the task is declared, its own values written after them and winning; a dependency inherited names its task from the task it is written for. What Skein does not act on is listed where it is written, once. A container's dependencies hold all its children, as they hold other work (`planning.modes`), also those declared before them (Skein's rule, until #457 says what tj3 does with them). `skein import taskjuggler` takes a task's own values only (%[planning.tj.import]). (Part of #477.)
+
 %req[planning.tj.shifts planned]
 Shifts shall be TaskJuggler's: a `shift` declares working hours of its own, and a resource's, a task's or an allocation's `shifts` restricts its booking to the slots of the shift in each interval given. (#559.)
 
@@ -43,7 +46,7 @@ Shifts shall be TaskJuggler's: a `shift` declares working hours of its own, and 
 Limits shall be counted as TaskJuggler counts them, lower limits checked as its manual says; bookings shall be time that has happened; and the plan shall be tracked from `now`, which the commands that write the plan fill in with the current date and time where the plan refers to the current time as TaskJuggler does, so that committed files hold a fixed date. (emanspeaks, 2026-12-07; #476.)
 
 %req[planning.tj.dates planned]
-Fixed dates, containers, milestones and the checks after scheduling (runaway work, and the others of %[planning.tj.checks]) shall be TaskJuggler's: a container's dependencies passed to its children as each is declared, attributes inherited as TaskJuggler inherits them, and what tj3 reports after scheduling reported by `skein check`. (#477.)
+Fixed dates, containers, milestones and the checks after scheduling (runaway work, and the others of %[planning.tj.checks]) shall be TaskJuggler's, tasks taking what they inherit as %[planning.tj.inheritance] says, and what tj3 reports after scheduling reported by `skein check`. (#477.)
 
 %req[planning.tj.write planned]
 The commands that change the plan (`skein schedule`, `skein time`, `skein apply`, `skein new` and the editors' forms) shall edit the TaskJuggler files in place, at the source position of each value, through macros and includes; a value that comes from a macro's body is not edited, and the command says so. Unsized work Skein writes is `length 1d`, not a milestone. (emanspeaks, 2026-12-06; #478.)
