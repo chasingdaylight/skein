@@ -33,6 +33,9 @@ Tasks shall be scheduled in TaskJuggler's order: by priority, then by path criti
 %req[planning.tj.allocation]
 Allocation shall be TaskJuggler's: of alternatives, one picked for each slot (`planning.alternatives`), by the allocation's `select` (`minallocated` by default; `random` with the seed `[schedule] seed` of the configuration); with `persistent`, the one picked first, kept while they have a slot free within 1830 days in the direction it is scheduled, else picked again, which `check` warns of as `broken_persistence`, and `minallocated` going by the slots booked so far, then by criticalness; with `mandatory`, no slot booked unless the allocation has one free, a group all its members, as a team written alone or among alternatives. (emanspeaks, 2026-12-06; #475.)
 
+%req[planning.tj.checks]
+`skein check` shall report the plan's task tree as tj3 checks it before scheduling: a container with a duration (`effort`, `length` or `duration`) or written as a milestone, a milestone with a duration, or with both `start` and `end`, and a task that depends on itself, on one of its parents or on one of its children, as errors; and a task that depends on another more than once as a warning. After scheduling, it shall warn of a task that starts before its `minstart` or after its `maxstart`, or ends before its `minend` or after its `maxend`, an end being the moment after a task's last day, as TaskJuggler's ends are; these bounds move nothing. (Part of #477.)
+
 %req[planning.tj.shifts planned]
 Shifts shall be TaskJuggler's: a `shift` declares working hours of its own, and a resource's, a task's or an allocation's `shifts` restricts its booking to the slots of the shift in each interval given. (#559.)
 
@@ -40,7 +43,7 @@ Shifts shall be TaskJuggler's: a `shift` declares working hours of its own, and 
 Limits shall be counted as TaskJuggler counts them, lower limits checked as its manual says; bookings shall be time that has happened; and the plan shall be tracked from `now`, which the commands that write the plan fill in with the current date and time where the plan refers to the current time as TaskJuggler does, so that committed files hold a fixed date. (emanspeaks, 2026-12-07; #476.)
 
 %req[planning.tj.dates planned]
-Fixed dates, containers, milestones and the checks after scheduling (`minstart`, `maxstart`, `minend`, `maxend`, runaway work) shall be TaskJuggler's: a container's dependencies passed to its children as each is declared, attributes inherited as TaskJuggler inherits them, and what tj3 reports after scheduling reported by `skein check`. (#477.)
+Fixed dates, containers, milestones and the checks after scheduling (runaway work, and the others of %[planning.tj.checks]) shall be TaskJuggler's: a container's dependencies passed to its children as each is declared, attributes inherited as TaskJuggler inherits them, and what tj3 reports after scheduling reported by `skein check`. (#477.)
 
 %req[planning.tj.write planned]
 The commands that change the plan (`skein schedule`, `skein time`, `skein apply`, `skein new` and the editors' forms) shall edit the TaskJuggler files in place, at the source position of each value, through macros and includes; a value that comes from a macro's body is not edited, and the command says so. Unsized work Skein writes is `length 1d`, not a milestone. (emanspeaks, 2026-12-06; #478.)

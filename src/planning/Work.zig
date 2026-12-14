@@ -70,6 +70,12 @@ forge_due: ?day.Day = null,
 conflict: ?[]const u8 = null,
 /// as written; null when the item names none (`mode`)
 written_mode: ?[]const u8 = null,
+/// the first and last day it may start, and end on, where the plan says
+/// (TaskJuggler's `minstart`, `maxstart`, `minend`, `maxend`): checked only
+min_start: ?day.Day = null,
+max_start: ?day.Day = null,
+min_end: ?day.Day = null,
+max_end: ?day.Day = null,
 /// the items it follows (its predecessors), by `id`
 after: []const []const u8 = &.{},
 /// the work items it is part of, by `id`

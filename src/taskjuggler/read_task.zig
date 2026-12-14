@@ -43,6 +43,12 @@ pub fn task(self: *Reader, p: *const Property) Error!void {
             if (values.dateOf(v[0])) |d| t.start = d.day;
         } else if (eql(k, "end")) {
             t.last = values.lastDayOf(v[0]);
+        } else if (eql(k, "minstart") or eql(k, "maxstart")) {
+            const d = if (values.dateOf(v[0])) |x| x.day else null;
+            if (eql(k, "minstart")) t.min_start = d else t.max_start = d;
+        } else if (eql(k, "minend") or eql(k, "maxend")) {
+            const d = values.lastDayOf(v[0]);
+            if (eql(k, "minend")) t.min_end = d else t.max_end = d;
         } else if (eql(k, "priority")) {
             if (values.number(v[0])) |x| t.priority = @intFromFloat(std.math.clamp(x, 1, 1000));
         } else if (eql(k, "scheduling")) {

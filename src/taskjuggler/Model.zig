@@ -90,6 +90,12 @@ pub const Task = struct {
     last: ?day.Day = null,
     /// `scheduling alap`
     late: bool = false,
+    /// `minstart`, `maxstart`: the first and last day it may start; `minend`,
+    /// `maxend`: the first and last day it may end on; checked after scheduling
+    min_start: ?day.Day = null,
+    max_start: ?day.Day = null,
+    min_end: ?day.Day = null,
+    max_end: ?day.Day = null,
     priority: ?u32 = null,
     depends: []const Dependency = &.{},
     /// each allocation: a resource, or alternatives `ann|ben`
