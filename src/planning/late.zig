@@ -42,7 +42,7 @@ pub fn endOf(placer: *const Placer, e: *const Entry) End {
         } else false;
         if (!follows) continue;
         const s = after.startMoment() orelse return .waiting;
-        const by = after.work.beforeGap(c, calendar, s);
+        const by = after.work.beforeGap(c, calendar, e.work.id, s);
         out = if (out) |o| @min(o, by) else by;
     }
     if (out == null) if (e.work.finish orelse e.work.forge_due orelse parentFinish(entries, e)) |d| {
@@ -76,7 +76,7 @@ pub fn planEnd(placer: *const Placer, last: ?day.Day) ?Moment {
 /// with, at the end of a working slot
 fn deadline(placer: *const Placer, e: *const Entry, by: Moment) Moment {
     var out = by;
-    if (starts.floorsOf(placer.entries, e.work)) |floors| if (floors.finish) |f| {
+    if (starts.floorsOf(placer.entries, e.work, placer.calendar)) |floors| if (floors.finish) |f| {
         out = @max(out, Clock.at(f + 1, 0));
     };
     return placer.clock().prevWorking(placer.calendar, out);
@@ -92,10 +92,10 @@ fn earliest(placer: *const Placer, e: *const Entry) ?Moment {
         const before = starts.find(placer.entries, id) orelse continue;
         if (before.mode == .late) continue;
         const end = before.endMoment() orelse continue;
-        const may = e.work.afterGap(c, calendar, end);
+        const may = e.work.afterGap(c, calendar, id, end);
         out = if (out) |o| @max(o, may) else may;
     }
-    if (starts.floorsOf(placer.entries, e.work)) |floors| if (floors.start) |s| {
+    if (starts.floorsOf(placer.entries, e.work, calendar)) |floors| if (floors.start) |s| {
         const may = Clock.at(calendar.atOrAfter(s), 0);
         out = if (out) |o| @max(o, may) else may;
     };

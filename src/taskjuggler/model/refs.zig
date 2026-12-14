@@ -34,6 +34,9 @@ pub fn check(b: *Builder, i: ?u32, n: *const Tree.Node) Error!void {
         for (n.values[0].list) |item| if (item.group[1] == .block) for (item.group[1].block) |*x| {
             if (eql(u8, x.keyword.word, "gaplength")) try someSlot(b, x, x.values[0], "working_duration_too_small");
             if (eql(u8, x.keyword.word, "gapduration")) try wholeSlots(b, x);
+            if (x.values.len > 0) if (values.amount(x.values[0])) |a| if (a.number < 0) {
+                try b.report(.warning, "skein_lead", x.token, "a negative {s} is a lead, Skein's extension: tj3 cannot read this file", .{x.keyword.word});
+            };
         };
     } else if (eql(u8, name, "allocate")) {
         for (n.values[0].list) |item| {
@@ -142,7 +145,7 @@ fn hoursADay(b: *Builder) f64 {
 /// tj3 refuses an amount of working time that rounds to no slot
 fn someSlot(b: *Builder, n: *const Tree.Node, v: Tree.Value, id: []const u8) Error!void {
     const a = values.amount(v) orelse return;
-    const hours = values.hoursOf(v, hoursADay(b)) orelse if (a.number <= 0) 0 else return;
+    const hours = @abs(values.hoursOf(v, hoursADay(b)) orelse if (a.number == 0) 0 else return);
     const res = resolution(b);
     if (@round(hours * 60 / @as(f64, @floatFromInt(res))) < 1) try b.report(.@"error", id, n.token, "the {s} comes to no slot of {d} minutes", .{ n.keyword.word, res });
 }

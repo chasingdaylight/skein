@@ -54,7 +54,7 @@ fn amounts(schema: *const Schema, w: *const Work, calendar: *const Calendar, slo
     }
     for ([_]Planning.Role{ .duration, .estimate, .remaining, .lag, .daily, .weekly }) |role| {
         const value = item.attribute(roles.attribute(role) orelse continue) orelse continue;
-        const written = amount.parse(value) orelse {
+        const written = (if (role == .lag) amount.parseSigned(value) else amount.parse(value)) orelse {
             try report.add(item.file, item.line, 1, "{s}: {t}: '{s}' is no amount of time: " ++ amount.expected, .{ item.id, role, value });
             continue;
         };
@@ -63,7 +63,7 @@ fn amounts(schema: *const Schema, w: *const Work, calendar: *const Calendar, slo
             continue;
         }
         const clock: Clock = .{ .slot = slot_minutes };
-        const hours = written.hours(calendar);
+        const hours = @abs(written.hours(calendar));
         const slots = hours * 60.0 / @as(f64, @floatFromInt(slot_minutes));
         if (@abs(slots - @round(slots)) > 1e-9) {
             const n = if (role == .daily or role == .weekly) @as(u32, @intFromFloat(@floor(slots))) else clock.nearest(hours);

@@ -40,7 +40,7 @@ const Walk = struct {
             const start = after.startMoment() orelse continue;
             const end = after.endMoment() orelse continue;
             const latest_start = if (after.work.elapsed != null) self.latestEnd(j) - (end - start) else c.beforeWorking(self.calendar, self.latestEnd(j), c.workingBetween(self.calendar, start, end));
-            const must_end = after.work.beforeGap(c, self.calendar, latest_start);
+            const must_end = after.work.beforeGap(c, self.calendar, id, latest_start);
             out = @min(out, must_end);
         }
         self.latest[i] = out;

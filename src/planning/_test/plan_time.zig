@@ -104,7 +104,7 @@ test "a duration that truncates to no slot is a milestone" {
     const works = try Work.collect(r.arena.allocator(), &loaded.project.schema, &loaded.graph);
     try testing.expect(Work.find(works, "z").?.isMilestone());
     try testing.expectEqual(3 * 24 * 60, Work.find(works, "a").?.elapsed.?);
-    try testing.expectEqual(2 * 24 * 60, Work.find(works, "b").?.gap);
+    try testing.expectEqual(2 * 24 * 60, Work.find(works, "b").?.link_gaps[0].gap.gap);
     try testing.expectEqual(30, loaded.project.schedule_slot);
 }
 

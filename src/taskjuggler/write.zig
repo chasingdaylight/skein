@@ -230,7 +230,9 @@ const Writer = struct {
         }
         if (mode == .late) try self.out.print(a, "{s}scheduling alap\n", .{in});
         if (w.priority != Work.default_priority) try self.out.print(a, "{s}priority {d}\n", .{ in, w.priority });
-        const lag = w.lag.wholeDays(cal);
+        // tj3 reads no lead (#461): it is left out
+        const lag: u32 = if (w.lag.value < 0) 0 else w.lag.wholeDays(cal);
+        if (w.lag.value < 0 and (w.after.len > 0 or w.bounds.len > 0)) try self.note("leads, which tj3 cannot read, so it schedules the work after what it depends on ({s})", .{w.id});
         for (w.after) |id| {
             const j = indexOf(self.in.works, id) orelse continue;
             try self.out.print(a, "{s}depends {s}", .{ in, self.tj[j] });
@@ -245,7 +247,9 @@ const Writer = struct {
         for (w.bounds) |b| {
             const j = indexOf(self.in.works, b.target) orelse continue;
             if (b.kind == .start_to_start) {
-                try self.out.print(a, "{s}depends {s} {{ onstart }}\n", .{ in, self.tj[j] });
+                try self.out.print(a, "{s}depends {s} {{ onstart", .{ in, self.tj[j] });
+                if (lag > 0) try self.out.print(a, " gaplength {d}d", .{lag});
+                try self.out.appendSlice(a, " }\n");
             } else try self.note("dependencies finish to finish and start to finish ({s})", .{w.id});
         }
         try self.allocations(w, in);

@@ -94,29 +94,42 @@ pub fn momentOf(v: Tree.Value) ?i64 {
 
 pub const Amount = struct { number: f64, unit: []const u8 };
 
-/// A duration, `5 d`, as a number and its unit
+/// A duration, `5 d`, or a lead, `- 5 d` (#461), as a number and its unit
 pub fn amount(v: Tree.Value) ?Amount {
     const g = switch (v) {
         .group => |g| g,
         else => return null,
     };
+    if (g.len == 3 and g[0].token.is(.literal, "-")) return .{ .number = -(number(g[1]) orelse return null), .unit = g[2].token.text };
     if (g.len != 2) return null;
     return .{ .number = number(g[0]) orelse return null, .unit = g[1].token.text };
 }
 
-/// An amount in days of the calendar, up: `3d`, `2w`, `6m` (30 days), `1y`, `5h` (one)
+/// An amount in days of the calendar, up, with its sign: `3d`, `2w`, `6m`
+/// (30 days), `1y`, `5h` (one), `-5h` (minus one)
 pub fn calendarDays(v: Tree.Value) ?day.Day {
     const a = amount(v) orelse return null;
     const per: f64 = if (eql(a.unit, "d")) 1 else if (eql(a.unit, "w")) 7 else if (eql(a.unit, "m")) 30 else if (eql(a.unit, "y")) 365 else if (eql(a.unit, "h")) 1.0 / 24.0 else if (eql(a.unit, "min")) 1.0 / 1440.0 else return null;
-    return @intFromFloat(@ceil(a.number * per));
+    const up: day.Day = @intFromFloat(@ceil(@abs(a.number) * per));
+    return if (a.number < 0) -up else up;
 }
 
 /// An amount of calendar time in minutes: a day is 24 hours, a week 7
 /// days, a month 30.4167 days and a year 365, as tj3 counts them
 pub fn calendarMinutes(v: Tree.Value) ?u64 {
     const a = amount(v) orelse return null;
+    if (a.number < 0) return null;
     const per: f64 = if (eql(a.unit, "min")) 1 else if (eql(a.unit, "h")) 60 else if (eql(a.unit, "d")) 1440 else if (eql(a.unit, "w")) 7 * 1440 else if (eql(a.unit, "m")) 30.4167 * 1440 else if (eql(a.unit, "y")) 365 * 1440 else return null;
     return @intFromFloat(@floor(a.number * per));
+}
+
+/// An amount of calendar time in minutes, with its sign: a lead's negative
+pub fn signedMinutes(v: Tree.Value) ?i64 {
+    const a = amount(v) orelse return null;
+    if (a.number >= 0) return @intCast(calendarMinutes(v) orelse return null);
+    const g = v.group;
+    const m = calendarMinutes(.{ .group = g[1..] }) orelse return null;
+    return -@as(i64, @intCast(m));
 }
 
 /// An amount as Skein writes one (`2.5d`, `6h`, `30min`, `1w`); null for

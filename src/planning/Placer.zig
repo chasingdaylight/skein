@@ -249,7 +249,7 @@ pub fn place(self: *Placer, i: usize, start: Clock.Moment) Error!void {
         return;
     }
     // what it finishes with: it finishes no earlier (starts.zig)
-    const finish_floor = (starts.floorsOf(self.entries, w) orelse starts.Floors{}).finish;
+    const finish_floor = (starts.floorsOf(self.entries, w, self.calendar) orelse starts.Floors{}).finish;
     const by_effort = w.byEffort() and !self.has_children[i];
     if (by_effort and !w.estimate.?.isZero()) {
         if (try self.effort(i, start)) {
