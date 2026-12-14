@@ -180,6 +180,8 @@ slack = 0             # working days it can slip without moving the end
 critical = true
 ```
 
+A plan with several scenarios (TaskJuggler's) has the first's schedule as above, and each other active one's beside it, under `[scenarios.ID.items."t.build"]`; the JSON has them under `"scenarios"`, and the CSV a last column `scenario`.
+
 Where work starts or ends within a working day, not at its beginning or end, `start_time` and `end_time` give the time of day (`start_time = "13:00"`): the schedule places work at times of day, and a working day runs from 9:00 for the calendar's hours.
 
 Work with people who are listed in `.skein/resources.toml` has three more lines: `hours`, what they are booked to it (and `wanted`, when that is less than it asks); `criticalness`, how contended its path is; and `booked`, the hours of each (`booked = { "ann" = 24.0, "bob" = 8.0 }`). Where any of them has a rate, `cost` is those hours at their rates.

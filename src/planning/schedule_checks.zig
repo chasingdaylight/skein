@@ -2,7 +2,8 @@
 //! before its predecessors let it, a child outside its parent's dates, an
 //! item that finishes after its milestone, a float item with nothing to
 //! schedule it from, and a stored schedule that is not the one the items
-//! give now.
+//! give now; in the plan's first scenario, and of each other active one
+//! what is wrong in it alone (#481).
 
 const std = @import("std");
 const Io = std.Io;
@@ -20,6 +21,7 @@ const planning_forge = @import("forge.zig");
 const day = @import("day.zig");
 const tj_checks = @import("tj_checks.zig");
 const schedule = @import("schedule.zig");
+const scenario_schedules = @import("scenario_schedules.zig");
 const stored = @import("stored.zig");
 const starts = @import("starts.zig");
 const tracking = @import("tracking.zig");
@@ -27,7 +29,6 @@ const tracking = @import("tracking.zig");
 const Error = std.mem.Allocator.Error;
 
 pub fn run(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Project, graph: *const Graph, resources: *const Resources, offline: bool, report: *Report) !void {
-    const calendar = &resources.calendar;
     const collected = try planning_forge.collect(io, arena, root, project, graph, offline);
     const works = collected.works;
     if (works.len == 0) return;
@@ -36,6 +37,25 @@ pub fn run(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Proje
         try report.warn(w.item.file, w.item.line, 1, "{s}: it writes {s} that its issue {s} on the forge says otherwise of; the forge's are the truth, so leave them out", .{ w.item.id, what, w.issue.? });
     };
     const entries = try schedule.compute(arena, works, resources, try tracking.settings(io, arena, root, project));
+    try entryChecks(arena, project, graph, resources, entries, report);
+    // the other scenarios: what is wrong in one and not in the first, said of it
+    const others = try scenario_schedules.others(io, arena, root, project, graph, offline);
+    for (others) |o| {
+        var own: Report = .{ .arena = arena };
+        try entryChecks(arena, o.project, o.graph, o.resources, o.entries, &own);
+        try merge(report, &own, o.id);
+    }
+    // what the forge says is part of the schedule: without it, the stored one is not compared
+    if (collected.unlearned > 0) {
+        try report.warn(stored.toml_file, 0, 0, "the stored schedule is not checked: {d} issue{s} of work items could not be learned from the forge ({s})", .{ collected.unlearned, if (collected.unlearned == 1) "" else "s", collected.why });
+        return;
+    }
+    try checkStored(io, arena, root, project, entries, others, if (graph.plan) |*plan| plan.model.scenario else "", report);
+}
+
+/// What is wrong with the schedule `entries` of `project`
+fn entryChecks(arena: std.mem.Allocator, project: *const Project, graph: *const Graph, resources: *const Resources, entries: []schedule.Entry, report: *Report) Error!void {
+    const calendar = &resources.calendar;
     const tj: Tags = .{ .on = project.schedule_file != null };
     for (entries) |*e| {
         // what is wrong with another repository's work is for its own `check`
@@ -109,12 +129,18 @@ pub fn run(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Proje
         }
     }
     if (graph.plan) |*plan| try tj_checks.run(arena, &plan.model, entries, report);
-    // what the forge says is part of the schedule: without it, the stored one is not compared
-    if (collected.unlearned > 0) {
-        try report.warn(stored.toml_file, 0, 0, "the stored schedule is not checked: {d} issue{s} of work items could not be learned from the forge ({s})", .{ collected.unlearned, if (collected.unlearned == 1) "" else "s", collected.why });
-        return;
-    }
-    try checkStored(io, arena, root, project, entries, report);
+}
+
+/// Adds what `own`, the report of the scenario `id`, has and `report`
+/// has not, saying of which scenario
+fn merge(report: *Report, own: *const Report, id: []const u8) Error!void {
+    for (own.problems.items) |p| if (!has(report.problems.items, p)) try report.add(p.file, p.line, p.column, "in the scenario {s}: {s}", .{ id, p.message });
+    for (own.warnings.items) |p| if (!has(report.warnings.items, p)) try report.warn(p.file, p.line, p.column, "in the scenario {s}: {s}", .{ id, p.message });
+}
+
+fn has(list: []const Report.Problem, p: Report.Problem) bool {
+    for (list) |q| if (q.line == p.line and std.mem.eql(u8, q.file, p.file) and std.mem.eql(u8, q.message, p.message)) return true;
+    return false;
 }
 
 /// TaskJuggler's ID for a message, where the plan is its file
@@ -238,10 +264,10 @@ fn milestoneOf(project: *const Project, w: *const Work) ?[]const u8 {
 }
 
 /// Each stored file must be what `skein schedule` writes now
-fn checkStored(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Project, entries: []const schedule.Entry, report: *Report) Error!void {
-    try compare(io, arena, root, stored.toml_file, try stored.toml(arena, entries), report);
+fn checkStored(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Project, entries: []const schedule.Entry, others: []const scenario_schedules.Scenario, first: []const u8, report: *Report) Error!void {
+    try compare(io, arena, root, stored.toml_file, try stored.toml(arena, entries, others), report);
     for (project.schedule_also) |format| {
-        const want = if (std.mem.eql(u8, format, "json")) try stored.json(arena, entries) else try stored.csv(arena, entries);
+        const want = if (std.mem.eql(u8, format, "json")) try stored.json(arena, entries, others) else try stored.csv(arena, entries, others, first);
         try compare(io, arena, root, stored.fileOf(format), want, report);
     }
 }

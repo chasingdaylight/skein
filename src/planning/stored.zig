@@ -1,7 +1,10 @@
 //! The stored schedule: `.skein/schedule.toml`, which skein writes and the
 //! project commits, the one source of the schedule offline; and, beside it
 //! when the configuration asks (`[schedule] also`), the same as JSON and
-//! CSV for tools that read those. skein reads only the TOML.
+//! CSV for tools that read those. skein reads only the TOML. The plan's
+//! first scenario is the schedule; each other active one is beside it
+//! (#481): `[scenarios.ID.items."X"]`, `"scenarios": {"ID": {"items": ...}}`,
+//! and a column `scenario`.
 
 const std = @import("std");
 
@@ -9,6 +12,9 @@ const Json = @import("../output/Json.zig");
 const Project = @import("../Project.zig");
 const day = @import("day.zig");
 const schedule = @import("schedule.zig");
+const scenario_schedules = @import("scenario_schedules.zig");
+
+const Others = []const scenario_schedules.Scenario;
 
 const Error = std.mem.Allocator.Error;
 
@@ -19,11 +25,17 @@ pub fn fileOf(format: []const u8) []const u8 {
     return if (std.mem.eql(u8, format, "json")) Project.dir_name ++ "/schedule.json" else Project.dir_name ++ "/schedule.csv";
 }
 
-pub fn toml(arena: std.mem.Allocator, entries: []const schedule.Entry) Error![]const u8 {
+pub fn toml(arena: std.mem.Allocator, entries: []const schedule.Entry, others: Others) Error![]const u8 {
     var out: std.ArrayList(u8) = .empty;
     try out.appendSlice(arena, "# The schedule of the work items, written by 'skein schedule'; not to be\n# edited. 'skein check' reports when it is not the one the items give.\n");
+    try tomlItems(arena, &out, "", entries);
+    for (others) |s| try tomlItems(arena, &out, try arena.print("scenarios.{s}.", .{s.id}), s.entries);
+    return out.items;
+}
+
+fn tomlItems(arena: std.mem.Allocator, out: *std.ArrayList(u8), prefix: []const u8, entries: []const schedule.Entry) Error!void {
     for (entries) |e| {
-        try out.print(arena, "\n[items.\"{s}\"]\n", .{e.work.id});
+        try out.print(arena, "\n[{s}items.\"{s}\"]\n", .{ prefix, e.work.id });
         var t: [5]u8 = undefined;
         if (e.start) |s| try out.print(arena, "start = {s}\n", .{&day.format(s)});
         if (e.start_minute) |m| try out.print(arena, "start_time = \"{s}\"\n", .{schedule.timeText(&t, m)});
@@ -45,12 +57,28 @@ pub fn toml(arena: std.mem.Allocator, entries: []const schedule.Entry) Error![]c
             try out.appendSlice(arena, " }\n");
         }
     }
-    return out.items;
 }
 
-pub fn json(arena: std.mem.Allocator, entries: []const schedule.Entry) Error![]const u8 {
+pub fn json(arena: std.mem.Allocator, entries: []const schedule.Entry, others: Others) Error![]const u8 {
     var j: Json = .{ .arena = arena };
     try j.beginObject();
+    try jsonItems(arena, &j, entries);
+    if (others.len > 0) {
+        try j.key("scenarios");
+        try j.beginObject();
+        for (others) |s| {
+            try j.key(s.id);
+            try j.beginObject();
+            try jsonItems(arena, &j, s.entries);
+            try j.endObject();
+        }
+        try j.endObject();
+    }
+    try j.endObject();
+    return j.finish();
+}
+
+fn jsonItems(arena: std.mem.Allocator, j: *Json, entries: []const schedule.Entry) Error!void {
     try j.key("items");
     try j.beginArray();
     for (entries) |e| {
@@ -106,13 +134,19 @@ pub fn json(arena: std.mem.Allocator, entries: []const schedule.Entry) Error![]c
         try j.endObject();
     }
     try j.endArray();
-    try j.endObject();
-    return j.finish();
 }
 
-pub fn csv(arena: std.mem.Allocator, entries: []const schedule.Entry) Error![]const u8 {
+pub fn csv(arena: std.mem.Allocator, entries: []const schedule.Entry, others: Others, first: []const u8) Error![]const u8 {
     var out: std.ArrayList(u8) = .empty;
-    try out.appendSlice(arena, "id,start,finish,mode,source,slack,critical,hours,wanted,cost,start_time,end_time\n");
+    try out.appendSlice(arena, "id,start,finish,mode,source,slack,critical,hours,wanted,cost,start_time,end_time");
+    // the scenario of each row, where there is more than one
+    try out.appendSlice(arena, if (others.len > 0) ",scenario\n" else "\n");
+    try csvRows(arena, &out, entries, if (others.len > 0) first else null);
+    for (others) |s| try csvRows(arena, &out, s.entries, s.id);
+    return out.items;
+}
+
+fn csvRows(arena: std.mem.Allocator, out: *std.ArrayList(u8), entries: []const schedule.Entry, scenario: ?[]const u8) Error!void {
     for (entries) |e| {
         // IDs have no commas or quotes
         try out.print(arena, "{s},", .{e.work.id});
@@ -129,7 +163,7 @@ pub fn csv(arena: std.mem.Allocator, entries: []const schedule.Entry) Error![]co
         if (e.start_minute) |m| try out.appendSlice(arena, schedule.timeText(&t, m));
         try out.append(arena, ',');
         if (e.end_minute) |m| try out.appendSlice(arena, schedule.timeText(&t, m));
+        if (scenario) |id| try out.print(arena, ",{s}", .{id});
         try out.append(arena, '\n');
     }
-    return out.items;
 }
