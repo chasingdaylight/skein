@@ -66,6 +66,9 @@ With `[schedule] file`, `skein time ITEM HOURS --by NAME` shall book the person'
 %req[planning.tj.links-written]
 With `[schedule] file`, `skein link` from a work item that is a task of the plan alone shall write the link into the task, as %[planning.tj.edit] says: the target added to the task's attribute of the link type (`Delivers` for `delivers`, its targets one string, comma-separated), else the attribute added; an attribute the plan does not declare with `extend task` is refused, naming the declaration to add. (#478.)
 
+%req[planning.tj.export]
+With `[schedule] file`, `skein export tjp` shall write the plan in one file as tj3 reads it, as its own export does: macros expanded, included files inlined, comments and layout not kept, a comment at the top naming the plan; the plan so written schedules as the plan does. An include that sets a prefix is refused, naming where it is, until Skein rewrites the IDs its file names under the prefix. (#478.)
+
 %req[planning.tj.new-task]
 With `[schedule] file`, `skein new` of a type of work shall add the item to the plan as a task, as %[planning.tj.edit] says: in the task of the item whose ID is the new one's up to its last dot, else at the top level; its TaskJuggler ID the last part of the ID (all of it at the top level), `_` for each character other than a letter, digit or `_` and before a first digit; its name the ID; the attribute `Skein` with the ID where the task's full ID is not the ID, and `Type` with the type where the project has several types of work, each refused, naming the declaration to add, when the plan does not declare it with `extend task`. A task with that ID already is refused. Where the type has a source of item files, the item's file is written there too; else no marker is printed, and the task's place is. (#478.)
 

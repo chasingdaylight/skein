@@ -24,6 +24,8 @@ const Resources = @import("../planning/Resources.zig");
 const planning_forge = @import("../planning/forge.zig");
 const schedule = @import("../planning/schedule.zig");
 const tjp_write = @import("../taskjuggler/write.zig");
+const TjFiles = @import("../taskjuggler/Files.zig");
+const flatten = @import("../taskjuggler/flatten.zig");
 const tracking = @import("../planning/tracking.zig");
 
 pub const What = cli.Export.What;
@@ -52,6 +54,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Export) !Workspace.Out
         .approvals = &approvals,
     };
     const exporter: Exporter = .{ .ctx = ctx, .profile = profile };
+    if (options.what == .tjp) if (ws.graph.plan) |p| return flattened(io, arena, &ws, p.file);
     return .{ .text = switch (options.what) {
         .json => try exporter.json(),
         .items => try exporter.items(),
@@ -63,7 +66,17 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Export) !Workspace.Out
     } };
 }
 
-/// The plan as a TaskJuggler project file (taskjuggler/write.zig)
+/// The project's plan in one file, as tj3 reads it (taskjuggler/flatten.zig)
+fn flattened(io: Io, arena: std.mem.Allocator, ws: *Workspace, file: []const u8) !Workspace.Outcome {
+    var files: TjFiles = .{ .io = io, .root = ws.root, .project = &ws.project };
+    const opened = try files.open(arena, file) orelse return .{ .text = try arena.print("skein: cannot read the plan {s}\n", .{file}), .status = .misuse };
+    return switch (try flatten.plan(arena, opened.nodes)) {
+        .text => |t| .{ .text = try arena.print("# {s} as tj3 reads it: macros expanded, included files inlined\n{s}", .{ file, t }) },
+        .prefixed => |at| .{ .text = try arena.print("skein: the include at {s}:{d} sets a prefix, under which its file's IDs are read; skein export tjp cannot inline it yet\n", .{ at.file, at.line }), .status = .misuse },
+    };
+}
+
+/// The work items as a TaskJuggler project file (taskjuggler/write.zig)
 fn tjp(io: Io, arena: std.mem.Allocator, ws: *const Workspace, offline: bool) ![]const u8 {
     var ignored: @import("../Report.zig") = .{ .arena = arena };
     const resources = try Resources.of(io, arena, ws, &ignored) orelse Resources.none;

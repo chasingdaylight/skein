@@ -285,13 +285,21 @@ fn title(w: *const Work) []const u8 {
     return if (end > 0) text[0..end] else w.id;
 }
 
-/// A string in TaskJuggler's double quotes
+/// A string in TaskJuggler's double quotes, on one line
 pub fn quoted(arena: std.mem.Allocator, s: []const u8) Error![]const u8 {
+    const line = try arena.dupe(u8, s);
+    std.mem.replaceScalar(u8, line, '\n', ' ');
+    return string(arena, line);
+}
+
+/// A string in TaskJuggler's double quotes, its lines kept: `\"` is the one
+/// escape, a backslash before anything else itself
+pub fn string(arena: std.mem.Allocator, s: []const u8) Error![]const u8 {
     var out: std.ArrayList(u8) = .empty;
     try out.append(arena, '"');
     for (s) |c| {
-        if (c == '"' or c == '\\') try out.append(arena, '\\');
-        try out.append(arena, if (c == '\n') ' ' else c);
+        if (c == '"') try out.append(arena, '\\');
+        try out.append(arena, c);
     }
     try out.append(arena, '"');
     return out.items;
