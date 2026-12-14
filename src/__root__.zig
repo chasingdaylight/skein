@@ -41,6 +41,7 @@ test {
     _ = @import("planning/_test/tracking.zig");
     _ = @import("planning/_test/late.zig");
     _ = @import("planning/_test/order.zig");
+    _ = @import("planning/_test/allocation.zig");
     _ = @import("planning/_test/cost.zig");
     _ = @import("planning/accounts.zig");
     _ = @import("taskjuggler/Source.zig");

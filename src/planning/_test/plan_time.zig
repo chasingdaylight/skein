@@ -10,6 +10,7 @@ const Graph = @import("../../graph/Graph.zig");
 const Project = @import("../../Project.zig");
 const Report = @import("../../Report.zig");
 const Work = @import("../Work.zig");
+const check_command = @import("../../commands/check.zig");
 const schedule_command = @import("../../commands/schedule.zig");
 
 fn write(dir: std.Io.Dir, path: []const u8, data: []const u8) !void {
@@ -25,11 +26,11 @@ fn expectContains(haystack: []const u8, needle: []const u8) !void {
 }
 
 /// A project of the plan `text`; its stored schedule once scheduled
-const Run = struct {
+pub const Run = struct {
     arena: std.heap.ArenaAllocator,
     tmp: testing.TmpDir,
 
-    fn init(self: *Run, text: []const u8) !void {
+    pub fn init(self: *Run, text: []const u8) !void {
         self.arena = .init(testing.allocator);
         self.tmp = testing.tmpDir(.{});
         const dir = self.tmp.dir;
@@ -39,16 +40,23 @@ const Run = struct {
         try write(dir, "plan.tjp", text);
     }
 
-    fn deinit(self: *Run) void {
+    pub fn deinit(self: *Run) void {
         self.tmp.cleanup();
         self.arena.deinit();
     }
 
-    fn schedule(self: *Run) ![]const u8 {
+    pub fn schedule(self: *Run) ![]const u8 {
         const a = self.arena.allocator();
         const root = try self.tmp.dir.realPathFileAlloc(testing.io, ".", a);
         _ = try schedule_command.run(testing.io, a, .{ .common = .{ .root = root } });
         return self.tmp.dir.readFileAlloc(testing.io, ".skein/schedule.toml", a, .limited(1 << 20));
+    }
+
+    /// What `skein check` says, once scheduled
+    pub fn check(self: *Run) ![]const u8 {
+        const a = self.arena.allocator();
+        const root = try self.tmp.dir.realPathFileAlloc(testing.io, ".", a);
+        return (try check_command.run(testing.io, a, .{ .root = root })).text;
     }
 
     fn graph(self: *Run, report: *Report) !struct { project: *Project, graph: Graph } {

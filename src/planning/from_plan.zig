@@ -9,6 +9,7 @@ const Calendar = @import("Calendar.zig");
 const Model = @import("../taskjuggler/Model.zig");
 const Work = @import("Work.zig");
 const amount = @import("amount.zig");
+const assign = @import("assign.zig");
 
 const Error = std.mem.Allocator.Error;
 
@@ -39,6 +40,9 @@ pub fn fill(arena: std.mem.Allocator, w: *Work, model: *const Model, t: *const M
     const assignees = try arena.alloc([]const u8, t.allocate.len);
     for (t.allocate, assignees) |x, *a| a.* = try model.handles(arena, x);
     w.assignees = assignees;
+    const how = try arena.alloc(assign.Options, t.allocate_options.len);
+    for (t.allocate_options, how) |o, *h| h.* = .{ .persistent = o.persistent, .mandatory = o.mandatory, .select = if (o.select) |s| assign.Select.ofTaskJuggler(s) else null };
+    w.allocation = how;
     w.written_mode = if (t.late) "late" else null;
     w.issue = if (t.attribute("Issue")) |a| a.value else null;
     w.account = t.account;

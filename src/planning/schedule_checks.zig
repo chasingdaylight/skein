@@ -50,6 +50,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Proje
             try report.warn(item.file, item.line, 1, "{s}: it cannot be scheduled: its people have no room for its {d:.1} hours within {d} days", .{ item.id, e.wanted, schedule.horizon });
             continue;
         }
+        if (e.broken) |who| try report.warn(item.file, item.line, 1, "{s}: {s}, kept for it (persistent), has no time left for it, so others do the rest (TaskJuggler's broken_persistence)", .{ item.id, who });
         if (e.short()) try report.warn(item.file, item.line, 1, "{s}: its people have {d:.1} of the {d:.1} hours it asks of them on its dates{s}", .{ item.id, e.hours, e.wanted, try bookedOf(arena, e) });
         try tracked(e, project, calendar, report);
         if (e.source == .unscheduled) if (try waitsOn(arena, entries, e)) |others| {

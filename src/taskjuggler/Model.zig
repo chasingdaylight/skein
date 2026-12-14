@@ -94,6 +94,8 @@ pub const Task = struct {
     depends: []const Dependency = &.{},
     /// each allocation: a resource, or alternatives `ann|ben`
     allocate: []const []const u8 = &.{},
+    /// what each allocation says besides who
+    allocate_options: []const AllocateOptions = &.{},
     account: ?[]const u8 = null,
     start_charge: ?f64 = null,
     end_charge: ?f64 = null,
@@ -110,6 +112,14 @@ pub const Task = struct {
         for (self.attributes) |*a| if (std.mem.eql(u8, a.name, name)) return a;
         return null;
     }
+};
+
+/// What an allocation says besides who: `persistent`, `mandatory`, `select`
+pub const AllocateOptions = struct {
+    persistent: bool = false,
+    mandatory: bool = false,
+    /// the mode of `select`, as written
+    select: ?[]const u8 = null,
 };
 
 /// An attribute of the user's own (`extend`), its value as written

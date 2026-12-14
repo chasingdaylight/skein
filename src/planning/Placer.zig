@@ -34,6 +34,8 @@ resources: *const Resources,
 select: assign.Select,
 /// each person's criticalness, for `least_asked`
 contention: []const f64,
+/// for picks at random, seeded by the project
+random: std.Random.Xoshiro256,
 as_of: ?day.Day,
 logs: tracking.Logs,
 
@@ -80,35 +82,19 @@ pub fn spanSlots(self: *const Placer, w: *const Work) u32 {
     return self.clock().nearest(size.hours(self.calendar));
 }
 
-/// Who does the work of entry `i`, picked the first time it is asked
-/// and kept: one of each alternatives, none picked twice
-pub fn who(self: *Placer, i: usize) Error![]const []const u8 {
+/// What the people of entry `i` can give it, one of each alternatives
+/// picked for each slot; its people noted as those it may be given
+pub fn offerOf(self: *Placer, i: usize) Error!Offer {
     const e = &self.entries[i];
-    if (e.picked) return e.assigned;
-    var out: std.ArrayList([]const u8) = .empty;
-    for (try assign.choices(self.arena, self.resources, e.work.assignees)) |options| {
-        var best: ?[]const u8 = null;
-        var lowest: f64 = 0;
-        for (options) |h| {
-            if (assign.among(out.items, h)) continue;
-            const p = self.book.personOf(h);
-            // one who is not among the people only when nobody else is left
-            const score: f64 = if (p) |x| switch (self.select) {
-                .first => 0,
-                .least_asked => self.contention[x],
-                .least_booked => @floatFromInt(self.book.totals[x]),
-                .most_booked => -@as(f64, @floatFromInt(self.book.totals[x])),
-            } else std.math.inf(f64);
-            if (best == null or score < lowest) {
-                best = h;
-                lowest = score;
-            }
-        }
-        if (best) |b| try out.append(self.arena, b);
-    }
-    e.assigned = out.items;
-    e.picked = true;
-    return out.items;
+    const picks = try assign.picks(self.arena, self.resources, e.work.assignees, e.work.allocation);
+    const offer = try Offer.init(self.arena, &self.book, self.calendar, i, e.work, picks, .{ .select = self.select, .contention = self.contention, .random = &self.random });
+    e.assigned = offer.handles;
+    return offer;
+}
+
+/// Notes on entry `i` what its offer found: one kept who had no time left
+pub fn noteOffer(self: *Placer, i: usize, offer: *const Offer) void {
+    if (offer.broken) |b| self.entries[i].broken = b;
 }
 
 /// Books the people of entry `i` within its moments, from the plan's
@@ -126,7 +112,8 @@ pub fn span(self: *Placer, i: usize) Error!void {
     if (to <= from) return;
     const first = Clock.dayOf(from);
     const last = Clock.lastDayOf(to);
-    var offer = try Offer.init(self.arena, &self.book, self.calendar, i, w, try self.who(i));
+    var offer = try self.offerOf(i);
+    defer self.noteOffer(i, &offer);
     var left: ?f64 = if (w.estimate != null) self.todo(i) else null;
     if (left) |n| self.wanted[i] += n else for (offer.people, 0..) |maybe, k| if (maybe) |p| {
         const could: f64 = @floatFromInt(try self.book.capacity(p, first, last, offer.caps));
@@ -148,8 +135,8 @@ pub const Worked = struct { done: f64 = 0, first: ?u32 = null, last: ?u32 = null
 pub const Order = enum { forward, backward };
 
 /// Books what the people of `offer` give in the slots `from` to `to` of
-/// `d`, slot by slot: in each, every one of them who is free, while
-/// those who do no work are free too, for no more work than `left`
+/// `d`, slot by slot: in each, the one of each choice picked for it,
+/// while those who must be free are, for no more work than `left`
 /// slots when the work has a size, in `order`. One who is not listed
 /// counts only toward work that has a size.
 pub fn workIn(self: *Placer, offer: *Offer, d: day.Day, from: u32, to: u32, left: ?*f64, order: Order) Error!Worked {
@@ -157,6 +144,7 @@ pub fn workIn(self: *Placer, offer: *Offer, d: day.Day, from: u32, to: u32, left
     const n = offer.people.len;
     const at = try self.arena.alloc(std.ArrayList(u16), n);
     @memset(at, .empty);
+    const chosen = try self.arena.alloc(bool, n);
     // those who do no work, alone: held wherever they are free
     const hold_only = left == null and !offer.works();
     var out: Worked = .{};
@@ -167,14 +155,12 @@ pub fn workIn(self: *Placer, offer: *Offer, d: day.Day, from: u32, to: u32, left
             .forward => j,
             .backward => to - 1 - (j - from),
         };
-        const held = for (0..n) |k| {
-            if (offer.efficiency(k) == 0 and !offer.can(k, d, i, at[k].items.len)) break false;
-        } else true;
-        if (!held) continue;
+        // one of each choice; those who must be free are
+        if (!try offer.choose(d, i, at, chosen, order)) continue;
         var worked = hold_only;
         for (0..n) |k| {
             const each = offer.efficiency(k);
-            if (each == 0 or !offer.can(k, d, i, at[k].items.len)) continue;
+            if (each == 0 or !chosen[k]) continue;
             try at[k].append(self.arena, @intCast(i));
             var did = each;
             if (left) |l| {
@@ -186,7 +172,7 @@ pub fn workIn(self: *Placer, offer: *Offer, d: day.Day, from: u32, to: u32, left
             if (left) |l| if (l.* <= 1e-9) break;
         }
         if (!worked) continue;
-        for (0..n) |k| if (offer.efficiency(k) == 0) try at[k].append(self.arena, @intCast(i));
+        for (0..n) |k| if (chosen[k] and offer.efficiency(k) == 0) try at[k].append(self.arena, @intCast(i));
         out.first = @min(out.first orelse i, i);
         out.last = @max(out.last orelse i, i);
     }
@@ -209,7 +195,8 @@ pub fn effort(self: *Placer, i: usize, start: Clock.Moment) Error!bool {
         if (self.logs.first[i]) |f| e.setDays(f, self.logs.last[i].?) else e.setMoments(from, from);
         return true;
     }
-    var offer = try Offer.init(self.arena, &self.book, self.calendar, i, e.work, try self.who(i));
+    var offer = try self.offerOf(i);
+    defer self.noteOffer(i, &offer);
     if (!offer.works()) return false;
     var left = all;
     const mark = self.book.all.items.len;

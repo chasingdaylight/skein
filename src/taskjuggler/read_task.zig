@@ -123,20 +123,31 @@ pub fn resolve(arena: std.mem.Allocator, here: []const u8, ref: []const u8) Erro
     return arena.print("{s}.{s}", .{ here[0..end], rest });
 }
 
-/// `allocate ann, ben { alternative cy, dee }`: each a resource or
-/// alternatives
+/// `allocate ann, ben { alternative cy, dee persistent }`: each a
+/// resource or alternatives, and what it says besides
 fn allocations(self: *Reader, n: *const Tree.Node, t: *Model.Task) Error!void {
     var out: std.ArrayList([]const u8) = .empty;
+    var options: std.ArrayList(Model.AllocateOptions) = .empty;
     for (n.values[0].list) |item| {
         var written: []const u8 = item.group[0].token.text;
+        var how: Model.AllocateOptions = .{};
         if (item.group[1] == .block) for (item.group[1].block) |*s| {
-            if (eql(s.keyword.word, "alternative")) {
+            const k = s.keyword.word;
+            if (eql(k, "alternative")) {
                 for (s.values[0].list) |alt| written = try self.arena.print("{s}|{s}", .{ written, alt.group[0].token.text });
-            } else try self.skip(s.token, try self.arena.print("allocate {s}", .{s.keyword.word}));
+            } else if (eql(k, "persistent")) {
+                how.persistent = true;
+            } else if (eql(k, "mandatory")) {
+                how.mandatory = true;
+            } else if (eql(k, "select")) {
+                how.select = s.values[0].token.text;
+            } else try self.skip(s.token, try self.arena.print("allocate {s}", .{k}));
         };
         try out.append(self.arena, written);
+        try options.append(self.arena, how);
     }
     t.allocate = try std.mem.concat(self.arena, []const u8, &.{ t.allocate, out.items });
+    t.allocate_options = try std.mem.concat(self.arena, Model.AllocateOptions, &.{ t.allocate_options, options.items });
 }
 
 test "references to other tasks: from the top, a sibling, a level up" {

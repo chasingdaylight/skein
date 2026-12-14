@@ -66,6 +66,8 @@ schedule_start: ?i32 = null,
 schedule_end: ?i32 = null,
 /// how the schedule picks one of alternatives (`[schedule] select`)
 schedule_select: planning_assign.Select = .least_asked,
+/// the seed of picks at random (`[schedule] seed`)
+schedule_seed: u64 = 0,
 /// the day the plan is as of (`[schedule] as_of`): logged hours before it are bookings, and what is left is booked from it on
 schedule_as_of: ?i32 = null,
 schema: Schema = .{},
@@ -246,7 +248,7 @@ fn readConfig(self: *Project, r: Schema.Reader) Schema.Reader.Error!void {
         }
     }
     if (try r.child("schedule")) |s| {
-        try s.known(&.{ "file", "also", "slot", "start", "select", "as_of" });
+        try s.known(&.{ "file", "also", "slot", "start", "select", "seed", "as_of" });
         if (try s.string("file")) |f| {
             if (try pathOk(s, f)) self.schedule_file = f;
         }
@@ -256,6 +258,9 @@ fn readConfig(self: *Project, r: Schema.Reader) Schema.Reader.Error!void {
         }
         if (try s.string("select")) |text| {
             if (planning_assign.Select.parse(text)) |sel| self.schedule_select = sel else try s.complain("select", "how one of alternatives is picked: " ++ planning_assign.Select.expected, .{});
+        }
+        if (try s.integer("seed")) |seed| {
+            if (seed >= 0) self.schedule_seed = @intCast(seed) else try s.complain("seed", "a whole number from 0: the seed of picks at random", .{});
         }
         if (try s.integer("slot")) |minutes| switch (minutes) {
             5, 10, 15, 20, 30, 60 => self.schedule_slot = @intCast(minutes),

@@ -72,6 +72,8 @@ pub const Settings = struct {
     end: ?day.Day = null,
     /// how one of alternatives is picked
     select: assign.Select = .least_asked,
+    /// the seed of picks at random
+    seed: u64 = 0,
     /// the day the plan is as of, and the hours logged (tracking.zig)
     as_of: ?day.Day = null,
     logged: []const Time.Entry = &.{},
@@ -79,7 +81,7 @@ pub const Settings = struct {
     /// The settings of the project's configuration, without the hours
     /// logged: tracking.settings reads those
     pub fn of(project: *const Project) Settings {
-        return .{ .slot = project.schedule_slot, .start = project.schedule_start, .end = project.schedule_end, .select = project.schedule_select, .as_of = project.schedule_as_of };
+        return .{ .slot = project.schedule_slot, .start = project.schedule_start, .end = project.schedule_end, .select = project.schedule_select, .seed = project.schedule_seed, .as_of = project.schedule_as_of };
     }
 };
 
@@ -114,10 +116,11 @@ pub const Entry = struct {
     cost: ?f64 = null,
     /// how contended its path is (criticalness.zig)
     criticalness: f64 = 0,
-    /// who does it: its assignees, a team for its members, one of
-    /// alternatives; once `picked`
+    /// who may do it: its assignees, a team for its members, all of
+    /// alternatives; once placed
     assigned: []const []const u8 = &.{},
-    picked: bool = false,
+    /// one kept for it (`persistent`) who had no time left for it
+    broken: ?[]const u8 = null,
     /// its people have no room for its effort within the horizon
     stuck: bool = false,
     /// its place in the order float work was placed in
@@ -283,6 +286,7 @@ pub fn plan(arena: std.mem.Allocator, works: []const Work, resources: *const Res
         .resources = resources,
         .select = settings.select,
         .contention = &.{},
+        .random = .init(settings.seed),
         .as_of = settings.as_of,
         .logs = undefined,
     };
