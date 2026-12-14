@@ -22,6 +22,9 @@ pub const Scenario = struct {
     active: bool = true,
 };
 
+/// A journal entry (`journalentry`) and the property it is written in; null for the project
+pub const Journal = struct { node: *const Tree.Node, property: ?u32 };
+
 /// A reference to a property: the token that names it, and which
 pub const Use = struct { token: Token, property: u32 };
 
@@ -35,8 +38,10 @@ properties: std.ArrayList(Property) = .empty,
 uses: std.ArrayList(Use) = .empty,
 /// the flags declared with `flags`
 flags: std.ArrayList([]const u8) = .empty,
-/// kept but belonging to no property: the journal, time and status sheets, navigators, macros
+/// kept but belonging to no property: time and status sheets, navigators, macros
 others: std.ArrayList(*const Tree.Node) = .empty,
+/// the journal entries, in the order written (#482)
+journal: std.ArrayList(Journal) = .empty,
 messages: std.ArrayList(Message) = .empty,
 /// the attributes `extend` declares, of tasks and of resources
 extensions: [2][]const Context.Attr = .{ &.{}, &.{} },

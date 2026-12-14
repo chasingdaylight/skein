@@ -47,6 +47,10 @@ pub fn timesheet(r: *Reader, n: *const Tree.Node) Error!void {
         if (eql(k, "shift")) try r.skip(t.token, "a time sheet's shift");
         if (!eql(k, "task") or t.values.len < 2 or t.values[1] != .block) continue;
         var w: Worked = .{ .task = t.values[0].token.text, .hours = 0, .priority = 500, .node = t };
+        if (r.plan.find(.task, w.task) == null) {
+            try r.note(t, "skein_sheet_task", "the time sheet of {s} names no task '{s}'", .{ who, w.task });
+            continue;
+        }
         for (t.values[1].block) |*x| {
             const a = x.keyword.word;
             if (eql(a, "work")) {
@@ -54,7 +58,7 @@ pub fn timesheet(r: *Reader, n: *const Tree.Node) Error!void {
                 w.hours = if (eql(amount.unit, "%")) free * amount.number / 100 else values.hoursOf(x.values[0], r.model.hours_a_day) orelse 0;
             } else if (eql(a, "priority")) {
                 w.priority = values.number(x.values[0]) orelse w.priority;
-            } else if (eql(a, "remaining") or eql(a, "end") or eql(a, "status")) {
+            } else if (eql(a, "remaining") or eql(a, "end")) {
                 try r.skip(x.token, try r.arena.print("a time sheet's {s}", .{a}));
             }
         }

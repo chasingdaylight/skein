@@ -210,14 +210,20 @@ fn list(arena: std.mem.Allocator, t: *const toml.Table, key: []const u8) ![]cons
 /// What the mirror says of issue `r` of the project's own repository; null
 /// when there is no mirror or it does not have the issue
 pub fn answer(io: Io, arena: std.mem.Allocator, root: Io.Dir, r: Forge.Ref) !?github.Answer {
+    const i = try issue(io, arena, root, r) orelse return null;
+    var due: ?[]const u8 = null;
+    if (i.milestone) |m| due = try milestoneDue(io, arena, root, m);
+    return .{ .found = .{ .title = i.title, .open = i.open, .pull = i.pull, .assignees = i.assignees, .milestone = i.milestone, .due = due } };
+}
+
+/// Issue or pull request `r` of the project's own repository, with its
+/// comments, as mirrored; null when there is no mirror or it does not have it
+pub fn issue(io: Io, arena: std.mem.Allocator, root: Io.Dir, r: Forge.Ref) std.mem.Allocator.Error!?Issue {
     const head = (try table(io, arena, root, dir ++ "/mirror.toml")) orelse return null;
     if (!std.mem.eql(u8, str(head, "repository") orelse "", r.repository)) return null;
     for ([_][]const u8{ "issues", "pulls" }) |sub| {
         const t = (try table(io, arena, root, try arena.print("{s}/{s}/{d}.toml", .{ dir, sub, r.number }))) orelse continue;
-        const i = try issueOf(arena, t, std.mem.eql(u8, sub, "pulls"));
-        var due: ?[]const u8 = null;
-        if (i.milestone) |m| due = try milestoneDue(io, arena, root, m);
-        return .{ .found = .{ .title = i.title, .open = i.open, .pull = i.pull, .assignees = i.assignees, .milestone = i.milestone, .due = due } };
+        return try issueOf(arena, t, std.mem.eql(u8, sub, "pulls"));
     }
     return null;
 }

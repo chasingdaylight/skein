@@ -46,6 +46,35 @@ tasks: []const Task = &.{},
 skipped: []const Skip = &.{},
 /// the warnings of what is read, besides the plan's (read_sheets.zig)
 messages: []const Message = &.{},
+/// the journal: its entries and the statuses of sheets, by date (read_journal.zig)
+journal: []const Entry = &.{},
+/// the alert levels, the least first (`alertlevels`)
+alert_levels: []const []const u8 = &default_alerts,
+
+pub const default_alerts = [_][]const u8{ "green", "yellow", "red" };
+
+/// An entry of the journal (#482): a `journalentry`, or the `status` of
+/// a time sheet or a status sheet
+pub const Entry = struct {
+    day: day.Day,
+    /// the minute of its day
+    minute: u16 = 0,
+    headline: []const u8,
+    /// the alert level, as written; the least where none is
+    alert: []const u8 = "green",
+    author: ?[]const u8 = null,
+    summary: []const u8 = "",
+    details: []const u8 = "",
+    flags: []const []const u8 = &.{},
+    /// what it is of, by full ID: a task or a resource; neither, the project
+    task: ?[]const u8 = null,
+    resource: ?[]const u8 = null,
+    source: Source = .journal,
+    file: []const u8,
+    line: u32,
+
+    pub const Source = enum { journal, timesheet, statussheet };
+};
 
 pub const Resource = struct {
     id: []const u8,
