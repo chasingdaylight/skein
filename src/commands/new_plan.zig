@@ -80,7 +80,7 @@ fn tjId(arena: std.mem.Allocator, s: []const u8) ![]const u8 {
 }
 
 /// The first of `names` the plan declares for tasks
-fn declared(plan: anytype, names: []const []const u8) ?[]const u8 {
+pub fn declared(plan: anytype, names: []const []const u8) ?[]const u8 {
     for (names) |n| if (plan.extendsTask(n)) return n;
     return null;
 }
