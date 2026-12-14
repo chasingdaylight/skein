@@ -31,13 +31,13 @@ pub const shift_resource: Keyword = .{ .word = "shift", .id = "shift.resource", 
 pub const shifts_resource: Keyword = .{ .word = "shifts", .id = "shifts.resource", .parts = &.{shift_list} };
 pub const supplement_resource: Keyword = .{ .word = "supplement", .id = "supplement.resource", .parts = &.{ id("resource"), block(.resource) } };
 pub const vacation_resource: Keyword = .{ .word = "vacation", .id = "vacation.resource", .parts = &.{ optional(&.{string("name")}), P.set(&.{interval3}) } };
-pub const workinghours_resource: Keyword = .{ .word = "workinghours", .id = "workinghours.resource", .parts = project.workinghours.parts };
+pub const workinghours_resource: Keyword = .{ .word = "workinghours", .id = "workinghours.resource", .list = true, .parts = project.workinghours.parts };
 
 pub const shift: Keyword = .{ .word = "shift", .parts = project.header ++ &[_]P.Part{block(.shift)} };
 pub const replace: Keyword = .{ .word = "replace" };
 pub const timezone_shift: Keyword = .{ .word = "timezone", .id = "timezone.shift", .parts = &.{string("zone")} };
 pub const vacation_shift: Keyword = .{ .word = "vacation", .id = "vacation.shift", .parts = &.{ optional(&.{string("name")}), optional(&.{P.set(&.{interval3})}) } };
-pub const workinghours_shift: Keyword = .{ .word = "workinghours", .id = "workinghours.shift", .parts = project.workinghours.parts };
+pub const workinghours_shift: Keyword = .{ .word = "workinghours", .id = "workinghours.shift", .list = true, .parts = project.workinghours.parts };
 
 pub const account: Keyword = .{ .word = "account", .parts = project.header ++ &[_]P.Part{block(.account)} };
 pub const aggregate: Keyword = .{ .word = "aggregate", .parts = &.{word(&.{ "resources", "tasks" })} };

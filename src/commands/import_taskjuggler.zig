@@ -7,7 +7,8 @@
 //! `follows` (or `precedes`) and `start-to-start`, made when the project
 //! has none; the gaps of its dependencies its lag. When TYPE is not there,
 //! it is made with an attribute for each planning role. What Skein has no
-//! place for is listed.
+//! place for is listed. The file is read as tj3 reads it (#471): one with
+//! errors is not imported, and its errors and warnings are listed.
 
 const std = @import("std");
 const Io = std.Io;
@@ -23,8 +24,9 @@ const cli = @import("../cli.zig");
 const config_key = @import("../edit/config_key.zig");
 const day = @import("../planning/day.zig");
 const import_csv = @import("import_csv.zig");
-const parse = @import("../taskjuggler/parse.zig");
-const read = @import("../taskjuggler/read.zig");
+const Parser = @import("../taskjuggler/grammar/Parser.zig");
+const env = @import("../env.zig");
+const load = @import("../taskjuggler/load.zig");
 const resources_file = @import("../taskjuggler/resources_file.zig");
 const write = @import("../toml/write.zig");
 
@@ -82,11 +84,17 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Import) !Workspace.Out
     const path = options.paths[0];
     const text = root.readFileAlloc(io, path, arena, .limited(1 << 26)) catch return fail(arena, "cannot read '{s}'", .{path});
     var files: Files = .{ .io = io, .root = root };
-    const statements = switch (try parse.parse(arena, path, text, .{ .ctx = &files, .read = Files.read })) {
-        .statements => |s| s,
-        .failed => |f| return fail(arena, "{s}:{d}: {s}", .{ f.file, f.line, f.message }),
-    };
-    const m = try read.read(arena, statements);
+    // tj3's `now` until the file sets one: the clock, cut to the hour
+    const clock = Io.Clock.real.now(io).toSeconds();
+    const loaded = try load.load(arena, path, text, .{
+        .loader = .{ .ctx = &files, .read = Files.read },
+        .env = .{ .get = environment },
+        .now = clock - @mod(clock, 3600),
+    });
+    var messages: std.ArrayList(u8) = .empty;
+    for (loaded.messages) |msg| try messages.print(arena, "{s}:{d}: {t}: {s} ({s})\n", .{ msg.at.file, msg.at.line, msg.severity, msg.text, msg.id });
+    if (loaded.failed) return .{ .text = try arena.print("{s}skein: import taskjuggler: {s} has errors, so nothing is imported\n", .{ messages.items, path }), .status = .misuse };
+    const m = loaded.model;
     if (m.tasks.len == 0) return fail(arena, "{s}: there are no tasks", .{path});
 
     // the type, and the link types
@@ -198,7 +206,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Import) !Workspace.Out
     if (m.now) |n| config = try config_key.set(arena, config, "schedule", "as_of", &day.format(n));
     try root.writeFile(io, .{ .sub_path = Project.config_file, .data = config });
 
-    var out: std.ArrayList(u8) = .empty;
+    var out: std.ArrayList(u8) = messages;
     const n = m.tasks.len;
     try out.print(arena, "skein: imported {d} task{s} of {s} as items of type {s} into {s}\n", .{ n, if (n == 1) "" else "s", path, type_name, to });
     for (made.items) |what| try out.print(arena, "       made {s}\n", .{what});
@@ -251,13 +259,17 @@ const Files = struct {
     io: Io,
     root: Io.Dir,
 
-    fn read(ctx: *anyopaque, arena: std.mem.Allocator, from: []const u8, path: []const u8) std.mem.Allocator.Error!?parse.Loader.Loaded {
-        const self: *Files = @ptrCast(@alignCast(ctx));
+    fn read(ctx: ?*anyopaque, arena: std.mem.Allocator, from: []const u8, path: []const u8) std.mem.Allocator.Error!?Parser.Loader.Loaded {
+        const self: *Files = @ptrCast(@alignCast(ctx.?));
         const full = if (Io.Dir.path.dirname(from)) |d| try Io.Dir.path.join(arena, &.{ d, path }) else path;
         const text = self.root.readFileAlloc(self.io, full, arena, .limited(1 << 26)) catch return null;
         return .{ .path = full, .text = text };
     }
 };
+
+fn environment(_: ?*anyopaque, name: []const u8) ?[]const u8 {
+    return env.get(name);
+}
 
 fn fail(arena: std.mem.Allocator, comptime fmt: []const u8, args: anytype) !Workspace.Outcome {
     return .{ .text = try arena.print("skein: " ++ fmt ++ "\n", args), .status = .misuse };

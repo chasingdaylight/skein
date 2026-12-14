@@ -14,6 +14,7 @@ const Token = @import("../Token.zig");
 const Context = @import("Context.zig");
 const Keyword = @import("Keyword.zig");
 const Tree = @import("Tree.zig");
+const old_exports = @import("old_exports.zig");
 const parse_extend = @import("parse_extend.zig");
 const parse_include = @import("parse_include.zig");
 const parse_part = @import("parse_part.zig");
@@ -121,6 +122,9 @@ pub fn body(p: *Parser, context: Context.Name, end: End) Error![]const Tree.Node
             .id => if (p.find(context, t)) |at| {
                 const scenario = if (at.scenario) try p.stillPurged(t) else null;
                 if (try p.keyword(at.keyword, scenario, context)) |n| try out.append(p.arena, n);
+                continue;
+            } else if (try old_exports.keyword(p, context, t)) |kw| {
+                if (try p.keyword(kw, null, context)) |n| try out.append(p.arena, n);
                 continue;
             },
             else => {},

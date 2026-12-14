@@ -6,133 +6,101 @@
 const std = @import("std");
 
 const Model = @import("Model.zig");
+const Tree = @import("grammar/Tree.zig");
+const Property = @import("model/Property.zig");
 const read = @import("read.zig");
 const values = @import("values.zig");
 
-const Command = read.Command;
 const Error = std.mem.Allocator.Error;
 const Reader = read.Reader;
-const eql = read.eql;
+const eql = values.eql;
 
-/// `task ID "NAME" { ... }`, in the task whose full ID is `parent`
-pub fn task(self: *Reader, c: Command, parent: ?[]const u8) Error!usize {
-    const named = read.idAndName(c.args) orelse {
-        try self.skip(c, "a task without an ID");
-        return c.args.len;
+pub fn task(self: *Reader, p: *const Property) Error!void {
+    var t: Model.Task = .{
+        .id = p.full_id,
+        .name = p.name,
+        .parent = if (p.parent) |i| self.plan.get(i).full_id else null,
+        .line = p.token.at.line,
     };
-    const id = if (parent) |p| try self.arena.print("{s}.{s}", .{ p, named.id }) else named.id;
-    const at = self.tasks.items.len;
-    try self.tasks.append(self.arena, .{ .id = id, .name = named.name, .parent = parent, .line = c.keyword.line });
-    try self.each(c.block(), property, at);
-    return c.args.len;
-}
-
-fn property(self: *Reader, c: Command, at: usize) Error!usize {
-    const k = c.keyword.text;
-    const args = c.args;
-    if (eql(k, "task")) return task(self, c, self.tasks.items[at].id);
-    const t = &self.tasks.items[at];
-    if (eql(k, "effort") or eql(k, "length") or eql(k, "duration")) {
-        const text = if (args.len > 0) try values.amountText(self.arena, args[0]) else null;
-        if (text == null) {
-            try self.skip(c, "amounts in months or years");
-        } else if (eql(k, "effort")) {
-            t.effort = text;
-        } else {
-            // a duration counts days of the calendar, a length working days
-            if (eql(k, "duration")) try self.skip(c, "duration (calendar days), taken as working days");
-            t.length = text;
-        }
-        return 1;
+    var accounts: usize = 0;
+    for (try self.own(p)) |n| {
+        const k = n.keyword.word;
+        const v = n.values;
+        if (eql(k, "effort") or eql(k, "length") or eql(k, "duration")) {
+            const text = try values.amountText(self.arena, v[0]);
+            if (text == null) {
+                try self.skip(n.token, "amounts in months or years");
+            } else if (eql(k, "effort")) {
+                t.effort = text;
+            } else {
+                // a duration counts days of the calendar, a length working days
+                if (eql(k, "duration")) try self.skip(n.token, "duration (calendar days), taken as working days");
+                t.length = text;
+            }
+        } else if (eql(k, "milestone")) {
+            t.milestone = true;
+        } else if (eql(k, "start")) {
+            if (values.dateOf(v[0])) |d| t.start = d.day;
+        } else if (eql(k, "end")) {
+            t.last = values.lastDayOf(v[0]);
+        } else if (eql(k, "priority")) {
+            if (values.number(v[0])) |x| t.priority = @intFromFloat(std.math.clamp(x, 1, 1000));
+        } else if (eql(k, "scheduling")) {
+            t.late = eql(v[0].token.text, "alap");
+        } else if (eql(k, "depends") or eql(k, "precedes")) {
+            try dependencies(self, n, &t);
+        } else if (eql(k, "allocate")) {
+            try allocations(self, n, &t);
+        } else if (eql(k, "chargeset")) {
+            for (v[0].list) |item| {
+                if (accounts == 0) t.account = item.group[0].token.text;
+                accounts += 1;
+            }
+            if (accounts > 1) try self.skip(n.token, "a charge shared among accounts (the first is taken)");
+        } else if (eql(k, "charge")) {
+            const amount = values.number(v[0]);
+            const mode = v[1].token.text;
+            if (eql(mode, "onstart")) {
+                t.start_charge = amount;
+            } else if (eql(mode, "onend")) {
+                t.end_charge = amount;
+            } else try self.skip(n.token, "charges per day or per hour");
+        } else if (eql(k, "limits")) {
+            var limits: [2]?[]const u8 = .{ t.daily, t.weekly };
+            try self.limits(n, .{ .hours = null, .text = &limits, .hours_a_day = self.model.hours_a_day });
+            t.daily = limits[0];
+            t.weekly = limits[1];
+        } else if (eql(k, "note")) {
+            t.note = v[0].token.text;
+        } else if (read.isSkein(k)) {
+            t.skein_id = v[0].token.text;
+        } else try self.skip(n.token, try self.arena.print("task {s}", .{k}));
     }
-    if (eql(k, "milestone")) {
-        t.milestone = true;
-        return 0;
-    }
-    if (eql(k, "start")) {
-        if (args.len > 0) if (values.dateOf(args[0])) |d| {
-            t.start = d.day;
-        };
-        return 1;
-    }
-    if (eql(k, "end")) {
-        if (args.len > 0) t.last = values.lastDayOf(args[0]);
-        return 1;
-    }
-    if (eql(k, "priority")) {
-        if (read.numberOf(args, 0)) |n| t.priority = @intFromFloat(std.math.clamp(n, 1, 1000));
-        return 1;
-    }
-    if (eql(k, "scheduling")) {
-        if (args.len > 0) t.late = eql(args[0].text, "alap");
-        return 1;
-    }
-    if (eql(k, "depends") or eql(k, "precedes")) return dependencies(self, c, at);
-    if (eql(k, "allocate")) return allocations(self, c, at);
-    if (eql(k, "chargeset")) {
-        if (args.len > 0 and args[0].kind == .word) t.account = args[0].text;
-        if (args.len > 1 and !args[1].is(.symbol, ",")) try self.skip(c, "a charge shared among accounts (the first is taken)");
-        return args.len;
-    }
-    if (eql(k, "charge")) {
-        const amount = read.numberOf(args, 0);
-        const mode = if (args.len > 1) args[1].text else "";
-        if (amount != null and eql(mode, "onstart")) {
-            t.start_charge = amount;
-        } else if (amount != null and eql(mode, "onend")) {
-            t.end_charge = amount;
-        } else try self.skip(c, "charges per day or per hour");
-        return 2;
-    }
-    if (eql(k, "limits")) {
-        var limits: [2]?[]const u8 = .{ t.daily, t.weekly };
-        try self.each(c.block(), read.limitsOf, read.LimitsOut{ .hours = null, .text = &limits, .hours_a_day = self.model.hours_a_day });
-        self.tasks.items[at].daily = limits[0];
-        self.tasks.items[at].weekly = limits[1];
-        return 0;
-    }
-    if (eql(k, "note")) {
-        if (args.len > 0) t.note = args[0].text;
-        return 1;
-    }
-    if (read.isSkein(k)) {
-        if (args.len > 0 and args[0].kind == .string) t.skein_id = args[0].text;
-        return 1;
-    }
-    try self.skip(c, try self.arena.print("task {s}", .{k}));
-    return args.len;
+    try self.tasks.append(self.arena, t);
 }
 
 /// `depends a, !b { gaplength 2d }`; `precedes` is the same seen from the
 /// other task
-fn dependencies(self: *Reader, c: Command, at: usize) Error!usize {
-    const list = try values.ids(self.arena, c.args);
-    const here = self.tasks.items[at].id;
-    for (list.list, 0..) |ref, n| {
-        // the argument index of this ID: IDs and commas between
-        var dep: Model.Dependency = .{ .target = try resolve(self.arena, here, ref) };
-        for (c.blockAfter(n * 2)) |s| {
-            const k = s.keyword.text;
+fn dependencies(self: *Reader, n: *const Tree.Node, t: *Model.Task) Error!void {
+    for (n.values[0].list) |item| {
+        const ref = item.group[0].token.text;
+        var dep: Model.Dependency = .{ .target = try resolve(self.arena, t.id, ref) };
+        if (item.group[1] == .block) for (item.group[1].block) |*s| {
+            const k = s.keyword.word;
             if (eql(k, "gaplength") or eql(k, "gapduration")) {
-                if (s.args.len > 0) if (values.calendarDays(s.args[0])) |d| {
-                    dep.gap = @intCast(@max(d, 0));
-                };
-                if (eql(k, "gapduration")) try self.skip(.{ .keyword = s.keyword, .args = s.args, .blocks = s.blocks, .file = s.file }, "gapduration (calendar days), taken as working days");
+                if (values.calendarDays(s.values[0])) |d| dep.gap = @intCast(@max(d, 0));
+                if (eql(k, "gapduration")) try self.skip(s.token, "gapduration (calendar days), taken as working days");
             } else if (eql(k, "onstart")) {
                 dep.on_start = true;
-            } else if (!eql(k, "onend")) try self.skip(.{ .keyword = s.keyword, .args = s.args, .blocks = s.blocks, .file = s.file }, try self.arena.print("depends {s}", .{k}));
-        }
-        if (eql(c.keyword.text, "precedes")) {
+            } else if (!eql(k, "onend")) try self.skip(s.token, try self.arena.print("depends {s}", .{k}));
+        };
+        if (eql(n.keyword.word, "precedes")) {
             // the other task depends on this one
             const other = dep.target;
-            dep.target = here;
+            dep.target = t.id;
             try self.pending_precedes.append(self.arena, .{ .task = other, .dependency = dep });
-        } else {
-            const t = &self.tasks.items[at];
-            t.depends = try std.mem.concat(self.arena, Model.Dependency, &.{ t.depends, &.{dep} });
-        }
+        } else t.depends = try std.mem.concat(self.arena, Model.Dependency, &.{ t.depends, &.{dep} });
     }
-    return list.used;
 }
 
 /// The full ID a reference names from the task `here`: `!x` is a sibling,
@@ -150,26 +118,22 @@ pub fn resolve(arena: std.mem.Allocator, here: []const u8, ref: []const u8) Erro
 
 /// `allocate ann, ben { alternative cy, dee }`: each a resource or
 /// alternatives
-fn allocations(self: *Reader, c: Command, at: usize) Error!usize {
-    const list = try values.ids(self.arena, c.args);
+fn allocations(self: *Reader, n: *const Tree.Node, t: *Model.Task) Error!void {
     var out: std.ArrayList([]const u8) = .empty;
-    for (list.list, 0..) |id, n| {
-        var written: []const u8 = id;
-        for (c.blockAfter(n * 2)) |s| {
-            if (eql(s.keyword.text, "alternative")) {
-                for ((try values.ids(self.arena, s.args)).list) |alt| written = try self.arena.print("{s}|{s}", .{ written, alt });
-            } else try self.skip(.{ .keyword = s.keyword, .args = s.args, .blocks = s.blocks, .file = s.file }, try self.arena.print("allocate {s}", .{s.keyword.text}));
-        }
+    for (n.values[0].list) |item| {
+        var written: []const u8 = item.group[0].token.text;
+        if (item.group[1] == .block) for (item.group[1].block) |*s| {
+            if (eql(s.keyword.word, "alternative")) {
+                for (s.values[0].list) |alt| written = try self.arena.print("{s}|{s}", .{ written, alt.group[0].token.text });
+            } else try self.skip(s.token, try self.arena.print("allocate {s}", .{s.keyword.word}));
+        };
         try out.append(self.arena, written);
     }
-    const t = &self.tasks.items[at];
     t.allocate = try std.mem.concat(self.arena, []const u8, &.{ t.allocate, out.items });
-    return list.used;
 }
 
-const testing = std.testing;
-
 test "references to other tasks: from the top, a sibling, a level up" {
+    const testing = std.testing;
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();

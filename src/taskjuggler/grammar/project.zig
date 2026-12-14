@@ -41,7 +41,8 @@ pub const timingresolution: Keyword = .{ .word = "timingresolution", .parts = &.
 pub const trackingscenario: Keyword = .{ .word = "trackingscenario", .parts = &.{id("scenario")} };
 pub const weekstartsmonday: Keyword = .{ .word = "weekstartsmonday" };
 pub const weekstartssunday: Keyword = .{ .word = "weekstartssunday" };
-pub const workinghours: Keyword = .{ .word = "workinghours", .parts = &.{
+/// each sets the days it names, so the values given add up
+pub const workinghours: Keyword = .{ .word = "workinghours", .list = true, .parts = &.{
     list(&.{ weekdays, optional(&.{ .{ .literal = "-" }, weekdays }) }),
     .{ .choice = &.{ &.{word(&.{"off"})}, &.{list(&.{ .{ .time = "TIME" }, .{ .literal = "-" }, .{ .time = "TIME" } })} } },
 } };

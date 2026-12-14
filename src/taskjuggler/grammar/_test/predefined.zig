@@ -1,5 +1,6 @@
 //! The macros tj3 defines itself (#471; the fourth reading on #457, question 8).
 
+// req: planning.tj.language
 const std = @import("std");
 const testing = std.testing;
 
