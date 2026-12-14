@@ -122,6 +122,7 @@ test {
     _ = @import("network/Network.zig");
     _ = @import("network/address.zig");
     _ = @import("commands/_test/read_only.zig");
+    _ = @import("commands/_test/time_plan.zig");
     _ = @import("html/blocks.zig");
     _ = @import("commands/lsp.zig");
     _ = @import("commands/mcp.zig");
