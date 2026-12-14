@@ -53,10 +53,15 @@ pub fn onDay(self: Gap, calendar: *const Calendar, d: day.Day) day.Day {
         out = if (n < 0) calendar.back(d, @intCast(-n)) else calendar.forward(d, @intCast(n));
     }
     if (self.gap != 0) {
-        const shifted = d + @as(day.Day, @intCast(std.math.divCeil(i32, self.gap, Clock.day_minutes) catch 0));
+        const shifted = d + self.days();
         out = @max(out orelse shifted, shifted);
     }
     return out orelse d;
+}
+
+/// The gap in calendar days, a day begun counted whole
+pub fn days(self: Gap) day.Day {
+    return std.math.divCeil(i32, self.gap, Clock.day_minutes) catch 0;
 }
 
 test {

@@ -12,7 +12,8 @@ pub const text =
     \\  export [WHAT]     Write the graph as JSON, or items, links or citations as CSV,
     \\                    gitlab-requirements: a CSV for GitLab's requirements import,
     \\                    or reqif: ReqIF 1.2, for DOORS and other requirements tools,
-    \\                    or tjp: the plan as a TaskJuggler project file
+    \\                    or tjp: the plan as a TaskJuggler project file,
+    \\                    or xlsx --out FILE: the plan as a workbook with formulas
     \\  render --out DIR  Write the documents as Markdown for a site generator
     \\  serve [--port N]  Serve the site, rendered as the files change, and edit it
     \\                    there: on this computer, or for a team with --sign-in
@@ -188,7 +189,7 @@ pub const text =
     \\  --session-hours N, --session-days N
     \\                    serve --sign-in forge|oidc: a session ends when not used
     \\                    for N hours (default 12), and after N days (default 7)
-    \\  --out DIR         render, examples: where the files go
+    \\  --out DIR         render, examples: where the files go; export xlsx: the file
     \\  --format NAME     render: markdown for a site generator (the default),
     \\                    html: the site itself, or document: one file per document;
     \\                    check: text (the default), github: annotations for
