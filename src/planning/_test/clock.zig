@@ -1,6 +1,6 @@
 //! Time at times of day: moments, slots and working time.
 
-// req: planning.tj.time
+// req: planning.slots, planning.amounts
 const std = @import("std");
 const testing = std.testing;
 

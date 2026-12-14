@@ -104,11 +104,11 @@ test "effort is finished when its people have put it in: half time takes twice a
     try r.init("%task[t.a effort=5 owner=ann] Hers.\n\n%task[t.b follows=t.a effort=1 owner=ben] His, after.\n", "rank", start);
     defer r.deinit();
     const out = try r.stored();
-    try expectContains(out, "[items.\"t.a\"]\nstart = 2027-03-01\nfinish = 2027-03-12\nmode = \"float\"\nsource = \"computed\"\nslack = 0\ncritical = true\nhours = 40.0\n");
+    try expectContains(out, "[items.\"t.a\"]\nstart = 2027-03-01\nfinish = 2027-03-12\nend_time = \"13:00\"\nmode = \"float\"\nsource = \"computed\"\nslack = 0\ncritical = true\nhours = 40.0\n");
     try expectContains(out, "booked = { \"ann\" = 40.0 }\n");
     // what follows starts in the slot after it: ann's last half day ends at
     // 13:00, and ben works from then, then on Monday (#472)
-    try expectContains(out, "[items.\"t.b\"]\nstart = 2027-03-12\nfinish = 2027-03-15\n");
+    try expectContains(out, "[items.\"t.b\"]\nstart = 2027-03-12\nstart_time = \"13:00\"\nfinish = 2027-03-15\nend_time = \"13:00\"\n");
     try expectContains(try r.check(), "no problems");
     const load = (try load_command.run(testing.io, r.arena.allocator(), .{ .common = .{ .root = r.root } })).text;
     try expectContains(load, "ann\n  2027-W09  2027-03-01    20.0 h of  20.0 h\n  2027-W10  2027-03-08    20.0 h of  20.0 h\n");
@@ -193,7 +193,7 @@ test "the slot of the schedule: finer slots give half time its exact hours a day
     try bad.init("%task[t.a effort=1] One.\n", "rank", "slot = 7\nstart = \"soon\"");
     defer bad.deinit();
     const said = try bad.check();
-    try expectContains(said, "the minutes of a slot of the schedule: 5, 10, 15, 30 or 60");
+    try expectContains(said, "the minutes of a slot of the schedule: 5, 10, 15, 20, 30 or 60");
     try expectContains(said, "a date, like 2027-03-01: where work with nothing else to place it starts");
 }
 
@@ -232,15 +232,16 @@ test "amounts with units: effort in hours and minutes, spans in weeks, and what 
     defer r.deinit();
     try write(r.tmp.dir, ".skein/types/task.toml", sized_type);
     const out = try r.stored();
-    try expectContains(out, "[items.\"t.a\"]\nstart = 2027-03-01\nfinish = 2027-03-01\nmode = \"float\"\nsource = \"computed\"\nslack = 4\ncritical = false\nhours = 6.0\n");
-    try expectContains(out, "[items.\"t.b\"]\nstart = 2027-03-01\nfinish = 2027-03-02\n");
+    try expectContains(out, "[items.\"t.a\"]\nstart = 2027-03-01\nfinish = 2027-03-01\nend_time = \"15:00\"\nmode = \"float\"\nsource = \"computed\"\nslack = 4\ncritical = false\nhours = 6.0\n");
+    try expectContains(out, "[items.\"t.b\"]\nstart = 2027-03-01\nstart_time = \"15:00\"\nfinish = 2027-03-02\nend_time = \"13:00\"\n");
     try expectContains(out, "[items.\"t.c\"]\nstart = 2027-03-01\nfinish = 2027-03-05\n");
-    try expectContains(out, "[items.\"t.d\"]\nstart = 2027-03-02\nfinish = 2027-03-02\nmode = \"float\"\nsource = \"computed\"\nslack = 3\ncritical = false\nhours = 2.0\n");
+    try expectContains(out, "[items.\"t.d\"]\nstart = 2027-03-02\nstart_time = \"13:00\"\nfinish = 2027-03-02\nend_time = \"15:00\"\nmode = \"float\"\nsource = \"computed\"\nslack = 3\ncritical = false\nhours = 2.0\n");
     try expectContains(out, "[items.\"t.e\"]\nstart = 2027-03-01\nfinish = 2027-03-03\n");
     const said = try r.check();
     try expectContains(said, "t.d: its estimate of 90min is counted as 2 slots of 60 minutes ([schedule] slot)");
-    try expectContains(said, "t.e: its duration of 2.5d is counted as 3 working days: a duration is in whole days");
-    try expectContains(said, "no problems, 2 warnings");
+    // a float span is in slots: two and a half days are 20 of them
+    try testing.expect(std.mem.find(u8, said, "t.e:") == null);
+    try expectContains(said, "no problems, 1 warning");
 
     // what is no amount is a problem, and so is a role on an attribute of another kind
     var bad: Run = undefined;

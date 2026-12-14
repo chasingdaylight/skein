@@ -77,7 +77,7 @@ test "efficiency: more work in an hour booked, and none for what must only be fr
     try expectContains(out, "[items.\"t.b\"]\nstart = 2027-03-02\nfinish = 2027-03-02\n");
     try expectContains(out, "booked = { \"ben\" = 4.0, \"room\" = 4.0 }\n");
     // the room is taken on Monday, and has four hours left on Tuesday
-    try expectContains(out, "[items.\"t.d\"]\nstart = 2027-03-02\nfinish = 2027-03-03\n");
+    try expectContains(out, "[items.\"t.d\"]\nstart = 2027-03-02\nstart_time = \"13:00\"\nfinish = 2027-03-03\nend_time = \"13:00\"\n");
     try expectContains(out, "booked = { \"dee\" = 8.0, \"room\" = 8.0 }\n");
     try expectContains(try r.check(), "t.e: it cannot be scheduled: none of its people does work (an efficiency of 0)");
 }
@@ -124,7 +124,7 @@ test "a task's limits: the most it takes of each of its people a day and a week"
     try write(r.tmp.dir, ".skein/resources.toml", week ++ "[people.ben]\n\n[people.cy]\n\n[people.dee]\n\n[people.eve]\n");
     const out = try r.stored();
     try expectContains(out, "[items.\"t.a\"]\nstart = 2027-03-01\nfinish = 2027-03-08\n");
-    try expectContains(out, "[items.\"t.b\"]\nstart = 2027-03-01\nfinish = 2027-03-04\n");
+    try expectContains(out, "[items.\"t.b\"]\nstart = 2027-03-01\nstart_time = \"13:00\"\nfinish = 2027-03-04\n");
     try expectContains(out, "[items.\"t.c\"]\nstart = 2027-03-01\nfinish = 2027-03-15\n");
     try expectContains(out, "[items.\"t.d\"]\nstart = 2027-03-01\nfinish = 2027-03-10\n");
     try expectContains(out, "booked = { \"eve\" = 10.0 }\n");

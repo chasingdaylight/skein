@@ -2,7 +2,7 @@
 //! what it follows, effort is rounded to the nearest slot, and lags and
 //! spans count working time.
 
-// req: planning.tj.time
+// req: planning.slots, planning.sizes, planning.schedule, planning.late, planning.critical-path
 const std = @import("std");
 const testing = std.testing;
 
@@ -111,4 +111,36 @@ test "late work ends where what follows starts, or with its finish; slack in wor
     // hours, a working day to the nearest
     try testing.expectEqual(@as(?u32, 1), e[0].slack);
     try testing.expect(e[2].critical());
+}
+
+test "a chain over a holiday, a leave and a weekend, slot by slot" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    // Wednesday a holiday; ann away on Thursday
+    const holidays: []const day.Day = &.{monday + 2};
+    const resources = try a.create(Resources);
+    resources.* = .{
+        .calendar = .{ .workdays = week, .holidays = holidays },
+        .people = &.{
+            .{ .handle = "ann", .calendar = .{ .workdays = week, .holidays = holidays, .absences = &.{.{ .first = monday + 3, .last = monday + 3 }} } },
+            .{ .handle = "ben", .calendar = .{ .workdays = week, .holidays = holidays } },
+        },
+    };
+    const e = try schedule.compute(a, &.{
+        .{ .item = &item, .id = "a", .estimate = hours(12), .assignees = &.{"ben"} },
+        .{ .item = &item, .id = "b", .estimate = hours(8), .assignees = &.{"ann"}, .after = &.{"a"} },
+        .{ .item = &item, .id = "c", .estimate = hours(8), .assignees = &.{"ben"}, .after = &.{"b"} },
+        .{ .item = &item, .id = "d", .duration = .days(1), .after = &.{"c"} },
+    }, resources, .{ .start = monday });
+    try testing.expectEqual(hm(monday + 1, 13, 0), e[0].end_at.?);
+    // four hours on Tuesday, four on Friday
+    try testing.expectEqual(hm(monday + 1, 13, 0), e[1].start_at.?);
+    try testing.expectEqual(hm(monday + 4, 13, 0), e[1].end_at.?);
+    // four on Friday, four on Monday
+    try testing.expectEqual(hm(monday + 7, 13, 0), e[2].end_at.?);
+    // a working day from 13:00 on Monday
+    try testing.expectEqual(hm(monday + 8, 13, 0), e[3].end_at.?);
+    try testing.expectEqual(@as(?u16, 13 * 60), e[3].start_minute);
+    try testing.expectEqual(@as(?u16, 13 * 60), e[3].end_minute);
 }

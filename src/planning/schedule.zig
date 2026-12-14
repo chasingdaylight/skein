@@ -94,6 +94,10 @@ pub const Entry = struct {
     /// placed at times of day; else its days give them
     start_at: ?Clock.Moment = null,
     end_at: ?Clock.Moment = null,
+    /// the minute of the day it starts and ends, where within its working
+    /// day (`setTimes`)
+    start_minute: ?u16 = null,
+    end_minute: ?u16 = null,
     /// working days it can slip without moving the end of the plan
     slack: ?u32 = null,
     /// the hours it asks of the people listed, and those it got, with
@@ -146,6 +150,29 @@ pub const Entry = struct {
         self.end_at = null;
     }
 
+    /// Notes the times of day where it starts or ends within the working
+    /// day of the calendar, not at its beginning or its end
+    pub fn setTimes(self: *Entry, clock: Clock, calendar: *const Calendar) void {
+        if (self.start_at) |m| self.start_minute = within(clock, calendar, Clock.dayOf(m), Clock.minuteOf(m));
+        if (self.end_at) |m| self.end_minute = within(clock, calendar, Clock.lastDayOf(m), Clock.minuteOf(m));
+    }
+
+    fn within(clock: Clock, calendar: *const Calendar, d: day.Day, minute: u32) ?u16 {
+        const w = clock.working(calendar, d);
+        if (minute <= w.first * clock.slot or minute >= (w.first + w.count) * clock.slot) return null;
+        return @intCast(minute);
+    }
+
+    /// Its first day, and the time it starts where `setTimes` noted one
+    pub fn startText(self: *const Entry, buf: *[16]u8) []const u8 {
+        return dayTime(buf, self.start.?, self.start_minute);
+    }
+
+    /// Its last day, and the time it ends where `setTimes` noted one
+    pub fn finishText(self: *const Entry, buf: *[16]u8) []const u8 {
+        return dayTime(buf, self.finish.?, self.end_minute);
+    }
+
     pub fn critical(self: *const Entry) bool {
         return self.slack != null and self.slack.? == 0;
     }
@@ -155,6 +182,20 @@ pub const Entry = struct {
         return self.wanted > self.hours + 0.01;
     }
 };
+
+/// `d` as `YYYY-MM-DD`, and ` HH:MM` after it when `minute` is given
+pub fn dayTime(buf: *[16]u8, d: day.Day, minute: ?u16) []const u8 {
+    buf[0..10].* = day.format(d);
+    const m = minute orelse return buf[0..10];
+    _ = std.mem.print(buf[10..], " {d:0>2}:{d:0>2}", .{ m / 60, m % 60 }) catch unreachable;
+    return buf;
+}
+
+/// `minute` of the day as `HH:MM`
+pub fn timeText(buf: *[5]u8, minute: u16) []const u8 {
+    _ = std.mem.print(buf, "{d:0>2}:{d:0>2}", .{ minute / 60, minute % 60 }) catch unreachable;
+    return buf;
+}
 
 pub const Plan = struct {
     entries: []Entry,
@@ -302,6 +343,7 @@ pub fn plan(arena: std.mem.Allocator, works: []const Work, resources: *const Res
         }
         e.booked = shares.items;
     }
+    for (entries) |*e| e.setTimes(placer.clock(), calendar);
     try slack.compute(arena, entries, placer.clock(), calendar);
     return .{ .entries = entries, .book = placer.book };
 }

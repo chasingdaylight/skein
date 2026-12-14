@@ -191,45 +191,47 @@ board by=assignee
 ```
 ````
 
-The first two tasks have a start, so they are fixed to it. The others have none, so they float: each starts no earlier than the first working day after everything that precedes it has finished. Most of the work gives its size as effort: `effort=5` is five days of work, finished when the people it is assigned to have put it in. `t.field` takes no days: it is a milestone.
+The first two tasks have a start, so they are fixed to it. The others have none, so they float: each starts no earlier than the moment everything that precedes it has finished, the same day when there is time left in it. Most of the work gives its size as effort: `effort=5` is five days of work, finished when the people it is assigned to have put it in. `t.field` takes no days: it is a milestone.
 
 ## 6. Schedule it
 
 ```text
 $ skein schedule
-skein: 6 work items scheduled, 4 on the critical path; wrote .skein/schedule.toml
+skein: 6 work items scheduled, 2 on the critical path; wrote .skein/schedule.toml
 ```
 
-Skein places the work where its people have time. Ann works full time, so her five days of effort on the sensors are done in a week. Bob works half time, so his four days on the radio take eight working days:
+Skein places the work where its people have time, hour by hour from 9:00 on each working day. Ann works full time, so her five days of effort on the sensors are done in a week. Bob works half time, the mornings, so his four days on the radio take eight working days, to 13:00 on the eighth:
 
 ```toml
 [items."t.radio"]
 start = 2027-03-01
 finish = 2027-03-10
+end_time = "13:00"
 mode = "fixed"
 source = "written"
-slack = 0
-critical = true
+slack = 1
+critical = false
 hours = 32.0
 criticalness = 6.17
 booked = { "bob" = 32.0 }
 ```
 
-`.skein/schedule.toml` holds every work item's dates, its slack (how many working days it can slip without moving the end), whether it is on the critical path, and who is booked to it for how many hours. Skein writes it, the project commits it, and `skein check` reports when it is out of date with the items.
+`.skein/schedule.toml` holds every work item's dates, with the time of day where it starts or ends within a working day, its slack (how many working days it can slip without moving the end), whether it is on the critical path, and who is booked to it for how many hours. Skein writes it, the project commits it, and `skein check` reports when it is out of date with the items.
 
-A person's hour is booked once. The firmware and the manual both want Ann from March 11, when the radio link is done. The firmware is on the more contended path (its `criticalness` is the greater), so it gets her first; the manual takes the three days she has free before that, and Bob's hours after his radio work:
+A person's hour is booked once. The firmware and the manual both want Ann from 13:00 on March 10, when the radio link is done. The firmware is on the more contended path (its `criticalness` is the greater), so it gets her first, and starts that afternoon; the manual takes the two and a half days she has free before that, and Bob's mornings after his radio work:
 
 ```toml
 [items."t.manual"]
 start = 2027-03-08
-finish = 2027-03-12
+finish = 2027-03-15
+end_time = "13:00"
 mode = "float"
 source = "computed"
-slack = 14
+slack = 13
 critical = false
 hours = 32.0
 criticalness = 3.23
-booked = { "ann" = 24.0, "bob" = 8.0 }
+booked = { "ann" = 20.0, "bob" = 12.0 }
 ```
 
 So nobody is planned for more than they can work, and `skein load` shows it:
@@ -243,11 +245,12 @@ ann (Ann Example)
   2027-W09  2027-03-01    40.0 h of  40.0 h
   2027-W10  2027-03-08    40.0 h of  40.0 h
   2027-W11  2027-03-15    40.0 h of  40.0 h
-  2027-W12  2027-03-22    24.0 h of  40.0 h
+  2027-W12  2027-03-22    20.0 h of  40.0 h
 
 bob (Bob Example)
   2027-W09  2027-03-01    20.0 h of  20.0 h
   2027-W10  2027-03-08    20.0 h of  20.0 h
+  2027-W11  2027-03-15     4.0 h of  20.0 h
   2027-W12  2027-03-22     8.0 h of  20.0 h
   2027-W13  2027-03-29    16.0 h of  20.0 h
 ```

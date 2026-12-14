@@ -250,8 +250,8 @@ fn readConfig(self: *Project, r: Schema.Reader) Schema.Reader.Error!void {
             if (planning_assign.Select.parse(text)) |sel| self.schedule_select = sel else try s.complain("select", "how one of alternatives is picked: " ++ planning_assign.Select.expected, .{});
         }
         if (try s.integer("slot")) |minutes| switch (minutes) {
-            5, 10, 15, 30, 60 => self.schedule_slot = @intCast(minutes),
-            else => try s.complain("slot", "the minutes of a slot of the schedule: 5, 10, 15, 30 or 60", .{}),
+            5, 10, 15, 20, 30, 60 => self.schedule_slot = @intCast(minutes),
+            else => try s.complain("slot", "the minutes of a slot of the schedule: 5, 10, 15, 20, 30 or 60", .{}),
         };
         if (s.table.get("start")) |v| {
             const date = if (v == .datetime and v.datetime.time == null) v.datetime.date else null;
