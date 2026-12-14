@@ -132,3 +132,18 @@ test "skein/plan: a bar moved or resized, and a card moved, are written into the
     // what cannot be is refused with the reason
     try testing.expectEqualStrings("skein: 'later' is not a status of a 'task'", get(try s.request("skein/plan", "{\"id\":\"t.docs\",\"status\":\"later\"}"), "message").string);
 }
+
+test "skein/plan and skein/saveItem leave the plan's tasks to the plan's files" {
+    var s: Session = undefined;
+    try s.init();
+    defer s.deinit();
+    const plan = "project p \"P\" 2027-03-01 - 2027-06-30\ntask t \"T\" {\n  task w \"W\"\n}\n";
+    try write(s.tmp.dir, ".skein/config.toml", "[schedule]\nfile = \"work.tjp\"\n\n[[sources]]\npath = \"plan\"\n");
+    try write(s.tmp.dir, "plan/plan.md", "The work is in the plan.\n");
+    try write(s.tmp.dir, "work.tjp", plan);
+    const refused = "skein: t.w is a task of the plan: change it in work.tjp:3";
+    try testing.expectEqualStrings(refused, get(try s.request("skein/plan", "{\"id\":\"t.w\",\"status\":\"done\"}"), "message").string);
+    try testing.expectEqualStrings(refused, get(try s.request("skein/saveItem", "{\"id\":\"t.w\",\"type\":\"task\",\"status\":\"done\"}"), "message").string);
+    try testing.expectEqualStrings("skein: work is a task of the plan: add it with skein new task, or in work.tjp", get(try s.request("skein/saveItem", "{\"new\":true,\"type\":\"task\",\"id\":\"t.x\",\"text\":\"X\"}"), "message").string);
+    try testing.expectEqualStrings(plan, try s.read("work.tjp"));
+}

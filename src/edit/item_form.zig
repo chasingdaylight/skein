@@ -50,9 +50,11 @@ pub fn write(io: Io, a: Allocator, ws: *Workspace, p: form.Save) Allocator.Error
     if (!p.new) {
         const item = ws.graph.find(p.id) orelse return refuse(a, "there is no item '{s}'", .{p.id});
         if (ws.project.readOnlySource(item.file)) |src| return refuse(a, "{s} is in the read-only source '{s}'", .{ item.id, src.path });
+        if (item.inPlan()) return refuse(a, "{s} is a task of the plan: change it in {s}:{d}", .{ item.id, item.file, item.line });
         return apply(io, a, ws, t, item, p);
     }
 
+    if (t.planning != null) if (ws.graph.plan) |plan| return refuse(a, "work is a task of the plan: add it with skein new {s}, or in {s}", .{ t.name, plan.file });
     // a new item: its file, or its marker at the end of a document, which
     // must be one of the sources (#498)
     if (p.document.len > 0 and !sources.holds(io, a, ws.root, &ws.project, p.document)) return refuse(a, "{s} is not a document of the project's sources", .{p.document});

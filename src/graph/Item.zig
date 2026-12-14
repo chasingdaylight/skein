@@ -60,6 +60,12 @@ pub const Reference = struct {
     column: u32,
 };
 
+/// Whether the item is written in the plan's files only: a task with no
+/// document of its own
+pub fn inPlan(self: *const Item) bool {
+    return self.task != null and (std.mem.endsWith(u8, self.file, ".tjp") or std.mem.endsWith(u8, self.file, ".tji"));
+}
+
 /// The item's status: the one it names, else the first of its type's
 pub fn effectiveStatus(self: *const Item, item_type: *const Schema.ItemType) []const u8 {
     return self.status orelse item_type.statuses[0];

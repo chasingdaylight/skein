@@ -21,7 +21,6 @@ const Schema = @import("../schema/Schema.zig");
 const Workspace = @import("Workspace.zig");
 const fingerprint = @import("../graph/fingerprint.zig");
 const alias = @import("../edit/alias.zig");
-const link_plan = @import("link_plan.zig");
 const move_plan = @import("move_plan.zig");
 const rename = @import("../edit/rename.zig");
 
@@ -74,7 +73,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Move) !Workspace.Outco
     if (keep) for (renames.keys()) |old_id| {
         const renamed = ws.graph.find(old_id).?;
         // a task of the plan has no aliases
-        if (link_plan.inPlan(renamed)) continue;
+        if (renamed.inPlan()) continue;
         for (changed.items) |*c| {
             if (!std.mem.eql(u8, c.file, renamed.file)) continue;
             c.text = if (renamed.in_document) try onLine(arena, c.text, renamed.line, old_id) else try alias.frontMatter(arena, c.text, old_id);
@@ -151,7 +150,7 @@ const Edits = struct {
             const renamed = renames.contains(item.id);
             // an item file names its ID and its links in its front matter; a
             // task of the plan in its attributes
-            const in_plan = link_plan.inPlan(item);
+            const in_plan = item.inPlan();
             const own_line: ?u32 = if (in_plan) move_plan.ownLine(ws, item) else if (item.in_document) item.line else 0;
             if (renamed) if (own_line) |l| try self.add(item.file, l);
             for (item.links) |link| {

@@ -122,6 +122,7 @@ pub fn plan(s: *Server, a: Allocator, id: json.Value, params: json.Value) Server
     const item = ws.graph.find(p.id) orelse return s.respondError(a, id, protocol.error_codes.invalid_params, try a.print("skein: there is no item '{s}'", .{p.id}));
     const t = ws.project.schema.itemType(item.type_name).?;
     const roles = t.planning orelse return s.respondError(a, id, protocol.error_codes.invalid_params, try a.print("skein: {s} is no work item", .{item.id}));
+    if (item.inPlan()) return s.respondError(a, id, protocol.error_codes.invalid_params, try a.print("skein: {s} is a task of the plan: change it in {s}:{d}", .{ item.id, item.file, item.line }));
     if (ws.project.readOnlySource(item.file)) |src| return s.respondError(a, id, protocol.error_codes.invalid_params, try a.print("skein: {s} is in the read-only source '{s}'", .{ item.id, src.path }));
     if (s.docs.get(try s.uriOf(a, &ws, item.file))) |shown| {
         const on_disk = ws.root.readFileAlloc(s.io, item.file, a, .limited(1 << 26)) catch "";

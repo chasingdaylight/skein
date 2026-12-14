@@ -44,7 +44,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Link) !Workspace.Outco
     }
 
     // a task of the plan alone: its attribute of the link type
-    if (link_plan.inPlan(item)) switch (try link_plan.add(io, arena, &ws, item, link_type.name, options.to)) {
+    if (item.inPlan()) switch (try link_plan.add(io, arena, &ws, item, link_type.name, options.to)) {
         .refused => |why| return misuse(arena, "{s}: {s}", .{ item.id, why }),
         .file => return .{ .text = try arena.print("skein: {s} {s} {s}\n", .{ item.id, link_type.name, options.to }) },
     };
