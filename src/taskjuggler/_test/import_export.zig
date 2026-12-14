@@ -49,7 +49,7 @@ test "import taskjuggler: tasks as work items, resources, accounts, and what is 
     const said = try importInto(a, tmp.dir, "acme.tjp");
     try expectContains(said, "imported 4 tasks of acme.tjp as items of type task into plan\n       made the item type task\n       made the link type follows\n       made the link type part_of\n       wrote .skein/resources.toml\n");
     try expectContains(said, "Not taken, as Skein has no place for it:\n  acme.tjp:6: project timezone\n");
-    try expectContains(said, "  acme.tjp:46: task complete\n");
+    try expectContains(said, "  acme.tjp:47: task complete\n");
 
     try testing.expectEqualStrings("+++\nid = \"release.build\"\nestimate = \"3d\"\nassignees = [\"ben|ann\"]\ndaily = \"4h\"\nlag = 2\nfollows = [\"release.design\"]\npart_of = [\"release\"]\n+++\n\nBuild\n", try read(a, tmp.dir, "plan/release.build.md"));
     try expectContains(try read(a, tmp.dir, "plan/release.ship.md"), "duration = \"0d\"\nmode = \"late\"\naccount = \"income\"\nfinish_charge = \"5000\"\n");
@@ -161,6 +161,8 @@ test "a plan exported to TaskJuggler and imported again has the same work" {
     const root = try first.dir.realPathFileAlloc(testing.io, ".", a);
     const tjp = try export_command.run(testing.io, a, .{ .common = .{ .root = root }, .what = .tjp });
     try testing.expectEqual(.ok, tjp.status);
+    // in the header, where tj3 takes it (#540)
+    try expectContains(tjp.text, "  extend task {\n    text Skein \"Skein ID\"\n  }\n}\n");
     try expectContains(tjp.text, "  task t_b \"One of two, after a wait.\" {\n    Skein \"t.b\"\n    effort 8h\n    depends t_all.t_a { gaplength 1d }\n    allocate ann { alternative cy }\n");
     // half time as half days, which come back as hours a week
     try expectContains(tjp.text, "resource ann \"ann\" {\n  rate 640\n  workinghours mon, tue, wed, thu, fri 9:00 - 13:00\n  workinghours sat, sun off\n}\n");

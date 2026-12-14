@@ -121,6 +121,7 @@ pub const Reader = struct {
             return 1;
         }
         if (eql(k, "extend")) return extend(self, c);
+        if (eql(k, "balance")) return self.balance(c);
         if (std.mem.endsWith(u8, k, "report") or eql(k, "navigator") or eql(k, "export")) {
             try self.skip(c, "reports");
             return c.args.len;
@@ -171,13 +172,17 @@ pub const Reader = struct {
             for (c.block()) |s| if (eql(s.keyword.text, "scenario")) try self.skip(.{ .keyword = s.keyword, .args = s.args, .blocks = s.blocks, .file = s.file }, "scenarios other than the first");
             return c.args.len;
         }
-        if (eql(k, "balance")) {
-            // `balance COST REVENUE`: the second is of income
-            if (c.args.len >= 2) try self.revenue.append(self.arena, c.args[1].text);
-            return 2;
-        }
+        // exports before #540 wrote `balance` here and `extend` at the top level
+        if (eql(k, "balance")) return self.balance(c);
+        if (eql(k, "extend")) return extend(self, c);
         try self.skip(c, try self.arena.print("project {s}", .{k}));
         return c.args.len;
+    }
+
+    /// `balance COST REVENUE`: the second is of income
+    fn balance(self: *Reader, c: Command) Error!usize {
+        if (c.args.len >= 2) try self.revenue.append(self.arena, c.args[1].text);
+        return 2;
     }
 
     fn resource(self: *Reader, c: Command, parent: ?[]const u8) Error!usize {
