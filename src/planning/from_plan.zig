@@ -5,6 +5,7 @@
 
 const std = @import("std");
 
+const Calendar = @import("Calendar.zig");
 const Model = @import("../taskjuggler/Model.zig");
 const Work = @import("Work.zig");
 const amount = @import("amount.zig");
@@ -17,14 +18,23 @@ pub fn fill(arena: std.mem.Allocator, w: *Work, model: *const Model, t: *const M
     w.finish = t.last;
     w.duration = if (t.milestone) .none else if (t.length) |l| amount.parse(l) else null;
     w.estimate = if (t.effort) |e| amount.parse(e) else null;
+    if (t.duration) |m| {
+        // truncated to the slot; none left is no duration
+        const kept: u32 = @intCast(@min(m / model.slot * model.slot, std.math.maxInt(u32)));
+        if (kept > 0) w.elapsed = kept else if (isLeaf(model, t) and t.allocate.len == 0 and w.estimate == null and w.duration == null) {
+            w.duration = .none;
+        }
+    }
     w.daily = if (t.daily) |d| amount.parse(d) else null;
     w.weekly = if (t.weekly) |d| amount.parse(d) else null;
-    // Skein waits once after all of them: the largest gap
-    var gap: u32 = 0;
+    // Skein waits once after all of them: the largest gaps
+    const day: Calendar = .{ .hours = model.hours_a_day };
     for (t.depends) |d| if (!d.on_start) {
-        gap = @max(gap, d.gap);
+        if (d.gap_length) |text| if (amount.parse(text)) |a| if (a.hours(&day) > w.lag.hours(&day)) {
+            w.lag = a;
+        };
+        if (d.gap_duration) |m| w.gap = @max(w.gap, @as(u32, @intCast(@min(m, std.math.maxInt(u32)))));
     };
-    w.lag = if (gap > 0) .days(gap) else .none;
     w.priority = t.priority orelse Work.default_priority;
     const assignees = try arena.alloc([]const u8, t.allocate.len);
     for (t.allocate, assignees) |x, *a| a.* = try model.handles(arena, x);
@@ -64,6 +74,11 @@ pub fn scopes(arena: std.mem.Allocator, works: []Work, model: *const Model) Erro
             for (model.tasks, 0..) |c, y| if (c.parent) |p| if (std.mem.eql(u8, p, t.id)) try todo.append(arena, y);
         }
     }
+}
+
+fn isLeaf(model: *const Model, t: *const Model.Task) bool {
+    for (model.tasks) |c| if (c.parent) |p| if (std.mem.eql(u8, p, t.id)) return false;
+    return true;
 }
 
 /// The IDs of the work items of the tasks, by the tasks' full TaskJuggler IDs

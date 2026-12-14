@@ -15,6 +15,7 @@ const Planning = @import("../schema/Planning.zig");
 const Project = @import("../Project.zig");
 const Schema = @import("../schema/Schema.zig");
 const Calendar = @import("Calendar.zig");
+const Clock = @import("Clock.zig");
 const amount = @import("amount.zig");
 const day = @import("day.zig");
 const from_plan = @import("from_plan.zig");
@@ -34,6 +35,12 @@ duration: ?Amount = null,
 /// the effort expected, in days
 estimate: ?Amount = null,
 lag: Amount = .none,
+/// calendar time to wait after its predecessors, in minutes, as well as
+/// `lag` (TaskJuggler's `gapduration`)
+gap: u32 = 0,
+/// its span in calendar time, in minutes, in place of a duration of
+/// working time (TaskJuggler's `duration`)
+elapsed: ?u32 = null,
 /// the most a day, and a week, it takes of each of its people
 daily: ?Amount = null,
 /// the effort still to do, as of the plan's day
@@ -82,7 +89,7 @@ pub fn mode(self: *const Work) ?Planning.Mode {
 
 /// Whether its length is known: a duration, an estimate, or a start and a finish
 pub fn hasLength(self: *const Work) bool {
-    return self.duration != null or self.estimate != null or (self.start != null and self.finish != null);
+    return self.duration != null or self.elapsed != null or self.estimate != null or (self.start != null and self.finish != null);
 }
 
 /// Its last day: as written, else from its start and duration; null when
@@ -90,12 +97,14 @@ pub fn hasLength(self: *const Work) bool {
 pub fn lastDay(self: *const Work, calendar: *const Calendar) ?day.Day {
     if (self.finish) |f| return f;
     const start = self.start orelse return null;
+    if (self.elapsed) |m| return start + @as(day.Day, @intCast((m -| 1) / Clock.day_minutes));
     return calendar.finishOf(start, (self.duration orelse return null).wholeDays(calendar));
 }
 
 /// The working days it spans when its size alone says: its duration, else
 /// its estimate, else one
 pub fn spanDays(self: *const Work, calendar: *const Calendar) u32 {
+    if (self.elapsed) |m| return @max(1, (m + Clock.day_minutes - 1) / Clock.day_minutes);
     const size: Amount = self.duration orelse self.estimate orelse .days(1);
     return size.wholeDays(calendar);
 }
@@ -103,6 +112,22 @@ pub fn spanDays(self: *const Work, calendar: *const Calendar) u32 {
 /// Whether it is a milestone: a duration of nothing
 pub fn isMilestone(self: *const Work) bool {
     return if (self.duration) |d| d.isZero() else false;
+}
+
+/// The first moment it may start after a predecessor's end `m`: its lag
+/// of working time and its gap of calendar time both passed
+pub fn afterGap(self: *const Work, c: Clock, calendar: *const Calendar, m: Clock.Moment) Clock.Moment {
+    return @max(c.afterWorking(calendar, m, c.nearest(self.lag.hours(calendar))), m + self.gap);
+}
+
+/// The last moment a predecessor may end for it to start at `m`
+pub fn beforeGap(self: *const Work, c: Clock, calendar: *const Calendar, m: Clock.Moment) Clock.Moment {
+    return @min(c.beforeWorking(calendar, m, c.nearest(self.lag.hours(calendar))), m - self.gap);
+}
+
+/// Whether it takes its people's effort until done: an estimate and no span
+pub fn byEffort(self: *const Work) bool {
+    return self.estimate != null and self.duration == null and self.elapsed == null and self.assignees.len > 0;
 }
 
 /// The priority of work that names none

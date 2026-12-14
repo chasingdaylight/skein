@@ -4,7 +4,8 @@
 //! `responsible`, `managers` and dependencies may name what comes later;
 //! they are settled when the plan is scheduled. Amounts and dates against
 //! the slot, as the sixth reading found: effort, length and gaplength to
-//! at least one slot, a gapduration to whole ones, dates on the grid.
+//! at least one slot, a gapduration to whole ones, dates on the grid; the
+//! slot no larger than the time zone allows.
 
 // cspell:ignore undecl
 
@@ -16,6 +17,7 @@ const Builder = @import("Builder.zig");
 const Property = @import("Property.zig");
 const chargeset = @import("chargeset.zig");
 const values = @import("../values.zig");
+const zones = @import("../zones.zig");
 
 const Error = Builder.Error;
 
@@ -68,6 +70,8 @@ pub fn check(b: *Builder, i: ?u32, n: *const Tree.Node) Error!void {
             if (t.value.integer == r) break true;
         } else false;
         if (!ok) try b.report(.@"error", "bad_timing_res", t, "the timing resolution is 5, 10, 15, 20, 30 or 60 minutes", .{});
+        const most = zones.largestSlot(timezone(b));
+        if (ok and t.value.integer > most) try b.report(.@"error", "too_large_timing_res", t, "the timing resolution is at most {d} minutes in the time zone {s}", .{ most, timezone(b).? });
     }
 }
 
@@ -96,11 +100,19 @@ pub fn container(b: *Builder, i: u32, n: *const Tree.Node) Error!void {
         try b.report(.@"error", "container_attribute", n.token, "'{s}' is not given to a property with properties under it", .{n.keyword.word});
 }
 
-/// The plan's slot in minutes, `timingresolution` as read so far
+/// The plan's slot in minutes, `timingresolution` as read so far, else
+/// the largest the time zone allows
 fn resolution(b: *Builder) i64 {
-    const v = b.plan.global.value("timingresolution", 0) orelse return 60;
+    const default = zones.largestSlot(timezone(b));
+    const v = b.plan.global.value("timingresolution", 0) orelse return default;
     const t = v.nodes[v.nodes.len - 1].values[0].token;
-    return if (t.value == .integer) t.value.integer else 60;
+    return if (t.value == .integer) t.value.integer else default;
+}
+
+/// The project's `timezone` as read so far
+fn timezone(b: *Builder) ?[]const u8 {
+    const v = b.plan.global.value("timezone", 0) orelse return null;
+    return v.nodes[v.nodes.len - 1].values[0].token.text;
 }
 
 /// The hours of a day of working time, `dailyworkinghours` as read so far

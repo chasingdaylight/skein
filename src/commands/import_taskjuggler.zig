@@ -143,7 +143,10 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Import) !Workspace.Out
         try w.out.print(arena, "+++\nid = {s}\n", .{try write.string(arena, ids.get(t.id).?)});
         if (t.start) |s| try w.raw(.start, &day.format(s));
         if (t.last) |l| try w.raw(.finish, &day.format(l));
-        if (t.milestone) try w.text(.duration, "0d") else if (t.length) |l| try w.text(.duration, l);
+        if (t.milestone) try w.text(.duration, "0d") else if (t.length) |l| try w.text(.duration, l) else if (t.duration) |minutes| {
+            try w.text(.duration, try arena.print("{d}d", .{(minutes + 1439) / 1440}));
+            try unwritten.put(arena, "duration (calendar time), taken as working days", {});
+        }
         if (t.effort) |e| try w.text(.estimate, e);
         if (t.priority) |p| try w.raw(.priority, try arena.print("{d}", .{p}));
         if (t.allocate.len > 0) {
@@ -162,6 +165,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Import) !Workspace.Out
         var after: std.ArrayList([]const u8) = .empty;
         var with: std.ArrayList([]const u8) = .empty;
         for (t.depends) |d| {
+            if (d.gap_duration != null) try unwritten.put(arena, "gapduration (calendar time), taken as working days", {});
             const target = ids.get(d.target) orelse {
                 try unwritten.put(arena, try arena.print("{s}:{d}: a dependency on '{s}', which is no task", .{ path, t.line, d.target }), {});
                 continue;
@@ -200,6 +204,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Import) !Workspace.Out
     var config = root.readFileAlloc(io, Project.config_file, arena, .limited(1 << 24)) catch "";
     if (m.start) |s| config = try config_key.set(arena, config, "schedule", "start", &day.format(s));
     if (m.now) |n| config = try config_key.set(arena, config, "schedule", "as_of", &day.format(n));
+    if (m.slot != 60) config = try config_key.set(arena, config, "schedule", "slot", try arena.print("{d}", .{m.slot}));
     try root.writeFile(io, .{ .sub_path = Project.config_file, .data = config });
 
     var out: std.ArrayList(u8) = messages;

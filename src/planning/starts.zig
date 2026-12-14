@@ -67,7 +67,7 @@ fn baseOf(entries: []Entry, e: *const Entry, clock: Clock, calendar: *const Cale
             const end = before.endMoment() orelse return error.Waiting;
             if (latest == null or end > latest.?) latest = end;
         }
-        if (latest) |l| return clock.afterWorking(calendar, l, clock.nearest(e.work.lag.hours(calendar)));
+        if (latest) |l| return e.work.afterGap(clock, calendar, l);
         if (!only_late) return null;
     }
     for (e.work.parents) |id| {

@@ -275,7 +275,7 @@ pub fn plan(arena: std.mem.Allocator, works: []const Work, resources: *const Res
     // work with dates of its own is booked first, in the order of the plan
     for (entries, 0..) |*e, i| {
         const w = e.work;
-        const by_effort = e.mode == .fixed and e.start != null and w.finish == null and w.duration == null and w.estimate != null and !w.estimate.?.isZero() and w.assignees.len > 0 and !has_children[i] and !placer.finished(i);
+        const by_effort = e.mode == .fixed and e.start != null and w.finish == null and w.duration == null and w.elapsed == null and w.estimate != null and !w.estimate.?.isZero() and w.assignees.len > 0 and !has_children[i] and !placer.finished(i);
         if (!by_effort) {
             try placer.span(i);
             continue;

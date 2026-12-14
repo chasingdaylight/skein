@@ -23,6 +23,10 @@ currency: []const u8 = "",
 rate: ?f64 = null,
 /// of a working day
 hours_a_day: f64 = 8,
+/// the minutes of a slot: `timingresolution`, else the largest the zone allows
+slot: u16 = 60,
+/// `timezone`, when the project sets one
+timezone: ?[]const u8 = null,
 /// the hours of each day of the week, Monday first
 week: [7]f64 = values.default_week,
 holidays: []const values.Range = &.{},
@@ -62,8 +66,12 @@ pub const Dependency = struct {
     target: []const u8,
     /// on the target's start, not its end
     on_start: bool = false,
-    /// working days to wait after it
+    /// working days to wait after it, up: of `gaplength` or `gapduration`
     gap: u32 = 0,
+    /// `gaplength`: working time to wait, as Skein writes an amount
+    gap_length: ?[]const u8 = null,
+    /// `gapduration`: calendar time to wait, in minutes
+    gap_duration: ?u64 = null,
 };
 
 pub const Task = struct {
@@ -75,6 +83,8 @@ pub const Task = struct {
     skein_id: ?[]const u8 = null,
     effort: ?[]const u8 = null,
     length: ?[]const u8 = null,
+    /// `duration`: calendar time, in minutes
+    duration: ?u64 = null,
     milestone: bool = false,
     start: ?day.Day = null,
     last: ?day.Day = null,

@@ -39,9 +39,8 @@ const Walk = struct {
             if (!follows) continue;
             const start = after.startMoment() orelse continue;
             const end = after.endMoment() orelse continue;
-            const length = c.workingBetween(self.calendar, start, end);
-            const latest_start = c.beforeWorking(self.calendar, self.latestEnd(j), length);
-            const must_end = c.beforeWorking(self.calendar, latest_start, c.nearest(after.work.lag.hours(self.calendar)));
+            const latest_start = if (after.work.elapsed != null) self.latestEnd(j) - (end - start) else c.beforeWorking(self.calendar, self.latestEnd(j), c.workingBetween(self.calendar, start, end));
+            const must_end = after.work.beforeGap(c, self.calendar, latest_start);
             out = @min(out, must_end);
         }
         self.latest[i] = out;

@@ -129,7 +129,7 @@ test "a project: its interval, calendar, accounts, resources and tasks" {
     // what is not taken is listed
     var skipped: std.ArrayList(u8) = .empty;
     for (m.skipped) |s| try skipped.print(arena.allocator(), "{s} ({d}, line {d}); ", .{ s.what, s.count, s.line });
-    try testing.expectEqualStrings("project timezone (1, line 6); scenarios other than the first (1, line 7); values of scenarios other than the first (1, line 45); task complete (1, line 47); reports (1, line 58); ", skipped.items);
+    try testing.expectEqualStrings("scenarios other than the first (1, line 7); values of scenarios other than the first (1, line 45); task complete (1, line 47); reports (1, line 58); ", skipped.items);
 }
 
 test "the Skein ID an export kept, as written now and before #536" {
