@@ -63,6 +63,9 @@ Where Skein changes a TaskJuggler plan, it shall change the text where the value
 %req[planning.tj.time-spent]
 With `[schedule] file`, `skein time ITEM HOURS --by NAME` shall book the person's resource (its `Login`, else its ID) to the item's task on the day: a `booking` in `bookings.tji` beside the plan, written as `supplement task` with the note as a comment before it, and the plan given `include "bookings.tji"` at its end where it has none. The hours fill the person's working hours that day from the first not booked, an interval for each span; a day without enough is refused. `skein time` alone sums the plan's bookings. (#478.)
 
+%req[planning.tj.links-written]
+With `[schedule] file`, `skein link` from a work item that is a task of the plan alone shall write the link into the task, as %[planning.tj.edit] says: the target added to the task's attribute of the link type (`Delivers` for `delivers`, its targets one string, comma-separated), else the attribute added; an attribute the plan does not declare with `extend task` is refused, naming the declaration to add. (#478.)
+
 %req[planning.tj.shifts]
 With `[schedule] file`, shifts shall be TaskJuggler's: a `shift` declares working hours of its own, its parent shift's or else the project's where it gives none; a resource's `shifts` (or `shift`) makes the shift's hours its working time in each interval given, in place of its own; and a task's `shifts`, and an allocation's, book it only in slots that are working time of the shift as well as of the resource, in each interval given. Skein's own rules, until #457 says what tj3 does: a shift with no interval is for all time; the hours of a day a shift is on for part of (a person's capacity, the load) are those of the shift on at its start, while its slots are booked each by the shift it is in; a shift's `leaves`, `vacation`, `replace` and `timezone` are warned of as not acted on. (#559.)
 
