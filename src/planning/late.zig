@@ -1,24 +1,25 @@
 //! Late work (`mode = "late"`): placed after all other work, backward,
 //! with what that left. Each is placed once what follows it has dates, in
-//! the order of the plan (priority, then contention): it finishes by the
-//! working day before the first of what follows it starts (less that
-//! one's lag); with nothing after it, by its written finish, else by its
-//! issue's due day, else by the end of the plan. Its effort is booked day
-//! by day backward from there until put in; a span ends there. It starts
-//! no earlier than its predecessors and what it starts with allow: when
-//! its effort does not fit, it stays unscheduled.
+//! the order of the plan (priority, then contention): it ends by the
+//! moment the first of what follows it starts (less that one's lag in
+//! working time); with nothing after it, by the end of its written finish,
+//! else of its issue's due day, else by the end of the plan; at the end of
+//! a working slot. Its effort is booked slot by slot backward from there
+//! until put in; a span ends there. It starts no earlier than its
+//! predecessors and what it starts with allow: when its effort does not
+//! fit, it stays unscheduled.
 
 const std = @import("std");
 
-const Calendar = @import("Calendar.zig");
+const Clock = @import("Clock.zig");
 const Offer = @import("Offer.zig");
-const day = @import("day.zig");
+const Placer = @import("Placer.zig");
 const schedule = @import("schedule.zig");
 const starts = @import("starts.zig");
 
 const Entry = schedule.Entry;
 const Error = std.mem.Allocator.Error;
-const Placer = schedule.Placer;
+const Moment = Clock.Moment;
 
 /// Places every late item, in `order`; each gets its rank among them
 pub fn placeAll(placer: *Placer, order: []const usize) Error!void {
@@ -52,59 +53,66 @@ fn waiting(entries: []Entry, e: *const Entry) bool {
     return false;
 }
 
-/// The day `e` finishes by; null when nothing gives one
-fn deadline(entries: []Entry, e: *const Entry, calendar: *const Calendar) ?day.Day {
-    var out: ?day.Day = null;
+/// The moment `e` ends by; null when nothing gives one
+fn deadline(placer: *const Placer, e: *const Entry) ?Moment {
+    const entries = placer.entries;
+    const calendar = placer.calendar;
+    const c = placer.clock();
+    var out: ?Moment = null;
     for (entries) |*after| {
         const follows = for (after.work.after) |id| {
             if (std.mem.eql(u8, id, e.work.id)) break true;
         } else false;
         if (!follows) continue;
-        const s = after.start orelse continue;
-        const by = calendar.back(calendar.previous(s), after.work.lag.wholeDays(calendar));
+        const s = after.startMoment() orelse continue;
+        const by = c.beforeWorking(calendar, s, c.nearest(after.work.lag.hours(calendar)));
         out = if (out) |o| @min(o, by) else by;
     }
-    if (out == null) out = e.work.finish orelse e.work.forge_due;
+    if (out == null) if (e.work.finish orelse e.work.forge_due) |d| {
+        out = Clock.at(d + 1, 0);
+    };
     if (out == null) for (entries) |*other| {
-        const f = other.finish orelse continue;
+        const f = other.endMoment() orelse continue;
         if (out == null or f > out.?) out = f;
     };
     // what it finishes with: no earlier
     if (starts.floorsOf(entries, e.work)) |floors| if (floors.finish) |f| if (out) |o| {
-        out = @max(o, f);
+        out = @max(o, Clock.at(f + 1, 0));
     };
-    const d = out orelse return null;
-    return if (!calendar.works() or calendar.isWorking(d)) d else calendar.previous(d);
+    return c.prevWorking(calendar, out orelse return null);
 }
 
-/// The first day `e` may start: after its predecessors that are not late,
-/// and with what it starts with; null when nothing bounds it
-fn earliest(entries: []Entry, e: *const Entry, calendar: *const Calendar) ?day.Day {
-    var out: ?day.Day = null;
+/// The first moment `e` may start: after its predecessors that are not
+/// late, and with what it starts with; null when nothing bounds it
+fn earliest(placer: *const Placer, e: *const Entry) ?Moment {
+    const calendar = placer.calendar;
+    const c = placer.clock();
+    var out: ?Moment = null;
     for (e.work.after) |id| {
-        const before = starts.find(entries, id) orelse continue;
+        const before = starts.find(placer.entries, id) orelse continue;
         if (before.mode == .late) continue;
-        const f = before.finish orelse continue;
-        const may = calendar.forward(calendar.next(f), e.work.lag.wholeDays(calendar));
+        const end = before.endMoment() orelse continue;
+        const may = c.afterWorking(calendar, end, c.nearest(e.work.lag.hours(calendar)));
         out = if (out) |o| @max(o, may) else may;
     }
-    if (starts.floorsOf(entries, e.work)) |floors| if (floors.start) |s| {
-        out = if (out) |o| @max(o, s) else s;
+    if (starts.floorsOf(placer.entries, e.work)) |floors| if (floors.start) |s| {
+        const may = Clock.at(calendar.atOrAfter(s), 0);
+        out = if (out) |o| @max(o, may) else may;
     };
     return out;
 }
 
 fn place(placer: *Placer, i: usize) Error!void {
-    const entries = placer.entries;
-    const calendar = placer.calendar;
-    const e = &entries[i];
+    const e = &placer.entries[i];
     const w = e.work;
-    const last = deadline(entries, e, calendar) orelse return;
-    const floor: ?day.Day = if (earliest(entries, e, calendar)) |f| placer.notBefore(f) else if (placer.as_of) |a| calendar.atOrAfter(a) else null;
+    const calendar = placer.calendar;
+    const c = placer.clock();
+    const last = deadline(placer, e) orelse return;
+    const floor: ?Moment = if (earliest(placer, e)) |f| placer.notBeforeAt(f) else if (placer.as_of) |a| Clock.at(calendar.atOrAfter(a), 0) else null;
     e.source = .computed;
     if (placer.finished(i)) {
-        e.start = placer.logs.first[i] orelse last;
-        e.finish = placer.logs.last[i] orelse last;
+        const l = Clock.lastDayOf(last);
+        e.setDays(placer.logs.first[i] orelse l, placer.logs.last[i] orelse l);
         try placer.span(i);
         return;
     }
@@ -116,46 +124,56 @@ fn place(placer: *Placer, i: usize) Error!void {
         }
         return;
     }
-    const days = w.spanDays(calendar);
-    var start = calendar.back(last, days -| 1);
+    // a span ends by its deadline, or later when it may not start so early
+    const slots = placer.spanSlots(w);
+    var start = c.beforeWorking(calendar, last, slots);
     if (floor) |f| start = @max(start, f);
-    e.start = placer.logs.first[i] orelse start;
-    e.finish = calendar.finishOf(e.start.?, days);
+    if (placer.logs.first[i]) |f| start = Clock.at(f, 0);
+    if (slots > 0) start = c.nextWorking(calendar, start);
+    e.setMoments(start, c.afterWorking(calendar, start, slots));
     try placer.span(i);
 }
 
-/// Books the effort left of entry `i` day by day backward from `last`, no
-/// further back than `floor`; false when it does not fit
-fn backward(placer: *Placer, i: usize, last: day.Day, floor: ?day.Day) Error!bool {
+/// Books the effort left of entry `i` slot by slot backward from `last`,
+/// no further back than `floor`; false when it does not fit
+fn backward(placer: *Placer, i: usize, last: Moment, floor: ?Moment) Error!bool {
     const e = &placer.entries[i];
     const logged = placer.loggedSlots(i);
     const all = placer.todo(i);
     placer.wanted[i] = logged + all;
     placer.got[i] = logged;
     if (all <= 1e-9) {
-        e.start = placer.logs.first[i] orelse last;
-        e.finish = placer.logs.last[i] orelse last;
+        if (placer.logs.first[i]) |f| e.setDays(f, placer.logs.last[i].?) else e.setMoments(last, last);
         return true;
     }
     var offer = try Offer.init(placer.arena, &placer.book, placer.calendar, i, e.work, try placer.who(i));
     if (!offer.works()) return false;
-    const stop = floor orelse last - schedule.horizon;
+    const c = placer.clock();
+    const end_day = Clock.lastDayOf(last);
+    const stop = c.alignUp(floor orelse Clock.at(end_day - schedule.horizon, 0));
     var left = all;
     const mark = placer.book.all.items.len;
-    var latest: ?day.Day = null;
-    var first = last;
-    var d = last;
-    while (left > 1e-9 and d >= stop) : (d -= 1) {
-        if (try placer.work(&offer, d, &left) == 0) continue;
-        if (latest == null) latest = d;
-        first = d;
+    var first: ?Moment = null;
+    var latest: ?Moment = null;
+    var d = end_day;
+    while (left > 1e-9 and Clock.at(d + 1, 0) > stop) : (d -= 1) {
+        const hi: u32 = if (d == end_day) Clock.minuteOf(last - 1) / c.slot + 1 else c.perDay();
+        const lo: u32 = if (stop > Clock.at(d, 0)) Clock.minuteOf(stop) / c.slot else 0;
+        if (hi <= lo) continue;
+        const worked = try placer.workIn(&offer, d, lo, hi, &left, .backward);
+        if (worked.done == 0) continue;
+        if (latest == null) latest = Clock.at(d, (worked.last.? + 1) * c.slot);
+        first = Clock.at(d, worked.first.? * c.slot);
     }
     if (left > 1e-9) {
         placer.book.undo(mark);
         return false;
     }
     placer.got[i] = logged + all;
-    e.start = placer.logs.first[i] orelse first;
-    e.finish = latest orelse last;
+    e.setMoments(first.?, latest.?);
+    if (placer.logs.first[i]) |f| {
+        e.start = f;
+        e.start_at = null;
+    }
     return true;
 }

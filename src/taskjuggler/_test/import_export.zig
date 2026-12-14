@@ -61,12 +61,13 @@ test "import taskjuggler: tasks as work items, resources, accounts, and what is 
     try expectContains(resources, "[accounts.income]\nname = \"Income\"\nrevenue = true\n");
     try expectContains(try read(a, tmp.dir, ".skein/config.toml"), "[schedule]\nstart = 2027-03-01\nas_of = 2027-03-10\n");
 
-    // the parent spans its parts, the late milestone among them; the build
-    // starts two working days after the design ends, at a time of day (#472)
+    // the parent spans its parts, the late milestone among them, which ends
+    // the plan when the build ends; the build starts two working days after
+    // the design ends, at a time of day (#472)
     const stored = try schedule(a, tmp.dir);
     try expectContains(stored, "[items.\"release.design\"]\nstart = 2027-03-01\nfinish = 2027-03-23\nmode = \"fixed\"\n");
     try expectContains(stored, "[items.\"release.build\"]\nstart = 2027-03-25\nfinish = 2027-03-31\n");
-    try expectContains(stored, "[items.\"release\"]\nstart = 2027-03-01\nfinish = 2027-04-01\n");
+    try expectContains(stored, "[items.\"release\"]\nstart = 2027-03-01\nfinish = 2027-03-31\n");
 }
 
 const plan_type =
