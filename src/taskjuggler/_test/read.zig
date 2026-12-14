@@ -90,7 +90,7 @@ test "a project: its interval, calendar, accounts, resources and tasks" {
     try testing.expectEqual(day.parse("2027-05-31"), m.last);
     try testing.expectEqual(day.parse("2027-03-10"), m.now);
     try testing.expectEqualStrings("EUR", m.currency);
-    try testing.expectEqual(@as(f64, 0), m.week[5]);
+    try testing.expectEqual(@as(f64, 0), m.week.hours(5));
     try testing.expectEqual(@as(usize, 1), m.holidays.len);
     try testing.expectEqual(day.parse("2027-04-02"), m.holidays[0].last);
 
@@ -105,7 +105,7 @@ test "a project: its interval, calendar, accounts, resources and tasks" {
     try testing.expectEqual(@as(?f64, 6), ann.limits[0]);
     try testing.expectEqual(@as(?f64, 30), ann.limits[1]);
     try testing.expectEqual(day.parse("2027-03-12"), ann.absent[0].last);
-    try testing.expectEqual(@as(f64, 0), m.resource("ben").?.week.?[4]);
+    try testing.expectEqual(@as(f64, 0), m.resource("ben").?.week.?.hours(4));
 
     try testing.expectEqual(@as(usize, 4), m.tasks.len);
     const design = m.tasks[1];
@@ -192,9 +192,9 @@ test "a property's own values: not those it inherits, the first scenario's, work
         \\}
     );
     const ann = m.resource("ann").?.week.?;
-    try testing.expectEqual(@as(f64, 4), ann[0]);
-    try testing.expectEqual(@as(f64, 0), ann[2]);
-    try testing.expectEqual(@as(f64, 0), ann[5]);
+    try testing.expectEqual(@as(f64, 4), ann.hours(0));
+    try testing.expectEqual(@as(f64, 0), ann.hours(2));
+    try testing.expectEqual(@as(f64, 0), ann.hours(5));
     const sub = m.tasks[1];
     try testing.expectEqual(@as(?[]const u8, null), sub.account);
     try testing.expectEqual(@as(?u32, null), sub.priority);

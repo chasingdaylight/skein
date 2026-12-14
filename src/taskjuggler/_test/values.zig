@@ -64,12 +64,12 @@ test "working hours: days and ranges of days, hours or off" {
         \\workinghours sun - mon 10:00 - 11:00
     , .header);
     var week = values.default_week;
-    values.workingHours(&given[0], &week);
-    try testing.expectEqual(@as(f64, 6.5), week[0]);
-    try testing.expectEqual(@as(f64, 8), week[4]);
-    values.workingHours(&given[1], &week);
-    try testing.expectEqual(@as(f64, 0), week[4]);
-    values.workingHours(&given[2], &week);
-    try testing.expectEqual(@as(f64, 1), week[6]);
-    try testing.expectEqual(@as(f64, 1), week[0]);
+    try values.workingHours(arena.allocator(), &given[0], &week);
+    try testing.expectEqual(@as(f64, 6.5), week.hours(0));
+    try testing.expectEqual(@as(f64, 8), week.hours(4));
+    try values.workingHours(arena.allocator(), &given[1], &week);
+    try testing.expectEqual(@as(f64, 0), week.hours(4));
+    try values.workingHours(arena.allocator(), &given[2], &week);
+    try testing.expectEqual(@as(f64, 1), week.hours(6));
+    try testing.expectEqual(@as(f64, 1), week.hours(0));
 }

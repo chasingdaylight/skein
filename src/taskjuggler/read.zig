@@ -207,7 +207,7 @@ pub const Reader = struct {
         } else if (eql(k, "dailyworkinghours")) {
             self.model.hours_a_day = values.number(v[0]) orelse self.model.hours_a_day;
         } else if (eql(k, "workinghours")) {
-            values.workingHours(n, &self.model.week);
+            try values.workingHours(self.arena, n, &self.model.week);
         } else if (eql(k, "timingresolution") or eql(k, "timezone")) {
             // each gives the project the default working hours again (#545)
             self.model.week = values.default_week;
@@ -256,6 +256,7 @@ pub const Reader = struct {
 
     fn resource(self: *Reader, p: *const Property) Error!void {
         var r: Model.Resource = .{ .id = p.id, .name = p.name, .parent = if (p.parent) |i| self.plan.get(i).id else null, .line = p.token.at.line };
+        r.week = try self.weekOf(p);
         for (try self.own(p)) |n| {
             const k = n.keyword.word;
             if (eql(k, "rate")) {
@@ -267,9 +268,7 @@ pub const Reader = struct {
             } else if (eql(k, "leaves") or eql(k, "vacation")) {
                 r.absent = try std.mem.concat(self.arena, values.Range, &.{ r.absent, try leaves(self.arena, n) });
             } else if (eql(k, "workinghours")) {
-                var week = r.week orelse self.model.week;
-                values.workingHours(n, &week);
-                r.week = week;
+                // in `weekOf`
             } else if (eql(k, "Login")) {
                 r.login = n.values[0].token.text;
             } else if (eql(k, "flags")) {
@@ -279,6 +278,20 @@ pub const Reader = struct {
             } else try self.skip(n.token, try self.arena.print("resource {s}", .{k}));
         }
         try self.resources.append(self.arena, r);
+    }
+
+    /// A resource's week: tj3 copies the project's (or its group's) where
+    /// the resource is declared, and each `workinghours` of its own sets
+    /// the days it names; null when nothing sets any (#554)
+    fn weekOf(self: *Reader, p: *const Property) Error!?values.Week {
+        var week = values.default_week;
+        var any = false;
+        for (p.attrs.items) |a| {
+            if (!eql(a.keyword.word, "workinghours") or (a.scenario != null and a.scenario.? != 0)) continue;
+            for (a.nodes) |n| try values.workingHours(self.arena, n, &week);
+            any = any or a.nodes.len > 0;
+        }
+        return if (any) week else null;
     }
 
     fn account(self: *Reader, p: *const Property) Error!void {

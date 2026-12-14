@@ -164,7 +164,7 @@ pub const Entry = struct {
 
     fn within(clock: Clock, calendar: *const Calendar, d: day.Day, minute: u32) ?u16 {
         const w = clock.working(calendar, d);
-        if (minute <= w.first * clock.slot or minute >= (w.first + w.count) * clock.slot) return null;
+        if (w.len == 0 or minute <= w.first() * clock.slot or minute >= w.end() * clock.slot) return null;
         return @intCast(minute);
     }
 

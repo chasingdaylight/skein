@@ -1,7 +1,8 @@
 //! Time at times of day (#472): moments in minutes from the first day,
 //! slots of the plan's resolution (`timingresolution`, an hour by default),
-//! and working time. A working day of the calendar's hours runs from 9:00
-//! for those hours, as Skein's export writes it, so that tj3 agrees. Counts
+//! and working time. A working day runs in the spans the plan gives (#554),
+//! else from 9:00 for the calendar's hours, as Skein's export writes it, so
+//! that tj3 agrees. Counts
 //! in the plan's wall-clock time: the host's time zone changes nothing.
 
 const std = @import("std");
@@ -68,12 +69,73 @@ pub fn hoursOf(self: Clock, slots: u32) f64 {
     return @as(f64, @floatFromInt(slots)) * @as(f64, @floatFromInt(self.slot)) / 60;
 }
 
-/// The working slots of the calendar's day `d`, by their place in the day: from
-/// 9:00, as many as its hours hold, at least one; none on a day off
-pub fn working(self: Clock, cal: *const Calendar, d: Day) struct { first: u32, count: u32 } {
+/// A day's working slots, by their place in the day: ranges of them, in order
+pub const Window = struct {
+    ranges: [max_ranges]Range = undefined,
+    len: u8 = 0,
+
+    /// slots from `first` to the one before `end`
+    pub const Range = struct { first: u32, end: u32 };
+
+    /// spans of a day beyond these are not worked
+    pub const max_ranges = 24;
+
+    pub fn items(self: *const Window) []const Range {
+        return self.ranges[0..self.len];
+    }
+
+    pub fn count(self: *const Window) u32 {
+        var n: u32 = 0;
+        for (self.items()) |r| n += r.end - r.first;
+        return n;
+    }
+
+    pub fn contains(self: *const Window, i: u32) bool {
+        for (self.items()) |r| if (i >= r.first and i < r.end) return true;
+        return false;
+    }
+
+    /// The first slot; the window has one
+    pub fn first(self: *const Window) u32 {
+        return self.ranges[0].first;
+    }
+
+    /// The slot after the last; the window has one
+    pub fn end(self: *const Window) u32 {
+        return self.ranges[self.len - 1].end;
+    }
+
+    /// Adds the slots from `a` to before `b`, after those it has
+    pub fn add(self: *Window, a: u32, b: u32) void {
+        if (b <= a) return;
+        if (self.len > 0 and self.ranges[self.len - 1].end >= a) {
+            self.ranges[self.len - 1].end = @max(self.ranges[self.len - 1].end, b);
+            return;
+        }
+        if (self.len == max_ranges) return;
+        self.ranges[self.len] = .{ .first = a, .end = b };
+        self.len += 1;
+    }
+};
+
+/// The working slots of the calendar's day `d`: those whose start is in
+/// one of its spans (#554), else from 9:00, as many as its hours hold, at
+/// least one; none on a day off
+pub fn working(self: Clock, cal: *const Calendar, d: Day) Window {
+    var w: Window = .{};
+    if (cal.works() and !cal.isWorking(d)) return w;
+    if (cal.spans) |spans| if (cal.works()) {
+        for (spans[day.weekday(d)]) |s| w.add(self.slotAtOrAfter(s.from), self.slotAtOrAfter(s.to));
+        return w;
+    };
     const first = day_start / self.slot;
-    if (cal.works() and !cal.isWorking(d)) return .{ .first = first, .count = 0 };
-    return .{ .first = first, .count = self.workingDay(cal) };
+    w.add(first, first + self.workingDay(cal));
+    return w;
+}
+
+/// The first slot that starts at or after `minute` of the day
+fn slotAtOrAfter(self: Clock, minute: u32) u32 {
+    return @min((minute + self.slot - 1) / self.slot, self.perDay());
 }
 
 /// The slots of the calendar's working day
@@ -87,11 +149,29 @@ pub fn nextWorking(self: Clock, cal: *const Calendar, from: Moment) Moment {
     var d = dayOf(from);
     while (true) : (d += 1) {
         const w = self.working(cal, d);
-        if (w.count == 0) continue;
-        const start = at(d, w.first * self.slot);
-        const end = start + @as(Moment, w.count) * self.slot;
-        if (from < end) return @max(start, self.alignUp(from));
+        for (w.items()) |r| {
+            const start = at(d, r.first * self.slot);
+            if (from < at(d, r.end * self.slot)) return @max(start, self.alignUp(from));
+        }
     }
+}
+
+/// The end of the working range that `m`, a working slot's start, is in
+fn rangeEnd(self: Clock, cal: *const Calendar, m: Moment) Moment {
+    const d = dayOf(m);
+    const i = minuteOf(m) / self.slot;
+    const w = self.working(cal, d);
+    for (w.items()) |r| if (i >= r.first and i < r.end) return at(d, r.end * self.slot);
+    return m + self.slot;
+}
+
+/// The start of the working range that the slot ending at `m` is in
+fn rangeStart(self: Clock, cal: *const Calendar, m: Moment) Moment {
+    const d = dayOf(m - 1);
+    const i = minuteOf(m - 1) / self.slot;
+    const w = self.working(cal, d);
+    for (w.items()) |r| if (i >= r.first and i < r.end) return at(d, r.first * self.slot);
+    return m - self.slot;
 }
 
 /// The end of `n` slots of working time from `from`; `from` for none
@@ -100,9 +180,7 @@ pub fn afterWorking(self: Clock, cal: *const Calendar, from: Moment, n: u32) Mom
     var m = self.nextWorking(cal, from);
     var left = n;
     while (true) {
-        const d = dayOf(m);
-        const w = self.working(cal, d);
-        const end = at(d, (w.first + w.count) * self.slot);
+        const end = self.rangeEnd(cal, m);
         const here: u32 = @intCast(@divExact(end - m, self.slot));
         if (left <= here) return m + @as(Moment, left) * self.slot;
         left -= here;
@@ -115,10 +193,12 @@ pub fn prevWorking(self: Clock, cal: *const Calendar, to: Moment) Moment {
     var d = dayOf(to);
     while (true) : (d -= 1) {
         const w = self.working(cal, d);
-        if (w.count == 0) continue;
-        const start = at(d, w.first * self.slot);
-        const end = start + @as(Moment, w.count) * self.slot;
-        if (to > start) return @min(end, @divFloor(to, self.slot) * self.slot);
+        var k = w.len;
+        while (k > 0) {
+            k -= 1;
+            const r = w.ranges[k];
+            if (to > at(d, r.first * self.slot)) return @min(at(d, r.end * self.slot), @divFloor(to, self.slot) * self.slot);
+        }
     }
 }
 
@@ -128,8 +208,7 @@ pub fn beforeWorking(self: Clock, cal: *const Calendar, to: Moment, n: u32) Mome
     var m = self.prevWorking(cal, to);
     var left = n;
     while (true) {
-        const d = dayOf(m - 1);
-        const start = at(d, self.working(cal, d).first * self.slot);
+        const start = self.rangeStart(cal, m);
         const here: u32 = @intCast(@divExact(m - start, self.slot));
         if (left <= here) return m - @as(Moment, left) * self.slot;
         left -= here;
@@ -143,10 +222,11 @@ pub fn workingBetween(self: Clock, cal: *const Calendar, a: Moment, b: Moment) u
     var d = dayOf(a);
     while (d <= dayOf(b)) : (d += 1) {
         const w = self.working(cal, d);
-        if (w.count == 0) continue;
-        const start = self.alignUp(@max(a, at(d, w.first * self.slot)));
-        const end = @min(b, at(d, (w.first + w.count) * self.slot));
-        if (end > start) n += @intCast(@divFloor(end - start, self.slot));
+        for (w.items()) |r| {
+            const start = self.alignUp(@max(a, at(d, r.first * self.slot)));
+            const end = @min(b, at(d, r.end * self.slot));
+            if (end > start) n += @intCast(@divFloor(end - start, self.slot));
+        }
     }
     return n;
 }
