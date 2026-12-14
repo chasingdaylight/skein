@@ -20,6 +20,7 @@ const parse_part = @import("parse_part.zig");
 const predefined = @import("predefined.zig");
 const project = @import("project.zig");
 const report = @import("report.zig");
+const resource = @import("resource.zig");
 const retired = @import("retired.zig");
 const task = @import("task.zig");
 
@@ -73,7 +74,8 @@ extensions: [2]std.ArrayList(Context.Attr) = .{ .empty, .empty },
 has_project: bool = false,
 /// whether a macro or an include has come before the header
 prolog: bool = false,
-/// the scenario a `purge` gave, which stays in effect after it, as in tj3
+/// the scenario a `purge` gave, which stays in effect after it, as in tj3, to
+/// a keyword with a scenario prefix or the next task, resource, account or shift
 purged: ?Token = null,
 /// the file read and the files it includes, to the one read now
 including: std.ArrayList([]const u8) = .empty,
@@ -164,13 +166,25 @@ fn keyword(p: *Parser, kw: *const Keyword, scenario: ?Token, context: Context.Na
     if (kw == &project.project) p.has_project = true;
     if (kw == &project.macro or kw == &project.include_macro) p.prolog = true;
     if (kw == &project.scenario) try p.scenarios.append(p.arena, values.items[0].token.text);
-    if (kw == &task.purge and values.items[0] != .absent) p.purged = values.items[0].group[0].token;
+    if (kw == &task.purge) try p.purgeScenario(context, values.items);
+    if (kw == &task.task or kw == &resource.resource or kw == &resource.account or kw == &resource.shift) p.purged = null;
     if (std.mem.eql(u8, kw.word, "include")) try values.append(p.arena, try parse_include.include(p, .{ .keyword = kw, .token = t, .values = values.items }, context));
     const node: Tree.Node = .{ .keyword = kw, .token = t, .scenario = scenario, .values = values.items };
     if (kw == &project.extend) try parse_extend.extend(p, node);
     if (kw == &project.now or kw == &project.markdate or kw == &project.timeformat) try predefined.attribute(p, node);
     if (kw == &report.columns) try retired.checkColumns(p, node);
     return if (current) node else null;
+}
+
+/// The scenario `purge` leaves in effect: the one it gives, or the first when it
+/// gives none for an attribute that is scenario-specific (the fifth reading on #457, question 4)
+fn purgeScenario(p: *Parser, context: Context.Name, values: []const Tree.Value) Error!void {
+    if (values[0] != .absent) {
+        p.purged = values[0].group[0].token;
+        return;
+    }
+    const at = p.find(context, values[1].token) orelse return;
+    if (at.scenario) p.purged = null;
 }
 
 /// The scenario a `purge` before gave, which tj3 keeps for the keyword `t`, warned of
@@ -251,8 +265,14 @@ fn keywordsOf(p: *Parser, context: Context.Name, end: End) Error![]const []const
         return &.{ "'include'", "'macro'", "'project'" };
     }
     for (Context.attrs(context)) |at| try appendQuoted(p, &out, at.keyword.word);
-    if (parse_extend.index(context)) |e| for (p.extensions[e].items) |at| try appendQuoted(p, &out, at.keyword.word);
+    // tj3 lists a resource's `supplement` after the scenario prefix, and the user's
+    // own attributes at the end of their rule: scenario-specific ones before the prefix
+    const after = if (context == .resource) out.pop() else null;
+    const e = parse_extend.index(context);
+    if (e) |x| for (p.extensions[x].items) |at| if (at.scenario) try appendQuoted(p, &out, at.keyword.word);
     if (hasScenarios(context)) try out.append(p.arena, ":ID_WITH_COLON");
+    if (after) |x| try out.append(p.arena, x);
+    if (e) |x| for (p.extensions[x].items) |at| if (!at.scenario) try appendQuoted(p, &out, at.keyword.word);
     if (end == .brace) try out.append(p.arena, "'}'");
     return out.items;
 }

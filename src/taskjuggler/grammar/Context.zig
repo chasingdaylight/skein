@@ -71,7 +71,9 @@ fn a(keyword: *const Keyword, comptime flags: []const u8) Attr {
     return out;
 }
 
-/// The keywords of `name`, in the manual's order
+/// The keywords of `name`; of the top level, the header, tasks, resources and
+/// reports in the order tj3 lists them where one is expected (the fifth
+/// reading on #457, question 10)
 pub fn attrs(name: Name) []const Attr {
     return switch (name) {
         .properties => &properties,
@@ -116,60 +118,61 @@ pub fn find(name: Name, word: []const u8) ?Attr {
 }
 
 const properties = [_]Attr{
-    a(&resource.account, ""),           a(&report.accountreport, ""),     a(&project.auxdir, ""),        a(&project.balance, ""),
-    a(&project.copyright, ""),          a(&report.export_, ""),           a(&project.flags, ""),         a(&report.icalreport, ""),
-    a(&project.include_properties, ""), a(&project.leaves, "sgp"),        a(&project.limits, ""),        a(&project.macro, ""),
-    a(&project.navigator, ""),          a(&report.nikureport, ""),        a(&project.projectid, ""),     a(&project.projectids, ""),
-    a(&project.rate, ""),               a(&resource.resource, ""),        a(&report.resourcereport, ""), a(&resource.shift, ""),
-    a(&sheet.statussheet, ""),          a(&report.statussheetreport, ""), a(&project.supplement, ""),    a(&report.tagfile, ""),
-    a(&task.task, ""),                  a(&report.taskreport, ""),        a(&report.textreport, ""),     a(&sheet.timesheet, ""),
-    a(&report.timesheetreport, ""),     a(&report.tracereport, ""),       a(&project.vacation, ""),
+    a(&resource.account, ""),   a(&project.auxdir, ""),             a(&project.copyright, ""),        a(&project.balance, ""),
+    a(&project.flags, ""),      a(&project.include_properties, ""), a(&project.leaves, "sgp"),        a(&project.limits, ""),
+    a(&project.macro, ""),      a(&project.navigator, ""),          a(&project.projectid, ""),        a(&project.projectids, ""),
+    a(&project.rate, ""),       a(&report.icalreport, ""),          a(&report.nikureport, ""),        a(&report.accountreport, ""),
+    a(&report.export_, ""),     a(&report.resourcereport, ""),      a(&report.taskreport, ""),        a(&report.textreport, ""),
+    a(&report.tracereport, ""), a(&report.tagfile, ""),             a(&report.statussheetreport, ""), a(&report.timesheetreport, ""),
+    a(&resource.resource, ""),  a(&resource.shift, ""),             a(&sheet.statussheet, ""),        a(&project.supplement, ""),
+    a(&task.task, ""),          a(&sheet.timesheet, ""),            a(&project.vacation, ""),
 };
 
 const project_attrs = [_]Attr{
-    a(&project.alertlevels, ""),       a(&project.currency, ""),         a(&project.currencyformat, ""),   a(&project.dailyworkinghours, ""),
-    a(&project.extend, ""),            a(&project.include_project, ""),  a(&project.journalentry, ""),     a(&project.markdate, ""),
-    a(&project.now, ""),               a(&project.numberformat, ""),     a(&project.outputdir, ""),        a(&project.scenario, ""),
+    a(&project.alertlevels, ""),       a(&project.currencyformat, ""),   a(&project.currency, ""),         a(&project.dailyworkinghours, ""),
+    a(&project.extend, ""),            a(&project.include_project, ""),  a(&project.journalentry, ""),     a(&project.now, ""),
+    a(&project.markdate, ""),          a(&project.numberformat, ""),     a(&project.outputdir, ""),        a(&project.scenario, ""),
     a(&project.shorttimeformat, ""),   a(&project.timeformat, ""),       a(&project.timezone, ""),         a(&project.timingresolution, ""),
     a(&project.trackingscenario, ""),  a(&project.weekstartsmonday, ""), a(&project.weekstartssunday, ""), a(&project.workinghours, ""),
     a(&project.yearlyworkingdays, ""),
 };
 
 const task_attrs = [_]Attr{
-    a(&task.account_task, ""),  a(&task.adopt, ""),           a(&task.allocate, "sp"),   a(&task.booking_task, "s"),     a(&task.charge, "s"),
-    a(&task.chargeset, "sp"),   a(&task.complete, "s"),       a(&task.depends, "sp"),    a(&task.duration_task, "s"),    a(&task.effort, "s"),
-    a(&task.effortdone, "s"),   a(&task.effortleft, "s"),     a(&task.end, "s"),         a(&task.endcredit, "s"),        a(&task.fail, "s"),
-    a(&task.flags_task, "sp"),  a(&project.journalentry, ""), a(&task.length, "s"),      a(&task.limits_task, "s"),      a(&task.maxend, "sp"),
-    a(&task.maxstart, "s"),     a(&task.milestone, "s"),      a(&task.minend, "s"),      a(&task.minstart, "sp"),        a(&task.note_task, ""),
-    a(&task.period_task, "s"),  a(&task.precedes, "sp"),      a(&task.priority, "sgp"),  a(&task.projectid_task, "sgp"), a(&task.purge, ""),
-    a(&task.responsible, "sp"), a(&task.scheduled, "sp"),     a(&task.scheduling, "s"),  a(&task.schedulingmode, "s"),   a(&task.shift_task, "sp"),
-    a(&task.shifts_task, "sp"), a(&task.start, "s"),          a(&task.startcredit, "s"), a(&task.supplement_task, ""),   a(&task.task, ""),
+    a(&task.adopt, ""),             a(&project.journalentry, ""), a(&task.note_task, ""),     a(&task.purge, ""),
+    a(&task.supplement_task, ""),   a(&task.task, ""),            a(&task.account_task, ""),  a(&task.allocate, "sp"),
+    a(&task.booking_task, "s"),     a(&task.charge, "s"),         a(&task.chargeset, "sp"),   a(&task.complete, "s"),
+    a(&task.depends, "sp"),         a(&task.duration_task, "s"),  a(&task.effort, "s"),       a(&task.effortdone, "s"),
+    a(&task.effortleft, "s"),       a(&task.end, "s"),            a(&task.endcredit, "s"),    a(&task.flags_task, "sp"),
+    a(&task.fail, "s"),             a(&task.length, "s"),         a(&task.limits_task, "s"),  a(&task.maxend, "sp"),
+    a(&task.maxstart, "s"),         a(&task.milestone, "s"),      a(&task.minend, "s"),       a(&task.minstart, "sp"),
+    a(&task.startcredit, "s"),      a(&task.period_task, "s"),    a(&task.precedes, "sp"),    a(&task.priority, "sgp"),
+    a(&task.projectid_task, "sgp"), a(&task.responsible, "sp"),   a(&task.scheduled, "sp"),   a(&task.scheduling, "s"),
+    a(&task.schedulingmode, "s"),   a(&task.shift_task, "sp"),    a(&task.shifts_task, "sp"), a(&task.start, "s"),
     a(&task.warn, "s"),
 };
 
 const resource_attrs = [_]Attr{
-    a(&resource.booking_resource, "s"),   a(&task.chargeset, "sp"),            a(&resource.efficiency, "sp"),     a(&resource.email, ""),
-    a(&task.fail, "s"),                   a(&resource.flags_resource, "sp"),   a(&project.journalentry, ""),      a(&resource.leaveallowance, "s"),
-    a(&project.leaves, "sgp"),            a(&resource.limits_resource, "sgp"), a(&resource.managers, "sp"),       a(&task.purge, ""),
-    a(&resource.rate_resource, "sgp"),    a(&resource.resource, ""),           a(&resource.shift_resource, "sp"), a(&resource.shifts_resource, "sp"),
-    a(&resource.supplement_resource, ""), a(&resource.vacation_resource, "s"), a(&task.warn, "s"),                a(&resource.workinghours_resource, "sgp"),
+    a(&resource.email, ""),              a(&project.journalentry, ""),      a(&task.purge, ""),                        a(&resource.resource, ""),
+    a(&task.chargeset, "sp"),            a(&resource.efficiency, "sp"),     a(&resource.flags_resource, "sp"),         a(&resource.booking_resource, "s"),
+    a(&task.fail, "s"),                  a(&resource.leaveallowance, "s"),  a(&project.leaves, "sgp"),                 a(&resource.limits_resource, "sgp"),
+    a(&resource.managers, "sp"),         a(&resource.rate_resource, "sgp"), a(&resource.shift_resource, "sp"),         a(&resource.shifts_resource, "sp"),
+    a(&resource.vacation_resource, "s"), a(&task.warn, "s"),                a(&resource.workinghours_resource, "sgp"), a(&resource.supplement_resource, ""),
 };
 
 const report_attrs = [_]Attr{
-    a(&report.accountreport, ""),  a(&report.accountroot, "p"),       a(&report.auxdir_report, "gp"),  a(&project.balance, ""),
-    a(&report.caption, "p"),       a(&report.center, "p"),            a(&report.columns, "p"),         a(&project.currencyformat, ""),
-    a(&report.end_report, "gp"),   a(&report.epilog, "p"),            a(&report.export_, ""),          a(&report.flags_report, "p"),
-    a(&report.footer, "p"),        a(&report.formats, "p"),           a(&report.header, "p"),          a(&report.headline, "p"),
-    a(&report.height, ""),         a(&report.hideaccount, ""),        a(&report.hidejournalentry, ""), a(&report.hideresource, ""),
-    a(&report.hidetask, ""),       a(&report.journalattributes, ""),  a(&report.journalmode, ""),      a(&report.left, "p"),
-    a(&report.loadunit, ""),       a(&project.macro, ""),             a(&project.numberformat, ""),    a(&report.opennodes, ""),
-    a(&report.period_report, ""),  a(&report.prolog, "p"),            a(&task.purge, ""),              a(&report.rawhtmlhead, ""),
-    a(&report.resourcereport, ""), a(&report.resourceroot, "p"),      a(&report.right, "p"),           a(&report.rollupaccount, ""),
-    a(&report.rollupresource, ""), a(&report.rolluptask, ""),         a(&report.scenarios, "p"),       a(&report.selfcontained, "p"),
-    a(&report.sortaccounts, ""),   a(&report.sortjournalentries, ""), a(&report.sortresources, ""),    a(&report.sorttasks, ""),
-    a(&report.start_report, "gp"), a(&report.taskreport, ""),         a(&report.taskroot, "p"),        a(&report.textreport, ""),
-    a(&report.timeformat, ""),     a(&report.timezone_report, "gp"),  a(&report.title, "p"),           a(&report.tracereport, ""),
-    a(&report.width, "p"),
+    a(&report.accountroot, "p"),      a(&report.auxdir_report, "gp"),    a(&project.balance, ""),         a(&report.caption, "p"),
+    a(&report.center, "p"),           a(&report.columns, "p"),           a(&project.currencyformat, ""),  a(&report.end_report, "gp"),
+    a(&report.epilog, "p"),           a(&report.flags_report, "p"),      a(&report.footer, "p"),          a(&report.formats, "p"),
+    a(&report.header, "p"),           a(&report.headline, "p"),          a(&report.hidejournalentry, ""), a(&report.hideaccount, ""),
+    a(&report.hideresource, ""),      a(&report.hidetask, ""),           a(&report.height, ""),           a(&report.journalattributes, ""),
+    a(&report.journalmode, ""),       a(&report.left, "p"),              a(&report.loadunit, ""),         a(&project.numberformat, ""),
+    a(&report.opennodes, ""),         a(&report.period_report, ""),      a(&report.prolog, "p"),          a(&task.purge, ""),
+    a(&report.accountreport, ""),     a(&report.export_, ""),            a(&report.resourcereport, ""),   a(&report.taskreport, ""),
+    a(&report.textreport, ""),        a(&report.tracereport, ""),        a(&report.right, "p"),           a(&report.rollupaccount, ""),
+    a(&report.rollupresource, ""),    a(&report.rolluptask, ""),         a(&report.scenarios, "p"),       a(&report.selfcontained, "p"),
+    a(&report.sortaccounts, ""),      a(&report.sortjournalentries, ""), a(&report.sortresources, ""),    a(&report.sorttasks, ""),
+    a(&report.start_report, "gp"),    a(&report.resourceroot, "p"),      a(&report.taskroot, "p"),        a(&report.timeformat, ""),
+    a(&report.timezone_report, "gp"), a(&report.title, "p"),             a(&report.width, "p"),           a(&report.rawhtmlhead, ""),
 };
 
 const column_attrs = [_]Attr{

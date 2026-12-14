@@ -55,8 +55,8 @@ test "errors, as tj3 gives them, and reading goes on" {
     , .{});
     try testing.expectStringStartsWith(got, "project ( p ) P _ ( 2027-03-01 + ( 3 m ) ) _; task ( a ) A { effort@foo ( 5 d ); length ( 2 d ); }; ");
     try has(got, "| unexpctd_token@1: Unexpected token 'task' found. Expecting one of 'include', 'macro', 'project' ");
-    try has(got, "| no_reduce@3: Unexpected token 'efort' found. Expecting one of 'account', 'adopt', 'allocate', 'booking',");
-    try has(got, "'task', 'warn', :ID_WITH_COLON, '}' | unknown_scenario_id@4: there is no scenario 'foo' ");
+    try has(got, "| no_reduce@3: Unexpected token 'efort' found. Expecting one of 'adopt', 'journalentry', 'note', 'purge', 'supplement', 'task', 'account',");
+    try has(got, "'start', 'warn', :ID_WITH_COLON, '}' | unknown_scenario_id@4: there is no scenario 'foo' ");
     try testing.expectStringEndsWith(got, "| no_reduce@5: Unexpected token 'parsecs' found. Expecting one of 'min', 'h', 'd', 'w', 'm', 'y' ");
 }
 
