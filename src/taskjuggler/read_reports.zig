@@ -159,6 +159,8 @@ fn columns(r: *Reader, a: Property.Attr) Error![]const report_model.Column {
         const id = g[0].token;
         var c: report_model.Column = .{ .id = id.text };
         var texts: std.ArrayList(report_model.CellText) = .empty;
+        var styles: [4]std.ArrayList(report_model.CellText) = @splat(.empty);
+        const style_words = [_][]const u8{ "cellcolor", "fontcolor", "halign", "tooltip" };
         if (g.len > 1 and g[1] == .block) for (g[1].block) |*x| {
             const w = x.keyword.word;
             const v = x.values;
@@ -179,11 +181,25 @@ fn columns(r: *Reader, a: Property.Attr) Error![]const report_model.Column {
                 c.timeformat1 = v[0].token.text;
             } else if (eql(w, "timeformat2")) {
                 c.timeformat2 = v[0].token.text;
+            } else if (for (style_words, 0..) |s, k| {
+                if (eql(w, s)) break k;
+            } else null) |k| {
+                if (v[0] == .expression) try styles[k].append(r.arena, .{ .expr = v[0].expression, .text = v[1].token.text });
+            } else if (eql(w, "listtype")) {
+                c.listtype = v[0].token.text;
+            } else if (eql(w, "listitem")) {
+                c.listitem = v[0].token.text;
+            } else if (eql(w, "width")) {
+                c.width = values.number(v[0]);
             } else if (eql(w, "scale")) {
                 // the chart's scale: Mermaid chooses its own
             } else if (!a.inherited) try r.skip(x.token, try r.arena.print("column {s}", .{w}));
         };
         c.celltext = texts.items;
+        c.cellcolor = styles[0].items;
+        c.fontcolor = styles[1].items;
+        c.halign = styles[2].items;
+        c.tooltip = styles[3].items;
         if (!isKnown(r, id.text)) {
             if (!a.inherited) try r.skip(id, try r.arena.print("the report column {s}", .{id.text}));
         }
