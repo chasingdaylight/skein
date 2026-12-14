@@ -489,6 +489,15 @@ The plan's schedule, charts and `skein load` see the issue with the overlay appl
 
 Where the plan is a TaskJuggler file (`[schedule] file`), the time is TaskJuggler's: a `booking` of the person's resource (`--by` is its `Login`, else its ID) to the item's task, written into `.skein/bookings.tji` as `supplement task ID { booking RESOURCE ... }`, the note as a comment before it; the plan is given `include ".skein/bookings.tji"` (`"../.skein/bookings.tji"` from a plan in a folder) where it has none. The hours fill that day's working hours from the first not yet booked, an interval for each span worked, and a day without room for them is refused. Without arguments, it sums the plan's bookings.
 
+## `skein journal post|take [TASK...]`
+
+Where the plan is a TaskJuggler file and the project names a forge, `skein journal` writes the plan's journal and the comments on its tasks' issues both ways, as commands of their own: reading the journal never writes either.
+
+- **`post`:** each entry of a task that has an `Issue` (a `journalentry`, or the `status` of a time or status sheet) becomes a comment on that issue, written as the journal view shows it: `**2027-03-03 14:00: Started** (red; by ann)`, then its summary and details. It needs the forge, so not `--offline`.
+- **`take`:** each comment on such an issue, as the mirror holds it (`skein mirror` first), becomes a `journalentry` of the task, written where the task is: dated the comment's day and time (UTC, as the forge gives it), its headline the comment's first line, its summary the rest between cut marks, its `author` the resource whose `Login` (else ID) wrote the comment. A comment with `${` or `$(` is left, since TaskJuggler would read it as a macro.
+
+Each records what it wrote in `.skein/journal.toml`, which the project commits, so that neither writes an entry or a comment twice, nor back what the other wrote; the journal view then shows such a comment only as its entry. Tasks named, by full ID or item ID, limit it to them; `--dry-run` says what would be written and writes nothing.
+
 ## `skein load`
 
 Each person of the plan's resources (without a plan, of `.skein/resources.toml`) with the hours the schedule books them week by week (ISO weeks) and the hours they can work that week:

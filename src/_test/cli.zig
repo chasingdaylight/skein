@@ -163,7 +163,7 @@ test "link takes two items and a type" {
     try testing.expectEqualStrings("link takes the item, the link type, and the item to link to", (try f.run(&.{ "link", "c.one" })).misuse);
 }
 
-test "the forge commands: mirror, sync, publish with its forge and address, rewrite-refs" {
+test "the forge commands: mirror, sync, publish with its forge and address, rewrite-refs, journal" {
     var f: Fixture = .init();
     defer f.deinit();
     try testing.expectEqual(false, (try f.run(&.{"mirror"})).mirror.common.offline);
@@ -173,6 +173,12 @@ test "the forge commands: mirror, sync, publish with its forge and address, rewr
     try testing.expectEqualStrings("http://gitlab.example:8080", p.url.?);
     try testing.expect(p.dry_run);
     try testing.expect((try f.run(&.{ "rewrite-refs", "--dry-run" })).rewrite_refs.dry_run);
+    const j = (try f.run(&.{ "journal", "take", "rel.design", "--dry-run" })).journal;
+    try testing.expectEqual(.take, j.direction);
+    try testing.expectEqualStrings("rel.design", j.tasks[0]);
+    try testing.expect(j.dry_run);
+    try testing.expectEqual(.post, (try f.run(&.{ "journal", "post" })).journal.direction);
+    try testing.expect(std.mem.startsWith(u8, (try f.run(&.{"journal"})).misuse, "journal: post (entries as comments) or take"));
     // the requirements of items outside a profile are archived only when asked, under a profile (#419)
     try testing.expect((try f.run(&.{ "gitlab-requirements", "--profile", "done", "--archive-outside" })).gitlab_requirements.archive_outside);
     try testing.expect(!(try f.run(&.{ "gitlab-requirements", "--profile", "done" })).gitlab_requirements.archive_outside);

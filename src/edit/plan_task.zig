@@ -70,25 +70,34 @@ pub fn quoted(a: Allocator, text: []const u8) Allocator.Error![]const u8 {
 
 /// The plan's files with `values` set for the task, those it changes
 pub fn edits(a: Allocator, ws: *const Workspace, o: Opened, values: []const Value) Allocator.Error!Result([]const File) {
-    var by_file: std.array_hash_map.String(std.ArrayList(edit.Change)) = .empty;
+    var changes: std.ArrayList(edit.Change) = .empty;
     for (values) |v| {
         if (try undeclared(a, o.files.plan, v.name)) |why| return .{ .refused = why };
         const result = if (own(o.task, v.name)) |n|
             try edit.setValue(a, &o.files.texts, n, v.text, false)
         else
             try edit.addAttribute(a, &o.files.texts, o.task.node.?, try a.print("{s} {s}", .{ v.name, v.text }));
-        const change = switch (result) {
-            .change => |c| c,
+        switch (result) {
+            .change => |c| try changes.append(a, c),
             .refused => |r| return .{ .refused = try edit.why(a, r) },
-        };
+        }
+    }
+    return applied(a, ws, &o.files.texts, changes.items);
+}
+
+/// The plan's files that `changes` change, as they leave them; refused
+/// where one is in a read-only source
+pub fn applied(a: Allocator, ws: *const Workspace, texts: *const edit.Texts, changes: []const edit.Change) Allocator.Error!Result([]const File) {
+    var by_file: std.array_hash_map.String(std.ArrayList(edit.Change)) = .empty;
+    for (changes) |change| {
         if (ws.project.readOnlySource(change.file)) |src| return .{ .refused = try a.print("{s} is in the read-only source '{s}'", .{ change.file, src.path }) };
         const entry = try by_file.getOrPut(a, change.file);
         if (!entry.found_existing) entry.value_ptr.* = .empty;
         try entry.value_ptr.append(a, change);
     }
     var out: std.ArrayList(File) = .empty;
-    for (by_file.keys(), by_file.values()) |path, changes| {
-        try out.append(a, .{ .path = path, .text = try edit.apply(a, o.files.texts.get(path).?, try merged(a, changes.items)) });
+    for (by_file.keys(), by_file.values()) |path, list| {
+        try out.append(a, .{ .path = path, .text = try edit.apply(a, texts.get(path).?, try merged(a, list.items)) });
     }
     return .{ .ok = out.items };
 }

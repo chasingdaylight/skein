@@ -75,6 +75,9 @@ pub const text =
     \\  overlay [ISSUE FIELD VALUE]
     \\                    A what-if plan's deviations from the forge: list, record or --remove
     \\  apply             Write the overlay to the forge, and take it out (--dry-run, --force)
+    \\  journal post|take [TASK...]
+    \\                    The plan's journal and the comments on its tasks' issues: post
+    \\                    its entries as comments, or take the mirror's comments as entries
     \\  mirror            Copy the forge's issues, milestones and labels into .skein/mirror/
     \\  sync              Write the overlay to the forge, then refresh the mirror
     \\  publish --to KIND:OWNER/REPO
@@ -122,7 +125,7 @@ pub const text =
     \\  --template NAME   init: a template the project uses; may be given more than once
     \\  --option NAME=VALUE
     \\                    init: a template's option; may be given more than once
-    \\  --dry-run         apply, sync, publish, rewrite-refs, jama, gitlab-requirements:
+    \\  --dry-run         apply, sync, publish, rewrite-refs, journal, jama, gitlab-requirements:
     \\                    say what would be written, and write nothing
     \\  --archive-outside gitlab-requirements --profile: archive the requirements
     \\                    of items outside the profile too

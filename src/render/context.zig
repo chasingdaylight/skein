@@ -8,6 +8,8 @@ const Io = std.Io;
 
 const Control = @import("control.zig");
 const Forge = @import("../forge/Forge.zig");
+const JournalLinks = @import("../forge/JournalLinks.zig");
+const Report = @import("../Report.zig");
 const Mirror = @import("../forge/Mirror.zig");
 const Results = @import("../results/Results.zig");
 const measures = @import("measures.zig");
@@ -76,20 +78,29 @@ pub fn build(io: Io, arena: std.mem.Allocator, ws: *Workspace, options: Options)
         },
         .mirror = blk: {
             const m = try arena.create(MirrorReader);
-            m.* = .{ .io = io, .arena = arena, .root = ws.root };
+            // a broken record is reported by skein journal, which writes it
+            var quiet: Report = .{ .arena = arena };
+            m.* = .{ .io = io, .arena = arena, .root = ws.root, .links = try JournalLinks.load(io, arena, ws.root, &quiet) };
             break :blk .{ .ctx = m, .get = MirrorReader.get };
         },
     };
 }
 
-/// Issues and their comments, read from the mirror when the journal asks
+/// Issues and their comments, read from the mirror when the journal asks;
+/// less the comments that are entries of the journal (`skein journal`)
 const MirrorReader = struct {
     io: Io,
     arena: std.mem.Allocator,
     root: Io.Dir,
+    links: JournalLinks,
 
     fn get(ctx: *const anyopaque, r: Forge.Ref) generated.Error!?Mirror.Issue {
         const self: *const MirrorReader = @ptrCast(@alignCast(ctx));
-        return Mirror.issue(self.io, self.arena, self.root, r);
+        var issue = try Mirror.issue(self.io, self.arena, self.root, r) orelse return null;
+        const key = try self.arena.print("{s}#{d}", .{ r.repository, r.number });
+        var kept: std.ArrayList(Mirror.Comment) = .empty;
+        for (issue.comments) |c| if (!self.links.hasComment(key, c.created)) try kept.append(self.arena, c);
+        issue.comments = kept.items;
+        return issue;
     }
 };

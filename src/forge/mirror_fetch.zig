@@ -24,7 +24,7 @@ const Json = std.json.Value;
 /// Everything the forge holds of `forge.repository`
 pub fn fetch(io: Io, arena: std.mem.Allocator, forge: *const Forge) !Fetched {
     const lab = forge.kind == .gitlab;
-    const base = if (lab) try arena.print("projects/{s}", .{try std.mem.replaceOwned(u8, arena, forge.repository, "/", "%2F")}) else try arena.print("repos/{s}", .{forge.repository});
+    const base = try baseOf(arena, forge);
 
     var failed: []const u8 = "";
     const raw_issues = try pages(io, arena, forge, try arena.print("{s}/issues?state=all", .{base}), &failed);
@@ -172,10 +172,9 @@ fn attach(arena: std.mem.Allocator, issues: []Mirror.Issue, raw: []const Json) !
         const url = strOf(c.object.get("issue_url"));
         const slash = std.mem.findScalarLast(u8, url, '/') orelse continue;
         const number = std.fmt.parseInt(u64, url[slash + 1 ..], 10) catch continue;
-        const user = if (c.object.get("user")) |u| (if (u == .object) strOf(u.object.get("login")) else "") else "";
         const entry = try by.getOrPut(arena, number);
         if (!entry.found_existing) entry.value_ptr.* = .empty;
-        try entry.value_ptr.append(arena, .{ .author = user, .created = strOf(c.object.get("created_at")), .body = strOf(c.object.get("body")) });
+        try entry.value_ptr.append(arena, commentOf(c, false));
     }
     for (issues) |*i| if (by.get(i.number)) |list| {
         i.comments = list.items;
@@ -188,10 +187,23 @@ fn notesOf(arena: std.mem.Allocator, raw: []const Json) ![]const Mirror.Comment 
     for (raw) |n| {
         if (n != .object) continue;
         if (n.object.get("system")) |s| if (s == .bool and s.bool) continue;
-        const user = if (n.object.get("author")) |u| (if (u == .object) strOf(u.object.get("username")) else "") else "";
-        try out.append(arena, .{ .author = user, .created = strOf(n.object.get("created_at")), .body = strOf(n.object.get("body")) });
+        try out.append(arena, commentOf(n, true));
     }
     return out.items;
+}
+
+/// The project's place in the forge's REST API: `repos/OWNER/REPO`, or GitLab's `projects/` and the path, its slashes escaped
+pub fn baseOf(arena: std.mem.Allocator, forge: *const Forge) std.mem.Allocator.Error![]const u8 {
+    if (forge.kind == .gitlab) return arena.print("projects/{s}", .{try std.mem.replaceOwned(u8, arena, forge.repository, "/", "%2F")});
+    return arena.print("repos/{s}", .{forge.repository});
+}
+
+/// A comment as GitHub and Forgejo give it, or a note as GitLab (`lab`) does
+pub fn commentOf(v: Json, lab: bool) Mirror.Comment {
+    if (v != .object) return .{ .author = "", .created = "", .body = "" };
+    const o = v.object;
+    const user = if (o.get(if (lab) "author" else "user")) |u| (if (u == .object) strOf(u.object.get(if (lab) "username" else "login")) else "") else "";
+    return .{ .author = user, .created = strOf(o.get("created_at")), .body = strOf(o.get("body")) };
 }
 
 fn strOf(v: ?Json) []const u8 {
