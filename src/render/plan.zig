@@ -1,7 +1,7 @@
 //! The schedule for rendering: computed from the items with the project's
 //! calendar, as `skein schedule` stores it; the schedules stored at
-//! baselines; and a milestone's history for burndown and burnup charts,
-//! read from git.
+//! baselines; the plan's other scenarios (#481); and a milestone's history
+//! for burndown and burnup charts, read from git.
 
 const std = @import("std");
 const Io = std.Io;
@@ -19,6 +19,7 @@ const planning_forge = @import("../planning/forge.zig");
 const tracking = @import("../planning/tracking.zig");
 const git = @import("../git.zig");
 const schedule = @import("../planning/schedule.zig");
+const scenario_schedules = @import("../planning/scenario_schedules.zig");
 const stored = @import("../planning/stored.zig");
 
 /// The plan of the project; null when it has no work items. All of it is
@@ -33,7 +34,9 @@ pub fn load(io: Io, arena: std.mem.Allocator, ws: *const Workspace, offline: boo
     const calendar = &resources.calendar;
     const spent = try Time.load(io, arena, ws.root, &ignored);
     const at = try arena.create(History);
-    at.* = .{ .io = io, .arena = arena, .root = ws.root, .works = works };
+    const scenarios = try arena.create(std.StringHashMapUnmanaged(?[]const schedule.Entry));
+    scenarios.* = .empty;
+    at.* = .{ .io = io, .arena = arena, .root = ws.root, .works = works, .ws = ws, .offline = offline, .scenarios = scenarios };
     const plan = try arena.create(gantt.Plan);
     plan.* = .{
         .works = works,
@@ -44,6 +47,8 @@ pub fn load(io: Io, arena: std.mem.Allocator, ws: *const Workspace, offline: boo
         .currency = resources.currency,
         .baseline = History.bars,
         .burn = History.points,
+        .scenario_id = if (ws.graph.plan) |*p| p.model.scenario else "",
+        .scenario = History.scenario,
         .baseline_ctx = at,
         .today = @intCast(@divFloor(Io.Clock.real.now(io).toSeconds(), 86400)),
     };
@@ -56,6 +61,10 @@ const History = struct {
     arena: std.mem.Allocator,
     root: Io.Dir,
     works: []const Work,
+    ws: *const Workspace,
+    offline: bool,
+    /// the other scenarios' schedules, each read once
+    scenarios: *std.StringHashMapUnmanaged(?[]const schedule.Entry),
 
     fn bars(ctx: *const anyopaque, name: []const u8) gantt.Error!?[]const gantt.Bar {
         const self: *const History = @ptrCast(@alignCast(ctx));
@@ -63,6 +72,15 @@ const History = struct {
         if (name.len == 0 or name[0] == '-') return null;
         const text = try git.output(self.io, self.arena, self.root, &.{ "show", try self.arena.print("refs/tags/{s}:{s}", .{ name, stored.toml_file }) }) orelse return null;
         return gantt.barsOf(self.arena, text);
+    }
+
+    fn scenario(ctx: *const anyopaque, id: []const u8) gantt.Error!?[]const schedule.Entry {
+        const self: *const History = @ptrCast(@alignCast(ctx));
+        if (self.scenarios.get(id)) |known| return known;
+        const got = try scenario_schedules.one(self.io, self.arena, self.root, &self.ws.project, &self.ws.graph, self.offline, id);
+        const entries: ?[]const schedule.Entry = if (got) |s| s.entries else null;
+        try self.scenarios.put(self.arena, id, entries);
+        return entries;
     }
 
     fn points(ctx: *const anyopaque, milestone: []const u8, first: day.Day, last: day.Day, count: burn.Count) gantt.Error![]const burn.Point {
