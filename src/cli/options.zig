@@ -20,6 +20,8 @@ pub const Command = union(enum) {
     /// `cost`, which takes what `load` takes
     cost: Load,
     schedule: Schedule,
+    /// `migrate plan`
+    migrate: Migrate,
     gitlab_requirements: GitlabRequirements,
     jama: GitlabRequirements,
     time: TimeSpent,
@@ -162,6 +164,17 @@ pub const Schedule = struct {
     /// the day to set as the plan's (`[schedule] as_of`), or today
     as_of: ?[]const u8 = null,
     today: bool = false,
+};
+
+pub const Migrate = struct {
+    common: Common = .{},
+    what: What = .plan,
+    /// do it, rather than say what it would do
+    write: bool = false,
+    /// the whole plan in plan.tjp, without included files
+    single_file: bool = false,
+
+    pub const What = enum { plan };
 };
 
 pub const OverlayCommand = struct {

@@ -39,6 +39,8 @@ pub const Parts = struct {
     report: []const u8,
     /// what TaskJuggler has no place for
     notes: []const []const u8,
+    /// each work item's full ID in TaskJuggler, by its place in the works
+    tj: []const []const u8,
 };
 
 pub fn parts(arena: std.mem.Allocator, in: Input) Error!Parts {
@@ -46,7 +48,7 @@ pub fn parts(arena: std.mem.Allocator, in: Input) Error!Parts {
     try w.ids();
     try w.body();
     const o = w.out.items;
-    return .{ .header = o[0..w.marks[0]], .resources = o[w.marks[0]..w.marks[1]], .tasks = o[w.marks[1]..w.marks[2]], .report = o[w.marks[2]..], .notes = w.notes.keys() };
+    return .{ .header = o[0..w.marks[0]], .resources = o[w.marks[0]..w.marks[1]], .tasks = o[w.marks[1]..w.marks[2]], .report = o[w.marks[2]..], .notes = w.notes.keys(), .tj = w.tj };
 }
 
 pub fn project(arena: std.mem.Allocator, in: Input) Error![]const u8 {
@@ -126,7 +128,8 @@ const Writer = struct {
         if (r.currency.len > 0) try self.out.print(a, "  currency {s}\n", .{try quoted(a, r.currency)});
         try self.out.print(a, "  dailyworkinghours {d}\n", .{cal.hours});
         try self.week(cal.workdays, cal.hours, "  ");
-        if (self.in.settings.as_of) |n| try self.out.print(a, "  now {s}\n", .{&day.format(n)});
+        // as of a day: projected from it, nothing new before it
+        if (self.in.settings.as_of) |n| try self.out.print(a, "  now {s}\n  trackingscenario plan\n", .{&day.format(n)});
         if (self.in.settings.slot != 60) try self.out.print(a, "  timingresolution {d}min\n", .{self.in.settings.slot});
         try self.out.appendSlice(a, "  extend task {\n    text Skein \"Skein ID\"\n");
         for (self.in.works) |w| if (w.issue != null) break try self.out.appendSlice(a, "    text Issue \"Issue\"\n");

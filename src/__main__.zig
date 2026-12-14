@@ -20,6 +20,7 @@ const coverage = @import("commands/coverage.zig");
 const load = @import("commands/load.zig");
 const cost = @import("commands/cost.zig");
 const schedule = @import("commands/schedule.zig");
+const migrate = @import("commands/migrate.zig");
 const gitlab_publish = @import("commands/gitlab_publish.zig");
 const time_spent = @import("commands/time.zig");
 const overlay = @import("commands/overlay.zig");
@@ -96,6 +97,7 @@ pub fn main(init: std.process.Init) !void {
         .load => |options| try load.run(io, arena, options),
         .cost => |options| try cost.run(io, arena, options),
         .schedule => |options| try schedule.run(io, arena, options),
+        .migrate => |options| try migrate.run(io, arena, options),
         .gitlab_requirements => |options| try gitlab_publish.run(io, arena, options),
         .jama => |options| try jama_publish.run(io, arena, options),
         .time => |options| try time_spent.run(io, arena, options),
