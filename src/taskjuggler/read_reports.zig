@@ -20,7 +20,7 @@ const Report = report_model.Report;
 
 /// The columns Skein renders, besides the attributes of the plan's own
 pub const known_columns = [_][]const u8{
-    "alert", "balance", "bsi", "chart", "complete", "completed", "cost", "criticalness", "daily", "duration", "duties", "effort", "effortdone", "effortleft", "efficiency", "end", "flags", "followers", "freetime", "hierarchindex", "id", "journal", "line", "maxend", "maxstart", "minend", "minstart", "monthly", "name", "no", "note", "precursors", "priority", "quarterly", "rate", "resources", "scenario", "scheduling", "seqno", "start", "turnover", "wbs", "weekly", "yearly",
+    "alert", "balance", "bsi", "chart", "complete", "completed", "cost", "criticalness", "daily", "duration", "duties", "effort", "effortdone", "effortleft", "efficiency", "end", "flags", "followers", "freetime", "hierarchindex", "hourly", "id", "journal", "line", "maxend", "maxstart", "minend", "minstart", "monthly", "name", "no", "note", "precursors", "priority", "quarterly", "rate", "resources", "scenario", "scheduling", "seqno", "start", "turnover", "wbs", "weekly", "yearly",
 };
 
 /// The report `p`, in `out`; null for one of a kind Skein does not render

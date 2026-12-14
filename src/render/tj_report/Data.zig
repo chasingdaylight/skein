@@ -6,6 +6,7 @@
 
 const std = @import("std");
 
+const Book = @import("../../planning/Book.zig");
 const Graph = @import("../../graph/Graph.zig");
 const Model = @import("../../taskjuggler/Model.zig");
 const day = @import("../../planning/day.zig");
@@ -187,17 +188,41 @@ pub fn hours(self: *const Data, t: ?usize, r: ?usize, in: ?Days, before: ?day.Da
     for (plan.bookings) |b| {
         if (in) |d| if (b.on < d.first or b.on > d.last) continue;
         if (before) |d| if (b.on >= d) continue;
-        if (t) |want| {
-            const ti = self.task_of_work[b.work] orelse continue;
-            if (!self.taskUnder(ti, want)) continue;
-        }
-        if (r) |want| {
-            const ri = self.resource_of_person[b.person] orelse continue;
-            if (!self.resourceUnder(ri, want)) continue;
-        }
+        if (!self.bookedTo(b, t, r)) continue;
         sum += @as(f64, @floatFromInt(b.slots)) * plan.slot_hours;
     }
     return sum;
+}
+
+/// The hours booked to `t` by `r`, as `hours` counts them, in the slots
+/// that start from the minute `from` to before the minute `to`
+pub fn hoursWithin(self: *const Data, t: ?usize, r: ?usize, from: i64, to: i64) f64 {
+    const plan = self.plan orelse return 0;
+    const slot: i64 = @intFromFloat(@round(plan.slot_hours * 60));
+    var sum: f64 = 0;
+    for (plan.bookings) |b| {
+        const midnight = @as(i64, b.on) * 24 * 60;
+        if (midnight + 24 * 60 <= from or midnight >= to or !self.bookedTo(b, t, r)) continue;
+        for (b.at) |k| {
+            const at = midnight + @as(i64, k) * slot;
+            if (at >= from and at < to) sum += plan.slot_hours;
+        }
+    }
+    return sum;
+}
+
+/// Whether the booking `b` is of the task `t` (or one under it) and the
+/// resource `r` (or one in it), each null for any
+fn bookedTo(self: *const Data, b: Book.Booking, t: ?usize, r: ?usize) bool {
+    if (t) |want| {
+        const ti = self.task_of_work[b.work] orelse return false;
+        if (!self.taskUnder(ti, want)) return false;
+    }
+    if (r) |want| {
+        const ri = self.resource_of_person[b.person] orelse return false;
+        if (!self.resourceUnder(ri, want)) return false;
+    }
+    return true;
 }
 
 /// The start and end of the task `i` as scheduled: the earliest of it and

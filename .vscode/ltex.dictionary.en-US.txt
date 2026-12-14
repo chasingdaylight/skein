@@ -153,3 +153,5 @@ VTODO
 VEVENT
 VJOURNAL
 DTEND
+nikureport
+xychart

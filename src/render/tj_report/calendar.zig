@@ -1,9 +1,10 @@
-//! A report's calendar columns and chart (#482): `daily`, `weekly`,
+//! A report's calendar columns and chart (#482, #607): `hourly`, `daily`, `weekly`,
 //! `monthly`, `quarterly` and `yearly` each become a column for each such
 //! span of the column's period (else the report's, else the project's),
 //! its cells the load of the row in that span; `chart` a Mermaid Gantt
 //! chart of the report's tasks under its table. Skein's own rules until
-//! #457 says what tj3 does: weeks from Monday, titled by their ISO week
+//! #457 says what tj3 does: every hour of the day, titled `2027-03-01
+//! 09:00`, at most a month of them; weeks from Monday, titled by their ISO week
 //! (`2027-W09`), months `2027-03`, quarters `2027-Q1`, years `2027`, or by
 //! `timeformat1` and `timeformat2` of the span's first day; a load of
 //! nothing is an empty cell; Mermaid places the chart's scale.
@@ -28,10 +29,12 @@ pub const Shown = struct {
     days: ?Data.Days = null,
     /// a span of a calendar column: the row's load in it
     span: bool = false,
+    /// an hour's span: its minutes, the first and the one after the last
+    minutes: ?struct { from: i64, to: i64 } = null,
 };
 
 pub fn isCalendar(id: []const u8) bool {
-    for ([_][]const u8{ "daily", "weekly", "monthly", "quarterly", "yearly" }) |c| if (eql(u8, c, id)) return true;
+    for ([_][]const u8{ "hourly", "daily", "weekly", "monthly", "quarterly", "yearly" }) |c| if (eql(u8, c, id)) return true;
     return false;
 }
 
@@ -58,6 +61,16 @@ pub fn expand(d: *const Data, rep: *const Report, cols: []const report_model.Col
         }
         const whole = own orelse Data.Days{ .first = d.model.start orelse continue, .last = d.model.last orelse continue };
         if (whole.last < whole.first or whole.last - whole.first > 3660) continue;
+        if (eql(u8, c.id, "hourly")) {
+            // a month of hours at most
+            if (whole.last - whole.first > 31) continue;
+            var h: i64 = @as(i64, whole.first) * 24 * 60;
+            while (h < (@as(i64, whole.last) + 1) * 24 * 60) : (h += 60) {
+                const on: day.Day = @intCast(@divFloor(h, 24 * 60));
+                try out.append(a, .{ .column = c, .title = try hourTitle(a, c, h), .days = .{ .first = on, .last = on }, .span = true, .minutes = .{ .from = h, .to = h + 60 } });
+            }
+            continue;
+        }
         var at = spanStart(c.id, whole.first);
         while (at <= whole.last) {
             const next = after(c.id, at);
@@ -89,19 +102,28 @@ fn after(id: []const u8, d: day.Day) day.Day {
     return day.fromCivil(c.year + @as(i32, @intCast(m / 12)), m % 12 + 1, 1);
 }
 
+/// `2027-03-01 09:00`, or by the column's formats
+fn hourTitle(a: std.mem.Allocator, c: *const report_model.Column, minutes: i64) Error![]const u8 {
+    if (try formatted(a, c, minutes * 60)) |t| return t;
+    return timeformat.format(a, "%Y-%m-%d %H:%M", minutes * 60, 0);
+}
+
 fn title(a: std.mem.Allocator, c: *const report_model.Column, d: day.Day) Error![]const u8 {
-    const at = @as(i64, d) * 86400;
-    if (c.timeformat1 != null or c.timeformat2 != null) {
-        const one = if (c.timeformat1) |f| try timeformat.format(a, f, at, 0) else "";
-        const two = if (c.timeformat2) |f| try timeformat.format(a, f, at, 0) else "";
-        return std.mem.trim(u8, try a.print("{s} {s}", .{ one, two }), " ");
-    }
+    if (try formatted(a, c, @as(i64, d) * 86400)) |t| return t;
     const civil = day.civil(d);
     if (eql(u8, c.id, "daily")) return a.dupe(u8, &day.format(d));
     if (eql(u8, c.id, "weekly")) return a.dupe(u8, &day.isoWeek(d));
     if (eql(u8, c.id, "monthly")) return a.print("{d}-{d:0>2}", .{ civil.year, civil.month });
     if (eql(u8, c.id, "quarterly")) return a.print("{d}-Q{d}", .{ civil.year, (civil.month - 1) / 3 + 1 });
     return a.print("{d}", .{civil.year});
+}
+
+/// The title by the column's `timeformat1` and `timeformat2`, null without either
+fn formatted(a: std.mem.Allocator, c: *const report_model.Column, at: i64) Error!?[]const u8 {
+    if (c.timeformat1 == null and c.timeformat2 == null) return null;
+    const one = if (c.timeformat1) |f| try timeformat.format(a, f, at, 0) else "";
+    const two = if (c.timeformat2) |f| try timeformat.format(a, f, at, 0) else "";
+    return std.mem.trim(u8, try a.print("{s} {s}", .{ one, two }), " ");
 }
 
 /// Whether the report has a `chart` column

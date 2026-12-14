@@ -65,16 +65,16 @@ test "reports read with what they inherit, and what Skein does not render listed
     try testing.expect(money.hideaccount != null);
     try testing.expectEqual(2, money.sortaccounts.len);
     try testing.expectEqualStrings("cost", money.accountroot.?);
-    var listed: [4]bool = @splat(false);
+    var listed: [3]bool = @splat(false);
     for (loaded.model.skipped) |s| {
-        if (std.mem.eql(u8, s.what, "the report column hourly")) listed[0] = true;
-        if (std.mem.eql(u8, s.what, "the report column bogus")) listed[1] = true;
-        if (std.mem.eql(u8, s.what, "report opennodes")) listed[2] = true;
-        if (std.mem.eql(u8, s.what, "reports of the kind nikureport")) listed[3] = true;
-        // account and iCalendar reports are rendered
+        if (std.mem.eql(u8, s.what, "the report column bogus")) listed[0] = true;
+        if (std.mem.eql(u8, s.what, "report opennodes")) listed[1] = true;
+        if (std.mem.eql(u8, s.what, "reports of the kind nikureport")) listed[2] = true;
+        // hourly columns, account and iCalendar reports are rendered
+        try testing.expect(!std.mem.eql(u8, s.what, "the report column hourly"));
         try testing.expect(!std.mem.eql(u8, s.what, "reports of the kind accountreport"));
         try testing.expect(!std.mem.eql(u8, s.what, "reports of the kind icalreport"));
         // a criterion with no direction is listed too
     }
-    try testing.expectEqual([4]bool{ true, true, true, true }, listed);
+    try testing.expectEqual([3]bool{ true, true, true }, listed);
 }

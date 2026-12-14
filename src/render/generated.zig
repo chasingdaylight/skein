@@ -411,6 +411,7 @@ test {
     _ = @import("_test/tj_ical.zig");
     _ = @import("_test/tj_export.zig");
     _ = @import("_test/tj_report_styles.zig");
+    _ = @import("_test/tj_report_hours.zig");
     _ = @import("_test/tj_richtext.zig");
     _ = @import("_test/boards.zig");
 }
