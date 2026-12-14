@@ -165,3 +165,25 @@ test "working hours as spans of the day: a slot works when its start is in one (
     // Tuesday, Ben has the project's spans, as they were where he is declared
     try expectContains(stored, "[items.\"c\"]\nstart = 2027-03-01\nstart_time = \"13:30\"\nfinish = 2027-03-02\nend_time = \"09:00\"\n");
 }
+
+test "times of day in fixed starts and ends (#554)" {
+    var r: Run = undefined;
+    try r.init(
+        \\project farm "Farm" 2027-03-01 - 2027-06-30
+        \\resource ann "Ann"
+        \\task a "A" { start 2027-03-01-10:00 length 1d }
+        \\task b "B" { start 2027-03-01-13:00 end 2027-03-02-12:00 allocate ann }
+        \\task c "C" { start 2027-03-03-14:00 effort 4h allocate ann }
+        \\
+    );
+    defer r.deinit();
+    const stored = try r.schedule();
+    // a length of a day from 10:00: eight working hours, to Tuesday's 10:00
+    try expectContains(stored, "[items.\"a\"]\nstart = 2027-03-01\nstart_time = \"10:00\"\nfinish = 2027-03-02\nend_time = \"10:00\"\n");
+    // from Monday's 13:00 to Tuesday's 12:00: seven of Ann's hours, all she has then
+    try expectContains(stored, "[items.\"b\"]\nstart = 2027-03-01\nstart_time = \"13:00\"\nfinish = 2027-03-02\nend_time = \"12:00\"\n");
+    try expectContains(stored, "booked = { \"ann\" = 7.0 }\n");
+    try std.testing.expect(std.mem.find(u8, stored, "wanted") == null);
+    // effort from Wednesday's 14:00: three hours, then one on Thursday
+    try expectContains(stored, "[items.\"c\"]\nstart = 2027-03-03\nstart_time = \"14:00\"\nfinish = 2027-03-04\nend_time = \"10:00\"\n");
+}

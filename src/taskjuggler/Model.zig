@@ -106,6 +106,9 @@ pub const Task = struct {
     unsized: bool = false,
     start: ?day.Day = null,
     last: ?day.Day = null,
+    /// the times of day of `start` and `end`, in minutes, where written later than midnight
+    start_minute: ?u16 = null,
+    end_minute: ?u16 = null,
     /// `scheduling alap`
     late: bool = false,
     /// `minstart`, `maxstart`: the first and last day it may start; `minend`,

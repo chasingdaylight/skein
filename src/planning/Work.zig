@@ -32,6 +32,9 @@ id: []const u8,
 repo: ?[]const u8 = null,
 start: ?day.Day = null,
 finish: ?day.Day = null,
+/// the times of day it starts and ends at, in minutes, where the plan writes them (#554)
+start_minute: ?u16 = null,
+end_minute: ?u16 = null,
 duration: ?Amount = null,
 /// the effort expected, in days
 estimate: ?Amount = null,
@@ -108,6 +111,21 @@ pub fn lastDay(self: *const Work, calendar: *const Calendar) ?day.Day {
     const start = self.start orelse return null;
     if (self.elapsed) |m| return start + @as(day.Day, @intCast((m -| 1) / Clock.day_minutes));
     return calendar.finishOf(start, (self.duration orelse return null).wholeDays(calendar));
+}
+
+pub const Moments = struct { start: Clock.Moment, end: ?Clock.Moment };
+
+/// Its start and end as moments, where the plan writes a time of day for
+/// either (#554): the end as written, else after its size from the start;
+/// null when neither has a time
+pub fn writtenMoments(self: *const Work, clock: Clock, calendar: *const Calendar) ?Moments {
+    if (self.start_minute == null and self.end_minute == null) return null;
+    const s = self.start orelse return null;
+    const start = Clock.at(s, self.start_minute orelse 0);
+    if (self.finish) |f| return .{ .start = start, .end = if (self.end_minute) |m| Clock.at(f, m) else Clock.at(f + 1, 0) };
+    if (self.elapsed) |m| return .{ .start = start, .end = start + m };
+    if (self.duration) |d| return .{ .start = start, .end = clock.afterWorking(calendar, start, clock.nearest(d.hours(calendar))) };
+    return .{ .start = start, .end = null };
 }
 
 /// The working days it spans when its size alone says: its duration, else

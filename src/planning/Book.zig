@@ -144,9 +144,13 @@ pub const Caps = struct {
     weekly: u32 = std.math.maxInt(u32),
 };
 
+/// Where a span starts on its first day and ends on its last, by slots
+pub const Ends = struct { first_slot: u32 = 0, end_slot: ?u32 = null };
+
 /// The slots the person could be booked from `first` to `last`, were
-/// nothing booked, by work that takes no more of them than `caps`
-pub fn capacity(self: *Book, p: usize, first: day.Day, last: day.Day, caps: Caps) Error!u32 {
+/// nothing booked, by work that takes no more of them than `caps`, from
+/// the slot `ends` gives on the first day and to the one on the last
+pub fn capacity(self: *Book, p: usize, first: day.Day, last: day.Day, caps: Caps, ends: Ends) Error!u32 {
     const month_limit = self.within(self.resources.people[p].month_limit);
     var total: u32 = 0;
     // what is left of the week and of the month
@@ -156,7 +160,14 @@ pub fn capacity(self: *Book, p: usize, first: day.Day, last: day.Day, caps: Caps
     while (d <= last) : (d += 1) {
         if (d == first or day.weekday(d) == 0) week = @min(try self.weekCap(p, day.monday(d)), caps.weekly);
         if (d == first or day.firstOfMonth(d) == d) month = month_limit;
-        const n = @min(self.dayCap(p, d), caps.daily, week, month);
+        var n = @min(self.dayCap(p, d), caps.daily, week, month);
+        if (d == first or d == last) {
+            const lo = if (d == first) ends.first_slot else 0;
+            const hi = if (d == last) ends.end_slot orelse self.clock.perDay() else self.clock.perDay();
+            var held: u32 = 0;
+            for (self.window(p, d).items()) |r| held += @min(r.end, hi) -| @max(r.first, lo);
+            n = @min(n, held);
+        }
         total += n;
         week -= n;
         month -= n;
@@ -240,7 +251,7 @@ test "a person's slots: by the day and by the week, each booked once" {
     try testing.expectEqual(8, book.daySlots());
     // four fifths of 8 hours: 7 slots a day at most, 32 a week
     try testing.expectEqual(7, try book.free(0, monday));
-    try testing.expectEqual(32, try book.capacity(0, monday, monday + 6, .{}));
+    try testing.expectEqual(32, try book.capacity(0, monday, monday + 6, .{}, .{}));
     try testing.expectEqual(0, try book.free(0, monday + 5));
     for (0..4) |i| try book.takeFirst(0, 0, monday + @as(day.Day, @intCast(i)), 7);
     try testing.expectEqual(4, try book.free(0, monday + 4));
@@ -253,5 +264,5 @@ test "a person's slots: by the day and by the week, each booked once" {
     // half-hour slots: 6.4 hours are 13 slots
     var fine = try Book.init(a, &resources, 30);
     try testing.expectEqual(13, try fine.free(0, monday));
-    try testing.expectEqual(64, try fine.capacity(0, monday, monday + 6, .{}));
+    try testing.expectEqual(64, try fine.capacity(0, monday, monday + 6, .{}, .{}));
 }

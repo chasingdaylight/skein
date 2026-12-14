@@ -301,6 +301,9 @@ pub fn plan(arena: std.mem.Allocator, works: []const Work, resources: *const Res
         if (mode == .fixed) {
             e.start = w.start;
             if (w.start) |s| e.finish = w.lastDay(calendar) orelse s;
+            if (w.writtenMoments(placer.clock(), calendar)) |m| {
+                if (m.end) |end| e.setMoments(m.start, @max(end, m.start)) else e.start_at = m.start;
+            }
         } else if (w.forge_due) |due| if (w.after.len == 0 and w.start == null) {
             // what the forge says is due, when nothing else places it
             e.finish = due;
@@ -325,9 +328,9 @@ pub fn plan(arena: std.mem.Allocator, works: []const Work, resources: *const Res
         }
         // a written start and an estimate: effort from that day on
         const written = e.start.?;
-        if (try placer.effort(i, Clock.at(written, 0))) {
+        if (try placer.effort(i, e.startMoment().?)) {
             e.start = written;
-            e.start_at = null;
+            e.start_at = if (w.start_minute) |m| Clock.at(written, m) else null;
         } else e.stuck = true;
     }
 
