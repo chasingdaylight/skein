@@ -7,11 +7,13 @@
 
 const std = @import("std");
 
+const Message = @import("Message.zig");
 const Model = @import("Model.zig");
 const Token = @import("Token.zig");
 const Tree = @import("grammar/Tree.zig");
 const Plan = @import("model/Plan.zig");
 const Property = @import("model/Property.zig");
+const read_sheets = @import("read_sheets.zig");
 const read_shifts = @import("read_shifts.zig");
 const read_task = @import("read_task.zig");
 const values = @import("values.zig");
@@ -41,6 +43,7 @@ pub fn read(arena: std.mem.Allocator, plan: *Plan, how: How) Error!Model {
         .shift => {},
         .project => {},
     };
+    for (plan.others.items) |n| if (eql(n.keyword.name(), "timesheet")) try read_sheets.timesheet(&r, n);
     for (r.pending_bookings.items) |x| for (r.tasks.items) |*t| if (eql(t.id, x.task)) {
         t.bookings = try std.mem.concat(arena, Model.Booking, &.{ t.bookings, &.{x.booking} });
     };
@@ -59,6 +62,7 @@ pub fn read(arena: std.mem.Allocator, plan: *Plan, how: How) Error!Model {
     r.model.accounts = r.accounts.items;
     r.model.tasks = r.tasks.items;
     r.model.skipped = try r.skipped();
+    r.model.messages = r.messages.items;
     return r.model;
 }
 
@@ -124,6 +128,21 @@ pub const Reader = struct {
     slot_set: ?u16 = null,
     /// the working hours of each shift, by its ID
     shift_weeks: std.StringHashMapUnmanaged(values.Week) = .empty,
+    /// whether the plan names a `trackingscenario`
+    tracking: bool = false,
+    /// the warnings of what is read, as tj3's are given (read_sheets.zig)
+    messages: std.ArrayList(Message) = .empty,
+
+    /// Warns of `n`: `id` and the text
+    pub fn note(self: *Reader, n: *const Tree.Node, id: []const u8, comptime fmt: []const u8, args: anytype) Error!void {
+        try self.messages.append(self.arena, .{ .severity = .warning, .id = id, .at = n.token.at, .call = n.token.call, .text = try self.arena.print(fmt, args) });
+    }
+
+    /// Whether the scenario read takes the time sheets' work: the one
+    /// `trackingscenario` names and those under it, else the first
+    pub fn timeSheetsTaken(self: *const Reader) bool {
+        return self.model.projection or (!self.tracking and self.scenario == 0);
+    }
 
     /// Whether `a` holds a value of the scenario read: its own, one it
     /// inherits from the scenario above, or one of every scenario
@@ -263,6 +282,7 @@ pub const Reader = struct {
                 self.model.now_minute = values.minuteOf(v[0]) orelse 0;
             }
         } else if (eql(k, "trackingscenario")) {
+            self.tracking = true;
             // that scenario and those derived from it
             self.model.projection = if (self.plan.scenario(v[0].token.text)) |t| self.plan.derives(self.scenario, t) else false;
         } else if (eql(k, "rate")) {
@@ -292,7 +312,7 @@ pub const Reader = struct {
     /// resources, which are listed
     fn other(self: *Reader, n: *const Tree.Node) Error!void {
         const k = n.keyword.name();
-        if (eql(k, "macro") or eql(k, "include.macro")) return;
+        if (eql(k, "macro") or eql(k, "include.macro") or eql(k, "timesheet")) return;
         if (eql(k, "extend")) {
             if (eql(n.values[0].token.text, "task")) return;
             if (n.values[1] == .block) for (n.values[1].block) |d| {

@@ -102,8 +102,11 @@ With `[schedule] file`, Skein shall read TaskJuggler's scenarios as tj3 builds t
 %req[planning.tj.scenario-views]
 The Gantt shall draw the schedule of an active scenario of the plan (`scenario=late`), whichever the views are of, or of one with each item's bar in another under it (`scenarios=plan,late`, `a in late`), as it does a baseline's; a scenario the plan has not, or that is not active, said so in its place. Its table, the slack among it, is of the scenario drawn. The explanation (#459) and earned value (#462) are to be per scenario as they come. (#481.)
 
+%req[planning.tj.sheets]
+With `[schedule] file`, a time sheet (`timesheet RESOURCE PERIOD`) shall be read as bookings of the resource to the tasks it names, as the manual says: none where the resource has bookings in the period already, which is warned of (`skein_timesheet_booked`); in the scenario `trackingscenario` names and those under it. Skein's own rules, until #457 says what tj3 does: the `work` (in `%`, `min`, `h` or `d`) is booked in the resource's working hours of the period (its own week, else the project's, less the holidays and its leave; not its shifts'), from the start, the tasks by `priority` (500 where none is given), the greater first, then as written; `%` is a share of those hours, `d` the plan's working day; without `trackingscenario`, the first scenario takes it; work other than the resource's working hours of the period is warned of (`skein_timesheet_total`), and what does not fit is not booked. A time sheet's `remaining`, `end`, `status`, `shift` and `newtask` are listed as not acted on. (emanspeaks, 2026-12-06; #482.)
+
 %req[planning.tj.reports planned]
-Skein shall read TaskJuggler's reports, journal, time sheets and status sheets: reports rendered as Skein's views, the journal mapped to the forge's issues and comments, and time sheets to bookings. TaskJuggler's server is not taken. (emanspeaks, 2026-12-06; #482.)
+Skein shall read TaskJuggler's reports, journal and status sheets: reports rendered as Skein's views, the journal mapped to the forge's issues and comments, status sheets shown with their tasks; time sheets are %[planning.tj.sheets]. TaskJuggler's server is not taken. (emanspeaks, 2026-12-06; #482.)
 
 ## Work items
 
