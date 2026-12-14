@@ -131,6 +131,8 @@ pub const text =
     \\  --as-of DATE, --today
     \\                    schedule: schedule as of that day, or today, and keep it in
     \\                    the configuration
+    \\  --scenario NAME   trace, load, cost, render, serve: the plan's scenario NAME
+    \\                    (TaskJuggler's), not its first
     \\  --write           migrate: do it, rather than say what it would do
     \\  --single-file     migrate plan: the whole plan in plan.tjp, its resources
     \\                    and bookings too

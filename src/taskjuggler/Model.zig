@@ -17,14 +17,14 @@ name: []const u8 = "",
 /// the project's first and last day
 start: ?day.Day = null,
 last: ?day.Day = null,
-/// the first scenario's ID: the one Skein schedules
+/// the ID of the scenario read: the one Skein schedules (#481)
 scenario: []const u8 = "plan",
 /// `now`: the day the plan is as of
 now: ?day.Day = null,
 /// the minute of the day of `now`
 now_minute: u16 = 0,
-/// whether `trackingscenario` names the scenario Skein schedules: it is
-/// projected from `now`, nothing booked before it
+/// whether `trackingscenario` names the scenario Skein schedules, or one
+/// it is under: it is projected from `now`, nothing booked before it
 projection: bool = false,
 currency: []const u8 = "",
 /// a day's, for resources that give none

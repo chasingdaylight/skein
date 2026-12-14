@@ -105,13 +105,13 @@ pub fn task(self: *Reader, p: *const Property) Error!void {
         } else try self.skip(n.token, try self.arena.print("task {s}", .{k}));
     }
     t.attributes = attributes.items;
-    t.unsized = p.children.items.len == 0 and !holdsAny(p, &.{ "effort", "length", "duration", "allocate" });
+    t.unsized = p.children.items.len == 0 and !holdsAny(self, p, &.{ "effort", "length", "duration", "allocate" });
     try self.tasks.append(self.arena, t);
 }
 
-/// Whether `p` holds any of `words` in the first scenario, its own or inherited
-fn holdsAny(p: *const Property, words: []const []const u8) bool {
-    for (p.attrs.items) |a| if (a.scenario == null or a.scenario.? == 0) for (words) |w| if (eql(a.keyword.word, w)) return true;
+/// Whether `p` holds any of `words` in the scenario read, its own or inherited
+fn holdsAny(r: *const Reader, p: *const Property, words: []const []const u8) bool {
+    for (p.attrs.items) |a| if (r.inScenario(a)) for (words) |w| if (eql(a.keyword.word, w)) return true;
     return false;
 }
 

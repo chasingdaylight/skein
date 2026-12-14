@@ -62,7 +62,14 @@ fn headerAttr(b: *Builder, n: *const Tree.Node, parent: ?u32) Error!void {
         const id = n.values[0].token;
         if (b.plan.scenario(id.text) != null) return b.report(.@"error", "scenario_exists", id, "the scenario '{s}' is declared already", .{id.text});
         const i: u32 = @intCast(b.plan.scenarios.items.len);
-        try b.plan.scenarios.append(b.arena, .{ .id = id.text, .name = n.values[1].token.text, .parent = parent, .token = n.token });
+        var active = if (parent) |p| b.plan.scenarios.items[p].active else true;
+        if (n.values[2] == .block) for (n.values[2].block) |x| {
+            const word = x.keyword.word;
+            if (std.mem.eql(u8, word, "active")) active = std.mem.eql(u8, x.values[0].token.text, "yes");
+            if (std.mem.eql(u8, word, "disabled")) active = false;
+            if (std.mem.eql(u8, word, "enabled")) active = true;
+        };
+        try b.plan.scenarios.append(b.arena, .{ .id = id.text, .name = n.values[1].token.text, .parent = parent, .token = n.token, .active = active });
         if (n.values[2] == .block) for (n.values[2].block) |*x| {
             if (std.mem.eql(u8, x.keyword.word, "scenario")) try headerAttr(b, x, i);
         };

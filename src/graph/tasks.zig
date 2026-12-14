@@ -12,6 +12,7 @@ const Io = std.Io;
 const Files = @import("../taskjuggler/Files.zig");
 const Item = @import("Item.zig");
 const Model = @import("../taskjuggler/Model.zig");
+const TjPlan = @import("../taskjuggler/model/Plan.zig");
 const Planning = @import("../schema/Planning.zig");
 const Project = @import("../Project.zig");
 const Report = @import("../Report.zig");
@@ -27,6 +28,14 @@ pub const Plan = struct {
     /// the plan's file and those it includes
     files: []const []const u8 = &.{},
     model: Model,
+    /// the plan's scenarios; `model` is of the project's, else the first
+    scenarios: []const TjPlan.Scenario = &.{},
+
+    /// The scenario `id`; null when the plan has none of that ID
+    pub fn scenario(self: *const Plan, id: []const u8) ?TjPlan.Scenario {
+        for (self.scenarios) |s| if (eql(u8, s.id, id)) return s;
+        return null;
+    }
 
     /// Gives `project`'s schedule what the plan says in place of its
     /// configuration: where work starts (the project's start), `now`, the
@@ -47,7 +56,7 @@ pub const Plan = struct {
 /// the documents; null when the project names none or it cannot be read
 pub fn add(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Project, report: *Report, items: *std.ArrayList(Item)) Error!?Plan {
     const path = project.schedule_file orelse return null;
-    var files: Files = .{ .io = io, .root = root, .project = project, .taken = .inherited };
+    var files: Files = .{ .io = io, .root = root, .project = project, .taken = .inherited, .scenario = project.scenario };
     const loaded = try files.loadFile(arena, path) orelse {
         try report.add(Project.config_file, 0, 0, "schedule: cannot read the plan '{s}'", .{path});
         return null;
@@ -65,7 +74,7 @@ pub fn add(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Proje
         try report.warn(s.file, s.line, 1, "Skein does not act on this yet: {s}{s}", .{ s.what, times });
     }
     try merge(arena, &project.schema, report, path, &loaded.model, items);
-    return .{ .file = path, .model = loaded.model, .files = try std.mem.concat(arena, []const u8, &.{ &.{path}, files.included.items }) };
+    return .{ .file = path, .model = loaded.model, .scenarios = loaded.scenarios, .files = try std.mem.concat(arena, []const u8, &.{ &.{path}, files.included.items }) };
 }
 
 /// Adds the tasks of `model`, read from `path`, to `items`, and reports

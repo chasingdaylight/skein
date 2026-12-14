@@ -14,46 +14,53 @@ const read_task = @import("../read_task.zig");
 const Error = Builder.Error;
 const eql = std.mem.eql;
 
-/// Checks every task of the plan, as written for it, not as inherited
+/// Checks every task of the plan, as written for it, not as inherited, in
+/// the first scenario and each other that is active (#481)
 pub fn check(b: *Builder) Error!void {
-    for (b.plan.properties.items) |*p| {
-        if (p.kind != .task) continue;
-        const container = p.children.items.len > 0;
-        var milestone: ?*const Tree.Node = null;
-        var size: ?*const Tree.Node = null;
-        var start: ?*const Tree.Node = null;
-        var end: ?*const Tree.Node = null;
-        var scheduled = false;
-        var targets: std.ArrayList([]const u8) = .empty;
-        for (p.attrs.items) |a| {
-            if (a.scenario != null and a.scenario.? != 0) continue;
-            const word = a.keyword.word;
-            if (eql(u8, word, "scheduled")) scheduled = true;
-            if (a.inherited) continue;
-            for (a.nodes) |n| {
-                if (eql(u8, word, "effort") or eql(u8, word, "length") or eql(u8, word, "duration")) {
-                    size = n;
-                    if (container) try b.report(.@"error", "container_duration", n.token, "the task '{s}' has tasks under it: their sizes give it its own, and '{s}' is not given to it", .{ p.full_id, word });
-                } else if (eql(u8, word, "milestone")) {
-                    milestone = n;
-                    if (container) try b.report(.@"error", "container_milestone", n.token, "the task '{s}' has tasks under it, so it is no milestone", .{p.full_id});
-                } else if (eql(u8, word, "start")) {
-                    start = n;
-                } else if (eql(u8, word, "end")) {
-                    end = n;
-                } else if (eql(u8, word, "depends") or eql(u8, word, "precedes")) {
-                    try dependencies(b, p, n, &targets);
-                }
+    for (0..@max(1, b.plan.scenarios.items.len)) |s| {
+        if (s > 0 and !b.plan.scenarios.items[s].active) continue;
+        for (b.plan.properties.items) |*p| if (p.kind == .task) try task(b, p, @intCast(s));
+    }
+}
+
+/// Checks `p` as written for the scenario `scenario`; what is written for every
+/// scenario, in the first's
+fn task(b: *Builder, p: *const Property, scenario: u32) Error!void {
+    const container = p.children.items.len > 0;
+    var milestone: ?*const Tree.Node = null;
+    var size: ?*const Tree.Node = null;
+    var start: ?*const Tree.Node = null;
+    var end: ?*const Tree.Node = null;
+    var scheduled = false;
+    var targets: std.ArrayList([]const u8) = .empty;
+    for (p.attrs.items) |a| {
+        if ((a.scenario orelse 0) != scenario) continue;
+        const word = a.keyword.word;
+        if (eql(u8, word, "scheduled")) scheduled = true;
+        if (a.inherited) continue;
+        for (a.nodes) |n| {
+            if (eql(u8, word, "effort") or eql(u8, word, "length") or eql(u8, word, "duration")) {
+                size = n;
+                if (container) try b.report(.@"error", "container_duration", n.token, "the task '{s}' has tasks under it: their sizes give it its own, and '{s}' is not given to it", .{ p.full_id, word });
+            } else if (eql(u8, word, "milestone")) {
+                milestone = n;
+                if (container) try b.report(.@"error", "container_milestone", n.token, "the task '{s}' has tasks under it, so it is no milestone", .{p.full_id});
+            } else if (eql(u8, word, "start")) {
+                start = n;
+            } else if (eql(u8, word, "end")) {
+                end = n;
+            } else if (eql(u8, word, "depends") or eql(u8, word, "precedes")) {
+                try dependencies(b, p, n, &targets);
             }
         }
-        if (!container) if (milestone) |m| {
-            if (size) |s| try b.report(.@"error", "milestone_duration", s.token, "the milestone '{s}' takes no time, so it has no '{s}'", .{ p.full_id, s.keyword.word });
-            if (start != null and end != null) try b.report(.@"error", "milestone_start_end", m.token, "the milestone '{s}' is one moment: give it a start or an end, not both", .{p.full_id});
-        };
-        if (!container and milestone == null and start != null and end != null and !scheduled) if (size) |s| if (!eql(u8, s.keyword.word, "effort")) {
-            try b.report(.@"error", "task_overspecified", s.token, "the task '{s}' has a start, an end and a '{s}': one of the three is too many", .{ p.full_id, s.keyword.word });
-        };
     }
+    if (!container) if (milestone) |m| {
+        if (size) |s| try b.report(.@"error", "milestone_duration", s.token, "the milestone '{s}' takes no time, so it has no '{s}'", .{ p.full_id, s.keyword.word });
+        if (start != null and end != null) try b.report(.@"error", "milestone_start_end", m.token, "the milestone '{s}' is one moment: give it a start or an end, not both", .{p.full_id});
+    };
+    if (!container and milestone == null and start != null and end != null and !scheduled) if (size) |s| if (!eql(u8, s.keyword.word, "effort")) {
+        try b.report(.@"error", "task_overspecified", s.token, "the task '{s}' has a start, an end and a '{s}': one of the three is too many", .{ p.full_id, s.keyword.word });
+    };
 }
 
 /// Checks the dependencies of `n`, written for `p`; `seen` holds the
