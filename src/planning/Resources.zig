@@ -25,17 +25,23 @@
 //! People are named by a handle the project chooses, which work items
 //! give as their assignees; a team stands for its members. Rates, the
 //! currency and accounts are in accounts.zig.
+//!
+//! A project whose plan is a TaskJuggler file (`[schedule] file`, #473)
+//! takes them from it, as `skein import taskjuggler` would write them: a
+//! resource's handle is its `Login`, else its ID.
 
 const std = @import("std");
 const Io = std.Io;
 
 const Calendar = @import("Calendar.zig");
+const Graph = @import("../graph/Graph.zig");
 const Project = @import("../Project.zig");
 const Reader = @import("../schema/Reader.zig");
 const Workspace = @import("../commands/Workspace.zig");
 const Report = @import("../Report.zig");
 const toml = @import("../toml.zig");
 const account = @import("accounts.zig");
+const resources_file = @import("../taskjuggler/resources_file.zig");
 const day = @import("day.zig");
 
 const Resources = @This();
@@ -135,6 +141,7 @@ pub fn load(io: Io, arena: std.mem.Allocator, root: Io.Dir, report: *Report) std
 /// planning repository (`[planning] repository`), which shares its people
 /// and calendar; null when neither has any
 pub fn of(io: Io, arena: std.mem.Allocator, ws: *const Workspace, report: *Report) std.mem.Allocator.Error!?Resources {
+    if (ws.graph.plan) |*plan| return try fromPlan(arena, plan);
     if (try load(io, arena, ws.root, report)) |own| return own;
     const name = ws.project.planning_repository orelse return null;
     const member = ws.network.member(name) orelse return null;
@@ -147,6 +154,25 @@ pub fn of(io: Io, arena: std.mem.Allocator, ws: *const Workspace, report: *Repor
     };
     var ignored: Report = .{ .arena = arena };
     return try fromTable(arena, table, try arena.print("{s}:{s}", .{ name, file }), &ignored);
+}
+
+/// The resources of a TaskJuggler plan, each person at the line of its resource.
+/// Panics if what is written of the plan is not TOML: a broken invariant.
+pub fn fromPlan(arena: std.mem.Allocator, plan: *const Graph.Plan) std.mem.Allocator.Error!Resources {
+    var diag: toml.Diagnostic = .{};
+    const table = toml.parse(arena, try resources_file.text(arena, &plan.model), &diag) catch |e| switch (e) {
+        error.OutOfMemory => return error.OutOfMemory,
+        error.InvalidToml => std.debug.panic("the resources written of {s} are not TOML", .{plan.file}),
+    };
+    // what is wrong with the plan is reported as it is read
+    var ignored: Report = .{ .arena = arena };
+    var out = try fromTable(arena, table, plan.file, &ignored);
+    const people = try arena.dupe(Person, out.people);
+    for (people) |*p| for (plan.model.resources) |r| {
+        if (std.mem.eql(u8, plan.model.handle(r.id), p.handle)) p.line = r.line;
+    };
+    out.people = people;
+    return out;
 }
 
 /// The resources a table of `path` says

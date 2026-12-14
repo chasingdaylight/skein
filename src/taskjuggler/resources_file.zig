@@ -40,7 +40,7 @@ pub fn text(arena: std.mem.Allocator, m: *const Model) Error![]const u8 {
     }
     for (m.resources) |r| {
         if (m.isGroup(r.id)) continue;
-        try out.print(arena, "\n[people.{s}]\n", .{try key(arena, r.id)});
+        try out.print(arena, "\n[people.{s}]\n", .{try key(arena, m.handle(r.id))});
         if (r.name.len > 0 and !std.mem.eql(u8, r.name, r.id)) try out.print(arena, "name = {s}\n", .{try write.string(arena, r.name)});
         if (r.week) |w| {
             if (!std.meta.eql(dayMask(w), dayMask(m.week))) try out.print(arena, "workdays = {s}\n", .{try workdays(arena, w)});

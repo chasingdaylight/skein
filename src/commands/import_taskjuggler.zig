@@ -146,7 +146,11 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Import) !Workspace.Out
         if (t.milestone) try w.text(.duration, "0d") else if (t.length) |l| try w.text(.duration, l);
         if (t.effort) |e| try w.text(.estimate, e);
         if (t.priority) |p| try w.raw(.priority, try arena.print("{d}", .{p}));
-        if (t.allocate.len > 0) try w.raw(.assignees, try write.strings(arena, t.allocate));
+        if (t.allocate.len > 0) {
+            const names = try arena.alloc([]const u8, t.allocate.len);
+            for (t.allocate, names) |x, *n| n.* = try m.handles(arena, x);
+            try w.raw(.assignees, try write.strings(arena, names));
+        }
         if (t.late) try w.text(.mode, "late");
         if (t.daily) |d| try w.text(.daily, d);
         if (t.weekly) |d| try w.text(.weekly, d);

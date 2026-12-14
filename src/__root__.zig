@@ -32,6 +32,7 @@ test {
     _ = @import("planning/Calendar.zig");
     _ = @import("planning/Clock.zig");
     _ = @import("planning/_test/slots.zig");
+    _ = @import("planning/_test/plan_file.zig");
     _ = @import("planning/_test/schedule.zig");
     _ = @import("planning/_test/availability.zig");
     _ = @import("planning/_test/limits.zig");
