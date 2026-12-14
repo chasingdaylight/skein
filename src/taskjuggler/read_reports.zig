@@ -1,8 +1,9 @@
 //! TaskJuggler's reports read (#482): `taskreport`, `resourcereport`,
-//! `textreport`, `accountreport`, `tracereport` and `icalreport`, each with what it
+//! `textreport`, `accountreport`, `tracereport`, `icalreport` and `export`, each with what it
 //! inherits from the report it is in, for `skein render` to write. The
 //! other kinds, and what Skein does not render yet, are listed.
 
+// cspell:ignore projecids
 const std = @import("std");
 
 const Model = @import("Model.zig");
@@ -25,7 +26,7 @@ pub const known_columns = [_][]const u8{
 /// The report `p`, in `out`; null for one of a kind Skein does not render
 pub fn report(r: *Reader, p: *const Property, out: *std.ArrayList(Report), index: []?u32, at: u32) Error!void {
     const word = if (p.node) |n| n.keyword.word else return;
-    const kind: report_model.Kind = if (eql(word, "taskreport")) .task else if (eql(word, "resourcereport")) .resource else if (eql(word, "textreport")) .text else if (eql(word, "accountreport")) .account else if (eql(word, "tracereport")) .trace else if (eql(word, "icalreport")) .ical else {
+    const kind: report_model.Kind = if (eql(word, "taskreport")) .task else if (eql(word, "resourcereport")) .resource else if (eql(word, "textreport")) .text else if (eql(word, "accountreport")) .account else if (eql(word, "tracereport")) .trace else if (eql(word, "icalreport")) .ical else if (eql(word, "export")) .@"export" else {
         return r.skip(p.token, try r.arena.print("reports of the kind {s}", .{word}));
     };
     var rep: Report = .{ .kind = kind, .id = p.full_id, .name = p.name, .file = p.token.at.file, .line = p.token.at.line };
@@ -34,7 +35,7 @@ pub fn report(r: *Reader, p: *const Property, out: *std.ArrayList(Report), index
         const last = a.nodes[a.nodes.len - 1];
         try attribute(r, &rep, a, last);
     };
-    if ((rep.formats.len > 0 or kind == .ical) and report_model.fileName(rep.name) == null) {
+    if ((rep.formats.len > 0 or kind == .ical or kind == .@"export") and report_model.fileName(rep.name) == null) {
         try r.note(p.node.?, "skein_report_name", "the report '{s}' is not written: '{s}' is no file name under the output's reports/", .{ rep.id, rep.name });
     }
     index[at] = @intCast(out.items.len);
@@ -57,7 +58,7 @@ fn attribute(r: *Reader, rep: *Report, a: Property.Attr, n: *const Tree.Node) Er
         var formats: std.ArrayList(report_model.Format) = .empty;
         for (a.nodes) |x| for (x.values[0].list) |item| {
             const w = item.group[0].token.text;
-            if (eql(w, "html")) try formats.append(r.arena, .html) else if (eql(w, "csv")) try formats.append(r.arena, .csv) else if (!a.inherited) try r.skip(item.group[0].token, try r.arena.print("the report format {s}", .{w}));
+            if (eql(w, "html")) try formats.append(r.arena, .html) else if (eql(w, "csv")) try formats.append(r.arena, .csv) else if (eql(w, "tjp")) try formats.append(r.arena, .tjp) else if (!a.inherited) try r.skip(item.group[0].token, try r.arena.print("the report format {s}", .{w}));
         };
         rep.formats = formats.items;
     } else if (eql(k, "columns")) {
@@ -70,6 +71,12 @@ fn attribute(r: *Reader, rep: *Report, a: Property.Attr, n: *const Tree.Node) Er
         rep.rolluptask = exprOf(v);
     } else if (eql(k, "rollupresource")) {
         rep.rollupresource = exprOf(v);
+    } else if (eql(k, "definitions") or eql(k, "taskattributes") or eql(k, "resourceattributes")) {
+        const chosen = try selection(r, v);
+        if (eql(k, "definitions")) rep.definitions = chosen else if (eql(k, "taskattributes")) rep.taskattributes = chosen else rep.resourceattributes = chosen;
+        if (!a.inherited) if (chosen) |list| for (list) |w| {
+            if (eql(w, "projecids") or eql(w, "responsible")) try r.skip(n.token, try r.arena.print("an export's {s}", .{w}));
+        };
     } else if (eql(k, "hidejournalentry")) {
         rep.hidejournalentry = exprOf(v);
     } else if (eql(k, "novevents")) {
@@ -120,6 +127,23 @@ pub fn balanceOf(v: []const Tree.Value) ?report_model.Balance {
     const g = v[0].group;
     if (g.len != 2) return null;
     return .{ .cost = g[0].token.text, .revenue = g[1].token.text };
+}
+
+/// `*` (null: all), `-` (none) or the words chosen
+fn selection(r: *Reader, v: []const Tree.Value) Error!?[]const []const u8 {
+    var words: std.ArrayList([]const u8) = .empty;
+    try collect(r, v, &words);
+    if (words.items.len == 1 and eql(words.items[0], "*")) return null;
+    if (words.items.len == 1 and eql(words.items[0], "-")) return &.{};
+    return words.items;
+}
+
+fn collect(r: *Reader, v: []const Tree.Value, out: *std.ArrayList([]const u8)) Error!void {
+    for (v) |x| switch (x) {
+        .token => |t| try out.append(r.arena, t.text),
+        .group, .list => |g| try collect(r, g, out),
+        else => {},
+    };
 }
 
 fn exprOf(v: []const Tree.Value) ?*const Tree.Expr {
