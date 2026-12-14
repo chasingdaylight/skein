@@ -45,7 +45,25 @@
     "virtualWorkspaces": false
   },
   "contributes": {
+    "languages": [
+      {
+        "id": "taskjuggler",
+        "aliases": [
+          "TaskJuggler"
+        ],
+        "extensions": [
+          ".tjp",
+          ".tji"
+        ],
+        "configuration": "./syntaxes/taskjuggler.language-configuration.json"
+      }
+    ],
     "grammars": [
+      {
+        "language": "taskjuggler",
+        "scopeName": "source.tjp",
+        "path": "./syntaxes/taskjuggler.tmLanguage.json"
+      },
       {
         "scopeName": "skein.injection",
         "path": "./syntaxes/skein.injection.tmLanguage.json",

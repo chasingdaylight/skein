@@ -12,6 +12,8 @@
 !icon.png
 !bin/**
 !syntaxes/skein.injection.tmLanguage.json
+!syntaxes/taskjuggler.tmLanguage.json
+!syntaxes/taskjuggler.language-configuration.json
 !readme.md
 !CHANGELOG.md
 !LICENSE

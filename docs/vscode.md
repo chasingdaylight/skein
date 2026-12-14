@@ -142,6 +142,10 @@ For a project with a plan (`[schedule] file`, as in the [planning tutorial](tuto
   <img src="img/vscode/board-light.png" alt="The board of the station's plan: the five tasks under Todo, with their dates and who does them.">
 </picture>
 
+### The plan's files
+
+A project's plan is a TaskJuggler file (see [planning](planning.md)). `.tjp` and `.tji` files open as the language TaskJuggler: colored, with comments toggled (`#`) and brackets matched as the language has them. The problems `skein check` finds in them are shown as for any file, when it is saved, and the Outline view and the breadcrumbs list the tasks, resources and accounts the file declares, tasks under their parents.
+
 ## AI agents
 
 VS Code's agents (Copilot's agent mode and others) get Skein's tools through `skein mcp`, which the extension offers to VS Code's MCP support: finding and tracing items, `check`, `coverage`, `impact`, and the editing commands. In chat, `#skeinItem` brings in the item under the cursor with everything linked to it. **Skein: Write Agent Instructions** writes what agents should know of the project into `AGENTS.md` (or `CLAUDE.md`).

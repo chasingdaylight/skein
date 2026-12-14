@@ -1,0 +1,63 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "TaskJuggler",
+  "scopeName": "source.tjp",
+  "comment": "Written by 'zig build textmate' from Skein's keyword tables (src/taskjuggler/textmate.zig); regenerated, not edited.",
+  "patterns": [
+    { "include": "#comment" },
+    { "include": "#string" },
+    { "include": "#macro-call" },
+    { "include": "#declaration" },
+    { "include": "#date" },
+    { "include": "#amount" },
+    { "include": "#number" },
+    { "include": "#keyword" },
+    { "include": "#relative-id" }
+  ],
+  "repository": {
+    "comment": {
+      "patterns": [
+        { "name": "comment.line.number-sign.tjp", "match": "#.*$" },
+        { "name": "comment.line.double-slash.tjp", "match": "//.*$" },
+        { "name": "comment.block.tjp", "begin": "/\\*", "end": "\\*/" }
+      ]
+    },
+    "string": {
+      "patterns": [
+        { "name": "string.quoted.double.tjp", "begin": "\"", "end": "\"", "patterns": [{ "name": "constant.character.escape.tjp", "match": "\\\\." }, { "include": "#macro-call" }] },
+        { "name": "string.quoted.single.tjp", "begin": "'", "end": "'", "patterns": [{ "name": "constant.character.escape.tjp", "match": "\\\\." }, { "include": "#macro-call" }] },
+        { "name": "string.unquoted.cut.tjp", "begin": "-8<-", "end": "->8-" }
+      ]
+    },
+    "macro-call": {
+      "name": "variable.other.macro.tjp",
+      "begin": "[$?]\\{",
+      "end": "\\}",
+      "patterns": [{ "include": "#string" }, { "include": "#macro-call" }]
+    },
+    "declaration": {
+      "match": "\\b(task|resource|account|shift|macro|supplement\\s+(?:task|resource|account|shift))\\s+([A-Za-z_][A-Za-z0-9_.]*)",
+      "captures": { "1": { "name": "storage.type.tjp" }, "2": { "name": "entity.name.tjp" } }
+    },
+    "date": {
+      "name": "constant.numeric.date.tjp",
+      "match": "\\b\\d{4}-\\d{1,2}-\\d{1,2}(?:-\\d{1,2}:\\d{2}(?::\\d{2})?)?(?:-[+-]\\d{4})?"
+    },
+    "amount": {
+      "name": "constant.numeric.amount.tjp",
+      "match": "(?<![\\w.])[+-]?\\d+(?:\\.\\d+)?(?:min|h|d|w|m|y)\\b"
+    },
+    "number": {
+      "name": "constant.numeric.tjp",
+      "match": "(?<![\\w.])[+-]?\\d+(?:\\.\\d+)?\\b"
+    },
+    "keyword": {
+      "name": "keyword.other.tjp",
+      "match": "(?<![\\w.!])(?:[A-Za-z_][A-Za-z0-9_]*:)?(?:account|accountprefix|accountreport|accountroot|active|adopt|aggregate|alert|alertlevels|allocate|alternative|author|auxdir|balance|booking|caption|cellcolor|celltext|center|charge|chargeset|columns|complete|copyright|credits|currency|currencyformat|dailymax|dailymin|dailyworkinghours|date|definitions|depends|details|disabled|duration|efficiency|effort|effortdone|effortleft|email|enabled|end|endcredit|epilog|export|extend|fail|flags|fontcolor|footer|formats|gapduration|gaplength|halign|header|headline|height|hideaccount|hidejournalentry|hidereport|hideresource|hidetask|icalreport|include|inherit|journalattributes|journalentry|journalmode|label|leaveallowances|leaves|left|length|limits|listitem|listtype|loadunit|macro|managers|mandatory|markdate|maxend|maximum|maxstart|milestone|minend|minimum|minstart|monthlymax|monthlymin|navigator|newtask|nikureport|note|novevents|now|number|numberformat|onend|onstart|opennodes|outputdir|overtime|period|persistent|precedes|priority|projectid|projectids|projection|prolog|purge|rate|rawhtmlhead|reference|remaining|replace|reportprefix|resource|resourceattributes|resourceprefix|resourcereport|resourceroot|resources|responsible|richtext|right|rollupaccount|rollupresource|rolluptask|scale|scenario|scenarios|scenariospecific|scheduled|scheduling|schedulingmode|select|selfcontained|shift|shifts|shorttimeformat|sloppy|sortaccounts|sortjournalentries|sortresources|sorttasks|start|startcredit|status|statussheet|statussheetreport|strict|summary|supplement|tagfile|task|taskattributes|taskprefix|taskreport|taskroot|text|textreport|timeformat|timeformat1|timeformat2|timeoff|timesheet|timesheetreport|timezone|timingresolution|title|tooltip|tracereport|trackingscenario|vacation|warn|weeklymax|weeklymin|weekstartsmonday|weekstartssunday|width|work|workinghours|yearlyworkingdays)(?![\\w.])"
+    },
+    "relative-id": {
+      "name": "variable.other.reference.tjp",
+      "match": "!+[A-Za-z_][A-Za-z0-9_.]*"
+    }
+  }
+}
