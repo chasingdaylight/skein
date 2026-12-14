@@ -8,6 +8,7 @@ const std = @import("std");
 
 const Message = @import("Message.zig");
 const day = @import("../planning/day.zig");
+const report_model = @import("report_model.zig");
 const values = @import("values.zig");
 const Tree = @import("grammar/Tree.zig");
 
@@ -48,6 +49,10 @@ skipped: []const Skip = &.{},
 messages: []const Message = &.{},
 /// the journal: its entries and the statuses of sheets, by date (read_journal.zig)
 journal: []const Entry = &.{},
+/// the reports Skein renders (read_reports.zig)
+reports: []const report_model.Report = &.{},
+/// `timeformat`: how the reports write dates
+timeformat: ?[]const u8 = null,
 /// the alert levels, the least first (`alertlevels`)
 alert_levels: []const []const u8 = &default_alerts,
 

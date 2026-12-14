@@ -1,0 +1,57 @@
+//! TaskJuggler's reports read (#482): each with what it inherits from the
+//! report it is in; what Skein does not render listed.
+
+// req: planning.tj.reports
+const std = @import("std");
+const testing = std.testing;
+
+const load = @import("../load.zig");
+
+test "reports read with what they inherit, and what Skein does not render listed" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const loaded = try load.load(arena.allocator(), "plan.tjp",
+        \\project p "P" 2027-03-01 - 2027-06-30
+        \\task a "A" { effort 1d }
+        \\textreport frame "" {
+        \\  header "Head"
+        \\  formats html
+        \\  taskreport tasks "Tasks" {
+        \\    columns name { title "Task" }, start, hourly, bogus
+        \\    sorttasks tree, plan.start.down, name
+        \\    period 2027-03-01 - 2027-04-01
+        \\    loadunit hours
+        \\    opennodes -
+        \\  }
+        \\}
+        \\accountreport money "Money"
+        \\icalreport cal "Cal"
+        \\
+    , .{}, .{ .taken = .inherited });
+    const reports = loaded.model.reports;
+    try testing.expectEqual(3, reports.len);
+    const tasks = reports[1];
+    try testing.expectEqualStrings("frame.tasks", tasks.id);
+    try testing.expectEqual(0, tasks.parent.?);
+    // inherited from the frame
+    try testing.expectEqualStrings("Head", tasks.header);
+    try testing.expectEqual(1, tasks.formats.len);
+    try testing.expectEqual(4, tasks.columns.len);
+    try testing.expectEqualStrings("Task", tasks.columns[0].title.?);
+    try testing.expectEqual(2, tasks.sorttasks.len);
+    try testing.expect(tasks.sorttasks[0].tree);
+    try testing.expectEqualStrings("start", tasks.sorttasks[1].by);
+    try testing.expect(tasks.sorttasks[1].down);
+    try testing.expectEqualStrings("hours", tasks.loadunit);
+    try testing.expect(tasks.start.? < tasks.end.?);
+    var listed: [5]bool = @splat(false);
+    for (loaded.model.skipped) |s| {
+        if (std.mem.eql(u8, s.what, "the report column hourly")) listed[0] = true;
+        if (std.mem.eql(u8, s.what, "the report column bogus")) listed[1] = true;
+        if (std.mem.eql(u8, s.what, "report opennodes")) listed[2] = true;
+        if (std.mem.eql(u8, s.what, "reports of the kind accountreport")) listed[3] = true;
+        if (std.mem.eql(u8, s.what, "reports of the kind icalreport")) listed[4] = true;
+        // a criterion with no direction is listed too
+    }
+    try testing.expectEqual([5]bool{ true, true, true, true, true }, listed);
+}

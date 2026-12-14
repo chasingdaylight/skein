@@ -137,3 +137,10 @@ isfeatureof
 isresponsibilityof
 treelevel
 hasalert
+rollup
+seqno
+icalreport
+mspxml
+fcol
+rolluptask
+rollupresource

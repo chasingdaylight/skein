@@ -37,12 +37,16 @@ pub fn load(io: Io, arena: std.mem.Allocator, ws: *const Workspace, offline: boo
     const scenarios = try arena.create(std.StringHashMapUnmanaged(?[]const schedule.Entry));
     scenarios.* = .empty;
     at.* = .{ .io = io, .arena = arena, .root = ws.root, .works = works, .ws = ws, .offline = offline, .scenarios = scenarios };
+    const planned = try schedule.plan(arena, works, resources, try tracking.settings(io, arena, ws.root, &ws.project));
     const plan = try arena.create(gantt.Plan);
     plan.* = .{
         .works = works,
         .spent = spent.all.items,
         .hours_a_day = calendar.hours,
-        .entries = try schedule.compute(arena, works, resources, try tracking.settings(io, arena, ws.root, &ws.project)),
+        .entries = planned.entries,
+        .bookings = planned.book.all.items,
+        .slot_hours = planned.book.slot,
+        .people = resources.people,
         .calendar = calendar,
         .currency = resources.currency,
         .baseline = History.bars,

@@ -405,6 +405,8 @@ test {
     _ = @import("_test/gantt.zig");
     _ = @import("_test/gantt_scenarios.zig");
     _ = @import("_test/journal_view.zig");
+    _ = @import("_test/tj_reports.zig");
+    _ = @import("_test/tj_richtext.zig");
     _ = @import("_test/boards.zig");
 }
 
