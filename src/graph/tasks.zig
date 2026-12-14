@@ -24,6 +24,8 @@ const eql = std.mem.eql;
 /// The plan read, for the schedule
 pub const Plan = struct {
     file: []const u8,
+    /// the plan's file and those it includes
+    files: []const []const u8 = &.{},
     model: Model,
 
     /// Gives `project`'s schedule what the plan says in place of its
@@ -59,7 +61,7 @@ pub fn add(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Proje
         try report.warn(s.file, s.line, 1, "Skein does not act on this yet: {s}{s}", .{ s.what, times });
     }
     try merge(arena, &project.schema, report, path, &loaded.model, items);
-    return .{ .file = path, .model = loaded.model };
+    return .{ .file = path, .model = loaded.model, .files = try std.mem.concat(arena, []const u8, &.{ &.{path}, files.included.items }) };
 }
 
 /// Adds the tasks of `model`, read from `path`, to `items`, and reports

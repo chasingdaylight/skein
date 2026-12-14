@@ -67,7 +67,7 @@ pub fn refresh(self: *Site) !void {
             var ws = opened;
             defer ws.close();
             name = ws.name();
-            read = try reading.of(a, &ws.project, .site);
+            read = try reading.of(a, &ws.project, ws.graph.planFiles(), .site);
             switch (try render.prepare(self.io, a, &ws, self.options.profile, self.options.results)) {
                 .failed => |outcome| failed = outcome.text,
                 .ok => |ctx| _ = try site.build(self.io, a, &ws, ctx, .{ .memory = &files }),

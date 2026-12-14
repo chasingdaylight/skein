@@ -1,7 +1,8 @@
 //! The places a project's files are read from by `check`, `render` and the
 //! editing requests: `.skein/`, the Markdown of each source (and, for the
 //! site, the pictures and other files beside it), each citation set's files
-//! by their endings (with its directory files), and the results. `skein
+//! by their endings (with its directory files), the results, and the plan's
+//! files (`[schedule] file` and those it includes, #480). `skein
 //! serve` watches them (serve/stamp.zig), and the static site's edit mode
 //! carries them (render/edit_mode.zig), not the rest of the repository
 //! (#304).
@@ -22,8 +23,8 @@ pub const Place = struct { path: []const u8, endings: []const []const u8 = &.{} 
 /// rendered from, which are also every other file of a source
 pub const For = enum { check, site };
 
-/// The places of `project`
-pub fn of(arena: Allocator, project: *const Project, purpose: For) Allocator.Error![]const Place {
+/// The places of `project`, whose plan is the files `plan` (`Graph.planFiles`)
+pub fn of(arena: Allocator, project: *const Project, plan: []const []const u8, purpose: For) Allocator.Error![]const Place {
     var out: std.ArrayList(Place) = .empty;
     try out.append(arena, .{ .path = Project.dir_name });
     for (project.sources) |s| try out.append(arena, .{ .path = s.path, .endings = if (purpose == .check) &.{".md"} else &.{} });
@@ -34,6 +35,7 @@ pub fn of(arena: Allocator, project: *const Project, purpose: For) Allocator.Err
         try out.append(arena, .{ .path = c.path, .endings = endings });
     }
     for (project.results) |r| try out.append(arena, .{ .path = r });
+    for (plan) |f| try out.append(arena, .{ .path = f });
     return out.items;
 }
 

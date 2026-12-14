@@ -77,6 +77,29 @@ test "the site's pages carry skein for WebAssembly and the project's files" {
     try has((try cli.parse(a, &.{ "api", "PUT", "page" })).misuse, "api: GET or POST");
 }
 
+test "the pages carry the plan's files: the plan and those it includes" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var tmp = testing.tmpDir(.{ .iterate = true });
+    defer tmp.cleanup();
+    const dir = tmp.dir;
+    try write(dir, ".skein/config.toml", "[project]\nname = \"Example\"\n[[sources]]\npath = \"spec\"\n[schedule]\nfile = \"plan/plan.tjp\"\n");
+    try write(dir, ".skein/types/task.toml", "[planning]\n");
+    try write(dir, "spec/work.md", "The work is in the plan.\n");
+    try write(dir, "plan/plan.tjp", "project p \"P\" 2027-03-01 - 2027-06-01\ninclude \"parts/more.tji\"\n");
+    try write(dir, "plan/parts/more.tji", "task a \"A\" {\n  length 1d\n}\n");
+    try write(dir, "plan/parts/unused.tji", "task b \"B\"\n");
+    try write(dir, "skein.wasm", "\x00asm\x01\x00\x00\x00");
+    const root = try dir.realPathFileAlloc(testing.io, ".", a);
+    const outcome = try render.run(testing.io, a, .{ .common = .{ .root = root }, .out = try a.print("{s}/site", .{root}), .format = .html, .wasm = try a.print("{s}/skein.wasm", .{root}) });
+    try testing.expectEqual(.ok, outcome.status);
+    const carried = try read(a, dir, "site/_skein/files.json");
+    try has(carried, "\"plan/plan.tjp\":\"project p");
+    try has(carried, "\"plan/parts/more.tji\":\"task a");
+    try testing.expect(std.mem.find(u8, carried, "unused.tji") == null);
+}
+
 test "where the project names its forge, the site says where its changes are saved" {
     const Repo = @import("../../commands/_test/Repo.zig");
     var repo: Repo = undefined;
