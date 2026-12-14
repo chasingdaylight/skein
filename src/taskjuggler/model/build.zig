@@ -16,6 +16,7 @@ const Plan = @import("Plan.zig");
 const Property = @import("Property.zig");
 const attrs = @import("attrs.zig");
 const refs = @import("refs.zig");
+const task_checks = @import("task_checks.zig");
 
 const Error = Builder.Error;
 
@@ -25,6 +26,7 @@ pub fn build(arena: Allocator, parsed: Parser.Parsed) Error!*Plan {
     try plan.messages.appendSlice(arena, parsed.messages);
     var b: Builder = .{ .arena = arena, .plan = plan, .extensions = parsed.extensions };
     for (parsed.nodes) |*n| try top(&b, n);
+    try task_checks.check(&b);
     return plan;
 }
 

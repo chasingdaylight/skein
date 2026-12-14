@@ -1,7 +1,7 @@
 //! The plan built from the parser's tree as tj3 builds it (#471; the fifth
 //! reading on #457).
 
-// req: planning.tj.language
+// req: planning.tj.language, planning.tj.checks
 // cspell:ignore undecl
 
 const std = @import("std");
@@ -208,4 +208,23 @@ test "chargeset as tj3 checks it" {
         \\task x "X" { chargeset pay }
     );
     try testing.expectEqualStrings("chargeset_master@7 chargeset@9 chargeset@10 chargeset@11 account_bad_aggregate@12 ", try messages(a, plan));
+}
+
+test "the task tree as tj3 checks it before scheduling" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const plan = try planOf(a,
+        \\project p "P" 2027-03-01 +3m
+        \\task c "C" {
+        \\  effort 2d milestone
+        \\  task x "X" { depends !x }
+        \\  task y "Y" { depends c }
+        \\  task z "Z" { depends !x, !x }
+        \\}
+        \\task d "D" { depends c.x }
+        \\task m "M" { milestone length 1d start 2027-03-02 end 2027-03-03 }
+        \\task q "Q" { depends q.r task r "R" }
+    );
+    try testing.expectEqualStrings("container_duration@3 container_milestone@3 task_depend_self@4 task_depend_parent@5 task_depend_multi@6 milestone_duration@9 milestone_start_end@9 task_depend_child@10 ", try messages(a, plan));
 }

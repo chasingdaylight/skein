@@ -17,6 +17,10 @@ const Error = std.mem.Allocator.Error;
 pub fn fill(arena: std.mem.Allocator, w: *Work, model: *const Model, t: *const Model.Task) Error!void {
     w.start = t.start;
     w.finish = t.last;
+    w.min_start = t.min_start;
+    w.max_start = t.max_start;
+    w.min_end = t.min_end;
+    w.max_end = t.max_end;
     w.duration = if (t.milestone) .none else if (t.length) |l| amount.parse(l) else null;
     w.estimate = if (t.effort) |e| amount.parse(e) else null;
     if (t.duration) |m| {

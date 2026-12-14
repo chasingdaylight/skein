@@ -63,6 +63,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Proje
         }
         const start = e.start orelse continue;
         const finish = e.finish orelse continue;
+        try bounds(e, report);
         if (e.mode == .fixed and e.work.after.len > 0) {
             if (earliest(entries, e, calendar)) |may| if (start < may) {
                 try report.add(item.file, item.line, 1, "{s}: it starts on {s}, and its predecessors let it start on {s} at the earliest", .{ item.id, &day.format(start), &day.format(may) });
@@ -127,6 +128,27 @@ fn tracked(e: *const schedule.Entry, project: *const Project, calendar: *const C
     if (w.done) return;
     const finish = e.finish orelse return;
     if (finish < as_of) try report.warn(w.item.file, w.item.line, 1, "{s}: it is not done, and its dates end on {s}, before the plan's day ({s}): give what remains of it, or finish it", .{ w.item.id, &day.format(finish), &day.format(as_of) });
+}
+
+/// Warns of work that starts or ends outside the days its plan allows
+/// (TaskJuggler's `minstart`, `maxstart`, `minend`, `maxend`)
+fn bounds(e: *const schedule.Entry, report: *Report) Error!void {
+    const w = e.work;
+    const start = e.start orelse return;
+    const finish = e.finish orelse return;
+    const checks = [_]struct { []const u8, ?day.Day, day.Day, bool }{
+        .{ "minstart", w.min_start, start, true },
+        .{ "maxstart", w.max_start, start, false },
+        .{ "minend", w.min_end, finish, true },
+        .{ "maxend", w.max_end, finish, false },
+    };
+    for (checks) |c| {
+        const limit = c[1] orelse continue;
+        const outside = if (c[3]) c[2] < limit else c[2] > limit;
+        if (!outside) continue;
+        const what = if (c[0][3] == 's') "starts" else "ends";
+        try report.warn(w.item.file, w.item.line, 1, "{s}: it {s} on {s}, {s} its {s}, {s} ({s})", .{ w.item.id, what, &day.format(c[2]), if (c[3]) "before" else "after", c[0], &day.format(limit), c[0] });
+    }
 }
 
 /// The work of lower priority than `e`, placed before it and sharing its
