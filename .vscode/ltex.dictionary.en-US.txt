@@ -147,3 +147,9 @@ rollupresource
 rollupaccount
 isaccount
 onend
+ical
+VCALENDAR
+VTODO
+VEVENT
+VJOURNAL
+DTEND

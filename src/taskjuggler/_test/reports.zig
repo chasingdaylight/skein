@@ -33,11 +33,13 @@ test "reports read with what they inherit, and what Skein does not render listed
         \\  sortaccounts tree, turnover.down
         \\  accountroot cost
         \\}
-        \\icalreport cal "Cal"
+        \\icalreport cal "Cal" { novevents }
+        \\export exp "Exp"
         \\
     , .{}, .{ .taken = .inherited });
     const reports = loaded.model.reports;
-    try testing.expectEqual(3, reports.len);
+    try testing.expectEqual(4, reports.len);
+    try testing.expect(reports[3].novevents);
     const tasks = reports[1];
     try testing.expectEqualStrings("frame.tasks", tasks.id);
     try testing.expectEqual(0, tasks.parent.?);
@@ -65,9 +67,10 @@ test "reports read with what they inherit, and what Skein does not render listed
         if (std.mem.eql(u8, s.what, "the report column hourly")) listed[0] = true;
         if (std.mem.eql(u8, s.what, "the report column bogus")) listed[1] = true;
         if (std.mem.eql(u8, s.what, "report opennodes")) listed[2] = true;
-        if (std.mem.eql(u8, s.what, "reports of the kind icalreport")) listed[3] = true;
-        // account reports are rendered
+        if (std.mem.eql(u8, s.what, "reports of the kind export")) listed[3] = true;
+        // account and iCalendar reports are rendered
         try testing.expect(!std.mem.eql(u8, s.what, "reports of the kind accountreport"));
+        try testing.expect(!std.mem.eql(u8, s.what, "reports of the kind icalreport"));
         // a criterion with no direction is listed too
     }
     try testing.expectEqual([4]bool{ true, true, true, true }, listed);

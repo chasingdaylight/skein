@@ -180,7 +180,7 @@ fn nameOf(d: *const Data, id: []const u8) []const u8 {
 }
 
 /// What share of the task is done as of today: of its hours, else of its days
-fn complete(d: *const Data, i: usize) ?f64 {
+pub fn complete(d: *const Data, i: usize) ?f64 {
     const total = d.hours(i, null, null, null);
     if (total > 0) return 100 * d.hours(i, null, null, d.today()) / total;
     const s = d.span(i) orelse return null;
