@@ -122,6 +122,9 @@ pub const WorkspaceEdit = struct {
     changes: struct {} = .{},
 };
 
+/// Changes to files, by their URIs
+pub const Edits = struct { changes: json.ArrayHashMap([]const TextEdit) };
+
 /// A lens above a line: its title, and the client's command it runs
 pub const CodeLens = struct {
     range: Range,
@@ -141,5 +144,5 @@ pub const CodeAction = struct {
     kind: []const u8 = "quickfix",
     diagnostics: []const json.Value,
     isPreferred: bool = true,
-    edit: struct { changes: json.ArrayHashMap([]const TextEdit) },
+    edit: Edits,
 };
