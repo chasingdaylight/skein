@@ -84,17 +84,13 @@ pub fn write(io: Io, a: Allocator, ws: *Workspace, p: form.Save) Allocator.Error
     if (std.mem.startsWith(u8, said, "%")) {
         if (p.document.len == 0) return refuse(a, "a '{s}' is written in a document: choose one", .{t.name});
         if (ws.project.readOnlySource(p.document) != null) return refuse(a, "{s} is in a read-only source", .{p.document});
-        const old = ws.root.readFileAlloc(io, p.document, a, .limited(1 << 26)) catch return refuse(a, "{s} cannot be read", .{p.document});
-        const sep = if (old.len == 0 or std.mem.endsWith(u8, old, "\n\n")) "" else if (std.mem.endsWith(u8, old, "\n")) "\n" else "\n\n";
         const text = if (p.text.len > 0) p.text else "(text to come)";
-        ws.root.writeFile(io, .{ .sub_path = p.document, .data = try std.mem.concat(a, u8, &.{ old, sep, said, " ", text, "\n" }) }) catch return refuse(a, "{s} cannot be written", .{p.document});
+        if (try append(io, a, ws.root, p.document, try std.mem.concat(a, u8, &.{ said, " ", text, "\n" }), true)) |why| return refuse(a, "{s}", .{why});
         new_id = said[std.mem.findScalar(u8, said, '[').? + 1 .. said.len - 1];
     } else {
         // an item file: its text after its front matter
-        if (p.text.len > 0) {
-            const old = ws.root.readFileAlloc(io, said, a, .limited(1 << 26)) catch "";
-            ws.root.writeFile(io, .{ .sub_path = said, .data = try std.mem.concat(a, u8, &.{ old, p.text, "\n" }) }) catch {};
-        }
+        if (p.text.len > 0) if (try append(io, a, ws.root, said, try std.mem.concat(a, u8, &.{ p.text, "\n" }), false)) |why|
+            return refuse(a, "{s} was started without its text: {s}", .{ said, why });
         new_id = if (p.id.len > 0) p.id else std.Io.Dir.path.stem(said);
     }
     // the project again, with the new item in it
@@ -109,6 +105,20 @@ pub fn write(io: Io, a: Allocator, ws: *Workspace, p: form.Save) Allocator.Error
     defer again.close();
     const item = again.graph.find(new_id) orelse return refuse(a, "the new item '{s}' cannot be found", .{new_id});
     return apply(io, a, &again, again.project.schema.itemType(t.name).?, item, p);
+}
+
+/// Adds `addition` at the end of the file `path`, as a paragraph of its
+/// own when `paragraph`; why not, when the file cannot be read or written
+/// (#450): never taken for an empty file, which would lose what it holds
+pub fn append(io: Io, a: Allocator, root: Io.Dir, path: []const u8, addition: []const u8, paragraph: bool) Allocator.Error!?[]const u8 {
+    const old = root.readFileAlloc(io, path, a, .limited(1 << 26)) catch |e| switch (e) {
+        error.OutOfMemory => return error.OutOfMemory,
+        else => return try a.print("{s} cannot be read ({t})", .{ path, e }),
+    };
+    const sep = if (!paragraph or old.len == 0 or std.mem.endsWith(u8, old, "\n\n")) "" else if (std.mem.endsWith(u8, old, "\n")) "\n" else "\n\n";
+    root.writeFile(io, .{ .sub_path = path, .data = try std.mem.concat(a, u8, &.{ old, sep, addition }) }) catch |e|
+        return try a.print("{s} cannot be written ({t})", .{ path, e });
+    return null;
 }
 
 fn refuse(a: Allocator, comptime fmt: []const u8, args: anytype) Allocator.Error!Outcome {
@@ -254,3 +264,7 @@ const Edit = struct {
         return attribute.frontMatter(a, text, key, v);
     }
 };
+
+test {
+    _ = @import("_test/item_form.zig");
+}
