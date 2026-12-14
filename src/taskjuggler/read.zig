@@ -239,7 +239,12 @@ pub const Reader = struct {
                 self.slot_set = @intFromFloat(x);
             }
         } else if (eql(k, "now")) {
-            if (values.dateOf(v[0])) |d| self.model.now = d.day;
+            if (values.dateOf(v[0])) |d| {
+                self.model.now = d.day;
+                self.model.now_minute = values.minuteOf(v[0]) orelse 0;
+            }
+        } else if (eql(k, "trackingscenario")) {
+            self.model.projection = eql(v[0].token.text, self.model.scenario);
         } else if (eql(k, "rate")) {
             self.model.rate = values.number(v[0]);
         } else if (eql(k, "balance")) {

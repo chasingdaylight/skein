@@ -37,6 +37,8 @@ contention: []const f64,
 /// for picks at random, seeded by the project
 random: std.Random.Xoshiro256,
 as_of: ?day.Day,
+/// the plan's `now`: work begun goes on from it
+now: ?Clock.Moment = null,
 logs: tracking.Logs,
 /// the plan's first and last days, where its file gives them: effort is
 /// booked within them (TaskJuggler's frame), else within the horizon
@@ -68,10 +70,11 @@ pub fn notBefore(self: *const Placer, d: day.Day) day.Day {
     return @max(d, self.calendar.atOrAfter(a));
 }
 
-/// `m`, or the start of the plan's day when that is later
+/// `m`, or the start of the plan's day, or its `now`, when that is later
 pub fn notBeforeAt(self: *const Placer, m: Clock.Moment) Clock.Moment {
     const a = self.as_of orelse return m;
-    return @max(m, Clock.at(self.calendar.atOrAfter(a), 0));
+    const floor = Clock.at(self.calendar.atOrAfter(a), 0);
+    return @max(m, floor, self.now orelse floor);
 }
 
 pub fn clock(self: *const Placer) Clock {
@@ -193,7 +196,11 @@ pub fn effort(self: *Placer, i: usize, start: Clock.Moment) Error!bool {
     self.wanted[i] = logged + all;
     self.got[i] = logged;
     const c = self.clock();
-    const from = c.alignUp(self.notBeforeAt(start));
+    var from = c.alignUp(self.notBeforeAt(start));
+    // what is left of work begun goes on from `now` (TaskJuggler)
+    if (logged > 0) if (self.now) |n| {
+        from = @max(from, c.alignUp(n));
+    };
     if (all <= 1e-9) {
         if (self.logs.first[i]) |f| e.setDays(f, self.logs.last[i].?) else e.setMoments(from, from);
         return true;

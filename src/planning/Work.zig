@@ -87,6 +87,10 @@ parents: []const []const u8 = &.{},
 bounds: []const Bound = &.{},
 /// work done that the plan books to it (TaskJuggler's `booking`, #476)
 bookings: []const Booking = &.{},
+/// the effort done and the effort left, where the plan says
+/// (TaskJuggler's `effortdone`, `effortleft`)
+effort_done: ?Amount = null,
+effort_left: ?Amount = null,
 
 /// A person booked to it from one moment to another, as the plan writes it
 pub const Booking = struct {

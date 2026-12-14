@@ -1,4 +1,5 @@
-//! Work done that the plan books (TaskJuggler's `booking`, #476): booked
+//! Work done that the plan books (TaskJuggler's `booking`, #476), or says is
+//! done (`effortdone`, `effortleft`): bookings are booked
 //! to its people before anything is scheduled, slot by slot, and counted
 //! toward its work as hours logged are (tracking.zig). A slot off duty is
 //! booked with `overtime 1`, a day of leave with `overtime 2`; `sloppy`
@@ -28,9 +29,16 @@ pub const Problem = struct {
 pub const Kind = enum { conflict, no_duty, on_vacation, forward_only };
 
 /// Books the bookings of each entry's work into `into`, adding their
-/// hours and days to `logs`; their problems go on the entries
-pub fn book(arena: std.mem.Allocator, entries: []schedule.Entry, into: *Book, logs: *tracking.Logs) Error!void {
+/// hours and days to `logs`, with the effort the plan says is done
+/// (`effortdone`, or the effort less `effortleft`); their problems go on
+/// the entries
+pub fn book(arena: std.mem.Allocator, entries: []schedule.Entry, calendar: *const Calendar, into: *Book, logs: *tracking.Logs) Error!void {
     for (entries, 0..) |*e, i| {
+        if (e.work.estimate) |estimate| {
+            const all = estimate.hours(calendar);
+            const done: ?f64 = if (e.work.effort_done) |d| d.hours(calendar) else if (e.work.effort_left) |l| @max(0, all - l.hours(calendar)) else null;
+            if (done) |h| logs.hours[i] += h;
+        }
         var problems: std.ArrayList(Problem) = .empty;
         for (e.work.bookings) |*b| {
             if (e.mode == .late) {
@@ -118,6 +126,11 @@ pub fn check(e: *const schedule.Entry, calendar: *const Calendar, report: *Repor
             .on_vacation => try report.add(b.file, b.line, 1, "{s}: {s} is booked on {s}, a day of leave: give the booking overtime 2, or sloppy 2 to leave such days out (booking_on_vacation)", .{ w.item.id, b.handle, &on }),
             .forward_only => try report.add(b.file, b.line, 1, "{s}: only work scheduled forward, not late (alap), may have bookings (booking_forward_only)", .{w.item.id}),
         }
+    }
+    if (w.effort_done != null or w.effort_left != null) {
+        const which = if (w.effort_done != null) "effortdone" else "effortleft";
+        if (w.start == null or w.estimate == null) try report.add(w.item.file, w.item.line, 1, "{s}: '{s}' needs a start and an effort", .{ w.item.id, which });
+        if (w.bookings.len > 0) try report.add(w.item.file, w.item.line, 1, "{s}: '{s}' does not go with bookings: they say what is done", .{ w.item.id, which });
     }
     if (w.bookings.len == 0) return;
     const estimate = w.estimate orelse return;

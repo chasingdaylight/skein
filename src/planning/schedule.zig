@@ -78,11 +78,13 @@ pub const Settings = struct {
     /// the day the plan is as of, and the hours logged (tracking.zig)
     as_of: ?day.Day = null,
     logged: []const Time.Entry = &.{},
+    /// the plan's `now`: work begun goes on from it
+    now: ?Clock.Moment = null,
 
     /// The settings of the project's configuration, without the hours
     /// logged: tracking.settings reads those
     pub fn of(project: *const Project) Settings {
-        return .{ .slot = project.schedule_slot, .start = project.schedule_start, .end = project.schedule_end, .select = project.schedule_select, .seed = project.schedule_seed, .as_of = project.schedule_as_of };
+        return .{ .slot = project.schedule_slot, .start = project.schedule_start, .end = project.schedule_end, .select = project.schedule_select, .seed = project.schedule_seed, .as_of = project.schedule_as_of, .now = project.schedule_now };
     }
 };
 
@@ -291,6 +293,7 @@ pub fn plan(arena: std.mem.Allocator, works: []const Work, resources: *const Res
         .contention = &.{},
         .random = .init(settings.seed),
         .as_of = settings.as_of,
+        .now = settings.now,
         .frame = if (settings.end) |l| .{ .first = settings.start, .last = l } else null,
         .logs = undefined,
     };
@@ -320,7 +323,7 @@ pub fn plan(arena: std.mem.Allocator, works: []const Work, resources: *const Res
     // what was logged before the plan's day has happened, and is booked first
     placer.logs = try tracking.book(arena, works, settings.logged, settings.as_of, &placer.book);
     // and so is what the plan books (TaskJuggler's `booking`)
-    try bookings.book(arena, entries, &placer.book, &placer.logs);
+    try bookings.book(arena, entries, calendar, &placer.book, &placer.logs);
     const contention = try criticalness.of(arena, works, resources, &placer.book, .{ .first = first, .last = settings.end }, has_children);
     placer.contention = contention.people;
     // work with dates of its own is booked first, in the order of the plan

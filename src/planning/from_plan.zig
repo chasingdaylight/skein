@@ -25,6 +25,8 @@ pub fn fill(arena: std.mem.Allocator, w: *Work, model: *const Model, t: *const M
     w.max_end = t.max_end;
     w.duration = if (t.milestone) .none else if (t.length) |l| amount.parse(l) else null;
     w.estimate = if (t.effort) |e| amount.parse(e) else null;
+    w.effort_done = if (t.effort_done) |e| amount.parse(e) else null;
+    w.effort_left = if (t.effort_left) |e| amount.parse(e) else null;
     if (t.duration) |m| {
         // truncated to the slot; none left is no duration
         const kept: u32 = @intCast(@min(m / model.slot * model.slot, std.math.maxInt(u32)));
@@ -52,7 +54,8 @@ pub fn fill(arena: std.mem.Allocator, w: *Work, model: *const Model, t: *const M
     const booked = try arena.alloc(Work.Booking, t.bookings.len);
     for (t.bookings, booked) |b, *x| x.* = .{ .handle = model.handle(b.resource), .from = b.from, .to = b.to, .overtime = b.overtime, .sloppy = b.sloppy, .file = b.file, .line = b.line };
     w.bookings = booked;
-    w.written_mode = if (t.late) "late" else null;
+    // effort done or left makes it forward
+    w.written_mode = if (t.late and t.effort_done == null and t.effort_left == null) "late" else null;
     w.issue = if (t.attribute("Issue")) |a| a.value else null;
     w.account = t.account;
     w.start_charge = if (t.start_charge) |c| try arena.print("{d}", .{c}) else null;

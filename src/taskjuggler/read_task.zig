@@ -31,12 +31,16 @@ pub fn task(self: *Reader, p: *const Property) Error!void {
         self.quiet = w.inherited;
         const k = n.keyword.word;
         const v = n.values;
-        if (eql(k, "effort") or eql(k, "length")) {
+        if (eql(k, "effort") or eql(k, "length") or eql(k, "effortdone") or eql(k, "effortleft")) {
             const text = try values.amountText(self.arena, v[0]);
             if (text == null) {
                 try self.skip(n.token, "amounts of working time in months or years");
             } else if (eql(k, "effort")) {
                 t.effort = text;
+            } else if (eql(k, "effortdone")) {
+                t.effort_done = text;
+            } else if (eql(k, "effortleft")) {
+                t.effort_left = text;
             } else t.length = text;
         } else if (eql(k, "duration")) {
             t.duration = values.calendarMinutes(v[0]);

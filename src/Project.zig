@@ -70,6 +70,8 @@ schedule_select: planning_assign.Select = .least_asked,
 schedule_seed: u64 = 0,
 /// the day the plan is as of (`[schedule] as_of`): logged hours before it are bookings, and what is left is booked from it on
 schedule_as_of: ?i32 = null,
+/// the plan's `now`, in minutes from 1970: work begun goes on from it
+schedule_now: ?i64 = null,
 schema: Schema = .{},
 /// `[serve]`: how a save from `skein serve` reaches git
 workflow: Workflow = .{},
