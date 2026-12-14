@@ -21,6 +21,7 @@ pub const Name = enum {
     projection,
     extend,
     extension,
+    reference,
     include,
     account,
     task,
@@ -79,12 +80,13 @@ pub fn attrs(name: Name) []const Attr {
         .projection => &.{ a(&project.sloppy_projection, ""), a(&project.strict_projection, "") },
         .extend => &.{ a(&project.date_extend, ""), a(&project.number_extend, ""), a(&project.reference_extend, ""), a(&project.richtext_extend, ""), a(&project.text_extend, "") },
         .extension => &.{ a(&project.inherit_extend, ""), a(&project.scenariospecific_extend, "") },
+        .reference => &.{a(&project.label_reference, "")},
         .include => &.{ a(&project.accountprefix, ""), a(&project.reportprefix, ""), a(&project.resourceprefix, ""), a(&project.taskprefix, "") },
         .account => &.{ a(&resource.account, ""), a(&resource.aggregate, "sp"), a(&resource.credits, "s"), a(&resource.flags_account, "sp") },
         .task => &task_attrs,
         .resource => &resource_attrs,
         .shift => &.{ a(&project.leaves, "sgp"), a(&resource.replace, "sp"), a(&resource.shift, ""), a(&resource.timezone_shift, "sgp"), a(&resource.vacation_shift, "s"), a(&resource.workinghours_shift, "sgp") },
-        .allocate => &.{ a(&task.alternative, ""), a(&task.mandatory, ""), a(&task.persistent, ""), a(&task.select, ""), a(&task.shift_allocate, ""), a(&task.shifts_allocate, "") },
+        .allocate => &.{ a(&task.alternative, ""), a(&task.limits_allocate, ""), a(&task.mandatory, ""), a(&task.persistent, ""), a(&task.select, ""), a(&task.shift_allocate, ""), a(&task.shifts_allocate, "") },
         .dependency => &.{ a(&task.gapduration, ""), a(&task.gaplength, ""), a(&task.onend, ""), a(&task.onstart, "") },
         .booking => &.{ a(&task.overtime, ""), a(&task.sloppy, "") },
         .limits => &.{ a(&task.dailymax, ""), a(&task.dailymin, ""), a(&task.maximum, ""), a(&task.minimum, ""), a(&task.monthlymax, ""), a(&task.monthlymin, ""), a(&task.weeklymax, ""), a(&task.weeklymin, "") },
@@ -134,16 +136,15 @@ const project_attrs = [_]Attr{
 };
 
 const task_attrs = [_]Attr{
-    a(&task.adopt, ""),           a(&task.allocate, "sp"),      a(&task.booking_task, "s"), a(&task.charge, "s"),
-    a(&task.chargeset, "sp"),     a(&task.complete, "s"),       a(&task.depends, "sp"),     a(&task.duration_task, "s"),
-    a(&task.effort, "s"),         a(&task.effortdone, "s"),     a(&task.effortleft, "s"),   a(&task.end, "s"),
-    a(&task.endcredit, "s"),      a(&task.fail, "s"),           a(&task.flags_task, "sp"),  a(&project.journalentry, ""),
-    a(&task.length, "s"),         a(&task.limits_task, "s"),    a(&task.maxend, "sp"),      a(&task.maxstart, "s"),
-    a(&task.milestone, "s"),      a(&task.minend, "s"),         a(&task.minstart, "sp"),    a(&task.note_task, ""),
-    a(&task.period_task, "s"),    a(&task.precedes, "sp"),      a(&task.priority, "sgp"),   a(&task.projectid_task, "sgp"),
-    a(&task.purge, ""),           a(&task.responsible, "sp"),   a(&task.scheduled, "sp"),   a(&task.scheduling, "s"),
-    a(&task.schedulingmode, "s"), a(&task.shift_task, "sp"),    a(&task.shifts_task, "sp"), a(&task.start, "s"),
-    a(&task.startcredit, "s"),    a(&task.supplement_task, ""), a(&task.task, ""),          a(&task.warn, "s"),
+    a(&task.account_task, ""),  a(&task.adopt, ""),           a(&task.allocate, "sp"),   a(&task.booking_task, "s"),     a(&task.charge, "s"),
+    a(&task.chargeset, "sp"),   a(&task.complete, "s"),       a(&task.depends, "sp"),    a(&task.duration_task, "s"),    a(&task.effort, "s"),
+    a(&task.effortdone, "s"),   a(&task.effortleft, "s"),     a(&task.end, "s"),         a(&task.endcredit, "s"),        a(&task.fail, "s"),
+    a(&task.flags_task, "sp"),  a(&project.journalentry, ""), a(&task.length, "s"),      a(&task.limits_task, "s"),      a(&task.maxend, "sp"),
+    a(&task.maxstart, "s"),     a(&task.milestone, "s"),      a(&task.minend, "s"),      a(&task.minstart, "sp"),        a(&task.note_task, ""),
+    a(&task.period_task, "s"),  a(&task.precedes, "sp"),      a(&task.priority, "sgp"),  a(&task.projectid_task, "sgp"), a(&task.purge, ""),
+    a(&task.responsible, "sp"), a(&task.scheduled, "sp"),     a(&task.scheduling, "s"),  a(&task.schedulingmode, "s"),   a(&task.shift_task, "sp"),
+    a(&task.shifts_task, "sp"), a(&task.start, "s"),          a(&task.startcredit, "s"), a(&task.supplement_task, ""),   a(&task.task, ""),
+    a(&task.warn, "s"),
 };
 
 const resource_attrs = [_]Attr{
@@ -155,19 +156,20 @@ const resource_attrs = [_]Attr{
 };
 
 const report_attrs = [_]Attr{
-    a(&report.accountreport, ""),      a(&report.accountroot, "p"),      a(&report.auxdir_report, "gp"),  a(&project.balance, ""),
-    a(&report.caption, "p"),           a(&report.center, "p"),           a(&report.columns, "p"),         a(&project.currencyformat, ""),
-    a(&report.end_report, "gp"),       a(&report.epilog, "p"),           a(&report.export_, ""),          a(&report.flags_report, "p"),
-    a(&report.footer, "p"),            a(&report.formats, "p"),          a(&report.header, "p"),          a(&report.headline, "p"),
-    a(&report.height, ""),             a(&report.hideaccount, ""),       a(&report.hidejournalentry, ""), a(&report.hideresource, ""),
-    a(&report.hidetask, ""),           a(&report.journalattributes, ""), a(&report.journalmode, ""),      a(&report.left, "p"),
-    a(&report.loadunit, ""),           a(&project.numberformat, ""),     a(&report.opennodes, ""),        a(&report.period_report, ""),
-    a(&report.prolog, "p"),            a(&task.purge, ""),               a(&report.rawhtmlhead, ""),      a(&report.resourcereport, ""),
-    a(&report.resourceroot, "p"),      a(&report.right, "p"),            a(&report.rollupaccount, ""),    a(&report.rollupresource, ""),
-    a(&report.rolluptask, ""),         a(&report.scenarios, "p"),        a(&report.selfcontained, "p"),   a(&report.sortaccounts, ""),
-    a(&report.sortjournalentries, ""), a(&report.sortresources, ""),     a(&report.sorttasks, ""),        a(&report.start_report, "gp"),
-    a(&report.taskreport, ""),         a(&report.taskroot, "p"),         a(&report.textreport, ""),       a(&report.timeformat, ""),
-    a(&report.timezone_report, "gp"),  a(&report.title, "p"),            a(&report.tracereport, ""),      a(&report.width, "p"),
+    a(&report.accountreport, ""),  a(&report.accountroot, "p"),       a(&report.auxdir_report, "gp"),  a(&project.balance, ""),
+    a(&report.caption, "p"),       a(&report.center, "p"),            a(&report.columns, "p"),         a(&project.currencyformat, ""),
+    a(&report.end_report, "gp"),   a(&report.epilog, "p"),            a(&report.export_, ""),          a(&report.flags_report, "p"),
+    a(&report.footer, "p"),        a(&report.formats, "p"),           a(&report.header, "p"),          a(&report.headline, "p"),
+    a(&report.height, ""),         a(&report.hideaccount, ""),        a(&report.hidejournalentry, ""), a(&report.hideresource, ""),
+    a(&report.hidetask, ""),       a(&report.journalattributes, ""),  a(&report.journalmode, ""),      a(&report.left, "p"),
+    a(&report.loadunit, ""),       a(&project.macro, ""),             a(&project.numberformat, ""),    a(&report.opennodes, ""),
+    a(&report.period_report, ""),  a(&report.prolog, "p"),            a(&task.purge, ""),              a(&report.rawhtmlhead, ""),
+    a(&report.resourcereport, ""), a(&report.resourceroot, "p"),      a(&report.right, "p"),           a(&report.rollupaccount, ""),
+    a(&report.rollupresource, ""), a(&report.rolluptask, ""),         a(&report.scenarios, "p"),       a(&report.selfcontained, "p"),
+    a(&report.sortaccounts, ""),   a(&report.sortjournalentries, ""), a(&report.sortresources, ""),    a(&report.sorttasks, ""),
+    a(&report.start_report, "gp"), a(&report.taskreport, ""),         a(&report.taskroot, "p"),        a(&report.textreport, ""),
+    a(&report.timeformat, ""),     a(&report.timezone_report, "gp"),  a(&report.title, "p"),           a(&report.tracereport, ""),
+    a(&report.width, "p"),
 };
 
 const column_attrs = [_]Attr{

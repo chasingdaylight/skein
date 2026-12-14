@@ -22,9 +22,9 @@ const number: P.Part = .{ .number = "value" };
 
 pub const task: Keyword = .{ .word = "task", .parts = project.header ++ &[_]P.Part{block(.task)} };
 
-pub const adopt: Keyword = .{ .word = "adopt", .id = "adopt.task", .list = true, .parts = &.{list(&.{.{ .absolute_id = "task" }})} };
+pub const adopt: Keyword = .{ .word = "adopt", .id = "adopt.task", .list = true, .parts = &.{P.set(&.{.{ .absolute_id = "task" }})} };
 pub const allocate: Keyword = .{ .word = "allocate", .list = true, .parts = &.{list(&.{ id("resource"), block(.allocate) })} };
-pub const booking_task: Keyword = .{ .word = "booking", .id = "booking.task", .list = true, .parts = &.{ id("resource"), list(&.{.{ .interval = .end_optional }}), block(.booking) } };
+pub const booking_task: Keyword = .{ .word = "booking", .id = "booking.task", .list = true, .parts = &.{ id("resource"), P.set(&.{.{ .interval = .end_optional }}), block(.booking) } };
 pub const charge: Keyword = .{ .word = "charge", .list = true, .parts = &.{ .{ .number = "amount" }, word(&.{ "onstart", "onend", "perhour", "perday", "perweek" }) } };
 pub const chargeset: Keyword = .{ .word = "chargeset", .list = true, .parts = &.{list(&.{ id("account"), optional(&.{ .{ .number = "share" }, .{ .literal = "%" } }) })} };
 pub const complete: Keyword = .{ .word = "complete", .parts = &.{.{ .number = "percent" }} };
@@ -41,11 +41,12 @@ pub const maxend: Keyword = .{ .word = "maxend", .parts = &.{date} };
 pub const maxstart: Keyword = .{ .word = "maxstart", .parts = &.{date} };
 pub const minend: Keyword = .{ .word = "minend", .parts = &.{date} };
 pub const minstart: Keyword = .{ .word = "minstart", .parts = &.{date} };
-pub const startcredit: Keyword = .{ .word = "startcredit", .parts = &.{number} };
-pub const endcredit: Keyword = .{ .word = "endcredit", .parts = &.{number} };
+pub const startcredit: Keyword = .{ .word = "startcredit", .support = .deprecated, .parts = &.{number} };
+pub const endcredit: Keyword = .{ .word = "endcredit", .support = .deprecated, .parts = &.{number} };
+pub const account_task: Keyword = .{ .word = "account", .id = "account.task", .support = .removed, .parts = &.{id("account")} };
 pub const fail: Keyword = .{ .word = "fail", .list = true, .parts = &.{.expression} };
 pub const warn: Keyword = .{ .word = "warn", .list = true, .parts = &.{.expression} };
-pub const flags_task: Keyword = .{ .word = "flags", .id = "flags.task", .list = true, .parts = &.{list(&.{id("ID")})} };
+pub const flags_task: Keyword = .{ .word = "flags", .id = "flags.task", .list = true, .parts = &.{P.set(&.{id("ID")})} };
 pub const limits_task: Keyword = .{ .word = "limits", .id = "limits.task", .parts = &.{block(.limits)} };
 pub const milestone: Keyword = .{ .word = "milestone" };
 pub const scheduled: Keyword = .{ .word = "scheduled" };
@@ -53,11 +54,12 @@ pub const note_task: Keyword = .{ .word = "note", .id = "note.task", .parts = &.
 pub const period_task: Keyword = .{ .word = "period", .id = "period.task", .parts = &.{interval1} };
 pub const priority: Keyword = .{ .word = "priority", .parts = &.{.{ .integer = "value" }} };
 pub const projectid_task: Keyword = .{ .word = "projectid", .id = "projectid.task", .parts = &.{id("ID")} };
+/// a scenario given stays in effect after it (Parser.zig)
 pub const purge: Keyword = .{ .word = "purge", .list = true, .parts = &.{ optional(&.{.scenario}), id("attribute") } };
-pub const responsible: Keyword = .{ .word = "responsible", .list = true, .parts = &.{list(&.{id("resource")})} };
+pub const responsible: Keyword = .{ .word = "responsible", .list = true, .parts = &.{P.set(&.{id("resource")})} };
 pub const scheduling: Keyword = .{ .word = "scheduling", .parts = &.{word(&.{ "alap", "asap" })} };
 pub const schedulingmode: Keyword = .{ .word = "schedulingmode", .parts = &.{word(&.{ "planning", "projection" })} };
-pub const shift_task: Keyword = .{ .word = "shift", .id = "shift.task", .parts = &.{shift_list} };
+pub const shift_task: Keyword = .{ .word = "shift", .id = "shift.task", .support = .deprecated, .parts = &.{shift_list} };
 pub const shifts_task: Keyword = .{ .word = "shifts", .id = "shifts.task", .parts = &.{shift_list} };
 pub const supplement_task: Keyword = .{ .word = "supplement", .id = "supplement.task", .parts = &.{ word(&.{"task"}), id("task ID"), block(.task) } };
 
@@ -66,7 +68,8 @@ pub const alternative: Keyword = .{ .word = "alternative", .parts = &.{list(&.{i
 pub const mandatory: Keyword = .{ .word = "mandatory" };
 pub const persistent: Keyword = .{ .word = "persistent" };
 pub const select: Keyword = .{ .word = "select", .parts = &.{word(&.{ "maxloaded", "minloaded", "minallocated", "order", "random" })} };
-pub const shift_allocate: Keyword = .{ .word = "shift", .id = "shift.allocate", .parts = &.{ id("shift"), optional(&.{interval1}) } };
+pub const shift_allocate: Keyword = .{ .word = "shift", .id = "shift.allocate", .support = .deprecated, .parts = &.{ id("shift"), optional(&.{interval1}) } };
+pub const limits_allocate: Keyword = .{ .word = "limits", .id = "limits.allocate", .support = .removed, .parts = &.{block(.limits)} };
 pub const shifts_allocate: Keyword = .{ .word = "shifts", .id = "shifts.allocate", .parts = &.{shift_list} };
 
 // in a dependency
@@ -94,4 +97,4 @@ pub const minimum = limit("minimum");
 pub const end_limit: Keyword = .{ .word = "end", .id = "end.limit", .parts = &.{date} };
 pub const start_limit: Keyword = .{ .word = "start", .id = "start.limit", .parts = &.{date} };
 pub const period_limit: Keyword = .{ .word = "period", .id = "period.limit", .parts = &.{interval1} };
-pub const resources_limit: Keyword = .{ .word = "resources", .id = "resources.limit", .parts = &.{list(&.{id("resource")})} };
+pub const resources_limit: Keyword = .{ .word = "resources", .id = "resources.limit", .parts = &.{P.set(&.{id("resource")})} };

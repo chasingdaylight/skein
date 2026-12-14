@@ -43,6 +43,7 @@ test {
     _ = @import("taskjuggler/Macros.zig");
     _ = @import("taskjuggler/Scanner.zig");
     _ = @import("taskjuggler/grammar/Parser.zig");
+    _ = @import("taskjuggler/timeformat.zig");
     _ = @import("taskjuggler/parse.zig");
     _ = @import("taskjuggler/values.zig");
     _ = @import("taskjuggler/read_task.zig");

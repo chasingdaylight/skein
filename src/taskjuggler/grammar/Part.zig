@@ -37,6 +37,8 @@ pub const Part = union(enum) {
     optional: []const Part,
     /// these parts, then `,` and them again, as often as written
     list: []const Part,
+    /// a list in which tj3 refuses its first item written again, `duplicate_in_list`
+    set: []const Part,
     /// one of these, by its first part
     choice: []const []const Part,
     /// `{ ... }`: the keywords of a context, in braces; `.optional` or not
@@ -70,6 +72,10 @@ pub fn optional(comptime parts: []const Part) Part {
 
 pub fn list(comptime parts: []const Part) Part {
     return .{ .list = parts };
+}
+
+pub fn set(comptime parts: []const Part) Part {
+    return .{ .set = parts };
 }
 
 pub fn block(context: Context) Part {
