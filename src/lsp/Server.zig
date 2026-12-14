@@ -10,7 +10,8 @@
 //!   item, wherever it is written; completion and rename
 //! - code lenses above items (lens.zig) and quick fixes (fixes.zig)
 //! - the outline of a TaskJuggler file (symbols.zig), and definition,
-//!   references and hover in it (navigate.zig)
+//!   references and hover in it (navigate.zig), completion
+//!   (plan_complete.zig) and rename (plan_rename.zig)
 //! - skein's own requests for the editor's views (views.zig) and its
 //!   planning views (planning.zig)
 //!
@@ -49,6 +50,8 @@ const jsonrpc = @import("jsonrpc.zig");
 const protocol = @import("protocol.zig");
 const query = @import("query.zig");
 const navigate = @import("navigate.zig");
+const plan_complete = @import("plan_complete.zig");
+const plan_rename = @import("plan_rename.zig");
 const symbols = @import("symbols.zig");
 const uri_paths = @import("uri.zig");
 
@@ -465,6 +468,7 @@ fn references(s: *Server, a: Allocator, id: json.Value, params: json.Value) Erro
 /// What can be written where the cursor is: an item type, an ID, or a
 /// word or value of a marker
 fn completion(s: *Server, a: Allocator, id: json.Value, params: json.Value) Error!void {
+    if (try plan_complete.completion(s, a, id, params)) return;
     const p = parse(protocol.PositionParams, a, params) orelse return s.respond(a, id, null);
     var ws = s.open(a, params) orelse return s.respond(a, id, null);
     defer ws.close();
@@ -563,6 +567,7 @@ fn idAt(s: *Server, a: Allocator, params: json.Value) Allocator.Error!?struct { 
 }
 
 fn prepareRename(s: *Server, a: Allocator, id: json.Value, params: json.Value) Error!void {
+    if (try plan_rename.prepareRename(s, a, id, params)) return;
     const at = try s.idAt(a, params) orelse return s.respond(a, id, null);
     try s.respond(a, id, protocol.PrepareRename{ .range = at.range, .placeholder = at.id });
 }
@@ -571,6 +576,7 @@ fn prepareRename(s: *Server, a: Allocator, id: json.Value, params: json.Value) E
 /// does. The open documents must be saved first: the rename is made in
 /// the files, and the editor shows them again from there.
 fn rename(s: *Server, a: Allocator, id: json.Value, params: json.Value) Error!void {
+    if (try plan_rename.rename(s, a, id, params)) return;
     const p = parse(protocol.RenameParams, a, params) orelse return s.respondError(a, id, protocol.error_codes.invalid_params, "rename: no new name");
     var ws = s.open(a, params) orelse return s.respondError(a, id, protocol.error_codes.invalid_params, "skein: no project");
     defer ws.close();
@@ -654,5 +660,6 @@ test {
     _ = @import("_test/planning.zig");
     _ = @import("_test/symbols.zig");
     _ = @import("_test/navigate.zig");
+    _ = @import("_test/plan_edit.zig");
     _ = @import("_test/form.zig");
 }

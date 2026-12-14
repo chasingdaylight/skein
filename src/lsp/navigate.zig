@@ -14,24 +14,25 @@ const Tree = @import("../taskjuggler/grammar/Tree.zig");
 const place = @import("../taskjuggler/edit/place.zig");
 const Server = @import("Server.zig");
 const plan_file = @import("plan_file.zig");
+const plan_ids = @import("plan_ids.zig");
 const protocol = @import("protocol.zig");
 
 const Allocator = std.mem.Allocator;
 const eql = std.mem.eql;
 
 /// What the cursor is on
-const Target = union(enum) {
+pub const Target = union(enum) {
     property: u32,
     macro: []const u8,
     /// a file an include names, its path from the project's root
     file: []const u8,
 };
 
-const At = struct { o: plan_file.Opened, target: ?Target, p: protocol.PositionParams };
+pub const At = struct { o: plan_file.Opened, target: ?Target, p: protocol.PositionParams };
 
 /// The TaskJuggler file of the request and what the cursor is on; null
 /// when the request is about no TaskJuggler file
-fn at(s: *Server, a: Allocator, params: json.Value) Server.Error!?At {
+pub fn at(s: *Server, a: Allocator, params: json.Value) Server.Error!?At {
     const p = Server.parse(protocol.PositionParams, a, params) orelse return null;
     if (!plan_file.isTaskJuggler(p.textDocument.uri)) return null;
     var o = try plan_file.open(s, a, params, p.textDocument.uri) orelse return null;
@@ -41,8 +42,12 @@ fn at(s: *Server, a: Allocator, params: json.Value) Server.Error!?At {
 
 fn targetAt(a: Allocator, o: *const plan_file.Opened, pos: protocol.Position) Allocator.Error!?Target {
     const plan = o.plan.plan;
-    for (plan.uses.items) |u| if (plan_file.covers(u.token, o.file, pos)) return .{ .property = u.property };
-    for (plan.properties.items, 0..) |*prop, i| if (idToken(prop)) |t| {
+    // in `t.radio`, `t` is the task t
+    for (plan.uses.items) |u| if (plan_file.covers(u.token, o.file, pos)) {
+        const level = plan_ids.levelAt(u.token.text, pos.character - (u.token.at.column - 1));
+        return .{ .property = plan_ids.ancestor(plan, u.property, level) };
+    };
+    for (plan.properties.items, 0..) |*prop, i| if (plan_ids.idToken(prop)) |t| {
         if (plan_file.covers(t, o.file, pos)) return .{ .property = @intCast(i) };
     };
     for (plan.others.items) |n| if (macroId(n)) |t| {
@@ -52,16 +57,6 @@ fn targetAt(a: Allocator, o: *const plan_file.Opened, pos: protocol.Position) Al
     if (macroAt(o.text, offset)) |name| return .{ .macro = name };
     if (try includeAt(a, o.plan.nodes, o.file, pos)) |f| return .{ .file = f };
     return null;
-}
-
-/// The token of the ID a property is declared with; null when none is written
-fn idToken(prop: *const Property) ?Token {
-    const n = prop.node orelse return null;
-    if (n.values.len == 0) return null;
-    return switch (n.values[0]) {
-        .group => |g| g[0].token,
-        else => null,
-    };
 }
 
 /// The name of the macro called at the byte `offset`: on `${name`, `$?{name`
@@ -116,7 +111,7 @@ pub fn definition(s: *Server, a: Allocator, id: json.Value, params: json.Value) 
 
 /// The ID a property is declared with, else its keyword
 fn declaredAt(prop: *const Property) Token {
-    return idToken(prop) orelse prop.token;
+    return plan_ids.idToken(prop) orelse prop.token;
 }
 
 /// Where the macro `name` is defined: the ID of its `macro`, or, for one
