@@ -410,6 +410,7 @@ test {
     _ = @import("_test/tj_accounts_trace.zig");
     _ = @import("_test/tj_ical.zig");
     _ = @import("_test/tj_export.zig");
+    _ = @import("_test/tj_report_styles.zig");
     _ = @import("_test/tj_richtext.zig");
     _ = @import("_test/boards.zig");
 }

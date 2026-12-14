@@ -23,6 +23,16 @@ pub const Column = struct {
     /// the formats of a calendar column's titles (`timeformat1`, `timeformat2`)
     timeformat1: ?[]const u8 = null,
     timeformat2: ?[]const u8 = null,
+    /// `cellcolor`, `fontcolor`, `halign`, `tooltip`: each the value of the first whose expression is true
+    cellcolor: []const CellText = &.{},
+    fontcolor: []const CellText = &.{},
+    halign: []const CellText = &.{},
+    tooltip: []const CellText = &.{},
+    /// how a list column writes its items (`listtype`, `listitem`)
+    listtype: ?[]const u8 = null,
+    listitem: ?[]const u8 = null,
+    /// `width`, in pixels
+    width: ?f64 = null,
 };
 
 pub const CellText = struct { expr: *const Tree.Expr, text: []const u8 };

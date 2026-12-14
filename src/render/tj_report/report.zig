@@ -114,6 +114,8 @@ const Writer = struct {
     depth: usize = 0,
     /// a trace report's file as an earlier render wrote it
     earlier: ?[]const u8 = null,
+    /// Markdown and HTML in the cells; false for CSV
+    markup: bool = true,
     /// the cell a `celltext` is written for, which its queries answer from
     at: ?At = null,
 
@@ -212,12 +214,64 @@ const Writer = struct {
 
     /// The title of a column as shown
     fn columnTitle(self: *const Writer, s: calendar.Shown) Error![]const u8 {
-        return s.title orelse columns.title(self.d.arena, s.column.*);
+        const t = s.title orelse try columns.title(self.d.arena, s.column.*);
+        const width = s.column.width orelse return t;
+        if (!self.markup) return t;
+        return self.d.arena.print("<span style=\"display:inline-block;min-width:{d:.0}px\">{s}</span>", .{ width, t });
+    }
+
+    /// `text` in a span of the column's colors, alignment and tooltip for the row, where it has any
+    fn styled(self: *Writer, s: calendar.Shown, r: rows.Row, text: []const u8) Error![]const u8 {
+        if (!self.markup) return text;
+        const a = self.d.arena;
+        const c = s.column;
+        const background = try self.first(c.cellcolor, r);
+        const color = try self.first(c.fontcolor, r);
+        const alignment = try self.first(c.halign, r);
+        const tip = try self.first(c.tooltip, r);
+        if (background == null and color == null and alignment == null and tip == null) return text;
+        var style: std.ArrayList(u8) = .empty;
+        if (background) |x| try style.print(a, "background-color:{s};", .{try htmlValue(a, x)});
+        if (color) |x| try style.print(a, "color:{s};", .{try htmlValue(a, x)});
+        if (alignment) |x| try style.print(a, "display:block;text-align:{s};", .{try htmlValue(a, x)});
+        const title = if (tip) |x| try a.print(" title=\"{s}\"", .{try htmlValue(a, std.mem.trim(u8, x, " \n"))}) else "";
+        const open = if (style.items.len > 0) try a.print("<span style=\"{s}\"{s}>", .{ style.items, title }) else try a.print("<span{s}>", .{title});
+        return a.print("{s}{s}</span>", .{ open, text });
+    }
+
+    /// The value of the first of `list` whose expression is true for the row
+    fn first(self: *Writer, list: []const report_model.CellText, r: rows.Row) Error!?[]const u8 {
+        for (list) |x| if (try rows.isTrue(self.d, r.kind, r.index, x.expr)) return x.text;
+        return null;
+    }
+
+    /// What a list column's `listitem` writes for an item, its queries answered from the item
+    const ItemText = struct { w: *Writer, text: []const u8 };
+
+    fn itemText(ctx: *const anyopaque, item: columns.Item) Error![]const u8 {
+        const it: *const ItemText = @ptrCast(@alignCast(ctx));
+        var inner: Writer = .{ .d = it.w.d, .rep = it.w.rep, .depth = it.w.depth, .at = .{ .w = .{ .kind = item.kind, .i = item.i }, .no = 0 } };
+        return std.mem.trim(u8, try richtext.spans(it.w.d.arena, it.text, inner.generators()), " \n");
+    }
+
+    /// How the column `c` writes its lists
+    fn listOf(self: *Writer, c: *const report_model.Column) Error!columns.List {
+        var list: columns.List = .{};
+        if (!self.markup) return list;
+        if (c.listtype) |t| {
+            if (eql(u8, t, "bullets")) list.type = .bullets else if (eql(u8, t, "numbered")) list.type = .numbered;
+        }
+        if (c.listitem) |text| {
+            const it = try self.d.arena.create(ItemText);
+            it.* = .{ .w = self, .text = text };
+            list.item = .{ .ctx = it, .text = itemText };
+        }
+        return list;
     }
 
     /// The text of the cell of column `s` on the row `r`, the `no`th
     fn cellText(self: *Writer, s: calendar.Shown, r: rows.Row, no: usize) Error![]const u8 {
-        const w: columns.Where = .{ .kind = r.kind, .i = r.index, .scope = r.scope, .days = s.days };
+        const w: columns.Where = .{ .kind = r.kind, .i = r.index, .scope = r.scope, .days = s.days, .list = try self.listOf(s.column) };
         if (s.span and r.kind == .account) {
             const x = self.d.turnover(r.index, s.days, null);
             return if (x == 0) "" else accounts.money(self.d.arena, x);
@@ -254,7 +308,7 @@ const Writer = struct {
                         for (0..r.level) |_| try pad.appendSlice(a, "\u{a0}\u{a0}\u{a0}");
                         text = try a.print("{s}{s}", .{ pad.items, text });
                     }
-                    try out.print(a, "| {s} ", .{try escape(a, text)});
+                    try out.print(a, "| {s} ", .{try escape(a, try self.styled(s, r, text))});
                 }
                 try out.appendSlice(a, "|\n");
             }
@@ -275,6 +329,8 @@ const Writer = struct {
     /// The rows as comma-separated values, with a line of titles
     fn csv(self: *Writer) Error![]const u8 {
         const a = self.d.arena;
+        self.markup = false;
+        defer self.markup = true;
         if (self.rep.kind == .trace) {
             var out: std.ArrayList(u8) = .empty;
             for (try self.traceLines()) |line| try csvLine(a, &out, line);
@@ -369,6 +425,18 @@ fn escape(a: std.mem.Allocator, s: []const u8) Error![]const u8 {
 fn csvLine(a: std.mem.Allocator, out: *std.ArrayList(u8), cells: []const []const u8) Error!void {
     for (cells, 0..) |c, k| try out.print(a, "{s}{s}", .{ if (k > 0) "," else "", try field(a, c) });
     try out.append(a, '\n');
+}
+
+/// A value in an HTML attribute
+fn htmlValue(a: std.mem.Allocator, s: []const u8) Error![]const u8 {
+    var out: std.ArrayList(u8) = .empty;
+    for (s) |c| switch (c) {
+        '"' => try out.appendSlice(a, "&quot;"),
+        '<' => try out.appendSlice(a, "&lt;"),
+        '&' => try out.appendSlice(a, "&amp;"),
+        else => try out.append(a, c),
+    };
+    return out.items;
 }
 
 /// A CSV field, quoted where it must be

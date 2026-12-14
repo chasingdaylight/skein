@@ -30,6 +30,8 @@ pub const Where = struct {
     i: usize,
     scope: ?usize = null,
     days: ?Data.Days = null,
+    /// how a list column's items are written
+    list: List = .{},
 
     /// The hours booked in its days, of its scope too
     pub fn hours(self: Where, d: *const Data, days: ?Data.Days) f64 {
@@ -40,6 +42,38 @@ pub const Where = struct {
         };
     }
 };
+
+/// An item of a list column: a task or a resource
+pub const Item = struct { kind: Kind, i: usize };
+
+/// How a list column writes its items: `listtype`, and `listitem` as
+/// each item's text; its name without one
+pub const List = struct {
+    type: enum { comma, bullets, numbered } = .comma,
+    item: ?struct { ctx: *const anyopaque, text: *const fn (ctx: *const anyopaque, item: Item) Error![]const u8 } = null,
+};
+
+/// The items' texts, as `w.list` says
+fn items(d: *const Data, w: Where, list: []const Item) Error![]const u8 {
+    var texts: std.ArrayList([]const u8) = .empty;
+    for (list) |x| try texts.append(d.arena, if (w.list.item) |f| try f.text(f.ctx, x) else switch (x.kind) {
+        .task => d.model.tasks[x.i].name,
+        .resource => d.model.resources[x.i].name,
+        .account => d.model.accounts[x.i].name,
+    });
+    return joined(d.arena, w, texts.items);
+}
+
+/// `texts` one after another, as `w.list` says: by commas, else on lines, bulleted or numbered
+fn joined(a: std.mem.Allocator, w: Where, texts: []const []const u8) Error![]const u8 {
+    if (w.list.type == .comma) return std.mem.join(a, ", ", texts);
+    var out: std.ArrayList(u8) = .empty;
+    for (texts, 1..) |t, n| {
+        if (n > 1) try out.appendSlice(a, "<br>");
+        if (w.list.type == .bullets) try out.print(a, "\u{2022} {s}", .{t}) else try out.print(a, "{d}. {s}", .{ n, t });
+    }
+    return out.items;
+}
 
 /// The title of a column: its own, else its ID capitalized
 pub fn title(a: std.mem.Allocator, c: report_model.Column) Error![]const u8 {
@@ -97,12 +131,12 @@ fn taskCell(d: *const Data, rep: *const Report, w: Where, id: []const u8) Error!
     if (eql(u8, id, "effortleft")) return load(d, rep, d.hours(i, w.scope, null, null) - d.hours(i, w.scope, null, d.today()));
     if (eql(u8, id, "complete") or eql(u8, id, "completed")) return if (complete(d, i)) |c| a.print("{d:.0}%", .{c}) else "";
     if (eql(u8, id, "resources")) {
-        var names: std.ArrayList([]const u8) = .empty;
-        for (d.model.resources, 0..) |r, ri| if (!d.model.isGroup(r.id) and d.hours(i, ri, days, null) > 0) try names.append(a, r.name);
-        return std.mem.join(a, ", ", names.items);
+        var list: std.ArrayList(Item) = .empty;
+        for (d.model.resources, 0..) |r, ri| if (!d.model.isGroup(r.id) and d.hours(i, ri, days, null) > 0) try list.append(a, .{ .kind = .resource, .i = ri });
+        return items(d, w, list.items);
     }
     if (eql(u8, id, "priority")) return a.print("{d}", .{t.priority orelse 500});
-    if (eql(u8, id, "flags")) return std.mem.join(a, ", ", t.flags);
+    if (eql(u8, id, "flags")) return joined(a, w, t.flags);
     if (eql(u8, id, "note")) return t.note;
     if (eql(u8, id, "scheduling")) return if (t.late) "alap" else "asap";
     if (eql(u8, id, "minstart")) return dayText(d, rep, t.min_start);
@@ -110,14 +144,14 @@ fn taskCell(d: *const Data, rep: *const Report, w: Where, id: []const u8) Error!
     if (eql(u8, id, "minend")) return dayText(d, rep, t.min_end);
     if (eql(u8, id, "maxend")) return dayText(d, rep, t.max_end);
     if (eql(u8, id, "precursors")) {
-        var names: std.ArrayList([]const u8) = .empty;
-        for (t.depends) |dep| try names.append(a, nameOf(d, dep.target));
-        return std.mem.join(a, ", ", names.items);
+        var list: std.ArrayList(Item) = .empty;
+        for (t.depends) |dep| if (d.indexOf(.task, dep.target)) |j| try list.append(a, .{ .kind = .task, .i = j });
+        return items(d, w, list.items);
     }
     if (eql(u8, id, "followers")) {
-        var names: std.ArrayList([]const u8) = .empty;
-        for (d.model.tasks) |other| for (other.depends) |dep| if (eql(u8, dep.target, t.id)) try names.append(a, other.name);
-        return std.mem.join(a, ", ", names.items);
+        var list: std.ArrayList(Item) = .empty;
+        for (d.model.tasks, 0..) |other, j| for (other.depends) |dep| if (eql(u8, dep.target, t.id)) try list.append(a, .{ .kind = .task, .i = j });
+        return items(d, w, list.items);
     }
     if (eql(u8, id, "cost")) {
         var sum: ?f64 = null;
@@ -140,11 +174,11 @@ fn resourceCell(d: *const Data, rep: *const Report, w: Where, id: []const u8) Er
     if (eql(u8, id, "name")) return r.name;
     if (eql(u8, id, "rate")) return if (r.rate orelse d.model.rate) |x| a.print("{d:.2}", .{x}) else "";
     if (eql(u8, id, "efficiency")) return amount(a, r.efficiency orelse 1, "");
-    if (eql(u8, id, "flags")) return std.mem.join(a, ", ", r.flags);
+    if (eql(u8, id, "flags")) return joined(a, w, r.flags);
     if (eql(u8, id, "duties")) {
-        var names: std.ArrayList([]const u8) = .empty;
-        for (d.model.tasks, 0..) |t, ti| if (d.isLeaf(.task, ti) and d.hours(ti, i, days, null) > 0) try names.append(a, t.name);
-        return std.mem.join(a, ", ", names.items);
+        var list: std.ArrayList(Item) = .empty;
+        for (d.model.tasks, 0..) |_, ti| if (d.isLeaf(.task, ti) and d.hours(ti, i, days, null) > 0) try list.append(a, .{ .kind = .task, .i = ti });
+        return items(d, w, list.items);
     }
     if (eql(u8, id, "freetime")) {
         const plan = d.plan orelse return "";
@@ -172,11 +206,6 @@ fn resourceCell(d: *const Data, rep: *const Report, w: Where, id: []const u8) Er
         return if (sum) |s| a.print("{d:.2}", .{s}) else "";
     }
     return "";
-}
-
-fn nameOf(d: *const Data, id: []const u8) []const u8 {
-    for (d.model.tasks) |t| if (eql(u8, t.id, id)) return t.name;
-    return id;
 }
 
 /// What share of the task is done as of today: of its hours, else of its days
