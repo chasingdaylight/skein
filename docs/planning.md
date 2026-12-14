@@ -62,7 +62,7 @@ The people, teams, calendar, rates and accounts are the plan's resources: each p
 
 **As of a day.** `now` with `trackingscenario plan` in the header projects the plan from that day: what its bookings say was done stays where it was, and nothing new is placed before it. Without `trackingscenario`, only work already begun goes on from `now`.
 
-**Scenarios.** A plan may have several, nested in its header: `scenario plan "Plan" { scenario late "Late" }`. One under another takes its values, and a value written for it overrides them: `late:effort 5d`, or of an attribute of the plan's own that `extend` declares `scenariospecific`. A scenario with `active no` is not scheduled, nor those under it unless they say `active yes`; `trackingscenario` projects its scenario and those under it. `skein schedule` schedules each active scenario, and stores the others' schedules beside the first's; `skein check` checks each, saying of a problem only another scenario has which it is in. The views show the first scenario; `--scenario NAME` gives another to `skein trace`, `load`, `cost`, `render` and `serve`. A branch in git stays a way to try another plan too.
+**Scenarios.** A plan may have several, nested in its header: `scenario plan "Plan" { scenario late "Late" }`. One under another takes its values, and a value written for it overrides them: `late:effort 5d`, or of an attribute of the plan's own that `extend` declares `scenariospecific`. A scenario with `active no` is not scheduled, nor those under it unless they say `active yes`; `trackingscenario` projects its scenario and those under it. `skein schedule` schedules each active scenario, and stores the others' schedules beside the first's; `skein check` checks each, saying of a problem only another scenario has which it is in. The views show the first scenario; `--scenario NAME` gives another to `skein trace`, `load`, `cost`, `render` and `serve`, and a Gantt chart draws any (`gantt scenario=late`) or compares two (`gantt scenarios=plan,late`). A branch in git stays a way to try another plan too.
 
 `skein schedule` writes the schedule to `.skein/schedule.toml`, as without a plan ([the schedule](project-files.md#the-schedule-skeinscheduletoml)).
 
@@ -71,7 +71,6 @@ The people, teams, calendar, rates and accounts are the plan's resources: each p
 `skein check` warns of each keyword of the plan that Skein reads but does not act on yet, where it is first written, with how often, and of each attribute of tasks of the user's own other than those above. Among them:
 
 - **Reports**, which tj3 renders: Skein's own views are its documents' requests ([generated pages](commands.md#generated-pages)); TaskJuggler's reports as Skein's views are #482.
-- **Scenarios** compared in the Gantt: #481.
 - **The journal, time sheets and status sheets**: #482.
 - **A plan across repositories** (`[planning] span` and `repository`): #588.
 

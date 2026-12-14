@@ -396,6 +396,7 @@ test {
     _ = @import("_test/matrix_columns.zig");
     _ = @import("_test/control.zig");
     _ = @import("_test/gantt.zig");
+    _ = @import("_test/gantt_scenarios.zig");
     _ = @import("_test/boards.zig");
 }
 

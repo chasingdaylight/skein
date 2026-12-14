@@ -4,11 +4,14 @@
 //!     ```skein
 //!     gantt [TYPE...] [category=C] [status=S] [profile=P] [ATTRIBUTE=V]
 //!           [by=parent|assignee] [baseline=NAME]
+//!           [scenario=ID | scenarios=ID,ID]
 //!     ```
 //!
 //! Bars on the critical path are marked critical, work of no duration is a
 //! milestone, and with `baseline=NAME` each item's bar in the schedule
-//! stored at that baseline (a tag) is drawn under its bar now.
+//! stored at that baseline (a tag) is drawn under its bar now. With a plan
+//! of several scenarios (#481), `scenario=ID` draws that one's schedule,
+//! and `scenarios=A,B` A's with each bar of B under it.
 
 const std = @import("std");
 
@@ -39,13 +42,35 @@ pub const Plan = struct {
     baseline: *const fn (ctx: *const anyopaque, name: []const u8) Error!?[]const Bar,
     /// The days of a milestone's burndown and burnup, read from git
     burn: *const fn (ctx: *const anyopaque, milestone: []const u8, first: day.Day, last: day.Day, count: burn_points.Count) Error![]const burn_points.Point,
-    /// what `baseline` and `burn` draw on
+    /// what `baseline`, `burn` and `scenario` draw on
     baseline_ctx: *const anyopaque,
+    /// the ID of the plan's scenario `entries` are of; "" without a plan
+    scenario_id: []const u8 = "",
+    /// The schedule of the plan's scenario `id`; null when the plan has
+    /// none of that ID, or it is not active
+    scenario: *const fn (ctx: *const anyopaque, id: []const u8) Error!?[]const schedule.Entry = noScenario,
     /// the day it is, for what is drawn up to today
     today: day.Day,
+
+    /// The schedule of the scenario `id`
+    fn scenarioEntries(self: *const Plan, id: []const u8) Error!?[]const schedule.Entry {
+        if (std.mem.eql(u8, id, self.scenario_id)) return self.entries;
+        return self.scenario(self.baseline_ctx, id);
+    }
 };
 
 pub const Bar = struct { id: []const u8, start: day.Day, finish: day.Day };
+
+fn noScenario(_: *const anyopaque, _: []const u8) Error!?[]const schedule.Entry {
+    return null;
+}
+
+/// The bars of a schedule's entries that have dates
+fn barsOfEntries(a: std.mem.Allocator, entries: []const schedule.Entry) Error![]const Bar {
+    var out: std.ArrayList(Bar) = .empty;
+    for (entries) |e| if (e.start != null and e.finish != null) try out.append(a, .{ .id = e.work.id, .start = e.start.?, .finish = e.finish.? });
+    return out.items;
+}
 
 /// The bars of a stored schedule's text; null when it is no schedule
 pub fn barsOf(arena: std.mem.Allocator, text: []const u8) Error!?[]const Bar {
@@ -79,6 +104,9 @@ pub fn render(ctx: generated.Context, args: []const []const u8) Error![]const u8
     const plan = ctx.planning orelse return a.print("> **skein:** the schedule is not drawn here\n", .{});
     var by: enum { parent, assignee } = .parent;
     var baseline: ?[]const u8 = null;
+    // the scenario drawn, and the one drawn under it
+    var drawn: ?[]const u8 = null;
+    var under: ?[]const u8 = null;
     var conditions: std.ArrayList([]const u8) = .empty;
     for (args) |word| {
         if (std.mem.startsWith(u8, word, "by=")) {
@@ -86,20 +114,33 @@ pub fn render(ctx: generated.Context, args: []const []const u8) Error![]const u8
             by = if (std.mem.eql(u8, v, "parent")) .parent else if (std.mem.eql(u8, v, "assignee")) .assignee else return a.print("> **skein:** by= takes parent or assignee, not '{s}'\n", .{v});
         } else if (std.mem.startsWith(u8, word, "baseline=")) {
             baseline = word["baseline=".len..];
+        } else if (std.mem.startsWith(u8, word, "scenario=")) {
+            drawn = word["scenario=".len..];
+        } else if (std.mem.startsWith(u8, word, "scenarios=")) {
+            const v = word["scenarios=".len..];
+            const comma = std.mem.findScalar(u8, v, ',') orelse return a.print("> **skein:** scenarios= takes two, as scenarios=plan,late\n", .{});
+            drawn = v[0..comma];
+            under = v[comma + 1 ..];
+            if (drawn.?.len == 0 or under.?.len == 0 or std.mem.findScalar(u8, under.?, ',') != null) return a.print("> **skein:** scenarios= takes two, as scenarios=plan,late\n", .{});
         } else try conditions.append(a, word);
     }
+    if (baseline != null and under != null) return a.print("> **skein:** give baseline= or scenarios=, not both\n", .{});
+    const entries = if (drawn) |id| try plan.scenarioEntries(id) orelse return noSuch(a, id) else plan.entries;
     var filter: generated.Filter = .{ .profile = ctx.default_profile };
     if (try generated.readFilter(ctx, conditions.items, &filter, true)) |message| return message;
 
     var shown: std.ArrayList(*const schedule.Entry) = .empty;
     var unscheduled: std.ArrayList(*const schedule.Entry) = .empty;
-    for (plan.entries) |*e| {
+    for (entries) |*e| {
         if (!generated.passesWork(&filter, &ctx.project.schema, ctx.graph, e.work)) continue;
         if (e.start == null or e.finish == null) try unscheduled.append(a, e) else try shown.append(a, e);
     }
     if (shown.items.len == 0 and unscheduled.items.len == 0) return a.print("*No work item is selected.*\n", .{});
     const old: ?[]const Bar = if (baseline) |name| try plan.baseline(plan.baseline_ctx, name) orelse
-        return a.print("> **skein:** there is no schedule stored at the baseline '{s}'\n", .{name}) else null;
+        return a.print("> **skein:** there is no schedule stored at the baseline '{s}'\n", .{name}) else if (under) |id|
+        try barsOfEntries(a, try plan.scenarioEntries(id) orelse return noSuch(a, id))
+    else
+        null;
 
     var out: std.ArrayList(u8) = .empty;
     if (shown.items.len > 0) {
@@ -109,7 +150,7 @@ pub fn render(ctx: generated.Context, args: []const []const u8) Error![]const u8
         } else false;
         try out.print(a, "```mermaid\ngantt\n  dateFormat {s}\n", .{if (timed) "YYYY-MM-DD HH:mm" else "YYYY-MM-DD"});
         try excludes(a, &out, plan.calendar);
-        var rows: Rows = .{ .a = a, .out = &out, .old = old, .baseline = baseline orelse "", .timed = timed };
+        var rows: Rows = .{ .a = a, .out = &out, .old = old, .baseline = baseline orelse under orelse "", .in = if (under != null) "in" else "at", .timed = timed };
         switch (by) {
             .parent => try byParent(&rows, shown.items),
             .assignee => try byAssignee(&rows, shown.items),
@@ -128,6 +169,10 @@ pub fn render(ctx: generated.Context, args: []const []const u8) Error![]const u8
     return out.items;
 }
 
+fn noSuch(a: std.mem.Allocator, id: []const u8) Error![]const u8 {
+    return a.print("> **skein:** the plan has no active scenario '{s}'\n", .{id});
+}
+
 /// The days the chart leaves out: those that are not working days
 fn excludes(a: std.mem.Allocator, out: *std.ArrayList(u8), calendar: *const Calendar) Error!void {
     const names = [_][]const u8{ "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday" };
@@ -143,11 +188,14 @@ fn excludes(a: std.mem.Allocator, out: *std.ArrayList(u8), calendar: *const Cale
 }
 
 /// The rows of the chart, each item's bar and, at a baseline, its bar then
+/// (in another scenario, its bar there)
 const Rows = struct {
     a: std.mem.Allocator,
     out: *std.ArrayList(u8),
     old: ?[]const Bar,
     baseline: []const u8,
+    /// "at" a baseline, "in" a scenario
+    in: []const u8 = "at",
     /// whether the chart gives times of day
     timed: bool = false,
     n: usize = 0,
@@ -174,7 +222,7 @@ const Rows = struct {
         const old = self.old orelse return;
         for (old) |b| if (std.mem.eql(u8, b.id, id)) {
             self.n += 1;
-            try self.out.print(a, "  {s} at {s} :done, t{d}, {s}, {s}\n", .{ label, self.baseline, self.n, self.at(&s, b.start, null), self.at(&f, b.finish + 1, null) });
+            try self.out.print(a, "  {s} {s} {s} :done, t{d}, {s}, {s}\n", .{ label, self.in, self.baseline, self.n, self.at(&s, b.start, null), self.at(&f, b.finish + 1, null) });
             break;
         };
     }

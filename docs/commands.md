@@ -205,7 +205,7 @@ list term
 | `board [TYPE...] [conditions] [by=status\|assignee\|milestone]` | A board of the work items: a column for each status (or assignee, or milestone), a card for each item. |
 | `time [TYPE...] [conditions]` | Time spent on work items against their estimates, in hours, with who spent it: see `skein time`. |
 | `roadmap [MILESTONE...]` | The milestones by finish, each with its dates, how much of its work is done, and its work. |
-| `gantt [TYPE...] [conditions] [by=parent\|assignee] [baseline=NAME]` | The schedule as a Gantt chart (a Mermaid diagram): bars, milestones and the critical path, by parent or by assignee, with a baseline's bars under today's to show slippage; and a table of the dates, slack and predecessors, and the cost where anyone booked has a rate. See `skein schedule`. |
+| `gantt [TYPE...] [conditions] [by=parent\|assignee] [baseline=NAME] [scenario=ID\|scenarios=ID,ID]` | The schedule as a Gantt chart (a Mermaid diagram): bars, milestones and the critical path, by parent or by assignee, with a baseline's bars under today's to show slippage; of one of the plan's scenarios, or of one with another's bars under it ([scenarios](planning.md)); and a table of the dates, slack and predecessors, and the cost where anyone booked has a rate. See `skein schedule`. |
 
 ### Document control
 
