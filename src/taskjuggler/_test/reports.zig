@@ -2,6 +2,7 @@
 //! report it is in; what Skein does not render listed.
 
 // req: planning.tj.reports
+// cspell:ignore niku nikureport
 const std = @import("std");
 const testing = std.testing;
 
@@ -35,10 +36,12 @@ test "reports read with what they inherit, and what Skein does not render listed
         \\}
         \\icalreport cal "Cal" { novevents }
         \\export exp "Exp"
+        \\nikureport niku "Niku" {
+        \\}
         \\
     , .{}, .{ .taken = .inherited });
     const reports = loaded.model.reports;
-    try testing.expectEqual(4, reports.len);
+    try testing.expectEqual(5, reports.len);
     try testing.expect(reports[3].novevents);
     const tasks = reports[1];
     try testing.expectEqualStrings("frame.tasks", tasks.id);
@@ -67,7 +70,7 @@ test "reports read with what they inherit, and what Skein does not render listed
         if (std.mem.eql(u8, s.what, "the report column hourly")) listed[0] = true;
         if (std.mem.eql(u8, s.what, "the report column bogus")) listed[1] = true;
         if (std.mem.eql(u8, s.what, "report opennodes")) listed[2] = true;
-        if (std.mem.eql(u8, s.what, "reports of the kind export")) listed[3] = true;
+        if (std.mem.eql(u8, s.what, "reports of the kind nikureport")) listed[3] = true;
         // account and iCalendar reports are rendered
         try testing.expect(!std.mem.eql(u8, s.what, "reports of the kind accountreport"));
         try testing.expect(!std.mem.eql(u8, s.what, "reports of the kind icalreport"));

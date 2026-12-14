@@ -6,9 +6,9 @@ const std = @import("std");
 
 const Tree = @import("grammar/Tree.zig");
 
-pub const Kind = enum { task, resource, account, text, trace, ical };
+pub const Kind = enum { task, resource, account, text, trace, ical, @"export" };
 
-pub const Format = enum { html, csv };
+pub const Format = enum { html, csv, tjp };
 
 pub const Column = struct {
     /// the column ID, as written: `name`, `start`, or an attribute of the plan's own
@@ -41,13 +41,20 @@ pub const Sort = struct {
 /// extension left off; null when it would leave that directory
 pub fn fileName(name: []const u8) ?[]const u8 {
     var n = name;
-    for ([_][]const u8{ ".html", ".csv" }) |ext| if (std.mem.endsWith(u8, n, ext)) {
+    for ([_][]const u8{ ".html", ".csv", ".tjp", ".tji" }) |ext| if (std.mem.endsWith(u8, n, ext)) {
         n = n[0 .. n.len - ext.len];
     };
     if (n.len == 0 or n[0] == '/' or n[0] == '\\' or std.mem.findScalar(u8, n, ':') != null) return null;
     var it = std.mem.tokenizeAny(u8, n, "/\\");
     while (it.next()) |part| if (std.mem.eql(u8, part, "..") or std.mem.eql(u8, part, ".")) return null;
     return n;
+}
+
+/// Whether `chosen` (an export's selection) has `word`
+pub fn chooses(chosen: ?[]const []const u8, word: []const u8) bool {
+    const list = chosen orelse return true;
+    for (list) |w| if (std.mem.eql(u8, w, word)) return true;
+    return false;
 }
 
 pub const Report = struct {
@@ -78,6 +85,11 @@ pub const Report = struct {
     hidejournalentry: ?*const Tree.Expr = null,
     /// an iCalendar report's: no events, to-dos alone
     novevents: bool = false,
+    /// an export's `definitions`, `taskattributes` and `resourceattributes`:
+    /// the words chosen; null for all (`*`, the default), none for `-`
+    definitions: ?[]const []const u8 = null,
+    taskattributes: ?[]const []const u8 = null,
+    resourceattributes: ?[]const []const u8 = null,
     sorttasks: []const Sort = &.{},
     sortresources: []const Sort = &.{},
     sortaccounts: []const Sort = &.{},
