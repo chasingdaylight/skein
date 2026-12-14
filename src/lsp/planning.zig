@@ -6,6 +6,7 @@
 //!   `"status"`): what a drag in a view changes, written into the item's
 //!   marker or front matter; then the stored schedule is written again, as
 //!   `skein schedule` writes it. A float item given a start becomes fixed.
+//!   A work item that is a task of the plan is written there (plan_drag.zig).
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -22,6 +23,7 @@ const Workspace = @import("../commands/Workspace.zig");
 const attribute = @import("../edit/attribute.zig");
 const day = @import("../planning/day.zig");
 const generated = @import("../render/generated.zig");
+const plan_drag = @import("plan_drag.zig");
 const planning_forge = @import("../planning/forge.zig");
 const tracking = @import("../planning/tracking.zig");
 const protocol = @import("protocol.zig");
@@ -50,7 +52,7 @@ const Entry = struct {
     assignees: []const []const u8,
 };
 
-fn resourcesOf(s: *Server, a: Allocator, ws: *const Workspace) Allocator.Error!*const Resources {
+pub fn resourcesOf(s: *Server, a: Allocator, ws: *const Workspace) Allocator.Error!*const Resources {
     var ignored: Report = .{ .arena = a };
     const c = try a.create(Resources);
     c.* = try Resources.of(s.io, a, ws, &ignored) orelse .none;
@@ -107,7 +109,7 @@ fn firstLine(text: []const u8) []const u8 {
     return p[0 .. std.mem.findScalar(u8, p, '\n') orelse p.len];
 }
 
-const PlanParams = struct {
+pub const PlanParams = struct {
     id: []const u8,
     start: ?[]const u8 = null,
     finish: ?[]const u8 = null,
@@ -122,7 +124,7 @@ pub fn plan(s: *Server, a: Allocator, id: json.Value, params: json.Value) Server
     const item = ws.graph.find(p.id) orelse return s.respondError(a, id, protocol.error_codes.invalid_params, try a.print("skein: there is no item '{s}'", .{p.id}));
     const t = ws.project.schema.itemType(item.type_name).?;
     const roles = t.planning orelse return s.respondError(a, id, protocol.error_codes.invalid_params, try a.print("skein: {s} is no work item", .{item.id}));
-    if (item.inPlan()) return s.respondError(a, id, protocol.error_codes.invalid_params, try a.print("skein: {s} is a task of the plan: change it in {s}:{d}", .{ item.id, item.file, item.line }));
+    if (item.task != null and ws.graph.plan != null) return plan_drag.drag(s, a, id, &ws, item, t, p);
     if (ws.project.readOnlySource(item.file)) |src| return s.respondError(a, id, protocol.error_codes.invalid_params, try a.print("skein: {s} is in the read-only source '{s}'", .{ item.id, src.path }));
     if (s.docs.get(try s.uriOf(a, &ws, item.file))) |shown| {
         const on_disk = ws.root.readFileAlloc(s.io, item.file, a, .limited(1 << 26)) catch "";
@@ -156,12 +158,16 @@ pub fn plan(s: *Server, a: Allocator, id: json.Value, params: json.Value) Server
         try edit.status(status);
     }
     if (edit.failed) |message| return s.respondError(a, id, protocol.error_codes.invalid_params, message);
-    // the stored schedule follows the change
+    try done(s, a, id, &ws, edit.changed);
+}
+
+/// After a drag's changes: the stored schedule written again, the answer, the problems
+pub fn done(s: *Server, a: Allocator, id: json.Value, ws: *const Workspace, changed: usize) Server.Error!void {
     _ = schedule_command.run(s.io, a, .{ .common = .{ .root = ws.root_path } }) catch |e| switch (e) {
         error.OutOfMemory => return error.OutOfMemory,
         else => {},
     };
-    try s.respond(a, id, .{ .changed = edit.changed });
+    try s.respond(a, id, .{ .changed = changed });
     try s.publishAll(a);
 }
 
@@ -188,7 +194,7 @@ fn currentStart(a: Allocator, works: []Work, resources: *const Resources, settin
 }
 
 /// The changes to one item's file, made one after another
-const Edit = struct {
+pub const Edit = struct {
     s: *Server,
     a: Allocator,
     ws: *const Workspace,
@@ -206,7 +212,7 @@ const Edit = struct {
         try self.write(edited, key);
     }
 
-    fn status(self: *Edit, value: []const u8) Allocator.Error!void {
+    pub fn status(self: *Edit, value: []const u8) Allocator.Error!void {
         if (self.failed != null) return;
         const text = self.read() orelse return;
         const edited = if (self.item.in_document) try attribute.markerWord(self.a, text, self.item.line, self.item.status, value) else try attribute.frontMatter(self.a, text, "status", try self.a.print("\"{s}\"", .{value}));

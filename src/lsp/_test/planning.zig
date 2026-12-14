@@ -133,17 +133,42 @@ test "skein/plan: a bar moved or resized, and a card moved, are written into the
     try testing.expectEqualStrings("skein: 'later' is not a status of a 'task'", get(try s.request("skein/plan", "{\"id\":\"t.docs\",\"status\":\"later\"}"), "message").string);
 }
 
-test "skein/plan and skein/saveItem leave the plan's tasks to the plan's files" {
+// req: lsp.taskjuggler
+test "skein/plan and skein/saveItem write a task of the plan in the plan's files" {
     var s: Session = undefined;
     try s.init();
     defer s.deinit();
-    const plan = "project p \"P\" 2027-03-01 - 2027-06-30\ntask t \"T\" {\n  task w \"W\"\n}\n";
+    const plan =
+        \\project p "P" 2027-03-01 - 2027-06-30 {
+        \\  extend task {
+        \\    text Status "Status"
+        \\  }
+        \\}
+        \\task t "T" {
+        \\  task w "W" {
+        \\    length 2d
+        \\  }
+        \\  task m "M" {
+        \\    milestone
+        \\  }
+        \\}
+        \\
+    ;
     try write(s.tmp.dir, ".skein/config.toml", "[schedule]\nfile = \"work.tjp\"\n\n[[sources]]\npath = \"plan\"\n");
     try write(s.tmp.dir, "plan/plan.md", "The work is in the plan.\n");
     try write(s.tmp.dir, "work.tjp", plan);
-    const refused = "skein: t.w is a task of the plan: change it in work.tjp:3";
-    try testing.expectEqualStrings(refused, get(try s.request("skein/plan", "{\"id\":\"t.w\",\"status\":\"done\"}"), "message").string);
-    try testing.expectEqualStrings(refused, get(try s.request("skein/saveItem", "{\"id\":\"t.w\",\"type\":\"task\",\"status\":\"done\"}"), "message").string);
+    // a drag: the task's start, and its length in working days
+    _ = try s.request("skein/plan", "{\"id\":\"t.w\",\"start\":\"2027-03-08\",\"finish\":\"2027-03-12\"}");
+    const dragged = try std.mem.replaceOwned(u8, s.arena.allocator(), plan, "    length 2d\n", "    length 5d\n    start 2027-03-08\n");
+    try testing.expectEqualStrings(dragged, try s.read("work.tjp"));
+    // a status: the task's attribute Status, from a view and from the form
+    _ = try s.request("skein/plan", "{\"id\":\"t.w\",\"status\":\"done\"}");
+    _ = try s.request("skein/saveItem", "{\"id\":\"t.w\",\"type\":\"task\",\"status\":\"doing\"}");
+    const saved = try std.mem.replaceOwned(u8, s.arena.allocator(), dragged, "    start 2027-03-08\n", "    start 2027-03-08\n    Status \"doing\"\n");
+    try testing.expectEqualStrings(saved, try s.read("work.tjp"));
+    // what a task does not keep, and what a drag does not change, are refused
+    try testing.expectEqualStrings("skein: t.w is a task of the plan, which has no attribute 'days'; change the task in work.tjp:7", get(try s.request("skein/saveItem", "{\"id\":\"t.w\",\"type\":\"task\",\"status\":\"doing\",\"attributes\":{\"days\":\"3\"}}"), "message").string);
+    try testing.expectEqualStrings("skein: t.m is a milestone, which takes no time", get(try s.request("skein/plan", "{\"id\":\"t.m\",\"start\":\"2027-03-08\",\"finish\":\"2027-03-12\"}"), "message").string);
     try testing.expectEqualStrings("skein: work is a task of the plan: add it with skein new task, or in work.tjp", get(try s.request("skein/saveItem", "{\"new\":true,\"type\":\"task\",\"id\":\"t.x\",\"text\":\"X\"}"), "message").string);
-    try testing.expectEqualStrings(plan, try s.read("work.tjp"));
+    try testing.expectEqualStrings(saved, try s.read("work.tjp"));
 }
