@@ -1,6 +1,6 @@
 //! `skein time ITEM HOURS` where the plan is a TaskJuggler file (#478):
 //! the hours are a `booking` of the person's resource to the item's task,
-//! written into `bookings.tji` beside the plan, which the plan includes.
+//! written into `.skein/bookings.tji`, which the plan includes (#479).
 //! They fill the person's working hours that day from the first, after
 //! what is booked of them already, an interval for each span worked.
 
@@ -15,8 +15,8 @@ const day = @import("../planning/day.zig");
 
 const Error = std.mem.Allocator.Error;
 
-/// The file of bookings, beside the plan
-pub const bookings_file = "bookings.tji";
+/// The file of bookings, beside `.skein/resources.tji`: Skein's plan records in one place
+pub const bookings_file = ".skein/bookings.tji";
 
 pub const Logged = union(enum) {
     refused: []const u8,
@@ -35,24 +35,37 @@ pub fn log(io: Io, arena: std.mem.Allocator, root: Io.Dir, plan: *const Graph.Pl
     if (note) |n| try line.print(arena, "# {s}\n", .{n});
     try line.print(arena, "supplement task {s} {{ booking {s} {s} }}\n", .{ t.id, r.id, intervals });
 
-    const dir = Io.Dir.path.dirnamePosix(plan.file);
-    const file = if (dir) |d| try arena.print("{s}/{s}", .{ d, bookings_file }) else bookings_file;
+    const file = bookings_file;
     const before = root.readFileAlloc(io, file, arena, .limited(1 << 26)) catch "";
     const sep = if (before.len > 0 and before[before.len - 1] != '\n') "\n" else "";
+    try root.createDirPath(io, ".skein");
     try root.writeFile(io, .{ .sub_path = file, .data = try std.mem.concat(arena, u8, &.{ before, sep, line.items }) });
     try include(io, arena, root, plan.file);
     return .{ .wrote = .{ .file = file, .line = line.items } };
 }
 
-/// Adds `include "bookings.tji"` at the end of the plan, where it has none
+/// Adds `include ".skein/bookings.tji"` at the end of the plan, where it
+/// has none: the path from the plan's folder
 fn include(io: Io, arena: std.mem.Allocator, root: Io.Dir, plan_file: []const u8) !void {
     const text = try root.readFileAlloc(io, plan_file, arena, .limited(1 << 26));
-    const statement = "include \"" ++ bookings_file ++ "\"";
+    const statement = try arena.print("include \"{s}\"", .{try fromPlan(arena, plan_file, bookings_file)});
     if (std.mem.find(u8, text, statement) != null) return;
     const crlf = if (std.mem.findScalar(u8, text, '\n')) |i| i > 0 and text[i - 1] == '\r' else false;
     const nl = if (crlf) "\r\n" else "\n";
     const sep = if (text.len > 0 and text[text.len - 1] != '\n') nl else "";
     try root.writeFile(io, .{ .sub_path = plan_file, .data = try std.mem.concat(arena, u8, &.{ text, sep, statement, nl }) });
+}
+
+/// `path`, from the project's root, as the plan at `plan_file` names it:
+/// from its folder
+pub fn fromPlan(arena: std.mem.Allocator, plan_file: []const u8, path: []const u8) Error![]const u8 {
+    var out: std.ArrayList(u8) = .empty;
+    if (Io.Dir.path.dirnamePosix(plan_file)) |d| {
+        var parts = std.mem.splitScalar(u8, d, '/');
+        while (parts.next()) |part| if (part.len > 0 and !std.mem.eql(u8, part, ".")) try out.appendSlice(arena, "../");
+    }
+    try out.appendSlice(arena, path);
+    return out.items;
 }
 
 /// The resource whose login or ID is `by`
