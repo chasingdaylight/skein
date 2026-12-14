@@ -52,7 +52,7 @@ test "persistent keeps the one picked first, waiting while they are busy; with n
     const other = try scheduled(&broken, "{ leaves annual 2027-03-03 - 2034-01-01 }", "", "task t \"T\" { effort 4d allocate ann { alternative ben persistent select order } }\n");
     try expectContains(other, "[items.\"t\"]\nstart = 2027-03-01\nfinish = 2027-03-04\n");
     try expectContains(other, "booked = { \"ann\" = 16.0, \"ben\" = 16.0 }\n");
-    try expectContains(try broken.check(), "t: ann, kept for it (persistent), has no time left for it, so others do the rest (TaskJuggler's broken_persistence)");
+    try expectContains(try broken.check(), "t: ann, kept for it (persistent), has no time left for it, so others do the rest (broken_persistence)");
 }
 
 test "mandatory: no slot is booked unless the allocation has one free, a group all its members" {
