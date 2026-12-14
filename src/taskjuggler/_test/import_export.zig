@@ -161,7 +161,7 @@ test "a plan exported to TaskJuggler and imported again has the same work" {
     const root = try first.dir.realPathFileAlloc(testing.io, ".", a);
     const tjp = try export_command.run(testing.io, a, .{ .common = .{ .root = root }, .what = .tjp });
     try testing.expectEqual(.ok, tjp.status);
-    try expectContains(tjp.text, "  task t_b \"One of two, after a wait.\" {\n    skein \"t.b\"\n    effort 8h\n    depends t_all.t_a { gaplength 1d }\n    allocate ann { alternative cy }\n");
+    try expectContains(tjp.text, "  task t_b \"One of two, after a wait.\" {\n    Skein \"t.b\"\n    effort 8h\n    depends t_all.t_a { gaplength 1d }\n    allocate ann { alternative cy }\n");
     // half time as half days, which come back as hours a week
     try expectContains(tjp.text, "resource ann \"ann\" {\n  rate 640\n  workinghours mon, tue, wed, thu, fri 9:00 - 13:00\n  workinghours sat, sun off\n}\n");
 

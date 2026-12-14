@@ -132,3 +132,14 @@ test "a project: its interval, calendar, accounts, resources and tasks" {
     for (m.skipped) |s| try skipped.print(arena.allocator(), "{s} ({d}, line {d}); ", .{ s.what, s.count, s.line });
     try testing.expectEqualStrings("project timezone (1, line 6); scenarios other than the first (1, line 7); values of scenarios other than the first (1, line 44); task complete (1, line 46); reports (1, line 57); ", skipped.items);
 }
+
+test "the Skein ID an export kept, as written now and before #536" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    for ([_][]const u8{ "Skein", "skein" }) |id| {
+        const text = try arena.allocator().print("project p \"P\" 2027-03-01 - 2027-04-01\nextend task {{ text {s} \"Skein ID\" }}\ntask a \"A\" {{ {s} \"REQ-1\" }}\n", .{ id, id });
+        const m = try readText(arena.allocator(), text);
+        try testing.expectEqualStrings("REQ-1", m.tasks[0].skein_id.?);
+        try testing.expectEqual(@as(usize, 0), m.skipped.len);
+    }
+}

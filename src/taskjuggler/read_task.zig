@@ -95,7 +95,7 @@ fn property(self: *Reader, c: Command, at: usize) Error!usize {
         if (args.len > 0) t.note = args[0].text;
         return 1;
     }
-    if (eql(k, "skein")) {
+    if (read.isSkein(k)) {
         if (args.len > 0 and args[0].kind == .string) t.skein_id = args[0].text;
         return 1;
     }

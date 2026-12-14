@@ -4,7 +4,7 @@
 //! the teams' members where they are assigned, the accounts, the work as
 //! tasks with their sizes, dependencies, allocations, priorities and
 //! charges, and one task report. Each task keeps its Skein ID in a text
-//! attribute `skein`, which `skein import taskjuggler` reads back. What
+//! attribute `Skein`, which `skein import taskjuggler` reads back. What
 //! TaskJuggler has no place for is said in comments at the top.
 
 // cspell:ignore alap onend
@@ -107,7 +107,7 @@ const Writer = struct {
         try self.week(cal.workdays, cal.hours, "  ");
         if (self.in.settings.as_of) |n| try self.out.print(a, "  now {s}\n", .{&day.format(n)});
         if (balance(r)) |b| try self.out.print(a, "  balance {s} {s}\n", .{ b[0], b[1] });
-        try self.out.appendSlice(a, "}\n\nextend task {\n  text skein \"Skein ID\"\n}\n");
+        try self.out.appendSlice(a, "}\n\nextend task {\n  text Skein \"Skein ID\"\n}\n");
         for (cal.holidays) |h| try self.out.print(a, "\nleaves holiday \"Holiday\" {s} - {s}", .{ &day.format(h), &day.format(h + 1) });
         if (cal.holidays.len > 0) try self.out.append(a, '\n');
         for (r.accounts) |*acc| if (acc.parent == null) try self.account(acc, "");
@@ -173,7 +173,7 @@ const Writer = struct {
         const local = self.tj[i][if (std.mem.findScalarLast(u8, self.tj[i], '.')) |d| d + 1 else 0..];
         try self.out.print(a, "\n{s}task {s} {s} {{\n", .{ indent, local, try quoted(a, title(w)) });
         const in = try a.print("{s}  ", .{indent});
-        try self.out.print(a, "{s}skein {s}\n", .{ in, try quoted(a, w.id) });
+        try self.out.print(a, "{s}Skein {s}\n", .{ in, try quoted(a, w.id) });
         if (w.isMilestone()) {
             try self.out.print(a, "{s}milestone\n", .{in});
         } else if (w.duration) |d| {

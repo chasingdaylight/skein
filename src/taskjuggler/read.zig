@@ -275,11 +275,12 @@ fn leaves(arena: std.mem.Allocator, args: []const Token) Error![]const values.Ra
     return out.items;
 }
 
-/// `extend task { text skein "Skein ID" }`, which Skein's export writes,
-/// is how the IDs Skein had come back; other attributes are listed
+/// `extend task { text Skein "Skein ID" }`, which Skein's export writes,
+/// is how the IDs Skein had come back (exports before #536 wrote `skein`,
+/// which tj3 refuses, and are still read); other attributes are listed
 fn extend(self: *Reader, c: Command) Error!usize {
     for (c.block()) |s| {
-        const ours = eql(s.keyword.text, "text") and s.args.len > 0 and eql(s.args[0].text, "skein");
+        const ours = eql(s.keyword.text, "text") and s.args.len > 0 and isSkein(s.args[0].text);
         if (!ours) try self.skip(.{ .keyword = s.keyword, .args = s.args, .blocks = s.blocks, .file = s.file }, "attributes of their own (extend)");
     }
     return c.args.len;
@@ -293,6 +294,11 @@ pub fn idAndName(args: []const Token) ?struct { id: []const u8, name: []const u8
 pub fn numberOf(args: []const Token, i: usize) ?f64 {
     if (i >= args.len or args[i].kind != .number) return null;
     return std.fmt.parseFloat(f64, args[i].text) catch null;
+}
+
+/// The attribute Skein's export keeps its IDs in, as written now or before #536
+pub fn isSkein(id: []const u8) bool {
+    return eql(id, "Skein") or eql(id, "skein");
 }
 
 pub fn eql(a: []const u8, b: []const u8) bool {

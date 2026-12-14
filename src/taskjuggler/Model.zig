@@ -68,7 +68,7 @@ pub const Task = struct {
     id: []const u8,
     name: []const u8,
     parent: ?[]const u8 = null,
-    /// what an `extend`ed text attribute `skein` gives: the ID it had in Skein
+    /// what an `extend`ed text attribute `Skein` gives: the ID it had in Skein
     skein_id: ?[]const u8 = null,
     effort: ?[]const u8 = null,
     length: ?[]const u8 = null,
