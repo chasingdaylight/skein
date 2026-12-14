@@ -165,6 +165,15 @@ fn braceAfter(arena: std.mem.Allocator, text: []const u8, node: *const Tree.Node
     return null;
 }
 
+/// Why an edit was refused, for a message
+pub fn why(arena: std.mem.Allocator, r: Refusal) Error![]const u8 {
+    return switch (r) {
+        .macro => |m| arena.print("the value comes of the macro '{s}', called at {s}:{d}; changing its body changes every call, so change it by hand", .{ m.name, m.call.file, m.call.line }),
+        .expression => |e| arena.print("the value at {s}:{d} is reckoned ('{s}'); change it by hand", .{ e.at.file, e.at.line, e.was }),
+        .unread => |file| arena.print("cannot read {s}", .{file}),
+    };
+}
+
 /// `text` with `changes` made, each in it and none overlapping another
 pub fn apply(arena: std.mem.Allocator, text: []const u8, changes: []const Change) Error![]const u8 {
     const sorted = try arena.dupe(Change, changes);

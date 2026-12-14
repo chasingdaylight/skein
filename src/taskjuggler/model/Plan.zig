@@ -4,6 +4,7 @@
 
 const std = @import("std");
 
+const Context = @import("../grammar/Context.zig");
 const Message = @import("../Message.zig");
 const Tree = @import("../grammar/Tree.zig");
 const Token = @import("../Token.zig");
@@ -30,6 +31,14 @@ flags: std.ArrayList([]const u8) = .empty,
 /// kept but belonging to no property: the journal, time and status sheets, navigators, macros
 others: std.ArrayList(*const Tree.Node) = .empty,
 messages: std.ArrayList(Message) = .empty,
+/// the attributes `extend` declares, of tasks and of resources
+extensions: [2][]const Context.Attr = .{ &.{}, &.{} },
+
+/// Whether `extend task` declares the attribute `name`
+pub fn extendsTask(self: *const Plan, name: []const u8) bool {
+    for (self.extensions[0]) |a| if (std.mem.eql(u8, a.keyword.word, name)) return true;
+    return false;
+}
 
 /// The scenario `id`, by index
 pub fn scenario(self: *const Plan, id: []const u8) ?u32 {

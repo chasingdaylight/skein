@@ -6,6 +6,9 @@ const std = @import("std");
 const Io = std.Io;
 
 const Parser = @import("grammar/Parser.zig");
+const Plan = @import("model/Plan.zig");
+const build = @import("model/build.zig");
+const edit = @import("edit/edit.zig");
 const Project = @import("../Project.zig");
 const env = @import("../env.zig");
 const load = @import("load.zig");
@@ -30,6 +33,33 @@ pub fn loadFile(self: *Files, arena: std.mem.Allocator, path: []const u8) Parser
         .env = .{ .get = environment },
         .now = clock - @mod(clock, 3600),
     }, self.taken);
+}
+
+/// The plan of `path` as tj3 builds it, with the text of each of its
+/// files, to edit them (#478); null when it cannot be read
+pub const Opened = struct { plan: *Plan, texts: edit.Texts };
+
+pub fn open(self: *Files, arena: std.mem.Allocator, path: []const u8) Parser.Error!?Opened {
+    var rec: Recorder = .{ .files = self };
+    const written = try self.text(arena, path) orelse return null;
+    try rec.texts.put(arena, path, written);
+    const clock = Io.Clock.real.now(self.io).toSeconds();
+    const parsed = try Parser.parse(arena, path, written, .{
+        .loader = .{ .ctx = &rec, .read = recorded },
+        .env = .{ .get = environment },
+        .now = clock - @mod(clock, 3600),
+    });
+    return .{ .plan = try build.build(arena, parsed), .texts = rec.texts };
+}
+
+/// Reads files as `read` does, keeping each text
+const Recorder = struct { files: *Files, texts: edit.Texts = .empty };
+
+fn recorded(ctx: ?*anyopaque, arena: std.mem.Allocator, from: []const u8, path: []const u8) std.mem.Allocator.Error!?Parser.Loader.Loaded {
+    const rec: *Recorder = @ptrCast(@alignCast(ctx.?));
+    const got = try read(rec.files, arena, from, path) orelse return null;
+    try rec.texts.put(arena, got.path, got.text);
+    return got;
 }
 
 fn text(self: *Files, arena: std.mem.Allocator, path: []const u8) std.mem.Allocator.Error!?[]const u8 {

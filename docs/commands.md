@@ -419,6 +419,7 @@ skein: c.one verifies lex.comment
 
 - **In a document**, the link goes in the item's marker: `%case[c.one verifies=lex.comment]`, or added to the values already there (`verifies=lex.token,lex.comment`).
 - **In an item file**, it goes in the front matter: added to the key's list (`refines = ["SRS-001", "SRS-003"]`), or as a new key after the ID.
+- **In a task of the plan** (`[schedule] file`), with no document of its own, it goes in the task's attribute of the link type: added to its targets (`Delivers "REQ-001, REQ-002"`), or as a new attribute after the task's last, the rest of the plan as it was; the plan must declare the attribute (`extend task { text Delivers "Delivers" }`).
 - **Refused**, with nothing written, is anything `skein check` would report: a link type the item cannot have, a target the link cannot point to, a removed target, a link to the item itself, or one that is there already.
 
 ## `skein examples --out DIR`

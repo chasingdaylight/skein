@@ -10,6 +10,7 @@ const Marker = @import("../markdown/Marker.zig");
 const Schema = @import("../schema/Schema.zig");
 const Workspace = @import("Workspace.zig");
 const cli = @import("../cli.zig");
+const link_plan = @import("link_plan.zig");
 
 pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Link) !Workspace.Outcome {
     var ws = switch (try Workspace.open(io, arena, options.common)) {
@@ -42,6 +43,11 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Link) !Workspace.Outco
         }
     }
 
+    // a task of the plan alone: its attribute of the link type
+    if (link_plan.inPlan(item)) switch (try link_plan.add(io, arena, &ws, item, link_type.name, options.to)) {
+        .refused => |why| return misuse(arena, "{s}: {s}", .{ item.id, why }),
+        .file => return .{ .text = try arena.print("skein: {s} {s} {s}\n", .{ item.id, link_type.name, options.to }) },
+    };
     if (ws.project.readOnlySource(item.file)) |s| return misuse(arena, "{s} is in the read-only source '{s}'", .{ item.id, s.path });
     const text = try ws.root.readFileAlloc(io, item.file, arena, .limited(1 << 26));
     const edited = (if (item.in_document)

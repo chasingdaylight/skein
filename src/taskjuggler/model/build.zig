@@ -27,6 +27,7 @@ pub fn build(arena: Allocator, parsed: Parser.Parsed) Error!*Plan {
     var b: Builder = .{ .arena = arena, .plan = plan, .extensions = parsed.extensions };
     for (parsed.nodes) |*n| try top(&b, n);
     try task_checks.check(&b);
+    plan.extensions = parsed.extensions;
     return plan;
 }
 
