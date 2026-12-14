@@ -298,7 +298,7 @@ fn quoted(arena: std.mem.Allocator, s: []const u8) Error![]const u8 {
 }
 
 /// A handle or key as TaskJuggler's ID: letters, digits and `_`
-fn idOf(arena: std.mem.Allocator, key: []const u8) Error![]const u8 {
+pub fn idOf(arena: std.mem.Allocator, key: []const u8) Error![]const u8 {
     const out = try arena.dupe(u8, key);
     for (out) |*c| if (!std.ascii.isAlphanumeric(c.*) and c.* != '_') {
         c.* = '_';

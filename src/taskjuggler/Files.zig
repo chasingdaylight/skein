@@ -1,0 +1,48 @@
+//! A TaskJuggler file of a project read whole (load.zig), and the files it
+//! includes, each from the directory of the file that names it; a file
+//! typed and not saved yet is read as typed.
+
+const std = @import("std");
+const Io = std.Io;
+
+const Parser = @import("grammar/Parser.zig");
+const Project = @import("../Project.zig");
+const env = @import("../env.zig");
+const load = @import("load.zig");
+
+const Files = @This();
+
+io: Io,
+root: Io.Dir,
+/// the project whose unsaved text is read in place of the files; null for none
+project: ?*const Project = null,
+
+/// The file `path` read and scheduled as tj3 would; null when it cannot be read
+pub fn loadFile(self: *Files, arena: std.mem.Allocator, path: []const u8) Parser.Error!?load.Loaded {
+    const written = try self.text(arena, path) orelse return null;
+    // tj3's `now` until the file sets one: the clock, cut to the hour
+    const clock = Io.Clock.real.now(self.io).toSeconds();
+    return try load.load(arena, path, written, .{
+        .loader = .{ .ctx = self, .read = read },
+        .env = .{ .get = environment },
+        .now = clock - @mod(clock, 3600),
+    });
+}
+
+fn text(self: *Files, arena: std.mem.Allocator, path: []const u8) std.mem.Allocator.Error!?[]const u8 {
+    if (self.project) |p| if (p.unsavedText(path)) |given| return given;
+    return self.root.readFileAlloc(self.io, path, arena, .limited(1 << 26)) catch |e| switch (e) {
+        error.OutOfMemory => return error.OutOfMemory,
+        else => return null,
+    };
+}
+
+fn read(ctx: ?*anyopaque, arena: std.mem.Allocator, from: []const u8, path: []const u8) std.mem.Allocator.Error!?Parser.Loader.Loaded {
+    const self: *Files = @ptrCast(@alignCast(ctx.?));
+    const full = if (Io.Dir.path.dirnamePosix(from)) |d| try arena.print("{s}/{s}", .{ d, path }) else path;
+    return .{ .path = full, .text = try self.text(arena, full) orelse return null };
+}
+
+fn environment(_: ?*anyopaque, name: []const u8) ?[]const u8 {
+    return env.get(name);
+}

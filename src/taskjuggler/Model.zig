@@ -88,7 +88,22 @@ pub const Task = struct {
     daily: ?[]const u8 = null,
     weekly: ?[]const u8 = null,
     note: []const u8 = "",
+    /// the values of the attributes `extend` declares for tasks, but `Skein`
+    attributes: []const Attribute = &.{},
+    file: []const u8 = "",
     line: u32 = 0,
+
+    pub fn attribute(self: *const Task, name: []const u8) ?*const Attribute {
+        for (self.attributes) |*a| if (std.mem.eql(u8, a.name, name)) return a;
+        return null;
+    }
+};
+
+/// An attribute of the user's own (`extend`), its value as written
+pub const Attribute = struct {
+    name: []const u8,
+    value: []const u8,
+    line: u32,
 };
 
 /// A keyword Skein has no place for, how often it came, and where first

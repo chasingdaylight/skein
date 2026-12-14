@@ -52,6 +52,9 @@ planning_repository: ?[]const u8 = null,
 /// whether this project is a planning repository (`[planning] span`): its
 /// schedule and views span the work of the repositories it declares
 planning_span: bool = false,
+/// the TaskJuggler file of the plan (`[schedule] file`), from the root:
+/// its tasks are the work items, its resources the people (#473)
+schedule_file: ?[]const u8 = null,
 /// the formats the schedule is also written in (`[schedule] also`), besides
 /// `.skein/schedule.toml`
 schedule_also: []const []const u8 = &.{},
@@ -241,7 +244,10 @@ fn readConfig(self: *Project, r: Schema.Reader) Schema.Reader.Error!void {
         }
     }
     if (try r.child("schedule")) |s| {
-        try s.known(&.{ "also", "slot", "start", "select", "as_of" });
+        try s.known(&.{ "file", "also", "slot", "start", "select", "as_of" });
+        if (try s.string("file")) |f| {
+            if (try pathOk(s, f)) self.schedule_file = f;
+        }
         if (s.table.get("as_of")) |v| {
             const date = if (v == .datetime and v.datetime.time == null) v.datetime.date else null;
             if (date) |d| self.schedule_as_of = planning_day.fromCivil(d.year, d.month, d.day) else try s.complain("as_of", "a date, like 2027-03-01: the day the plan is as of", .{});
