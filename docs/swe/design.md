@@ -330,16 +330,20 @@ Skein plans and tracks the work as well as describing the product, taking from O
 
 ### 10.1 Work items
 
-- Work is items of types the schema declares (for example `epic`, `task`, `milestone`), with planning attributes: status, start and finish dates or a duration, estimated and remaining effort, assignees, priority, and the version or milestone they belong to.
-- Work items link to each other (parent and child; `precedes`/`follows` with a lag; `blocks`) and to the product items they serve (`implements` a requirement, `verifies` a rule), so a Gantt bar can be traced to the requirements behind it, and a requirement's coverage can show the work still open on it.
-- **Scheduling:** an item is scheduled automatically, or by hand with fixed dates, as OpenProject's two modes are. Automatic scheduling places the work where the people assigned to it have time, after its predecessors (section 10.6). Skein computes the schedule, the critical path and the slack, and `check` reports what cannot be met: a date before a predecessor's finish, a child outside its parent, a milestone the plan misses, work that does not get the hours it needs.
-- **Time spent:** effort logged against an item (who, when, how long) is kept in files beside it, for actual-versus-estimate reports.
+- **Work is the plan's tasks**, written in TaskJuggler's language (section 10.6): `plan.tjp` at the project's root and the `.tji` files it includes, macros and all. Each task is a work item. Its schedule details (effort, length or duration, dependencies with their gaps, allocations, priority, limits, fixed dates, the direction it is scheduled in) are written in the task and nowhere else (emanspeaks, 2026-12-06, #457: option B).
+- **IDs.** A task carries its Skein ID in an attribute of its own; its TaskJuggler ID is that ID rewritten to TaskJuggler's rules for IDs (letters, digits and `_`, dotted by parent), as `skein export tjp` writes it (#473).
+- **The Markdown half.** An item of the same ID in a document may hold what is not schedule: the work's text, its links to the product items it serves (`implements` a requirement, `verifies` a rule), its status, its reviews and approvals. It holds no schedule attribute, so nothing is written twice and nothing needs checking for agreement. Its fingerprint is the Markdown half's, so a change of schedule does not make an approved work item suspect.
+- **What makes work an item rides in the task** as data attributes declared with `extend` (a link type's targets, the status, the forge's issue), which TaskJuggler reads and never schedules with. So a Gantt bar traces to the requirements behind it, and a requirement's coverage shows the work still open on it, whichever half says so.
+- **Milestones** are TaskJuggler's: a task marked `milestone`. Its scope, for burn charts, boards and `check`, is everything it depends on, directly or through other tasks, stopping at another milestone, whose work is its own; a container brings in its children (emanspeaks, 2026-12-07, #473).
+- **Scheduling.** Skein computes the schedule, the slack and the critical path (section 10.6), and `check` reports what cannot be met: a fixed date before a predecessor's end, a child outside its parent, a milestone the plan misses, work that does not get the time it needs, and what TaskJuggler reports after scheduling (`minstart`, `maxend` and the rest; #477).
+- **Time spent** is TaskJuggler's bookings: `skein time` writes a `booking` into the plan's bookings file (`bookings.tji` by default), and the scheduler takes it as work that has happened (#476, #478).
+- **Before the migration.** Work items written as items of a type with a `[planning]` table (markers with `start=`, `estimate=` and the rest), with `.skein/resources.toml`, are how Skein planned before; they are read as before until #479 migrates them, and `check` then warns of schedule attributes left in items.
 
 ### 10.2 Resources
 
-- A resources file lists the people (and, where wanted, roles or teams), each with a capacity (hours per week, or a share of full time) and a calendar of working days, holidays and absences. It lives in `.skein/`, in the planning repository when the project has several (section 10.5).
-- The schedule books each person's hours to the work they are assigned (section 10.6), so nobody is planned for more than they can work. Skein shows each person's booked hours per week next to their capacity, and `check` reports the work that could not get its hours.
-- People are identified by a handle the project chooses (for example their forge user name), mapped per forge by the adapter, so a plan moves between forges unchanged.
+- **Resources are TaskJuggler's:** `resource` with its nested groups (Skein's teams), `workinghours`, `vacation` and `leaves`, `shifts`, `limits`, `efficiency` and `rate`, and the project's own working hours and holidays. They are kept in `.skein/resources.tji` by default, or in the plan's one `.tjp` file when a project keeps everything there (emanspeaks, 2026-12-06, #473). `.skein/resources.toml` goes; #479 migrates it.
+- The schedule books each resource's slots to the work they are allocated (section 10.6), so nobody is planned for more than they can work. Skein shows each person's booked hours per week next to what they can work, and `check` reports the work that could not get its time.
+- People are known by the ID the plan gives them; the user name of each forge is an `extend` attribute of the resource, mapped per forge by the adapter, so a plan moves between forges unchanged. A project of several repositories keeps its resources once, in its planning repository (section 10.5).
 
 ### 10.3 Views
 
@@ -347,6 +351,7 @@ Skein plans and tracks the work as well as describing the product, taking from O
 - **Burndown and burnup** per milestone, version or iteration, modeled on GitLab's charts (emanspeaks, 2026-11-21), which GitLab offers only in its paid tiers. Over the milestone's dates, day by day: the burndown shows what remains, against a straight guideline from the starting total to zero; the burnup shows the total scope and what is completed, so work added or removed during the milestone is visible instead of looking like lost progress. Both count either items or weight (effort). They are built from events, as GitLab's are: an item added to or removed from the milestone, closed or reopened, its weight changed. Events come from where each value lives: the forge's issue events for what the forge holds, and git history on the main branch for what Skein holds; so nothing records snapshots by hand and a chart can be rebuilt for any past milestone.
 - **Boards** by status, assignee or version, and a **roadmap** of versions with what each contains and how far along it is.
 - **Resource load** per person and week, as a table and a chart.
+- **Times of day** are shown only where work starts or ends inside a day; elsewhere, dates (#472).
 - The same filters as everywhere else ("open tasks implementing chapter 4", "work on rules with no test"), as pages and in `skein export`.
 
 ### 10.4 Forge issues
@@ -356,6 +361,7 @@ Discussion stays in the forge, so a work item can be linked to an issue, and an 
 - **The forge is the truth for what it holds.** What it holds depends on the forge: GitHub, GitLab and Forgejo differ in milestones, due dates, weights, dependencies, time tracking and custom fields. Each adapter declares which planning fields its forge stores, and Skein reads those through it.
 - **`.skein/` holds only what the forge lacks:** schedules, allocations, lags, capacity, links to milestones or work outside git, and whatever field the chosen forge cannot store. It is keyed by the issue's reference and never repeats a value the forge holds, so with a richer forge `.skein/` holds less. Moving to another forge moves a field between the two sides; `skein` writes the fields the new forge lacks into `.skein/` as part of the move.
 - **No mirror by default.** Values read from the forge are cached under the build directory, derived and deletable, so the last view of them is available offline; nothing of them is committed except as below, or when a full mirror is chosen. Charts that need the history of forge-held fields (a burndown of closed issues) read it from the forge's issue events, which all three forges keep.
+- **The plan's tasks carry the forge's fields** where the plan holds them: `skein apply` and the other commands that write the plan write them into the task (#478).
 - **Baselines** are the exception: `skein baseline` writes the forge-held values a plan uses (for example due dates, at the moment a version's plan is frozen) into git before tagging (section 6), a deliberate, named snapshot rather than a running copy.
 
 #### Overlays and what-if plans
@@ -390,36 +396,68 @@ A project spread over several repositories (a compiler, a website, an editor ext
 
 ### 10.6 Scheduling by availability
 
-Skein's first scheduler placed work by its duration and its predecessors, and leveled people's load afterward, as a proposal (`skein level`). [TaskJuggler](https://taskjuggler.org) schedules the other way round: the people's time decides the dates. That is the better model, and Skein takes it, with whatever else of TaskJuggler's is better than what Skein had, in place of the simpler feature (emanspeaks, 2026-12-05, #378).
+Skein's first scheduler placed work by its duration and its predecessors, and leveled people's load afterward, as a proposal (`skein level`). [TaskJuggler](https://taskjuggler.org) schedules the other way round: the people's time decides the dates. That is the better model, and Skein took it (emanspeaks, 2026-12-05, #378). Then it took TaskJuggler's language too, as the plan's format: a file both read gives the same plan where TaskJuggler's result is definite (emanspeaks, 2026-12-06, #457).
 
-It is written anew, not ported (emanspeaks, 2026-12-05): TaskJuggler's code is under the GNU General Public License, version 2 only, and its manual under the GNU Free Documentation License, and Skein is MIT. Skein takes the model and the algorithms as TaskJuggler's manual and behavior show them, and its code, requirements and documentation are its own: no code is translated and no text is copied.
+**Written anew, in a clean room.** TaskJuggler's code is under the GNU General Public License, version 2 only, and its manual under the GNU Free Documentation License; Skein is MIT. Skein's reader, writer and scheduler are its own: no code is translated and no text of the manual is copied into Skein's code, requirements or documentation. The manual may be read for what TaskJuggler does. Where the manual does not settle a behavior, one agent read TaskJuggler 3's source and reported the behavior in its own words, with the file and lines of each fact and no code, and the copy was then deleted unread by anyone else (#457). A question these reports do not settle is asked on #457 for another such reading, never by reading the source.
+
+**The rule for agreement** (emanspeaks, 2026-12-06): where TaskJuggler's result is definite, Skein's is the same. Where it is ambiguous or arbitrary (an unstable sort, an unseeded random choice, the clock, the host's time zone), Skein follows utf8proj's rigor (section 10.7) or a rule of its own, stated in the requirement, even where that departs from TaskJuggler. A construct of Skein's own that tj3 cannot read is a warning wherever it is used. The feature set is as close to TaskJuggler's as it can be; what #457 decided wins over earlier decisions.
 
 **The model:**
 
-- **Time in slots.** The schedule counts in slots of working time, an hour by default (`[schedule] slot`, from 5 minutes to an hour), so that work of a few hours and people who share a day between two tasks are planned as they are. A working day is as many hours as the calendar says. Items and the stored schedule keep dates: Skein plans days and the hours in them, not appointments, so it has no times of day and no time zones.
-- **Three sizes of work.** An **estimate** is effort: the work is finished when its people have put in that many hours, so its dates follow from when they have time. A **duration** is a span of working days: it does not move with people's time, and the people assigned are booked in it where they are free. Both together are effort to be put in within a span, and `check` warns when it does not fit. Amounts are whole days, as before, or carry a unit: `6h`, `2d`, `1w`.
-- **Booking.** Each person has every slot once: a slot booked to one task is not free for another. Fixed work (dates written by hand) is booked first, on its dates. Then the scheduler takes the floating work in order and books each task slot by slot, from the first slot its predecessors and its lag allow, until its size is met. It never takes a booking back; it is a heuristic that gives a good plan fast and the same plan every time, not the best plan there is.
-- **The order of work.** The work with the higher **priority** goes first. Among equals, the work whose path is most contended: a person's criticalness is the effort asked of them against the time they have, a task's is its effort weighted by that of its people, and a path's is the sum along the longest chain of dependencies through the task. Then the order of the plan. So the scarce people's time goes to the work that matters most, and the `priority` role decides something.
-- **Capacity.** A person's `share` or `hours` a week become limits on what may be booked: so many hours a day and a week. A person may have further limits (a day, a week, a month), periods in which their week is another one (part time for a quarter), and an efficiency: more or less work done per hour booked, or none for a room or a machine that must be free but does no work.
-- **Who does it.** The assignees of a task all work on it. An assignee may be written as alternatives (`ann|ben`): the scheduler picks one, by default the one least asked for, and keeps them for the task. A team named in the resources file stands for its members.
-- **Tracking.** Hours logged with `skein time` are bookings that have happened. Work that has begun is scheduled from the day the plan is as of (`[schedule] as_of`, set by `skein schedule --as-of`; a date in a file, so that the same files give the same schedule on any day): what is logged stays, and the rest, the `remaining` role or the estimate less the hours logged, is booked from that day on.
-- **As late as possible.** A third mode beside `fixed` and `float`: `late`, work placed backward from what follows it or from its finish. As in TaskJuggler, it is for the exception: work scheduled late gets what earlier work left.
-- **Cost.** A person has a rate; the cost of work is its booked hours at the rates of those who do it, in the schedule and the reports. Accounts that costs and payments are charged to follow from that.
+- **The language.** The whole of TaskJuggler's language is read: the project header, macros (expanded as TaskJuggler expands them, inside identifiers and strings too), includes of `.tji` files with their prefixes, every keyword, and its errors as tj3 gives them, with source positions traced through macros and includes (#471).
+- **Time in slots, at times of day.** The schedule counts in slots, the project's `timingresolution`, an hour by default. Slots fall at times of day within the working hours (9:00 to 17:00 by default), so work can start in the slot after its predecessor ends, the same day. Time is the plan's local wall-clock time, in the project's `timezone` where it names one, never the host's: a working day of 9:00 to 17:00 is eight one-hour slots every day, daylight saving or not. The default slot follows TaskJuggler's rule for a time zone off the hour (30 or 15 minutes), applied to the project's `timezone`, 60 minutes without one (emanspeaks, 2026-12-07, #472).
+- **Three sizes of work, as TaskJuggler's.** `effort` is work put in by the resources allocated; `length` is working time; `duration` is calendar time. Each is rounded to the nearest slot, as TaskJuggler rounds (#472).
+- **Booking.** Each resource has every slot once: a slot booked to one task is not free for another. The scheduler takes the tasks in order and books each slot by slot, from the first slot its dependencies and their gaps allow, until its size is met; it never takes a booking back.
+- **The order of work** is TaskJuggler's: priority, then path criticalness, a task's own criticalness added to the largest over its successors (its ancestors' successors included); resource criticalness is the effort spread evenly over all candidates against the slots they have free in the project's interval after leaves and bookings, and a milestone's is its priority divided by 500. Tasks scheduled as late as possible (`scheduling alap`) are in the same list, each taken once its end is known (#474).
+- **Allocation** is TaskJuggler's: alternatives are picked again for each slot unless `persistent`, `mandatory` resources, `select` with its modes (`minallocated` by default), shifts, and limits per allocation (#475).
+- **Limits, bookings and tracking.** Daily, weekly and monthly limits as TaskJuggler counts them (fixed 30-day months, weeks starting as `weekstartsmonday` says); bookings are time that has happened; work is tracked from `now`, and `complete` and the rest follow from it. Where the plan refers to the current time as TaskJuggler does, the commands that write the plan write the actual date and time in its place, so the committed files hold a fixed date and the same files give the same plan on any day (emanspeaks, 2026-12-07, #476).
+- **Dates and containers.** Fixed `start` and `end`, `minstart` to `maxend` checked after scheduling and reported, a container's dependencies passed to its children as TaskJuggler passes them (each child as it is declared), and attributes inherited as TaskJuggler inherits them (#477).
+- **Scenarios** are TaskJuggler's, each scheduled, with the plan's views per scenario (#481). **Reports, the journal and the sheets** are read: reports render as Skein's views, the journal maps to the forge's issues and comments, and time sheets to bookings (emanspeaks, 2026-12-06, #482).
+- **Cost.** Rates, accounts, `charge` and `chargeset` are TaskJuggler's; Skein's `skein cost` reports them as it does now.
+- **Skein writes the plan.** `skein schedule`, `skein time`, `skein apply`, `skein new` and the editors' forms edit the TaskJuggler files in place, at the source position of each value, through macros and includes; a value that comes from a macro's body is not edited, and the command says so (#478).
 
-**What stays Skein's:**
+**Where Skein departs from TaskJuggler, on purpose:**
 
-- **Slack and the critical path**, which TaskJuggler does not compute: on the schedule the bookings give, how long each task could finish later before what follows it or the end of the plan moves.
-- **Fixed and float**, the forge's fields and due dates, milestones, overlays and baselines, as they are.
-- **Items and TOML**, not TaskJuggler's project files, as the source: its tasks have no place in documents, no typed links to requirements, no reviews or approvals, and its files are a language of their own with macros. Skein reads and writes them instead (`skein import taskjuggler`, `skein export tjp`), for those who want to use TaskJuggler itself beside Skein (emanspeaks, 2026-12-05).
+- **Unsized work** that Skein writes for a work item of the documents is one working day (`length 1d`, written into the file so that tj3 agrees), not a milestone; a task is a milestone only when marked `milestone` (emanspeaks, 2026-12-06).
+- **Leads** (negative gaps) are an extension, warned of wherever used, since tj3 cannot read the file (#461).
+- **`select random`** takes a fixed seed, `[schedule] seed` in `.skein/config.toml` (tj3 refuses an unknown keyword in the plan), so that the same files give the same plan (emanspeaks, 2026-12-06).
+- **Ties between candidates** go to the first written; TaskJuggler's sort is not stable (emanspeaks, 2026-12-06).
+- **The slot and the time zone:** counted in the plan's local wall-clock time and the project's `timezone`, never the host's (above). The one difference this makes: a calendar `duration` that spans a change of daylight saving can end an hour from where tj3 ends it, as tj3 counts real hours.
+- **Lower limits** (`dailymin` and the rest) are checked, as TaskJuggler's manual says, though tj3 checks none.
+- **`$(ENV)`** in a plan is read, with a warning: the same files should give the same plan on any machine.
 
-**What Skein does not take:**
+**What stays Skein's, beside TaskJuggler's:**
 
-- **Scenarios.** A second plan beside the first is a branch in git, with overlays for what the forge holds (section 10.4); two schedules are compared as any two commits are.
-- **Time sheets, status sheets, the journal and the daemon.** `skein time`, the forge's issues and comments, and `skein serve` are Skein's.
-- **Kinds of leave.** A person is away or not; leave balances are not a plan's business.
-- **`skein level`** is gone: `skein schedule` does what it proposed.
+- **Slack and the critical path**, which TaskJuggler does not compute: how long each task could finish later before what follows it or the end of the plan moves.
+- **Explanations** of why each task is where it is (#459), **earned value** (#462) and **the spreadsheet** (#463), section 10.7.
+- **The forge's fields, overlays and baselines** (section 10.4), the burn charts, boards and roadmap (section 10.3), and the Markdown half of work (section 10.1).
 
-The stored schedule (`.skein/schedule.toml`) gains, for each task, its hours booked per person and its criticalness, and `skein load` shows the bookings.
+**What Skein does not take:** TaskJuggler's server (the daemon, `tj3d`, `tj3client`): `skein serve` is Skein's (emanspeaks, 2026-12-06).
+
+**What #457 reversed** (emanspeaks, 2026-12-06 and 2026-12-07): items and TOML as the plan's source (now TaskJuggler's language, with the Markdown half); no times of day (#382; now slots at times of day); late work placed after all other work (now in the one ordered list); alternatives picked once per task (now per slot unless `persistent`); scenarios, time sheets, status sheets, the journal and kinds of leave not taken (now taken, but the daemon); calendar months for monthly limits; giving up after 1830 days (now TaskJuggler's `runaway`, at the project's end).
+
+The stored schedule (`.skein/schedule.toml`) keeps, for each task, its start and end (with times of day where work starts or ends inside a day), its bookings per resource and its criticalness, and `skein load` shows the bookings.
+
+### 10.7 What Skein takes from utf8proj
+
+[utf8proj](https://github.com/alanbld/utf8proj) (MIT or Apache-2.0, Rust) schedules from plain text, and its design documents are worth taking (emanspeaks, 2026-12-06, #458). Skein does not depend on it or send users to it: it takes ideas, or code with attribution, or does what utf8proj does anew, as it did TaskJuggler's, so that the maintenance is Skein's. Read at its release 0.17.0 (2026-02-09): its README, `docs/` (`DESIGN_PHILOSOPHY.md`, `EXPLAINABILITY.md`, `GRAMMAR.md`, `DIAGNOSTICS.md`, `constraint-semantics-v0.md`, `UTF8PROJ_DESIGN_DECISIONS.md`, the comparison with TaskJuggler) and its RFCs 0001 to 0018.
+
+**Taken:**
+
+- **Principles** that fit Skein's own: explain, do not fix; no silent correction; deterministic explanations; explicit over implicit; recomputation over cached state; impossible schedules should be unrepresentable; the schedule a function of the project, its constraints and its progress. They are the rigor section 10.6 follows where TaskJuggler is arbitrary.
+- **Explanations** of why each task is where it is (#459), from `EXPLAINABILITY.md`.
+- **Date constraints** with its semantics (#460, `constraint-semantics-v0.md`), in TaskJuggler's syntax where TaskJuggler has one.
+- **Leads** (#461), as Skein's extension of TaskJuggler's language.
+- **Earned value** (#462), and **the spreadsheet export** with live formulas (#463), done better than its own.
+- **The now line** on Gantt charts (RFC-0017), and its **diagnostics** by family: Skein's take TaskJuggler's IDs where TaskJuggler has the case, and a code of their own where only utf8proj or Skein has it. Its benchmarks (RFC-0015) may serve Skein's scheduler tests where their licenses allow.
+
+**Not taken:**
+
+- **Its scheduler core:** the critical path, then leveling (RFC-0001, RFC-0005, RFC-0014), the model this section left behind.
+- **Its language:** the plan is TaskJuggler's (section 10.6). A container's `depends` is passed to its children, as TaskJuggler passes it, not withheld as in RFC-0003.
+- **Resource profiles with rate ranges** (RFC-0004) and **temporal regimes** (RFC-0012), until a need for them is shown.
+
+**How code is taken, if any is:** translated into Zig in a file of its own, with utf8proj's copyright line and license kept in it and in the notice of third-party code, as `vendor/` does for mermaid.js.
 
 ## 11. Migration
 
@@ -436,7 +474,7 @@ The stored schedule (`.skein/schedule.toml`) gains, for each task, its hours boo
 6. **Planning, second part:** resources, calendars and load, time spent, releveling, overlays and `skein apply`.
 7. **Wider:** GitLab and Forgejo adapters, the full mirror with `sync` and `publish` between forges, ReqIF export, tested examples, editions side by side, measurements over time.
 8. **The web interface and approvals (v0.2.0):** `skein serve` on one's own computer and for a team, the static site's edit mode, how saves reach git, signed approvals and their levels, electronic signatures in `skein serve` and on the forge, Jama Connect (section 9).
-9. **Scheduling by availability (v0.3.0):** the scheduler of section 10.6 in place of the first one and of `skein level`, amounts with units, limits and efficiency, alternatives and teams, tracking from a date, the late mode, rates and cost, TaskJuggler's project files in and out.
+9. **Scheduling by availability (v0.3.0):** the scheduler of section 10.6 in place of the first one and of `skein level`, amounts with units, limits and efficiency, alternatives and teams, tracking from a date, the late mode, rates and cost, TaskJuggler's project files in and out; then the plan in TaskJuggler's language, its scheduler agreeing with TaskJuggler's, and what is taken from utf8proj (#469, section 10.7).
 
 ## 13. Open questions
 
