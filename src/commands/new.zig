@@ -12,6 +12,7 @@ const cli = @import("../cli.zig");
 const Project = @import("../Project.zig");
 const Schema = @import("../schema/Schema.zig");
 const Workspace = @import("Workspace.zig");
+const new_plan = @import("new_plan.zig");
 
 pub fn run(io: Io, arena: std.mem.Allocator, options: cli.New) !Workspace.Outcome {
     var ws = switch (try Workspace.open(io, arena, options.common)) {
@@ -31,9 +32,18 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.New) !Workspace.Outcom
     // a former ID still names its item, as for `skein move`
     if (ws.graph.formerly(id)) |had| return misuse(arena, "'{s}' is a former ID of '{s}'; take it out of its aliases first", .{ id, had.id });
 
+    // work, where the project has a plan, is a task of it
+    const planned = try new_plan.task(io, arena, &ws, item_type, id);
+    if (planned == .refused) return misuse(arena, "{s}", .{planned.refused});
     const source = switch (try sourceFor(arena, &ws.project, item_type.name, options.to)) {
         .found => |s| s,
-        .none => return .{ .text = try arena.print("%{s}[{s}]\n", .{ item_type.name, id }) },
+        .none => switch (planned) {
+            .added => |task| {
+                try ws.root.writeFile(io, .{ .sub_path = task.file, .data = task.data });
+                return .{ .text = try arena.print("{s}\n", .{task.place}) };
+            },
+            else => return .{ .text = try arena.print("%{s}[{s}]\n", .{ item_type.name, id }) },
+        },
         .refused => |why| return .{ .text = why, .status = .misuse },
     };
     if (source.read_only) return misuse(arena, "'{s}' is a read-only source", .{source.path});
@@ -44,9 +54,15 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.New) !Workspace.Outcom
     if (source.item_type == null or !std.mem.eql(u8, source.item_type.?, item_type.name)) try front.print(arena, "type = \"{s}\"\n", .{item_type.name});
     try front.appendSlice(arena, "+++\n\n");
     if (ws.root.access(io, file, .{})) |_| return misuse(arena, "there is a file '{s}' already", .{file}) else |_| {}
+    var out: std.ArrayList(u8) = .empty;
+    if (planned == .added) {
+        try ws.root.writeFile(io, .{ .sub_path = planned.added.file, .data = planned.added.data });
+        try out.print(arena, "{s}\n", .{planned.added.place});
+    }
     try ws.root.createDirPath(io, source.path);
     try ws.root.writeFile(io, .{ .sub_path = file, .data = front.items });
-    return .{ .text = try arena.print("{s}\n", .{file}) };
+    try out.print(arena, "{s}\n", .{file});
+    return .{ .text = out.items };
 }
 
 fn misuse(arena: std.mem.Allocator, comptime fmt: []const u8, args: anytype) !Workspace.Outcome {

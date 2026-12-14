@@ -286,7 +286,7 @@ fn title(w: *const Work) []const u8 {
 }
 
 /// A string in TaskJuggler's double quotes
-fn quoted(arena: std.mem.Allocator, s: []const u8) Error![]const u8 {
+pub fn quoted(arena: std.mem.Allocator, s: []const u8) Error![]const u8 {
     var out: std.ArrayList(u8) = .empty;
     try out.append(arena, '"');
     for (s) |c| {

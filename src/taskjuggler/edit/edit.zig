@@ -113,6 +113,42 @@ fn reckonedEnd(arena: std.mem.Allocator, text: []const u8, end: usize) Error!?us
 /// is written on one line, else on a line of its own indented as that one;
 /// into an empty block, or a new one
 pub fn addAttribute(arena: std.mem.Allocator, texts: *const Texts, node: *const Tree.Node, line: []const u8) Error!Result {
+    return addInBlock(arena, texts, node, line, false);
+}
+
+/// Adds the property `line` (`task radio "Radio"`) to the block of `node`,
+/// after its last attribute or property, as `addAttribute` adds one
+pub fn addChild(arena: std.mem.Allocator, texts: *const Texts, node: *const Tree.Node, line: []const u8) Error!Result {
+    return addInBlock(arena, texts, node, line, true);
+}
+
+/// Adds the property `line` on a line of its own after `node`, indented as it is
+pub fn addAfter(arena: std.mem.Allocator, texts: *const Texts, node: *const Tree.Node, line: []const u8) Error!Result {
+    if (node.token.call) |c| return .{ .refused = .{ .macro = .{ .name = c.name, .call = c.site() } } };
+    const file = node.token.at.file;
+    const text = texts.get(file) orelse return .{ .refused = .{ .unread = file } };
+    const end = place.lineEnd(text, try place.nodeEnd(arena, text, node));
+    return .{ .change = .{ .file = file, .start = end, .end = end, .text = try arena.print("{s}{s}{s}", .{ place.newline(text), place.indentAt(text, place.offsetOf(text, node.token.at)), line }) } };
+}
+
+/// Adds `line` at the end of `file`, on a line of its own
+pub fn addAtEnd(arena: std.mem.Allocator, texts: *const Texts, file: []const u8, line: []const u8) Error!Result {
+    const text = texts.get(file) orelse return .{ .refused = .{ .unread = file } };
+    const nl = place.newline(text);
+    const before = if (text.len > 0 and text[text.len - 1] != '\n') nl else "";
+    return .{ .change = .{ .file = file, .start = text.len, .end = text.len, .text = try arena.print("{s}{s}{s}", .{ before, line, nl }) } };
+}
+
+/// The line, from 1, the change's own text begins on: after the line
+/// endings that lead it
+pub fn lineOf(texts: *const Texts, c: Change) u32 {
+    const text = texts.get(c.file) orelse return 0;
+    var lead: usize = 0;
+    while (lead < c.text.len and (c.text[lead] == '\r' or c.text[lead] == '\n' or c.text[lead] == ' ' or c.text[lead] == '\t')) lead += 1;
+    return @intCast(1 + std.mem.count(u8, text[0..c.start], "\n") + std.mem.count(u8, c.text[0..lead], "\n"));
+}
+
+fn addInBlock(arena: std.mem.Allocator, texts: *const Texts, node: *const Tree.Node, line: []const u8, properties_too: bool) Error!Result {
     if (node.token.call) |c| return .{ .refused = .{ .macro = .{ .name = c.name, .call = c.site() } } };
     const file = node.token.at.file;
     const text = texts.get(file) orelse return .{ .refused = .{ .unread = file } };
@@ -122,7 +158,7 @@ pub fn addAttribute(arena: std.mem.Allocator, texts: *const Texts, node: *const 
         const nodes = body.block;
         // after the last attribute, before the properties nested in it
         var last: ?*const Tree.Node = null;
-        for (nodes) |*x| if (!isProperty(x)) {
+        for (nodes) |*x| if (properties_too or !isProperty(x)) {
             last = x;
         };
         if (last) |l| {

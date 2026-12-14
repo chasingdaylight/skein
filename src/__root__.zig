@@ -125,6 +125,7 @@ test {
     _ = @import("commands/_test/time_plan.zig");
     _ = @import("commands/_test/link_plan.zig");
     _ = @import("commands/_test/move_plan.zig");
+    _ = @import("commands/_test/new_plan.zig");
     _ = @import("html/blocks.zig");
     _ = @import("commands/lsp.zig");
     _ = @import("commands/mcp.zig");

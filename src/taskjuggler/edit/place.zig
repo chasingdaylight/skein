@@ -44,7 +44,15 @@ pub fn next(arena: std.mem.Allocator, text: []const u8, at: usize) Error!?Found 
 /// The byte after the token written at `t`
 pub fn tokenEnd(arena: std.mem.Allocator, text: []const u8, t: Token) Error!usize {
     const start = offsetOf(text, t.at);
-    const found = try next(arena, text, start) orelse return start;
+    var found = try next(arena, text, start) orelse return start;
+    // a token the parser joined of several written together (`!radio`)
+    var read = found.token.text.len;
+    while (read < t.text.len) {
+        const more = try next(arena, text, found.end) orelse break;
+        if (more.start != found.end or !std.mem.startsWith(u8, t.text[read..], more.token.text)) break;
+        read += more.token.text.len;
+        found = more;
+    }
     return found.end;
 }
 
