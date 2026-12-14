@@ -141,3 +141,18 @@ test "a task of an included file is changed in its file, its line endings kept" 
     const added = try f.made(a, try edit.addAttribute(a, &f.texts, f.task("a.deep"), "priority 600"));
     try testing.expectEqualStrings("task deep \"Deep\" {\r\n  effort 1d # one day\r\n  priority 600\r\n}\r\n", added);
 }
+
+test "a task is added at the end of its parent's block, after the last at the top, or at the file's end" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const text = "project p \"P\" 2027-03-01 - 2027-06-30\r\ntask t \"T\" {\r\n  task x \"X\"\r\n  task y \"Y\" { depends !x }\r\n} # the end\r\n";
+    var f = try Fixture.init(a, text);
+    // a relative ID (`!x`) is one token of two written together
+    try testing.expectEqualStrings("project p \"P\" 2027-03-01 - 2027-06-30\r\ntask t \"T\" {\r\n  task x \"X\"\r\n  task y \"Y\" { depends !x }\r\n  task z \"Z\"\r\n} # the end\r\n", try f.made(a, try edit.addChild(a, &f.texts, f.task("t"), "task z \"Z\"")));
+    const after = try edit.addAfter(a, &f.texts, f.task("t"), "task u \"U\"");
+    try testing.expectEqualStrings(text ++ "task u \"U\"\r\n", try f.made(a, after));
+    try testing.expectEqual(6, edit.lineOf(&f.texts, after.change));
+    try f.texts.put(a, "p.tjp", "project p \"P\" 2027-03-01 - 2027-06-30");
+    try testing.expectEqualStrings("project p \"P\" 2027-03-01 - 2027-06-30\ntask u \"U\"\n", try f.made(a, try edit.addAtEnd(a, &f.texts, "p.tjp", "task u \"U\"")));
+}

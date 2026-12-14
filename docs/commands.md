@@ -406,6 +406,7 @@ $ skein new rule lex.comment.block
 - **Numbered types** get the next free number when no ID is given: one more than the highest in use, counting removed items, so a number is never given twice.
 - **Types with IDs joined by dots** need the ID, since only the author knows what it is about.
 - **Where it goes:** a type with a source of item files gets its file there, with its front matter and no text, and the path is printed; `--to DIR` picks the source when there are several. A type written in documents gets its marker printed, to start a paragraph or list entry with.
+- **Work, in a project with a plan** (`[schedule] file`), is a task of the plan, and the place of the task is printed (`plan.tjp:12`). `skein new task release.notes` adds `task notes "release.notes"` at the end of the task `release`; an ID with no task above it goes after the plan's last task at the top level. Where the task's TaskJuggler ID does not give the ID back (`WP-004` is `WP_004` there), the task gets `Skein "WP-004"`, and where the project has several types of work, `Type "wp"`; the plan must declare those attributes (`extend task { text Skein "Skein ID" text Type "Type" }`). A type of work with a source of item files gets its file too, for its text.
 
 `skein check` reports the new item as having no text until its text is written.
 
