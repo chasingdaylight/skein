@@ -121,7 +121,8 @@ fn renderAll(io: Io, arena: std.mem.Allocator, ws: *Workspace, ctx: markdown.Con
         if (out) |dir| try copyAssets(io, arena, ws.root, source.path, dir);
     }
     // the plan's TaskJuggler reports (#482): pages, and their tables as CSV
-    for (try tj_report.outputs(arena, &ws.graph, ctx.planning)) |o| {
+    const before: Before = .{ .io = io, .arena = arena, .out = out };
+    for (try tj_report.outputs(arena, &ws.graph, ctx.planning, before.earlier())) |o| {
         if (!o.page) {
             if (out) |dir| try write(io, arena, dir, o.path, o.text);
             continue;
@@ -200,6 +201,25 @@ fn mimeOf(src: []const u8) ?[]const u8 {
     }
     return null;
 }
+
+/// What a file of the output had before, for the trace reports
+const Before = struct {
+    io: Io,
+    arena: std.mem.Allocator,
+    out: ?Out,
+
+    fn earlier(self: *const Before) tj_report.Earlier {
+        return .{ .ctx = self, .read = read };
+    }
+
+    fn read(ctx: *const anyopaque, path: []const u8) ?[]const u8 {
+        const self: *const Before = @ptrCast(@alignCast(ctx));
+        return switch (self.out orelse return null) {
+            .dir => |dir| (tj_report.FromDir{ .io = self.io, .dir = dir, .arena = self.arena }).readFile(path),
+            .memory => |m| m.get(path),
+        };
+    }
+};
 
 fn write(io: Io, arena: std.mem.Allocator, out: Out, path: []const u8, data: []const u8) !void {
     switch (out) {

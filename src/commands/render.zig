@@ -86,7 +86,8 @@ fn renderInto(io: Io, arena: std.mem.Allocator, ws: *Workspace, options: cli.Ren
         }
     }
     // the plan's TaskJuggler reports (#482)
-    for (try tj_report.outputs(arena, &ws.graph, ctx.planning)) |o| {
+    const before: tj_report.FromDir = .{ .io = io, .dir = out, .arena = arena };
+    for (try tj_report.outputs(arena, &ws.graph, ctx.planning, before.earlier())) |o| {
         if (std.Io.Dir.path.dirnamePosix(o.path)) |parent| try out.createDirPath(io, parent);
         try out.writeFile(io, .{ .sub_path = o.path, .data = o.text });
         count += 1;

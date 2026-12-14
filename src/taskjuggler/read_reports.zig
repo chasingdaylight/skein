@@ -19,7 +19,7 @@ const Report = report_model.Report;
 
 /// The columns Skein renders, besides the attributes of the plan's own
 pub const known_columns = [_][]const u8{
-    "alert", "bsi", "chart", "complete", "completed", "cost", "criticalness", "daily", "duration", "duties", "effort", "effortdone", "effortleft", "efficiency", "end", "flags", "followers", "freetime", "hierarchindex", "id", "journal", "line", "maxend", "maxstart", "minend", "minstart", "monthly", "name", "no", "note", "precursors", "priority", "quarterly", "rate", "resources", "scenario", "scheduling", "seqno", "start", "wbs", "weekly", "yearly",
+    "alert", "balance", "bsi", "chart", "complete", "completed", "cost", "criticalness", "daily", "duration", "duties", "effort", "effortdone", "effortleft", "efficiency", "end", "flags", "followers", "freetime", "hierarchindex", "id", "journal", "line", "maxend", "maxstart", "minend", "minstart", "monthly", "name", "no", "note", "precursors", "priority", "quarterly", "rate", "resources", "scenario", "scheduling", "seqno", "start", "turnover", "wbs", "weekly", "yearly",
 };
 
 /// The report `p`, in `out`; null for one of a kind Skein does not render
@@ -28,7 +28,6 @@ pub fn report(r: *Reader, p: *const Property, out: *std.ArrayList(Report), index
     const kind: report_model.Kind = if (eql(word, "taskreport")) .task else if (eql(word, "resourcereport")) .resource else if (eql(word, "textreport")) .text else if (eql(word, "accountreport")) .account else if (eql(word, "tracereport")) .trace else {
         return r.skip(p.token, try r.arena.print("reports of the kind {s}", .{word}));
     };
-    if (kind == .account or kind == .trace) try r.skip(p.token, try r.arena.print("reports of the kind {s}", .{word}));
     var rep: Report = .{ .kind = kind, .id = p.full_id, .name = p.name, .file = p.token.at.file, .line = p.token.at.line };
     if (p.parent) |pi| rep.parent = index[pi];
     for (p.attrs.items) |a| if (r.inScenario(a)) {
@@ -71,6 +70,17 @@ fn attribute(r: *Reader, rep: *Report, a: Property.Attr, n: *const Tree.Node) Er
         rep.rolluptask = exprOf(v);
     } else if (eql(k, "rollupresource")) {
         rep.rollupresource = exprOf(v);
+    } else if (eql(k, "hideaccount")) {
+        rep.hideaccount = exprOf(v);
+    } else if (eql(k, "rollupaccount")) {
+        rep.rollupaccount = exprOf(v);
+    } else if (eql(k, "sortaccounts")) {
+        rep.sortaccounts = try sorts(r, n);
+    } else if (eql(k, "accountroot")) {
+        rep.accountroot = v[0].token.text;
+    } else if (eql(k, "balance")) {
+        rep.balance = balanceOf(v);
+        rep.no_balance = rep.balance == null;
     } else if (eql(k, "sorttasks")) {
         rep.sorttasks = try sorts(r, n);
     } else if (eql(k, "sortresources")) {
@@ -96,6 +106,13 @@ fn attribute(r: *Reader, rep: *Report, a: Property.Attr, n: *const Tree.Node) Er
         // the title names it elsewhere; flags and scenarios select nothing Skein shows yet
         if (eql(k, "scenarios") and !a.inherited) try r.skip(n.token, "a report's scenarios");
     } else if (!a.inherited) try r.skip(n.token, try r.arena.print("report {s}", .{k}));
+}
+
+/// `balance COST REVENUE`; null for `balance -`
+pub fn balanceOf(v: []const Tree.Value) ?report_model.Balance {
+    const g = v[0].group;
+    if (g.len != 2) return null;
+    return .{ .cost = g[0].token.text, .revenue = g[1].token.text };
 }
 
 fn exprOf(v: []const Tree.Value) ?*const Tree.Expr {

@@ -11,6 +11,7 @@ const std = @import("std");
 
 const Data = @import("Data.zig");
 const Model = @import("../../taskjuggler/Model.zig");
+const accounts = @import("accounts.zig");
 const calendar = @import("calendar.zig");
 const day = @import("../../planning/day.zig");
 const report_model = @import("../../taskjuggler/report_model.zig");
@@ -20,9 +21,9 @@ const Error = Data.Error;
 const Report = report_model.Report;
 const eql = std.mem.eql;
 
-pub const Kind = enum { task, resource };
+pub const Kind = Data.Kind;
 
-/// What a cell is of: a task or a resource, the one of the other kind its
+/// What a cell is of: a task, a resource or an account, the one of the other kind its
 /// row is under, and the days it counts
 pub const Where = struct {
     kind: Kind,
@@ -35,6 +36,7 @@ pub const Where = struct {
         return switch (self.kind) {
             .task => d.hours(self.i, self.scope, days, null),
             .resource => d.hours(self.scope, self.i, days, null),
+            .account => 0,
         };
     }
 };
@@ -68,12 +70,15 @@ pub fn cell(d: *const Data, rep: *const Report, w: Where, no: usize, id: []const
     if (eql(u8, id, "seqno")) return a.print("{d}", .{i + 1});
     if (eql(u8, id, "bsi") or eql(u8, id, "wbs") or eql(u8, id, "hierarchindex")) return bsi(d, kind, i);
     if (eql(u8, id, "scenario")) return d.model.scenario;
+    // an account has no journal
+    if (kind == .account) return accounts.cell(d, w, id);
     if (eql(u8, id, "journal")) return journal(d, rep, kind, i);
     if (eql(u8, id, "alert")) return alert(d, rep, kind, i);
     if (eql(u8, id, "effort")) return load(d, rep, w.hours(d, w.days));
     return switch (kind) {
         .task => taskCell(d, rep, w, id),
         .resource => resourceCell(d, rep, w, id),
+        .account => accounts.cell(d, w, id),
     };
 }
 
@@ -138,7 +143,7 @@ fn resourceCell(d: *const Data, rep: *const Report, w: Where, id: []const u8) Er
     if (eql(u8, id, "flags")) return std.mem.join(a, ", ", r.flags);
     if (eql(u8, id, "duties")) {
         var names: std.ArrayList([]const u8) = .empty;
-        for (d.model.tasks, 0..) |t, ti| if (isLeaf(d, ti) and d.hours(ti, i, days, null) > 0) try names.append(a, t.name);
+        for (d.model.tasks, 0..) |t, ti| if (d.isLeaf(.task, ti) and d.hours(ti, i, days, null) > 0) try names.append(a, t.name);
         return std.mem.join(a, ", ", names.items);
     }
     if (eql(u8, id, "freetime")) {
@@ -169,11 +174,6 @@ fn resourceCell(d: *const Data, rep: *const Report, w: Where, id: []const u8) Er
     return "";
 }
 
-fn isLeaf(d: *const Data, i: usize) bool {
-    for (d.model.tasks) |t| if (t.parent) |p| if (eql(u8, p, d.model.tasks[i].id)) return false;
-    return true;
-}
-
 fn nameOf(d: *const Data, id: []const u8) []const u8 {
     for (d.model.tasks) |t| if (eql(u8, t.id, id)) return t.name;
     return id;
@@ -195,14 +195,14 @@ fn bsi(d: *const Data, kind: Kind, i: usize) Error![]const u8 {
     var parts: std.ArrayList(usize) = .empty;
     var at: ?usize = i;
     while (at) |x| {
-        const parent = parentOf(d, kind, x);
+        const parent = d.parentOf(kind, x);
         var n: usize = 0;
         for (0..x + 1) |j| {
-            if (sameParent(parentOf(d, kind, j), parent)) n += 1;
+            if (Data.sameParent(d.parentOf(kind, j), parent)) n += 1;
         }
         try parts.append(d.arena, n);
-        at = if (parent) |p| indexOf(d, kind, p) else null;
-        if (parts.items.len > d.model.tasks.len + d.model.resources.len) break;
+        at = if (parent) |p| d.indexOf(kind, p) else null;
+        if (parts.items.len > d.count(kind)) break;
     }
     var out: std.ArrayList(u8) = .empty;
     var k = parts.items.len;
@@ -210,37 +210,30 @@ fn bsi(d: *const Data, kind: Kind, i: usize) Error![]const u8 {
     return out.items;
 }
 
-fn parentOf(d: *const Data, kind: Kind, i: usize) ?[]const u8 {
-    return if (kind == .task) d.model.tasks[i].parent else d.model.resources[i].parent;
-}
-
-fn sameParent(a: ?[]const u8, b: ?[]const u8) bool {
-    if (a == null or b == null) return a == null and b == null;
-    return eql(u8, a.?, b.?);
-}
-
-fn indexOf(d: *const Data, kind: Kind, id: []const u8) ?usize {
-    switch (kind) {
-        .task => for (d.model.tasks, 0..) |t, i| if (eql(u8, t.id, id)) return i,
-        .resource => for (d.model.resources, 0..) |r, i| if (eql(u8, r.id, id)) return i,
-    }
-    return null;
-}
-
 /// Whether the journal entry `e` is of the task or resource `i`, or one under it
 fn entryOf(d: *const Data, kind: Kind, i: usize, e: *const Model.Entry) bool {
     switch (kind) {
         .task => {
             const of = e.task orelse return false;
-            const j = indexOf(d, .task, of) orelse return false;
+            const j = d.indexOf(.task, of) orelse return false;
             return d.taskUnder(j, i);
         },
         .resource => {
             const of = e.resource orelse return false;
-            const j = indexOf(d, .resource, of) orelse return false;
+            const j = d.indexOf(.resource, of) orelse return false;
             return d.resourceUnder(j, i);
         },
+        .account => return false,
     }
+}
+
+/// The ID of the task or resource the entry is of
+fn entrySubject(kind: Kind, e: *const Model.Entry) ?[]const u8 {
+    return switch (kind) {
+        .task => e.task,
+        .resource => e.resource,
+        .account => null,
+    };
 }
 
 /// The last day the report shows the journal up to
@@ -251,9 +244,9 @@ fn lastDay(rep: *const Report) day.Day {
 /// Its own journal entries up to the report's end: the date and headline of each
 fn journal(d: *const Data, rep: *const Report, kind: Kind, i: usize) Error![]const u8 {
     var lines: std.ArrayList([]const u8) = .empty;
-    const id = if (kind == .task) d.model.tasks[i].id else d.model.resources[i].id;
+    const id = d.idOf(kind, i);
     for (d.model.journal) |*e| {
-        const of = (if (kind == .task) e.task else e.resource) orelse continue;
+        const of = entrySubject(kind, e) orelse continue;
         if (!eql(u8, of, id) or e.day > lastDay(rep)) continue;
         try lines.append(d.arena, try d.arena.print("{s} {s}", .{ &day.format(e.day), e.headline }));
     }
@@ -264,7 +257,7 @@ fn journal(d: *const Data, rep: *const Report, kind: Kind, i: usize) Error![]con
 /// entry under it is later, else the greatest of the latest of each
 fn alert(d: *const Data, rep: *const Report, kind: Kind, i: usize) Error![]const u8 {
     const levels = d.model.alert_levels;
-    const id = if (kind == .task) d.model.tasks[i].id else d.model.resources[i].id;
+    const id = d.idOf(kind, i);
     var own: ?*const Model.Entry = null;
     var latest_under: day.Day = std.math.minInt(day.Day);
     var greatest: usize = 0;
@@ -273,7 +266,7 @@ fn alert(d: *const Data, rep: *const Report, kind: Kind, i: usize) Error![]const
         const level = for (levels, 0..) |l, n| {
             if (eql(u8, l, e.alert)) break n;
         } else 0;
-        const of = (if (kind == .task) e.task else e.resource).?;
+        const of = entrySubject(kind, e).?;
         if (eql(u8, of, id)) {
             if (own == null or e.day >= own.?.day) own = e;
         } else latest_under = @max(latest_under, e.day);
@@ -298,6 +291,8 @@ pub fn load(d: *const Data, rep: *const Report, hours: f64) Error![]const u8 {
     const per_day = d.model.hours_a_day;
     const days = hours / per_day;
     const u = rep.loadunit;
+    // a trace's: days, without a unit
+    if (u.len == 0) return amount(d.arena, days, "");
     if (eql(u8, u, "hours")) return amount(d.arena, hours, "h");
     if (eql(u8, u, "minutes")) return amount(d.arena, hours * 60, "min");
     if (eql(u8, u, "weeks")) return amount(d.arena, days / 5, "w");
@@ -336,7 +331,8 @@ pub fn sortKey(d: *const Data, rep: *const Report, k: Kind, i: usize, by: []cons
         if (eql(u8, by, "priority")) return .{ .number = @floatFromInt(d.model.tasks[i].priority orelse 500) };
         if (eql(u8, by, "criticalness")) return if (d.entries[i]) |e| .{ .number = e.criticalness } else .none;
         if (eql(u8, by, "complete")) return if (complete(d, i)) |c| .{ .number = c } else .none;
-    } else if (eql(u8, by, "effort")) return .{ .number = d.hours(null, i, period(rep), null) };
+    } else if (k == .resource and eql(u8, by, "effort")) return .{ .number = d.hours(null, i, period(rep), null) };
+    if (k == .account and eql(u8, by, "turnover")) return .{ .number = d.turnover(i, period(rep), null) };
     const text = cell(d, rep, .{ .kind = k, .i = i, .days = period(rep) }, 0, by) catch return .none;
     return if (text.len == 0) .none else .{ .text = text };
 }

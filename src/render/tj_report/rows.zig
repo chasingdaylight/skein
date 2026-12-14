@@ -1,13 +1,15 @@
-//! The rows of a task or resource report (#482): from its root (`taskroot`,
-//! `resourceroot`) down, less those its `hide` expression is true for (a
-//! row with rows shown under it stays, in a tree), and those under one
-//! its `rollup` expression is true for; a task outside the report's
-//! period is left out. In the tree (`sorttasks tree`, the default) each
-//! row's children follow it, sorted among themselves by the criteria
-//! after `tree`; without `tree`, every row is sorted by the criteria.
-//! Under each row come those of the other kind booked to it in the
-//! period that `hideresource` (of a task report) or `hidetask` (of a
-//! resource report) shows; none where it is not written.
+//! The rows of a task, resource or account report (#482): from its root
+//! (`taskroot`, `resourceroot`, `accountroot`) down, less those its
+//! `hide` expression is true for (a row with rows shown under it stays,
+//! in a tree), and those under one its `rollup` expression is true for;
+//! a task outside the report's period is left out. In the tree (`tree`,
+//! the default) each row's children follow it, sorted among themselves by
+//! the criteria after `tree`; without `tree`, every row is sorted by the
+//! criteria. Under each row of a task or resource report come those of
+//! the other kind booked to it in the period that `hideresource` (of a
+//! task report) or `hidetask` (of a resource report) shows; none where it
+//! is not written. An account report with a `balance` shows the cost
+//! account and the revenue account, each with those under it.
 
 const std = @import("std");
 
@@ -20,13 +22,12 @@ const subject = @import("../../planning/tj_subject.zig");
 
 const Error = Data.Error;
 const Report = report_model.Report;
-const eql = std.mem.eql;
 
-pub const Kind = columns.Kind;
+pub const Kind = Data.Kind;
 
 pub const Row = struct {
     kind: Kind,
-    /// the task's or resource's place in the model
+    /// the task's, resource's or account's place in the model
     index: usize,
     /// how deep in the tree it is shown, 0 at the top
     level: usize,
@@ -34,47 +35,70 @@ pub const Row = struct {
     scope: ?usize = null,
 };
 
-/// The rows of the report `rep`, of tasks or of resources
+/// What a report's rows of `kind` are chosen and sorted by
+const Choice = struct {
+    hide: ?*const Tree.Expr,
+    rollup: ?*const Tree.Expr,
+    root: ?[]const u8,
+    sorts: []const report_model.Sort,
+
+    fn of(rep: *const Report, kind: Kind) Choice {
+        return switch (kind) {
+            .task => .{ .hide = rep.hidetask, .rollup = rep.rolluptask, .root = rep.taskroot, .sorts = rep.sorttasks },
+            .resource => .{ .hide = rep.hideresource, .rollup = rep.rollupresource, .root = rep.resourceroot, .sorts = rep.sortresources },
+            .account => .{ .hide = rep.hideaccount, .rollup = rep.rollupaccount, .root = rep.accountroot, .sorts = rep.sortaccounts },
+        };
+    }
+};
+
+/// The balance of an account report, by the accounts' places; null without one
+pub fn balanceOf(d: *const Data, rep: *const Report) ?struct { cost: usize, revenue: usize } {
+    if (rep.no_balance) return null;
+    const b = rep.balance orelse d.model.balance orelse return null;
+    return .{ .cost = d.indexOf(.account, b.cost) orelse return null, .revenue = d.indexOf(.account, b.revenue) orelse return null };
+}
+
+/// The rows of the report `rep`, of tasks, resources or accounts
 pub fn of(d: *const Data, rep: *const Report, kind: Kind) Error![]const Row {
-    const n = if (kind == .task) d.model.tasks.len else d.model.resources.len;
-    const hide = if (kind == .task) rep.hidetask else rep.hideresource;
-    const rollup = if (kind == .task) rep.rolluptask else rep.rollupresource;
-    const root = if (kind == .task) rep.taskroot else rep.resourceroot;
+    const n = d.count(kind);
+    const choice: Choice = .of(rep, kind);
     const shown = try d.arena.alloc(bool, n);
     const rolled = try d.arena.alloc(bool, n);
     for (0..n) |i| {
-        shown[i] = !(try isTrue(d, kind, i, hide)) and inPeriod(d, rep, kind, i);
-        rolled[i] = try isTrue(d, kind, i, rollup);
+        shown[i] = !(try isTrue(d, kind, i, choice.hide)) and inPeriod(d, rep, kind, i);
+        rolled[i] = try isTrue(d, kind, i, choice.rollup);
     }
-    const sorts = if (kind == .task) rep.sorttasks else rep.sortresources;
-    const tree = sorts.len == 0 or sorts[0].tree;
-    const criteria = if (sorts.len > 0 and sorts[0].tree) sorts[1..] else sorts;
+    const tree = choice.sorts.len == 0 or choice.sorts[0].tree;
+    const criteria = if (choice.sorts.len > 0 and choice.sorts[0].tree) choice.sorts[1..] else choice.sorts;
     var out: std.ArrayList(Row) = .empty;
-    const tops = try children(d, kind, root);
+    const tops = if (kind == .account) if (balanceOf(d, rep)) |b| try d.arena.dupe(usize, &.{ b.cost, b.revenue }) else try children(d, kind, choice.root) else try children(d, kind, choice.root);
+    const ctx: SortCtx = .{ .d = d, .rep = rep, .kind = kind, .criteria = criteria };
     if (tree) {
-        try walk(d, rep, kind, tops, criteria, shown, rolled, 0, &out);
+        // the balance's two accounts stay in their order
+        try walk(ctx, tops, shown, rolled, 0, &out, kind != .account or balanceOf(d, rep) == null);
         return withNested(d, rep, kind, out.items);
     }
     // every row shown, by the criteria alone
     var all: std.ArrayList(usize) = .empty;
     try gather(d, kind, tops, rolled, &all);
     for (all.items) |i| if (shown[i]) try out.append(d.arena, .{ .kind = kind, .index = i, .level = 0 });
-    const ctx: SortCtx = .{ .d = d, .rep = rep, .kind = kind, .criteria = criteria };
     std.mem.sort(Row, out.items, ctx, rowLess);
     return withNested(d, rep, kind, out.items);
 }
 
 /// `main`, each row followed by the rows of the other kind under it
 fn withNested(d: *const Data, rep: *const Report, kind: Kind, main: []const Row) Error![]const Row {
-    const expr = (if (kind == .task) rep.hideresource else rep.hidetask) orelse return main;
-    const other: Kind = if (kind == .task) .resource else .task;
-    const count = if (other == .task) d.model.tasks.len else d.model.resources.len;
+    const other: Kind, const expr = switch (kind) {
+        .task => .{ .resource, rep.hideresource orelse return main },
+        .resource => .{ .task, rep.hidetask orelse return main },
+        .account => return main,
+    };
     const days = columns.period(rep);
     var out: std.ArrayList(Row) = .empty;
     for (main) |r| {
         try out.append(d.arena, r);
-        for (0..count) |j| {
-            if (!isLeaf(d, other, j)) continue;
+        for (0..d.count(other)) |j| {
+            if (!d.isLeaf(other, j)) continue;
             const booked = if (kind == .task) d.hours(r.index, j, days, null) else d.hours(j, r.index, days, null);
             if (booked <= 0 or try isTrue(d, other, j, expr)) continue;
             try out.append(d.arena, .{ .kind = other, .index = j, .level = r.level + 1, .scope = r.index });
@@ -83,17 +107,8 @@ fn withNested(d: *const Data, rep: *const Report, kind: Kind, main: []const Row)
     return out.items;
 }
 
-fn isLeaf(d: *const Data, kind: Kind, i: usize) bool {
-    const id = idOf(d, kind, i);
-    switch (kind) {
-        .task => for (d.model.tasks) |t| if (t.parent) |p| if (eql(u8, p, id)) return false,
-        .resource => return !d.model.isGroup(id),
-    }
-    return true;
-}
-
-/// Whether `e` is true for the task or resource `i`; false without one,
-/// and where Skein cannot tell
+/// Whether `e` is true for the task, resource or account `i`; false
+/// without one, and where Skein cannot tell
 pub fn isTrue(d: *const Data, kind: Kind, i: usize, e: ?*const Tree.Expr) Error!bool {
     const expr = e orelse return false;
     const outcome = switch (kind) {
@@ -105,6 +120,10 @@ pub fn isTrue(d: *const Data, kind: Kind, i: usize, e: ?*const Tree.Expr) Error!
             const s: subject.Resource = .{ .model = d.model, .entries = if (d.plan) |p| p.entries else &.{}, .r = &d.model.resources[i] };
             break :blk eval.truth(s.subject(), expr);
         },
+        .account => blk: {
+            const s: subject.Account = .{ .model = d.model, .a = &d.model.accounts[i] };
+            break :blk eval.truth(s.subject(), expr);
+        },
     };
     return switch (outcome) {
         .truth => |t| t,
@@ -114,41 +133,30 @@ pub fn isTrue(d: *const Data, kind: Kind, i: usize, e: ?*const Tree.Expr) Error!
 
 /// Whether a task is scheduled in the report's period, or not scheduled at all
 fn inPeriod(d: *const Data, rep: *const Report, kind: Kind, i: usize) bool {
-    if (kind == .resource) return true;
+    if (kind != .task) return true;
     const s = d.span(i) orelse return true;
     if (rep.start) |from| if (s.end <= from) return false;
     if (rep.end) |to| if (s.start >= to) return false;
     return true;
 }
 
-/// The tasks or resources right under `root` (by ID), in the model's order; the top ones without
+/// Those right under `root` (by ID), in the model's order; the top ones without
 fn children(d: *const Data, kind: Kind, root: ?[]const u8) Error![]const usize {
     var out: std.ArrayList(usize) = .empty;
-    switch (kind) {
-        .task => for (d.model.tasks, 0..) |t, i| if (sameParent(t.parent, root)) try out.append(d.arena, i),
-        .resource => for (d.model.resources, 0..) |r, i| if (sameParent(r.parent, root)) try out.append(d.arena, i),
-    }
+    for (0..d.count(kind)) |i| if (Data.sameParent(d.parentOf(kind, i), root)) try out.append(d.arena, i);
     return out.items;
 }
 
-fn sameParent(parent: ?[]const u8, root: ?[]const u8) bool {
-    if (parent == null or root == null) return parent == null and root == null;
-    return eql(u8, parent.?, root.?);
-}
-
-fn idOf(d: *const Data, kind: Kind, i: usize) []const u8 {
-    return if (kind == .task) d.model.tasks[i].id else d.model.resources[i].id;
-}
-
-/// The rows of `nodes` and those under them, each before its children
-fn walk(d: *const Data, rep: *const Report, kind: Kind, nodes: []const usize, criteria: []const report_model.Sort, shown: []const bool, rolled: []const bool, level: usize, out: *std.ArrayList(Row)) Error!void {
+/// The rows of `nodes` and those under them, each before its children;
+/// `nodes` sorted by the criteria when `sort`
+fn walk(ctx: SortCtx, nodes: []const usize, shown: []const bool, rolled: []const bool, level: usize, out: *std.ArrayList(Row), sort: bool) Error!void {
+    const d = ctx.d;
     const sorted = try d.arena.dupe(usize, nodes);
-    const ctx: SortCtx = .{ .d = d, .rep = rep, .kind = kind, .criteria = criteria };
-    std.mem.sort(usize, sorted, ctx, indexLess);
+    if (sort) std.mem.sort(usize, sorted, ctx, indexLess);
     for (sorted) |i| {
         const mark = out.items.len;
-        try out.append(d.arena, .{ .kind = kind, .index = i, .level = level });
-        if (!rolled[i]) try walk(d, rep, kind, try children(d, kind, idOf(d, kind, i)), criteria, shown, rolled, level + 1, out);
+        try out.append(d.arena, .{ .kind = ctx.kind, .index = i, .level = level });
+        if (!rolled[i]) try walk(ctx, try children(d, ctx.kind, d.idOf(ctx.kind, i)), shown, rolled, level + 1, out, true);
         // hidden, it stays only for the rows under it
         if (!shown[i] and out.items.len == mark + 1) out.items.len = mark;
     }
@@ -158,7 +166,7 @@ fn walk(d: *const Data, rep: *const Report, kind: Kind, nodes: []const usize, cr
 fn gather(d: *const Data, kind: Kind, nodes: []const usize, rolled: []const bool, out: *std.ArrayList(usize)) Error!void {
     for (nodes) |i| {
         try out.append(d.arena, i);
-        if (!rolled[i]) try gather(d, kind, try children(d, kind, idOf(d, kind, i)), rolled, out);
+        if (!rolled[i]) try gather(d, kind, try children(d, kind, d.idOf(kind, i)), rolled, out);
     }
 }
 
