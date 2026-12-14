@@ -11,6 +11,8 @@ pub fn build(b: *std.Build) void {
     // for the tests that check the example projects, and the list of templates
     options.addOptionPathUntracked("examples_dir", b.path("examples"));
     options.addOptionPathUntracked("templates_dir", b.path("templates"));
+    // for the test that the VS Code extension's TaskJuggler grammar is the one written
+    options.addOptionPathUntracked("textmate_grammar", b.path("editors/vscode/syntaxes/taskjuggler.tmLanguage.json"));
 
     // the templates, built into the program
     const templates = b.createModule(.{ .root_source_file = b.path("templates/__root__.zig") });
@@ -59,6 +61,18 @@ pub fn build(b: *std.Build) void {
     npr_run.addPassthruArgs();
     b.step("npr7150", "Write NPR 7150.2D as skein documents: -- HTML_DIR OUT_DIR RETRIEVED").dependOn(&npr_run.step);
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = npr })).step);
+
+    // the TextMate grammar of TaskJuggler's language, written into the VS Code
+    // extension from Skein's keyword tables when they change (#480)
+    const textmate = b.createModule(.{
+        .root_source_file = b.path("tools/textmate/__main__.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    textmate.addImport("skein", mod);
+    const textmate_run = b.addRunArtifact(b.addExecutable(.{ .name = "textmate", .root_module = textmate }));
+    textmate_run.setCwd(b.path("."));
+    b.step("textmate", "Write the VS Code extension's TaskJuggler grammar from Skein's keywords").dependOn(&textmate_run.step);
 
     // the text of a PDF, for the generators of templates from standards published as PDF
     const pdf = b.createModule(.{

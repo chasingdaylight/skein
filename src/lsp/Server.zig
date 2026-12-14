@@ -9,6 +9,7 @@
 //! - `textDocument/definition`, `references` and `hover` on the ID of an
 //!   item, wherever it is written; completion and rename
 //! - code lenses above items (lens.zig) and quick fixes (fixes.zig)
+//! - the outline of a TaskJuggler file (symbols.zig)
 //! - skein's own requests for the editor's views (views.zig) and its
 //!   planning views (planning.zig)
 //!
@@ -46,6 +47,7 @@ const Schema = @import("../schema/Schema.zig");
 const jsonrpc = @import("jsonrpc.zig");
 const protocol = @import("protocol.zig");
 const query = @import("query.zig");
+const symbols = @import("symbols.zig");
 const uri_paths = @import("uri.zig");
 
 const Server = @This();
@@ -125,6 +127,7 @@ fn request(s: *Server, a: Allocator, id: json.Value, method: []const u8, params:
     if (std.mem.eql(u8, method, "textDocument/rename")) return s.rename(a, id, params);
     if (std.mem.eql(u8, method, "textDocument/codeLens")) return lens.codeLens(s, a, id, params);
     if (std.mem.eql(u8, method, "textDocument/codeAction")) return fixes.codeAction(s, a, id, params);
+    if (std.mem.eql(u8, method, "textDocument/documentSymbol")) return symbols.documentSymbol(s, a, id, params);
     if (std.mem.eql(u8, method, "skein/projects")) return s.listProjects(a, id);
     if (std.mem.eql(u8, method, "skein/items")) return views.items(s, a, id, params);
     if (std.mem.eql(u8, method, "skein/itemAt")) return views.itemAt(s, a, id, params);
@@ -644,5 +647,6 @@ test {
     _ = @import("_test/server.zig");
     _ = @import("_test/views.zig");
     _ = @import("_test/planning.zig");
+    _ = @import("_test/symbols.zig");
     _ = @import("_test/form.zig");
 }

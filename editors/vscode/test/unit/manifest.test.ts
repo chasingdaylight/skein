@@ -80,6 +80,23 @@ test("the version, restart, copy, linked-item and documentation commands, and th
   assert.deepEqual(properties["skein.trace.server"].enum, ["off", "messages", "verbose"]);
 });
 
+// req: vscode.taskjuggler
+test("TaskJuggler files are a language of their own, with its grammar and configuration in the package", () => {
+  const language = manifest.contributes.languages.find((l: { id: string }) => l.id === "taskjuggler");
+  assert.deepEqual(language.extensions, [".tjp", ".tji"]);
+  const grammar = manifest.contributes.grammars.find((g: { language?: string }) => g.language === "taskjuggler");
+  assert.equal(grammar.scopeName, "source.tjp");
+  const ignore = fs.readFileSync(path.join(root, ".vscodeignore"), "utf8");
+  for (const file of [grammar.path, language.configuration]) {
+    const json = JSON.parse(fs.readFileSync(path.join(root, file), "utf8"));
+    assert.ok(json, file);
+    assert.ok(ignore.includes("!" + file.replace(/^\.\//, "")), `${file} is in the package`);
+  }
+  const config = JSON.parse(fs.readFileSync(path.join(root, language.configuration), "utf8"));
+  assert.equal(config.comments.lineComment, "#");
+  assert.deepEqual(config.comments.blockComment, ["/*", "*/"]);
+});
+
 test("every setting is under skein.* and has a description", () => {
   const properties: Record<string, { markdownDescription?: string; description?: string }> = manifest.contributes.configuration.properties;
   for (const [name, p] of Object.entries(properties)) {

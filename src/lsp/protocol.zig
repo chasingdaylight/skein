@@ -43,6 +43,7 @@ pub const ServerCapabilities = struct {
     completionProvider: CompletionOptions = .{},
     renameProvider: RenameOptions = .{},
     codeLensProvider: struct { resolveProvider: bool = false } = .{},
+    documentSymbolProvider: bool = true,
     codeActionProvider: struct { codeActionKinds: []const []const u8 = &.{"quickfix"} } = .{},
     /// told when the editor's folders change, to find their projects
     workspace: struct {

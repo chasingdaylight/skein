@@ -123,6 +123,12 @@ The extension shall show the items in a tree in a Skein view of the activity bar
 %req[vscode.status]
 The status bar shall show how much of what is expected is covered, with the project's name where the workspace has several, and open a list of the extension's commands, **Show Coverage** first, when it is clicked. (emanspeaks, 2026-11-27, #308.)
 
+%req[lsp.taskjuggler]
+The language server shall give the outline of a TaskJuggler file (`textDocument/documentSymbol`, `.tjp` and `.tji`): the tasks, resources, accounts and shifts declared in it, each with its name (else its ID), its full ID, its range from its keyword to the end of its block and its ID selected, tasks under their parents; the file read as part of the plan (`[schedule] file`) when the plan includes it, else by itself. Its diagnostics are `check`'s, as for every file (`lsp.diagnostics`). (Part of #480.)
+
+%req[vscode.taskjuggler]
+The extension shall make `.tjp` and `.tji` files the language TaskJuggler, colored by a TextMate grammar of its own whose keywords are Skein's (written from its keyword tables by `zig build textmate`, and checked to be so), with comments (`#`, `//`, `/* */`), strings, macro calls, dates, amounts and declarations told apart, and a language configuration for its comments, brackets and indentation. The grammar is Skein's own, written from the manual's descriptions, not taken from another. (Part of #480.)
+
 %req[vscode.planning]
 "Show Plan" shall open the planning view: a Gantt chart of the schedule, with the critical path, the links between items, the milestones and the days off, whose bars are dragged to move an item or, by their right end, to change its length; and a board with a column for each status, whose cards are dragged from one to another. Each drag is written into the item's file (`lsp.planning`), and the view shows the schedule that follows; a change that is refused is said, and the view shows what is there. (Design, sections 9 and 10.3.)
 

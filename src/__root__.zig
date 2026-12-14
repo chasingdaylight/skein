@@ -8,6 +8,7 @@ pub const markdown = @import("markdown.zig");
 pub const Project = @import("Project.zig");
 pub const Report = @import("Report.zig");
 pub const Schema = @import("schema/Schema.zig");
+pub const taskjuggler_textmate = @import("taskjuggler/textmate.zig");
 pub const stdio = @import("stdio.zig");
 pub const toml = @import("toml.zig");
 pub const xml = @import("xml.zig");
@@ -63,6 +64,7 @@ test {
     _ = @import("taskjuggler/_test/read.zig");
     _ = @import("taskjuggler/_test/import_export.zig");
     _ = @import("taskjuggler/_test/export_roles.zig");
+    _ = @import("taskjuggler/_test/textmate.zig");
     _ = @import("edit/config_key.zig");
     _ = @import("planning/Book.zig");
     _ = @import("planning/amount.zig");
