@@ -98,6 +98,7 @@ pub fn task(self: *Reader, p: *const Property) Error!void {
             t.note = v[0].token.text;
         } else if (read.isSkein(k)) {
             t.skein_id = v[0].token.text;
+            t.skein_line = n.token.at.line;
         } else if (std.ascii.isUpper(k[0])) {
             // an attribute of the user's own: TaskJuggler's own are lowercase
             try attributes.append(self.arena, .{ .name = k, .value = v[0].token.text, .line = n.token.at.line });
