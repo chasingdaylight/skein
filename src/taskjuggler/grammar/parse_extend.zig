@@ -10,6 +10,7 @@ const Keyword = @import("Keyword.zig");
 const P = @import("Part.zig");
 const Parser = @import("Parser.zig");
 const Tree = @import("Tree.zig");
+const old_exports = @import("old_exports.zig");
 
 const Error = Parser.Error;
 
@@ -36,7 +37,7 @@ pub fn extend(p: *Parser, node: Tree.Node) Error!void {
     };
     for (declared) |d| {
         const id = d.values[0].token;
-        if (!std.ascii.isUpper(id.text[0])) {
+        if (!std.ascii.isUpper(id.text[0]) and !try old_exports.lowercaseId(p, id)) {
             try p.scanner.report(.@"error", "extend_id_cap", id.at, id.call, "the ID of an attribute of your own starts with a capital letter: '{s}'", .{id.text});
             continue;
         }

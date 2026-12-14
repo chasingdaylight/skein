@@ -1,7 +1,7 @@
 //! `skein import taskjuggler` and `skein export tjp`: a project imported,
 //! and a plan exported and imported again, with the same work.
 
-// req: planning.taskjuggler
+// req: planning.taskjuggler, planning.tj.import
 const std = @import("std");
 const testing = std.testing;
 
@@ -174,4 +174,21 @@ test "a plan exported to TaskJuggler and imported again has the same work" {
     const after = try schedule(a, second.dir);
     for ([_][]const u8{ "t.all", "t.a", "t.b", "t.c", "t.d" }) |id| try testing.expectEqualStrings(try datesOf(before, a, id), try datesOf(after, a, id));
     try expectContains(after, "booked = { \"ben\" = 8.0 }\n");
+}
+
+test "import taskjuggler: a file tj3 refuses is not imported, and its errors are listed" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    try write(tmp.dir, "bad.tjp", "project p \"P\" 2027-03-01 - 2027-04-01\ntask a \"A\" { priority 2000 }\ntask b \"B\" { allocate nobody }\n");
+    const root = try tmp.dir.realPathFileAlloc(testing.io, ".", a);
+    const said = try import_command.run(testing.io, a, .{ .common = .{ .root = root }, .format = .taskjuggler, .paths = &.{"bad.tjp"}, .item_type = "task", .to = "plan" });
+    try testing.expectEqual(.misuse, said.status);
+    // every error, where tj3 stops at the first
+    try expectContains(said.text, "bad.tjp:2: error: 'priority' is from 0 to 1000 (task_priority)\n");
+    try expectContains(said.text, "bad.tjp:3: error: there is no resource 'nobody' (resource_id_expected)\n");
+    try expectContains(said.text, "has errors, so nothing is imported");
+    try testing.expectError(error.FileNotFound, tmp.dir.access(testing.io, "plan", .{}));
 }

@@ -1,6 +1,7 @@
 //! The plan built from the parser's tree as tj3 builds it (#471; the fifth
 //! reading on #457).
 
+// req: planning.tj.language
 // cspell:ignore undecl
 
 const std = @import("std");

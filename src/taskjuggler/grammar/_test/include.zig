@@ -1,6 +1,7 @@
 //! Included files, read where they are included, each a body of its own
 //! (#471; the fourth reading on #457, questions 4 and 14).
 
+// req: planning.tj.language
 const std = @import("std");
 const testing = std.testing;
 const Allocator = std.mem.Allocator;

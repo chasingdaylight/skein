@@ -1,14 +1,14 @@
 //! A TaskJuggler project read into Skein's terms.
 
-// req: planning.taskjuggler
+// req: planning.taskjuggler, planning.tj.import
 // cspell:ignore alap onend
 const std = @import("std");
 const testing = std.testing;
 
 const Model = @import("../Model.zig");
 const day = @import("../../planning/day.zig");
-const parse = @import("../parse.zig");
-const read = @import("../read.zig");
+const load = @import("../load.zig");
+const Message = @import("../Message.zig");
 
 pub const project =
     \\project acme "Acme" 2027-03-01 - 2027-06-01 {
@@ -73,14 +73,12 @@ pub const project =
     \\}
 ;
 
-fn noFiles(_: *anyopaque, _: std.mem.Allocator, _: []const u8, _: []const u8) std.mem.Allocator.Error!?parse.Loader.Loaded {
-    return null;
-}
-
+/// What `text` means to Skein; a test fails on an error in it
 pub fn readText(arena: std.mem.Allocator, text: []const u8) !Model {
-    var dummy: u8 = 0;
-    const parsed = try parse.parse(arena, "acme.tjp", text, .{ .ctx = &dummy, .read = noFiles });
-    return read.read(arena, parsed.statements);
+    const loaded = try load.load(arena, "acme.tjp", text, .{});
+    for (loaded.messages) |m| if (m.severity == .@"error") std.debug.print("acme.tjp:{d}: {s} ({s})\n", .{ m.at.line, m.text, m.id });
+    try testing.expect(!loaded.failed);
+    return loaded.model;
 }
 
 test "a project: its interval, calendar, accounts, resources and tasks" {
@@ -143,4 +141,67 @@ test "the Skein ID an export kept, as written now and before #536" {
         try testing.expectEqualStrings("REQ-1", m.tasks[0].skein_id.?);
         try testing.expectEqual(@as(usize, 0), m.skipped.len);
     }
+}
+
+test "a plan Skein exported before #536 and #540: read, with warnings" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const text =
+        \\project p "P" 2027-03-01 - 2027-04-01 {
+        \\  balance cost income
+        \\}
+        \\account cost "Cost"
+        \\account income "Income"
+        \\extend task { text skein "Skein ID" }
+        \\task a "A" { skein "REQ-1" }
+    ;
+    const loaded = try load.load(arena.allocator(), "old.tjp", text, .{});
+    try testing.expect(!loaded.failed);
+    var lines: [3]u32 = undefined;
+    for (loaded.messages, 0..) |m, i| {
+        try testing.expectEqualStrings("skein_old_export", m.id);
+        try testing.expectEqual(Message.Severity.warning, m.severity);
+        lines[i] = m.at.line;
+    }
+    try testing.expectEqual(@as(usize, 3), loaded.messages.len);
+    try testing.expectEqualSlices(u32, &.{ 2, 6, 6 }, &lines);
+    try testing.expect(loaded.model.accounts[1].revenue);
+    try testing.expectEqualStrings("REQ-1", loaded.model.tasks[0].skein_id.?);
+}
+
+test "a property's own values: not those it inherits, the first scenario's, working hours added up" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const m = try readText(arena.allocator(),
+        \\project p "P" 2027-03-01 - 2027-04-01 {
+        \\  scenario plan "Plan" { scenario late "Late" }
+        \\}
+        \\account dev "Dev"
+        \\resource ann "Ann" {
+        \\  workinghours mon - fri 9:00 - 13:00
+        \\  workinghours wed off
+        \\}
+        \\task top "Top" {
+        \\  chargeset dev
+        \\  priority 900
+        \\  task sub "Sub" {
+        \\    late:effort 9d
+        \\    late:allocate ann
+        \\    effort 2d
+        \\  }
+        \\}
+    );
+    const ann = m.resource("ann").?.week.?;
+    try testing.expectEqual(@as(f64, 4), ann[0]);
+    try testing.expectEqual(@as(f64, 0), ann[2]);
+    try testing.expectEqual(@as(f64, 0), ann[5]);
+    const sub = m.tasks[1];
+    try testing.expectEqual(@as(?[]const u8, null), sub.account);
+    try testing.expectEqual(@as(?u32, null), sub.priority);
+    try testing.expectEqualStrings("2d", sub.effort.?);
+    try testing.expectEqual(@as(usize, 0), sub.allocate.len);
+    try testing.expectEqualStrings("dev", m.tasks[0].account.?);
+    var skipped: std.ArrayList(u8) = .empty;
+    for (m.skipped) |s| try skipped.print(arena.allocator(), "{s} ({d}, line {d}); ", .{ s.what, s.count, s.line });
+    try testing.expectEqualStrings("scenarios other than the first (1, line 2); values of scenarios other than the first (1, line 14); ", skipped.items);
 }

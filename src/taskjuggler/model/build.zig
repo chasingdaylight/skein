@@ -45,7 +45,8 @@ fn top(b: *Builder, n: *const Tree.Node) Error!void {
     }
     if (eql(u8, name, "include.properties")) return include(b, n);
     if (eql(u8, name, "supplement")) return supplement(b, n);
-    if (isOther(name)) return b.plan.others.append(b.arena, n);
+    // `extend` here only as Skein's exports before #540 wrote it
+    if (isOther(name) or eql(u8, name, "extend")) return b.plan.others.append(b.arena, n);
     try refs.check(b, null, n);
     try attrs.set(b, &b.plan.global, n);
 }

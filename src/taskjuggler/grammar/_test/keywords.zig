@@ -2,6 +2,7 @@
 //! tj3's check of a list's first item, `purge`'s scenario, the user's own
 //! attributes, `opennodes`, and the header before `project`.
 
+// req: planning.tj.language
 // cspell:ignore hierarchindex niku nikureport
 
 const std = @import("std");
