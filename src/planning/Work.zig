@@ -17,6 +17,7 @@ const Schema = @import("../schema/Schema.zig");
 const Calendar = @import("Calendar.zig");
 const Clock = @import("Clock.zig");
 const amount = @import("amount.zig");
+const assign = @import("assign.zig");
 const day = @import("day.zig");
 const from_plan = @import("from_plan.zig");
 
@@ -50,6 +51,8 @@ weekly: ?Amount = null,
 priority: u32 = default_priority,
 /// handles of the people who do it
 assignees: []const []const u8 = &.{},
+/// what each of its assignees says besides who, where the plan gives it
+allocation: []const assign.Options = &.{},
 /// what it belongs to: the value of its `milestone` role
 milestone: ?[]const u8 = null,
 /// the issue on the forge that it is (`#12`)

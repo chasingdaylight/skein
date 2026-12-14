@@ -1,8 +1,9 @@
 //! Who does the work, from its assignees as written. An assignee is a
 //! person's handle; a team of the resources file, which stands for all its
 //! members; or alternatives (`ann|ben`), of which the schedule picks one
-//! and keeps them for the task. A team among alternatives stands for each
-//! of its members as one.
+//! for each slot (Offer.zig), as TaskJuggler's `allocate` with
+//! `alternative` does. A team among alternatives stands for each of its
+//! members as one.
 
 const std = @import("std");
 
@@ -23,8 +24,17 @@ pub const Select = enum {
     most_booked,
     /// the first written
     first,
+    /// one at random, by the project's seed (`[schedule] seed`)
+    random,
 
-    pub const expected = "\"least-asked\", \"least-booked\", \"most-booked\" or \"first\"";
+    pub const expected = "\"least-asked\", \"least-booked\", \"most-booked\", \"first\" or \"random\"";
+
+    /// The mode of TaskJuggler's `select` named `word`
+    pub fn ofTaskJuggler(word: []const u8) ?Select {
+        const names = [_]struct { []const u8, Select }{ .{ "minallocated", .least_asked }, .{ "minloaded", .least_booked }, .{ "maxloaded", .most_booked }, .{ "order", .first }, .{ "random", .random } };
+        for (names) |n| if (std.mem.eql(u8, n[0], word)) return n[1];
+        return null;
+    }
 
     pub fn parse(text: []const u8) ?Select {
         var buf: [16]u8 = undefined;
@@ -35,27 +45,51 @@ pub const Select = enum {
     }
 };
 
+/// What an allocation says besides who: TaskJuggler's `persistent`,
+/// `mandatory` and `select`
+pub const Options = struct {
+    /// the one picked first is kept while they have time left
+    persistent: bool = false,
+    /// no slot is booked unless one of it is free
+    mandatory: bool = false,
+    /// how one is picked; null for the project's way
+    select: ?Select = null,
+};
+
+/// A choice, with the options of the allocation it came from
+pub const Pick = struct { options: Choice, how: Options };
+
 /// The choices `assignees` make, in their order: a team written alone
 /// gives one for each member, and a handle given twice counts once
 pub fn choices(arena: std.mem.Allocator, resources: *const Resources, assignees: []const []const u8) Error![]const Choice {
-    var out: std.ArrayList(Choice) = .empty;
-    for (assignees) |written| {
+    const all = try picks(arena, resources, assignees, &.{});
+    const out = try arena.alloc(Choice, all.len);
+    for (all, out) |p, *c| c.* = p.options;
+    return out;
+}
+
+/// The choices of `choices`, each with the options `how` gives the
+/// assignee it came from (none past its end)
+pub fn picks(arena: std.mem.Allocator, resources: *const Resources, assignees: []const []const u8, how: []const Options) Error![]const Pick {
+    var out: std.ArrayList(Pick) = .empty;
+    for (assignees, 0..) |written, n| {
+        const options: Options = if (n < how.len) how[n] else .{};
         if (std.mem.findScalar(u8, written, '|') == null) {
             const named: []const []const u8 = if (resources.team(written)) |t| t.members else &.{written};
-            for (named) |h| if (!has(out.items, h)) try out.append(arena, try arena.dupe([]const u8, &.{h}));
+            for (named) |h| if (!has(out.items, h)) try out.append(arena, .{ .options = try arena.dupe([]const u8, &.{h}), .how = options });
             continue;
         }
-        var options: std.ArrayList([]const u8) = .empty;
+        var alternatives: std.ArrayList([]const u8) = .empty;
         var parts = std.mem.splitScalar(u8, written, '|');
         while (parts.next()) |raw| {
             const part = std.mem.trim(u8, raw, " ");
             if (part.len == 0) continue;
             const named: []const []const u8 = if (resources.team(part)) |t| t.members else &.{part};
-            for (named) |h| if (!among(options.items, h)) {
-                try options.append(arena, h);
+            for (named) |h| if (!among(alternatives.items, h)) {
+                try alternatives.append(arena, h);
             };
         }
-        if (options.items.len > 0) try out.append(arena, options.items);
+        if (alternatives.items.len > 0) try out.append(arena, .{ .options = alternatives.items, .how = options });
     }
     return out.items;
 }
@@ -67,8 +101,8 @@ pub fn among(list: []const []const u8, handle: []const u8) bool {
 }
 
 /// Whether a choice of one already names `handle`
-fn has(list: []const Choice, handle: []const u8) bool {
-    for (list) |c| if (c.len == 1 and std.mem.eql(u8, c[0], handle)) return true;
+fn has(list: []const Pick, handle: []const u8) bool {
+    for (list) |c| if (c.options.len == 1 and std.mem.eql(u8, c.options[0], handle)) return true;
     return false;
 }
 
@@ -98,5 +132,7 @@ test "choices: handles, teams for their members, and alternatives" {
     try testing.expectEqual(5, (try handles(a, got)).len);
     try testing.expectEqual(.least_booked, Select.parse("least-booked").?);
     try testing.expectEqual(null, Select.parse("least_booked"));
-    try testing.expectEqual(null, Select.parse("random"));
+    try testing.expectEqual(.random, Select.parse("random").?);
+    try testing.expectEqual(null, Select.parse("minloaded"));
+    try testing.expectEqual(.least_booked, Select.ofTaskJuggler("minloaded").?);
 }

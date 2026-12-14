@@ -155,7 +155,8 @@ fn backward(placer: *Placer, i: usize, last: Moment, floor: ?Moment) Error!bool 
         if (placer.logs.first[i]) |f| e.setDays(f, placer.logs.last[i].?) else e.setMoments(last, last);
         return true;
     }
-    var offer = try Offer.init(placer.arena, &placer.book, placer.calendar, i, e.work, try placer.who(i));
+    var offer = try placer.offerOf(i);
+    defer placer.noteOffer(i, &offer);
     if (!offer.works()) return false;
     const c = placer.clock();
     const end_day = Clock.lastDayOf(last);

@@ -66,8 +66,10 @@ test "import taskjuggler: tasks as work items, resources, accounts, and what is 
     // the design ends, at a time of day (#472)
     const stored = try schedule(a, tmp.dir);
     try expectContains(stored, "[items.\"release.design\"]\nstart = 2027-03-01\nfinish = 2027-03-23\nend_time = \"13:00\"\nmode = \"fixed\"\n");
-    try expectContains(stored, "[items.\"release.build\"]\nstart = 2027-03-25\nstart_time = \"13:00\"\nfinish = 2027-03-31\nend_time = \"13:00\"\n");
-    try expectContains(stored, "[items.\"release\"]\nstart = 2027-03-01\nfinish = 2027-03-31\nend_time = \"13:00\"\n");
+    // ben, and ann where he is off or has given his four hours, slot by slot (#475)
+    try expectContains(stored, "[items.\"release.build\"]\nstart = 2027-03-25\nstart_time = \"13:00\"\nfinish = 2027-03-30\nend_time = \"12:00\"\n");
+    try expectContains(stored, "booked = { \"ann\" = 8.0, \"ben\" = 11.0 }\n");
+    try expectContains(stored, "[items.\"release\"]\nstart = 2027-03-01\nfinish = 2027-03-30\nend_time = \"12:00\"\n");
 }
 
 const plan_type =

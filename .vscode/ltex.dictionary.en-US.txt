@@ -123,3 +123,4 @@ zlint
 zwanzig
 SSDF
 alap
+Xoshiro

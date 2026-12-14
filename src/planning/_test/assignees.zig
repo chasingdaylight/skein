@@ -1,5 +1,5 @@
-//! Who does the work: alternatives, of which the schedule picks one, and
-//! teams, which stand for their members.
+//! Who does the work: alternatives, of which the schedule picks one for
+//! each slot, and teams, which stand for their members.
 
 // req: planning.alternatives
 const std = @import("std");
@@ -12,7 +12,7 @@ const write = availability.write;
 const start = availability.start;
 
 const two = "[calendar]\nworkdays = [\"mon\", \"tue\", \"wed\", \"thu\", \"fri\"]\n\n[people.ann]\n\n[people.ben]\n";
-const plan = "%task[t.a effort=5 owner=ann] Hers.\n\n%task[t.b effort=2 owner=ann|ben] Either.\n";
+const plan = "%task[t.a effort=2 owner=ann rank=900] Hers, Monday and Tuesday, first.\n\n%task[t.c start=2027-03-03 effort=1 owner=ben] His, on Wednesday.\n\n%task[t.b effort=4 owner=ann|ben] Either, slot by slot.\n";
 
 /// When t.b is done, with `select` as the way alternatives are picked
 fn either(comptime select: []const u8, expected: []const u8) !void {
@@ -25,11 +25,21 @@ fn either(comptime select: []const u8, expected: []const u8) !void {
     try expectContains(try r.check(), "no problems");
 }
 
-test "alternatives: the one least asked for by default, else the least or most booked, or the first written" {
-    // ann is asked for t.a; t.a is the more contended, and is booked first
-    const ben = "[items.\"t.b\"]\nstart = 2027-03-01\nfinish = 2027-03-02\n";
-    const ann = "[items.\"t.b\"]\nstart = 2027-03-08\nfinish = 2027-03-09\n";
-    inline for (.{ .{ "", ben }, .{ "select = \"least-asked\"", ben }, .{ "select = \"least-booked\"", ben }, .{ "select = \"most-booked\"", ann }, .{ "select = \"first\"", ann } }) |c| {
+test "alternatives: for each slot, the first free of the least asked for by default, else of the least or most booked, or of those written" {
+    // ann is busy on Monday and Tuesday, ben on Wednesday: whatever the
+    // way, t.b takes the one who is free, and is done on Thursday
+    const done = "[items.\"t.b\"]\nstart = 2027-03-01\nfinish = 2027-03-04\n";
+    // ben is the less asked for; booked alike on Thursday, they share it
+    // slot by slot, ties to the first written; ann comes first when
+    // written first or the most booked
+    inline for (.{
+        .{ "", "booked = { \"ann\" = 8.0, \"ben\" = 24.0 }" },
+        .{ "select = \"least-asked\"", "booked = { \"ann\" = 8.0, \"ben\" = 24.0 }" },
+        .{ "select = \"least-booked\"", "booked = { \"ann\" = 12.0, \"ben\" = 20.0 }" },
+        .{ "select = \"most-booked\"", "booked = { \"ann\" = 16.0, \"ben\" = 16.0 }" },
+        .{ "select = \"first\"", "booked = { \"ann\" = 16.0, \"ben\" = 16.0 }" },
+    }) |c| {
+        try either(c[0], done);
         try either(c[0], c[1]);
     }
 }
@@ -57,7 +67,9 @@ test "a team or an alternative that names nobody listed, and a way of picking th
     try expectContains(said, "t.x: 'nobody' is not among the people of .skein/resources.toml");
 
     var bad: Run = undefined;
-    try bad.init("%task[t.x effort=1 owner=ann] Hers.\n", "rank", start ++ "\nselect = \"random\"");
+    try bad.init("%task[t.x effort=1 owner=ann] Hers.\n", "rank", start ++ "\nselect = \"minloaded\"\nseed = -1");
     defer bad.deinit();
-    try expectContains(try bad.check(), "schedule.select: how one of alternatives is picked: \"least-asked\", \"least-booked\", \"most-booked\" or \"first\"");
+    const wrong = try bad.check();
+    try expectContains(wrong, "schedule.select: how one of alternatives is picked: \"least-asked\", \"least-booked\", \"most-booked\", \"first\" or \"random\"");
+    try expectContains(wrong, "schedule.seed: a whole number from 0: the seed of picks at random");
 }
