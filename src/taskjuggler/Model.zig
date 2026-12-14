@@ -86,6 +86,9 @@ pub const Task = struct {
     /// `duration`: calendar time, in minutes
     duration: ?u64 = null,
     milestone: bool = false,
+    /// no tasks under it, no size and no allocation, its own or inherited:
+    /// tj3 makes it a milestone when one end alone places it
+    unsized: bool = false,
     start: ?day.Day = null,
     last: ?day.Day = null,
     /// `scheduling alap`

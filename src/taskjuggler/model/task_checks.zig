@@ -1,7 +1,8 @@
 //! What tj3 checks of the task tree before it schedules (#477, from the
 //! reading on the issue): a dependency on the task itself, on a task it
 //! is part of or on one of its own, or given twice; a size or `milestone`
-//! on a task with tasks under it; a milestone with a size or both dates.
+//! on a task with tasks under it; a milestone with a size or both dates;
+//! a start, an end and a length or duration together.
 
 const std = @import("std");
 
@@ -22,10 +23,13 @@ pub fn check(b: *Builder) Error!void {
         var size: ?*const Tree.Node = null;
         var start: ?*const Tree.Node = null;
         var end: ?*const Tree.Node = null;
+        var scheduled = false;
         var targets: std.ArrayList([]const u8) = .empty;
         for (p.attrs.items) |a| {
-            if (a.inherited or (a.scenario != null and a.scenario.? != 0)) continue;
+            if (a.scenario != null and a.scenario.? != 0) continue;
             const word = a.keyword.word;
+            if (eql(u8, word, "scheduled")) scheduled = true;
+            if (a.inherited) continue;
             for (a.nodes) |n| {
                 if (eql(u8, word, "effort") or eql(u8, word, "length") or eql(u8, word, "duration")) {
                     size = n;
@@ -45,6 +49,9 @@ pub fn check(b: *Builder) Error!void {
         if (!container) if (milestone) |m| {
             if (size) |s| try b.report(.@"error", "milestone_duration", s.token, "the milestone '{s}' takes no time, so it has no '{s}'", .{ p.full_id, s.keyword.word });
             if (start != null and end != null) try b.report(.@"error", "milestone_start_end", m.token, "the milestone '{s}' is one moment: give it a start or an end, not both", .{p.full_id});
+        };
+        if (!container and milestone == null and start != null and end != null and !scheduled) if (size) |s| if (!eql(u8, s.keyword.word, "effort")) {
+            try b.report(.@"error", "task_overspecified", s.token, "the task '{s}' has a start, an end and a '{s}': one of the three is too many", .{ p.full_id, s.keyword.word });
         };
     }
 }

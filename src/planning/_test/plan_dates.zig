@@ -1,7 +1,8 @@
 //! A plan's dates as TaskJuggler checks them after scheduling: `minstart`,
-//! `maxstart`, `minend` and `maxend` warn, and move nothing.
+//! `maxstart`, `minend` and `maxend` warn, and move nothing; and the
+//! milestones it makes of tasks with no size.
 
-// req: planning.tj.checks
+// req: planning.tj.checks, planning.tj.unsized
 const std = @import("std");
 
 const availability = @import("availability.zig");
@@ -28,4 +29,25 @@ test "minstart, maxstart, minend and maxend: warned of after scheduling, moving 
     try expectContains(said, "b: it ends on 2027-03-02, before its minend, 2027-03-04 (minend)");
     try std.testing.expect(std.mem.find(u8, said, "a: it ends") == null);
     try std.testing.expect(std.mem.find(u8, said, "c: it") == null);
+}
+
+test "a task with no size and no allocation, placed at one end only: a milestone, as tj3 makes one" {
+    var r: Run = undefined;
+    defer r.deinit();
+    try r.init(
+        \\project p "P" 2027-03-01 - 2027-06-30
+        \\resource ann "Ann"
+        \\task a "A" { length 2d }
+        \\task m "M" { depends !a }
+        \\task s "S" { start 2027-03-05 }
+        \\task l "L" { scheduling alap end 2027-03-10 }
+        \\task b "B" { allocate ann }
+        \\
+    );
+    const out = try r.schedule();
+    try expectContains(out, "[items.\"m\"]\nstart = 2027-03-02\nfinish = 2027-03-02\n");
+    try expectContains(out, "[items.\"s\"]\nstart = 2027-03-05\nfinish = 2027-03-05\nmode = \"fixed\"");
+    try expectContains(out, "[items.\"l\"]\nstart = 2027-03-09\nfinish = 2027-03-09\nmode = \"late\"");
+    // an allocation makes it no milestone
+    try expectContains(out, "booked = { \"ann\" = 8.0 }");
 }

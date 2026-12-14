@@ -36,6 +36,10 @@ pub fn read(arena: std.mem.Allocator, plan: *Plan, taken: Taken) Error!Model {
     for (r.pending_precedes.items) |x| for (r.tasks.items) |*t| if (eql(t.id, x.task)) {
         t.depends = try std.mem.concat(arena, Model.Dependency, &.{ t.depends, &.{x.dependency} });
     };
+    // a milestone by itself, as tj3 makes one: unsized, placed at one end only
+    for (r.tasks.items) |*t| if (t.unsized and !t.milestone) {
+        t.milestone = if (t.late) t.start == null and t.depends.len == 0 else t.last == null;
+    };
     for (r.revenue.items) |id| for (r.accounts.items) |*a| if (eql(a.id, id)) {
         a.revenue = true;
     };
