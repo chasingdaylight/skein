@@ -17,6 +17,8 @@ const Error = std.mem.Allocator.Error;
 pub fn fill(arena: std.mem.Allocator, w: *Work, model: *const Model, t: *const Model.Task) Error!void {
     w.start = t.start;
     w.finish = t.last;
+    w.start_minute = t.start_minute;
+    w.end_minute = t.end_minute;
     w.min_start = t.min_start;
     w.max_start = t.max_start;
     w.min_end = t.min_end;

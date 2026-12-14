@@ -34,6 +34,18 @@ pub fn dateOf(v: Tree.Value) ?Date {
     }
 }
 
+/// The minute of the day of the date `v`, when it is later than midnight
+pub fn minuteOf(v: Tree.Value) ?u16 {
+    const t = switch (v) {
+        .token => |t| t,
+        .group => |g| if (g.len == 4 and g[1] == .token) g[1].token else return null,
+        else => return null,
+    };
+    if (t.kind != .date) return null;
+    const m: u16 = @as(u16, t.value.date.hour) * 60 + t.value.date.minute;
+    return if (m == 0) null else m;
+}
+
 /// The last day of an interval that ends at `v`: the day before, unless the end is later in its day
 pub fn lastDayOf(v: Tree.Value) ?day.Day {
     const d = dateOf(v) orelse return null;

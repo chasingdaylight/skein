@@ -44,8 +44,10 @@ pub fn task(self: *Reader, p: *const Property) Error!void {
             t.milestone = true;
         } else if (eql(k, "start")) {
             if (values.dateOf(v[0])) |d| t.start = d.day;
+            t.start_minute = values.minuteOf(v[0]);
         } else if (eql(k, "end")) {
             t.last = values.lastDayOf(v[0]);
+            t.end_minute = values.minuteOf(v[0]);
         } else if (eql(k, "minstart") or eql(k, "maxstart")) {
             const d = if (values.dateOf(v[0])) |x| x.day else null;
             if (eql(k, "minstart")) t.min_start = d else t.max_start = d;

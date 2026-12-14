@@ -119,7 +119,7 @@ pub fn span(self: *Placer, i: usize) Error!void {
     defer self.noteOffer(i, &offer);
     var left: ?f64 = if (w.estimate != null) self.todo(i) else null;
     if (left) |n| self.wanted[i] += n else for (offer.people, 0..) |maybe, k| if (maybe) |p| {
-        const could: f64 = @floatFromInt(try self.book.capacity(p, first, last, offer.caps));
+        const could: f64 = @floatFromInt(try self.book.capacity(p, first, last, offer.caps, .{ .first_slot = Clock.minuteOf(from) / c.slot, .end_slot = if (Clock.dayOf(to) == last) Clock.minuteOf(to) / c.slot else null }));
         self.wanted[i] += could * offer.efficiency(k);
     };
     var d = first;
