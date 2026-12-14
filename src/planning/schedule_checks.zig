@@ -17,6 +17,7 @@ const assign = @import("assign.zig");
 const Overlay = @import("../forge/Overlay.zig");
 const planning_forge = @import("forge.zig");
 const day = @import("day.zig");
+const tj_checks = @import("tj_checks.zig");
 const schedule = @import("schedule.zig");
 const stored = @import("stored.zig");
 const starts = @import("starts.zig");
@@ -105,6 +106,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Proje
             if (finish > due) try report.add(item.file, item.line, 1, "{s}: it finishes on {s}, after its milestone {s} ({s})", .{ item.id, &day.format(finish), target.id, &day.format(due) });
         }
     }
+    if (graph.plan) |*plan| try tj_checks.run(arena, &plan.model, entries, report);
     // what the forge says is part of the schedule: without it, the stored one is not compared
     if (collected.unlearned > 0) {
         try report.warn(stored.toml_file, 0, 0, "the stored schedule is not checked: {d} issue{s} of work items could not be learned from the forge ({s})", .{ collected.unlearned, if (collected.unlearned == 1) "" else "s", collected.why });
