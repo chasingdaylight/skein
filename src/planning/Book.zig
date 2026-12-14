@@ -1,8 +1,7 @@
 //! Whose time is booked to which work. Time is counted in slots of working
-//! time (an hour by default); a person has each slot once, so what one
-//! task books is not free for another. Skein plans days and the hours in
-//! them, not times of day: a person's day is so many slots, of which some
-//! are booked.
+//! time (an hour by default) at times of day (#472); a person has each slot
+//! once, so what one task books is not free for another. A person's
+//! working day runs from 9:00 for their capacity that day (Clock.zig).
 //!
 //! What a person can be booked is limited by the day (their capacity that
 //! day, rounded up to a slot) and by the week (their capacity of its days,
@@ -13,6 +12,7 @@
 
 const std = @import("std");
 
+const Clock = @import("Clock.zig");
 const Resources = @import("Resources.zig");
 const day = @import("day.zig");
 
@@ -21,11 +21,16 @@ const Error = std.mem.Allocator.Error;
 const Book = @This();
 
 const Slots = std.AutoHashMapUnmanaged(day.Day, u32);
+/// per day, the slots booked, by their place in the day
+const Used = std.AutoHashMapUnmanaged(day.Day, std.DynamicBitSetUnmanaged);
 
 arena: std.mem.Allocator,
 resources: *const Resources,
 /// the hours of a slot
 slot: f64,
+clock: Clock,
+/// per person: which slots of each day are booked
+used: []Used,
 /// per person: the slots booked each day, each week by its Monday, and
 /// each month by its first day
 days: []Slots,
@@ -44,6 +49,8 @@ pub const Booking = struct {
     person: usize,
     on: day.Day,
     slots: u32,
+    /// the slots booked, by their place in the day
+    at: []const u16,
 };
 
 pub fn init(arena: std.mem.Allocator, resources: *const Resources, slot_minutes: u16) Error!Book {
@@ -58,7 +65,24 @@ pub fn init(arena: std.mem.Allocator, resources: *const Resources, slot_minutes:
     @memset(days, .empty);
     @memset(weeks, .empty);
     @memset(caps, .empty);
-    return .{ .arena = arena, .resources = resources, .slot = @as(f64, @floatFromInt(slot_minutes)) / 60.0, .days = days, .weeks = weeks, .months = months, .totals = totals, .week_caps = caps };
+    const used = try arena.alloc(Used, n);
+    @memset(used, .empty);
+    return .{ .arena = arena, .resources = resources, .slot = @as(f64, @floatFromInt(slot_minutes)) / 60.0, .clock = .{ .slot = slot_minutes }, .used = used, .days = days, .weeks = weeks, .months = months, .totals = totals, .week_caps = caps };
+}
+
+/// The person's working slots on `d`, by their place in the day: from
+/// 9:00, their capacity that day, each slot begun counted
+pub fn window(self: *const Book, p: usize, d: day.Day) struct { first: u32, count: u32 } {
+    const first = Clock.day_start / self.clock.slot;
+    return .{ .first = first, .count = @min(self.slotsOf(self.resources.people[p].capacity(d)), self.clock.perDay() - first) };
+}
+
+/// Whether the slot `i` of `d` is one the person works and nothing has booked
+pub fn freeAt(self: *const Book, p: usize, d: day.Day, i: u32) bool {
+    const w = self.window(p, d);
+    if (i < w.first or i >= w.first + w.count) return false;
+    const bits = self.used[p].getPtr(d) orelse return true;
+    return !bits.isSet(i);
 }
 
 /// The slots that hold `hours`, the last one begun counted whole
@@ -136,14 +160,33 @@ pub fn capacity(self: *Book, p: usize, first: day.Day, last: day.Day, caps: Caps
     return total;
 }
 
-/// Books `n` slots of the person on `d` to the work
-pub fn take(self: *Book, work: usize, p: usize, d: day.Day, n: u32) Error!void {
+/// Books the slots `at` of the person on `d` to the work
+pub fn take(self: *Book, work: usize, p: usize, d: day.Day, at: []const u16) Error!void {
+    const n: u32 = @intCast(at.len);
     if (n == 0) return;
+    const e = try self.used[p].getOrPut(self.arena, d);
+    if (!e.found_existing) e.value_ptr.* = try .initEmpty(self.arena, self.clock.perDay());
+    for (at) |i| e.value_ptr.set(i);
     try add(self.arena, &self.days[p], d, n);
     try add(self.arena, &self.weeks[p], day.monday(d), n);
     try add(self.arena, &self.months[p], day.firstOfMonth(d), n);
     self.totals[p] += n;
-    try self.all.append(self.arena, .{ .work = work, .person = p, .on = d, .slots = n });
+    try self.all.append(self.arena, .{ .work = work, .person = p, .on = d, .slots = n, .at = try self.arena.dupe(u16, at) });
+}
+
+/// Books `n` slots of the person on `d` where they are free: those they
+/// work first, from 9:00, then the rest of the day
+pub fn takeFirst(self: *Book, work: usize, p: usize, d: day.Day, n: u32) Error!void {
+    var at: std.ArrayList(u16) = .empty;
+    const w = self.window(p, d);
+    const per = self.clock.perDay();
+    var k: u32 = 0;
+    while (k < per and at.items.len < n) : (k += 1) {
+        const i = (w.first + k) % per;
+        const taken = if (self.used[p].getPtr(d)) |bits| bits.isSet(i) else false;
+        if (!taken) try at.append(self.arena, @intCast(i));
+    }
+    try self.take(work, p, d, at.items);
 }
 
 fn add(arena: std.mem.Allocator, map: *Slots, key: day.Day, n: u32) Error!void {
@@ -155,6 +198,8 @@ fn add(arena: std.mem.Allocator, map: *Slots, key: day.Day, n: u32) Error!void {
 /// Takes back every booking made since there were `count` of them
 pub fn undo(self: *Book, count: usize) void {
     for (self.all.items[count..]) |b| {
+        const bits = self.used[b.person].getPtr(b.on).?;
+        for (b.at) |i| bits.unset(i);
         self.days[b.person].getPtr(b.on).?.* -= b.slots;
         self.weeks[b.person].getPtr(day.monday(b.on)).?.* -= b.slots;
         self.months[b.person].getPtr(day.firstOfMonth(b.on)).?.* -= b.slots;
@@ -191,10 +236,10 @@ test "a person's slots: by the day and by the week, each booked once" {
     try testing.expectEqual(7, try book.free(0, monday));
     try testing.expectEqual(32, try book.capacity(0, monday, monday + 6, .{}));
     try testing.expectEqual(0, try book.free(0, monday + 5));
-    for (0..4) |i| try book.take(0, 0, monday + @as(day.Day, @intCast(i)), 7);
+    for (0..4) |i| try book.takeFirst(0, 0, monday + @as(day.Day, @intCast(i)), 7);
     try testing.expectEqual(4, try book.free(0, monday + 4));
     try testing.expectEqual(8, try book.free(1, monday));
-    try book.take(1, 1, monday, 5);
+    try book.takeFirst(1, 1, monday, 5);
     try testing.expectEqual(3, try book.free(1, monday));
     book.undo(4);
     try testing.expectEqual(8, try book.free(1, monday));

@@ -1,8 +1,8 @@
-//! What the people of a task can give it on a day: the slots each has
-//! free, no more than the task takes of one person a day and a week (its
-//! `daily` and `weekly` roles), and no more than those of its people who
-//! must be free and do no work (an efficiency of 0: a room, a machine)
-//! have free that day.
+//! What the people of a task can give it on a day, slot by slot (#472):
+//! the slots each has free, no more than the task takes of one person a
+//! day and a week (its `daily` and `weekly` roles), and only in slots
+//! where those of its people who must be free and do no work (an
+//! efficiency of 0: a room, a machine) are free.
 
 const std = @import("std");
 
@@ -58,35 +58,34 @@ pub fn works(self: *const Offer) bool {
     return false;
 }
 
-/// The slots each of the people can give on `d`, in their order. One who
-/// is not listed has the calendar's day, and no limit but the task's.
-pub fn on(self: *Offer, d: day.Day) Error![]const u32 {
+/// Counts the slots each of the people can give on `d`, for `can`. One
+/// who is not listed has the calendar's working day, and no limit but the task's.
+pub fn on(self: *Offer, d: day.Day) Error!void {
     const monday = day.monday(d);
     if (self.monday == null or self.monday.? != monday) {
         self.monday = monday;
         @memset(self.in_week, 0);
     }
-    var must_be_free: u32 = std.math.maxInt(u32);
-    for (self.people, self.slots, self.in_week, 0..) |maybe, *n, taken, k| {
-        const has = if (maybe) |p| try self.book.free(p, d) else if (self.calendar.isWorking(d)) self.book.daySlots() else 0;
+    for (self.people, self.slots, self.in_week) |maybe, *n, taken| {
+        const has = if (maybe) |p| try self.book.free(p, d) else self.book.clock.working(self.calendar, d).count;
         n.* = @min(has, self.caps.daily, self.caps.weekly -| taken);
-        if (self.efficiency(k) == 0) must_be_free = @min(must_be_free, n.*);
     }
-    for (self.slots) |*n| n.* = @min(n.*, must_be_free);
-    return self.slots;
 }
 
-/// Books `n` slots of the task's person `k` on `d`; one who is not listed
-/// is not booked
-pub fn take(self: *Offer, k: usize, d: day.Day, n: u32) Error!void {
+/// Whether the person `k` can give the slot `i` of `d`, after `on(d)`,
+/// having given `used` slots that day already
+pub fn can(self: *const Offer, k: usize, d: day.Day, i: u32, used: usize) bool {
+    if (self.slots[k] <= used) return false;
+    if (self.people[k]) |p| return self.book.freeAt(p, d, i);
+    const w = self.book.clock.working(self.calendar, d);
+    return i >= w.first and i < w.first + w.count;
+}
+
+/// Books the slots `at` of the task's person `k` on `d`; one who is not
+/// listed is not booked
+pub fn take(self: *Offer, k: usize, d: day.Day, at: []const u16) Error!void {
+    const n: u32 = @intCast(at.len);
     self.in_week[k] += n;
-    if (self.people[k]) |p| try self.book.take(self.work, p, d, n);
-}
-
-/// Books those who do no work on `d`, after `on(d)`: for the `n` slots
-/// the task was worked on, as far as they are free
-pub fn hold(self: *Offer, d: day.Day, n: u32) Error!void {
-    for (self.slots, 0..) |has, k| {
-        if (self.efficiency(k) == 0) try self.take(k, d, @min(n, has));
-    }
+    self.slots[k] -|= n;
+    if (self.people[k]) |p| try self.book.take(self.work, p, d, at);
 }

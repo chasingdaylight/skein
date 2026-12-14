@@ -80,10 +80,11 @@ test "a gantt request: the chart, its sections, the critical path, a baseline's 
     try testing.expectEqual(.ok, (try render_command.run(testing.io, a, .{ .common = .{ .root = root }, .out = out_dir })).status);
     const chart = try tmp.dir.readFileAlloc(testing.io, "out/plan/chart.md", a, .limited(1 << 16));
     // weekends and the holiday are left out; the parent is a section of its parts
-    try expectContains(chart, "```mermaid\ngantt\n  dateFormat YYYY-MM-DD\n  excludes weekends, 2027-03-10\n  section t.all\n  t.all :t1, 2027-03-01, 2027-03-13\n  t.design :crit, t2, 2027-03-01, 2027-03-06\n");
-    // the build: Monday the 8th, past the holiday, four working days
-    try expectContains(chart, "  t.build :crit, t3, 2027-03-08, 2027-03-13\n  t.docs :t4, 2027-03-08, 2027-03-09\n  section Work\n  t.gate :milestone, t5, 2027-03-15, 0d\n```");
-    try expectContains(chart, "| [`t.docs`](plan.md#t.docs) | 2027-03-08 | 2027-03-08 | 4 | [`t.design`](plan.md#t.design) |");
+    try expectContains(chart, "```mermaid\ngantt\n  dateFormat YYYY-MM-DD\n  excludes weekends, 2027-03-10\n  section t.all\n  t.all :crit, t1, 2027-03-01, 2027-03-13\n  t.design :crit, t2, 2027-03-01, 2027-03-06\n");
+    // the build: Monday the 8th, past the holiday, four working days; the
+    // gate when it ends, Friday at 17:00 (#472)
+    try expectContains(chart, "  t.build :crit, t3, 2027-03-08, 2027-03-13\n  t.docs :t4, 2027-03-08, 2027-03-09\n  section Work\n  t.gate :milestone, t5, 2027-03-12, 0d\n```");
+    try expectContains(chart, "| [`t.docs`](plan.md#t.docs) | 2027-03-08 | 2027-03-08 | 3 | [`t.design`](plan.md#t.design) |");
     try expectContains(chart, "| [`t.build`](plan.md#t.build) | 2027-03-08 | 2027-03-12 | **critical** 0 |");
     // by assignee, with the baseline's bars: the build was a day shorter then
     try expectContains(chart, "  section ann\n  t.design :crit, t1, 2027-03-01, 2027-03-06\n  t.design at b1 :done, t2, 2027-03-01, 2027-03-06\n");
