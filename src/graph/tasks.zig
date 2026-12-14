@@ -25,6 +25,14 @@ const eql = std.mem.eql;
 pub const Plan = struct {
     file: []const u8,
     model: Model,
+
+    /// Gives `project`'s schedule what the plan says in place of its
+    /// configuration: where work starts (the project's start), and the day
+    /// the plan is as of (`now`)
+    pub fn settle(self: *const Plan, project: *Project) void {
+        if (self.model.start) |s| project.schedule_start = s;
+        if (self.model.now) |n| project.schedule_as_of = n;
+    }
 };
 
 /// Reads the plan the project names and adds its tasks to `items`, those of

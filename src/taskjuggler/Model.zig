@@ -45,6 +45,9 @@ pub const Resource = struct {
     absent: []const values.Range = &.{},
     /// its own week, when it has one
     week: ?[7]f64 = null,
+    /// its login on the forge (`Login`, declared with `extend resource`)
+    login: ?[]const u8 = null,
+    line: u32 = 0,
 };
 
 pub const Account = struct {
@@ -125,13 +128,27 @@ pub fn isGroup(self: *const Model, id: []const u8) bool {
     return false;
 }
 
-/// The resources of the group `id`, its groups' too, that are no group
+/// The handles of the resources of the group `id`, its groups' too, that are no group
 pub fn members(self: *const Model, arena: std.mem.Allocator, id: []const u8) std.mem.Allocator.Error![]const []const u8 {
     var out: std.ArrayList([]const u8) = .empty;
     for (self.resources) |r| {
         const p = r.parent orelse continue;
         if (!std.mem.eql(u8, p, id)) continue;
-        if (self.isGroup(r.id)) try out.appendSlice(arena, try self.members(arena, r.id)) else try out.append(arena, r.id);
+        if (self.isGroup(r.id)) try out.appendSlice(arena, try self.members(arena, r.id)) else try out.append(arena, self.handle(r.id));
     }
+    return out.items;
+}
+
+/// What names the resource `id` in Skein: its login, else its ID
+pub fn handle(self: *const Model, id: []const u8) []const u8 {
+    const r = self.resource(id) orelse return id;
+    return r.login orelse id;
+}
+
+/// An allocation (`ann|ben`, alternatives) with the handles of its resources
+pub fn handles(self: *const Model, arena: std.mem.Allocator, allocation: []const u8) std.mem.Allocator.Error![]const u8 {
+    var out: std.ArrayList(u8) = .empty;
+    var it = std.mem.splitScalar(u8, allocation, '|');
+    while (it.next()) |id| try out.print(arena, "{s}{s}", .{ if (out.items.len > 0) "|" else "", self.handle(id) });
     return out.items;
 }

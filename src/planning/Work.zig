@@ -17,6 +17,7 @@ const Schema = @import("../schema/Schema.zig");
 const Calendar = @import("Calendar.zig");
 const amount = @import("amount.zig");
 const day = @import("day.zig");
+const from_plan = @import("from_plan.zig");
 
 const Amount = amount.Amount;
 
@@ -153,7 +154,8 @@ fn withPredecessors(out: *std.ArrayList(Work), after: *const Edges) []Work {
     return out.items;
 }
 
-fn qualify(arena: std.mem.Allocator, repo: ?[]const u8, id: []const u8) std.mem.Allocator.Error![]const u8 {
+/// `id`, as `repo:id` for an item of the repository `repo`
+pub fn qualify(arena: std.mem.Allocator, repo: ?[]const u8, id: []const u8) std.mem.Allocator.Error![]const u8 {
     const name = repo orelse return id;
     return arena.print("{s}:{s}", .{ name, id });
 }
@@ -161,7 +163,7 @@ fn qualify(arena: std.mem.Allocator, repo: ?[]const u8, id: []const u8) std.mem.
 /// Adds the work items of `graph` (of the repository `repo`, null for this
 /// one) to `out`, and their links to `after` and their `parents`. A link of
 /// this repository to an item of another that `network` resolves orders
-/// work across them.
+/// work across them. With a plan, the work is its tasks, in its order.
 fn gather(arena: std.mem.Allocator, out: *std.ArrayList(Work), after: *Edges, schema: *const Schema, graph: *const Graph, repo: ?[]const u8, network: ?*const Network) std.mem.Allocator.Error!void {
     const first = out.items.len;
     for (graph.items) |*item| {
@@ -169,55 +171,73 @@ fn gather(arena: std.mem.Allocator, out: *std.ArrayList(Work), after: *Edges, sc
         const p = t.planning orelse continue;
         if (item.isTombstone(t)) continue;
         var w: Work = .{ .item = item, .id = try qualify(arena, repo, item.id), .repo = repo };
-        if (p.attribute(.start)) |a| w.start = if (item.attribute(a)) |v| day.parse(v) else null;
-        if (p.attribute(.finish)) |a| w.finish = if (item.attribute(a)) |v| day.parse(v) else null;
-        if (p.attribute(.duration)) |a| w.duration = if (item.attribute(a)) |v| amount.parse(v) else null;
-        if (p.attribute(.estimate)) |a| w.estimate = if (item.attribute(a)) |v| amount.parse(v) else null;
-        if (p.attribute(.lag)) |a| w.lag = if (item.attribute(a)) |v| amount.parse(v) orelse .none else .none;
-        if (p.attribute(.remaining)) |a| w.remaining = if (item.attribute(a)) |v| amount.parse(v) else null;
-        if (p.attribute(.daily)) |a| w.daily = if (item.attribute(a)) |v| amount.parse(v) else null;
-        if (p.attribute(.weekly)) |a| w.weekly = if (item.attribute(a)) |v| amount.parse(v) else null;
-        if (p.attribute(.assignees)) |a| for (item.attributes) |attr| {
-            if (!std.mem.eql(u8, attr.name, a)) continue;
-            w.assignees = if (attr.values.len > 0) attr.values else try arena.dupe([]const u8, &.{attr.value});
-        };
-        if (p.attribute(.priority)) |a| if (item.attribute(a)) |v| {
-            w.priority = priorityOf(t, a, v);
-        };
-        if (p.attribute(.mode)) |a| w.written_mode = item.attribute(a);
-        if (p.attribute(.milestone)) |a| if (item.attribute(a)) |m| {
-            // a milestone of another repository's own is named with its repository
-            w.milestone = if (repo != null and std.mem.findScalar(u8, m, ':') == null) try qualify(arena, repo, m) else m;
-        };
-        if (p.attribute(.issue)) |a| w.issue = item.attribute(a);
-        if (p.attribute(.account)) |a| w.account = item.attribute(a);
-        if (p.attribute(.start_charge)) |a| w.start_charge = item.attribute(a);
-        if (p.attribute(.finish_charge)) |a| w.finish_charge = item.attribute(a);
+        if (graph.plan) |*plan| {
+            // work with no task is not scheduled
+            try from_plan.fill(arena, &w, &plan.model, &plan.model.tasks[item.task orelse continue]);
+        } else try fromAttributes(arena, &w, t, &p, item, repo);
         w.done = Schema.names.contains(p.doneStatuses(t.statuses, t.tombstone), item.effectiveStatus(t));
         try out.append(arena, w);
     }
-    // links: `a precedes b` and `b follows a` make a a predecessor of b; `a parent b` makes b a parent of a
-    for (out.items[first..]) |*w| {
-        var parents: std.ArrayList([]const u8) = .empty;
-        var bounds: std.ArrayList(Bound) = .empty;
-        for (w.item.links) |link| {
-            const role = (schema.linkType(link.type_name) orelse continue).planning orelse continue;
-            const target = (try targetOf(arena, graph, repo, network, link.target)) orelse continue;
-            switch (role) {
-                .precedes => try addAfter(arena, after, target, w.id),
-                .follows => try addAfter(arena, after, w.id, target),
-                .start_to_start => try bounds.append(arena, .{ .kind = .start_to_start, .target = target }),
-                .finish_to_finish => try bounds.append(arena, .{ .kind = .finish_to_finish, .target = target }),
-                .start_to_finish => try bounds.append(arena, .{ .kind = .start_to_finish, .target = target }),
-                .parent => try parents.append(arena, target),
-                .blocks => {},
-            }
+    if (graph.plan) |*plan| {
+        var ids: from_plan.Ids = .empty;
+        for (graph.items) |item| if (item.task) |i| try ids.put(arena, plan.model.tasks[i].id, item.id);
+        for (out.items[first..]) |*w| {
+            for (try from_plan.order(arena, w, &plan.model.tasks[w.item.task.?], &ids, repo)) |before| try addAfter(arena, after, w.id, before);
         }
-        w.parents = parents.items;
-        w.bounds = bounds.items;
+        return;
     }
+    for (out.items[first..]) |*w| try linksOf(arena, w, after, schema, graph, repo, network);
 }
 
+/// Gives `w` the values of its item's attributes, by the planning roles of its type
+fn fromAttributes(arena: std.mem.Allocator, w: *Work, t: *const Schema.ItemType, p: *const Planning, item: *const Item, repo: ?[]const u8) std.mem.Allocator.Error!void {
+    if (p.attribute(.start)) |a| w.start = if (item.attribute(a)) |v| day.parse(v) else null;
+    if (p.attribute(.finish)) |a| w.finish = if (item.attribute(a)) |v| day.parse(v) else null;
+    if (p.attribute(.duration)) |a| w.duration = if (item.attribute(a)) |v| amount.parse(v) else null;
+    if (p.attribute(.estimate)) |a| w.estimate = if (item.attribute(a)) |v| amount.parse(v) else null;
+    if (p.attribute(.lag)) |a| w.lag = if (item.attribute(a)) |v| amount.parse(v) orelse .none else .none;
+    if (p.attribute(.remaining)) |a| w.remaining = if (item.attribute(a)) |v| amount.parse(v) else null;
+    if (p.attribute(.daily)) |a| w.daily = if (item.attribute(a)) |v| amount.parse(v) else null;
+    if (p.attribute(.weekly)) |a| w.weekly = if (item.attribute(a)) |v| amount.parse(v) else null;
+    if (p.attribute(.assignees)) |a| for (item.attributes) |attr| {
+        if (!std.mem.eql(u8, attr.name, a)) continue;
+        w.assignees = if (attr.values.len > 0) attr.values else try arena.dupe([]const u8, &.{attr.value});
+    };
+    if (p.attribute(.priority)) |a| if (item.attribute(a)) |v| {
+        w.priority = priorityOf(t, a, v);
+    };
+    if (p.attribute(.mode)) |a| w.written_mode = item.attribute(a);
+    if (p.attribute(.milestone)) |a| if (item.attribute(a)) |m| {
+        // a milestone of another repository's own is named with its repository
+        w.milestone = if (repo != null and std.mem.findScalar(u8, m, ':') == null) try qualify(arena, repo, m) else m;
+    };
+    if (p.attribute(.issue)) |a| w.issue = item.attribute(a);
+    if (p.attribute(.account)) |a| w.account = item.attribute(a);
+    if (p.attribute(.start_charge)) |a| w.start_charge = item.attribute(a);
+    if (p.attribute(.finish_charge)) |a| w.finish_charge = item.attribute(a);
+}
+
+/// The links of `w`'s item that plan: `a precedes b` and `b follows a`
+/// make a a predecessor of b; `a parent b` makes b a parent of a
+fn linksOf(arena: std.mem.Allocator, w: *Work, after: *Edges, schema: *const Schema, graph: *const Graph, repo: ?[]const u8, network: ?*const Network) std.mem.Allocator.Error!void {
+    var parents: std.ArrayList([]const u8) = .empty;
+    var bounds: std.ArrayList(Bound) = .empty;
+    for (w.item.links) |link| {
+        const role = (schema.linkType(link.type_name) orelse continue).planning orelse continue;
+        const target = (try targetOf(arena, graph, repo, network, link.target)) orelse continue;
+        switch (role) {
+            .precedes => try addAfter(arena, after, target, w.id),
+            .follows => try addAfter(arena, after, w.id, target),
+            .start_to_start => try bounds.append(arena, .{ .kind = .start_to_start, .target = target }),
+            .finish_to_finish => try bounds.append(arena, .{ .kind = .finish_to_finish, .target = target }),
+            .start_to_finish => try bounds.append(arena, .{ .kind = .start_to_finish, .target = target }),
+            .parent => try parents.append(arena, target),
+            .blocks => {},
+        }
+    }
+    w.parents = parents.items;
+    w.bounds = bounds.items;
+}
 /// Records `before` as a predecessor of `later`
 fn addAfter(arena: std.mem.Allocator, after: *Edges, later: []const u8, before: []const u8) std.mem.Allocator.Error!void {
     const e = try after.getOrPut(arena, later);

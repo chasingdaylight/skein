@@ -46,10 +46,10 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Schedule) !Workspace.O
     const entries = try schedule.compute(arena, works, all, try tracking.settings(io, arena, ws.root, &ws.project));
 
     var out: std.ArrayList(u8) = .empty;
-    // the mode, where the type has one and the item names none
+    // the mode, where the type has one and the item names none; a plan's tasks say theirs
     var marked: usize = 0;
     var by_hand: std.ArrayList([]const u8) = .empty;
-    for (entries) |*e| {
+    for (if (ws.graph.plan == null) entries else entries[0..0]) |*e| {
         // another repository's work is written by its own `skein schedule`
         if (e.work.repo != null) continue;
         if (e.mode != .float or e.work.written_mode != null) continue;

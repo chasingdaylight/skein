@@ -168,7 +168,7 @@ pub const Reader = struct {
         if (eql(k, "extend")) {
             if (eql(n.values[0].token.text, "task")) return;
             if (n.values[1] == .block) for (n.values[1].block) |d| {
-                try self.skip(d.token, "attributes of their own of resources (extend)");
+                if (!eql(d.values[0].token.text, "Login")) try self.skip(d.token, "attributes of their own of resources (extend)");
             };
             return;
         }
@@ -176,7 +176,7 @@ pub const Reader = struct {
     }
 
     fn resource(self: *Reader, p: *const Property) Error!void {
-        var r: Model.Resource = .{ .id = p.id, .name = p.name, .parent = if (p.parent) |i| self.plan.get(i).id else null };
+        var r: Model.Resource = .{ .id = p.id, .name = p.name, .parent = if (p.parent) |i| self.plan.get(i).id else null, .line = p.token.at.line };
         for (try self.own(p)) |n| {
             const k = n.keyword.word;
             if (eql(k, "rate")) {
@@ -191,6 +191,8 @@ pub const Reader = struct {
                 var week = r.week orelse self.model.week;
                 values.workingHours(n, &week);
                 r.week = week;
+            } else if (eql(k, "Login")) {
+                r.login = n.values[0].token.text;
             } else try self.skip(n.token, try self.arena.print("resource {s}", .{k}));
         }
         try self.resources.append(self.arena, r);
