@@ -252,7 +252,7 @@ pub fn place(self: *Placer, i: usize, start: Clock.Moment) Error!void {
     }
     // what it finishes with: it finishes no earlier (starts.zig)
     const finish_floor = (starts.floorsOf(self.entries, w) orelse starts.Floors{}).finish;
-    const by_effort = w.estimate != null and w.duration == null and w.assignees.len > 0 and !self.has_children[i];
+    const by_effort = w.byEffort() and !self.has_children[i];
     if (by_effort and !w.estimate.?.isZero()) {
         if (try self.effort(i, start)) {
             // effort put in early waits to finish with it
@@ -266,8 +266,14 @@ pub fn place(self: *Placer, i: usize, start: Clock.Moment) Error!void {
         e.stuck = true;
         return;
     }
-    const slots = self.spanSlots(w);
     var first = if (self.logs.first[i]) |f| Clock.at(f, 0) else self.notBeforeAt(start);
+    // calendar time runs from where it may start, working or not
+    if (w.elapsed) |m| {
+        e.setMoments(c.alignUp(first), c.afterCalendar(first, m / c.slot));
+        try self.span(i);
+        return;
+    }
+    const slots = self.spanSlots(w);
     // a span moves later, whole, to finish with it
     if (finish_floor) |f| if (self.logs.first[i] == null) {
         const days = w.spanDays(self.calendar);

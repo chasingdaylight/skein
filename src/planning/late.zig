@@ -65,7 +65,7 @@ fn deadline(placer: *const Placer, e: *const Entry) ?Moment {
         } else false;
         if (!follows) continue;
         const s = after.startMoment() orelse continue;
-        const by = c.beforeWorking(calendar, s, c.nearest(after.work.lag.hours(calendar)));
+        const by = after.work.beforeGap(c, calendar, s);
         out = if (out) |o| @min(o, by) else by;
     }
     if (out == null) if (e.work.finish orelse e.work.forge_due) |d| {
@@ -92,7 +92,7 @@ fn earliest(placer: *const Placer, e: *const Entry) ?Moment {
         const before = starts.find(placer.entries, id) orelse continue;
         if (before.mode == .late) continue;
         const end = before.endMoment() orelse continue;
-        const may = c.afterWorking(calendar, end, c.nearest(e.work.lag.hours(calendar)));
+        const may = e.work.afterGap(c, calendar, end);
         out = if (out) |o| @max(o, may) else may;
     }
     if (starts.floorsOf(placer.entries, e.work)) |floors| if (floors.start) |s| {
@@ -116,12 +116,20 @@ fn place(placer: *Placer, i: usize) Error!void {
         try placer.span(i);
         return;
     }
-    const by_effort = w.estimate != null and w.duration == null and w.assignees.len > 0;
+    const by_effort = w.byEffort();
     if (by_effort and !w.estimate.?.isZero()) {
         if (!try backward(placer, i, last, floor)) {
             e.source = .unscheduled;
             e.stuck = true;
         }
+        return;
+    }
+    if (w.elapsed) |m| {
+        const n = m / c.slot;
+        var from = last - @as(Moment, n) * c.slot;
+        if (floor) |f| from = @max(from, f);
+        e.setMoments(c.alignUp(from), c.afterCalendar(from, n));
+        try placer.span(i);
         return;
     }
     // a span ends by its deadline, or later when it may not start so early

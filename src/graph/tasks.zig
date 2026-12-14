@@ -27,11 +27,12 @@ pub const Plan = struct {
     model: Model,
 
     /// Gives `project`'s schedule what the plan says in place of its
-    /// configuration: where work starts (the project's start), and the day
-    /// the plan is as of (`now`)
+    /// configuration: where work starts (the project's start), the day the
+    /// plan is as of (`now`), and the slot (`timingresolution`)
     pub fn settle(self: *const Plan, project: *Project) void {
         if (self.model.start) |s| project.schedule_start = s;
         if (self.model.now) |n| project.schedule_as_of = n;
+        project.schedule_slot = self.model.slot;
     }
 };
 

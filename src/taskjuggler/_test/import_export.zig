@@ -48,7 +48,7 @@ test "import taskjuggler: tasks as work items, resources, accounts, and what is 
     try write(tmp.dir, "acme.tjp", sample.project);
     const said = try importInto(a, tmp.dir, "acme.tjp");
     try expectContains(said, "imported 4 tasks of acme.tjp as items of type task into plan\n       made the item type task\n       made the link type follows\n       made the link type part_of\n       wrote .skein/resources.toml\n");
-    try expectContains(said, "Not taken, as Skein has no place for it:\n  acme.tjp:6: project timezone\n");
+    try expectContains(said, "Not taken, as Skein has no place for it:\n  acme.tjp:7: scenarios other than the first\n");
     try expectContains(said, "  acme.tjp:47: task complete\n");
 
     try testing.expectEqualStrings("+++\nid = \"release.build\"\nestimate = \"3d\"\nassignees = [\"ben|ann\"]\ndaily = \"4h\"\nlag = 2\nfollows = [\"release.design\"]\npart_of = [\"release\"]\n+++\n\nBuild\n", try read(a, tmp.dir, "plan/release.build.md"));

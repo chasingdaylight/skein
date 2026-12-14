@@ -13,6 +13,7 @@ const Plan = @import("model/Plan.zig");
 const Property = @import("model/Property.zig");
 const read_task = @import("read_task.zig");
 const values = @import("values.zig");
+const zones = @import("zones.zig");
 
 const Error = std.mem.Allocator.Error;
 const eql = values.eql;
@@ -56,6 +57,8 @@ pub const Reader = struct {
     skips: std.array_hash_map.String(Model.Skip) = .empty,
     /// the files, in the order first met, for the order of what is skipped
     files: std.ArrayList([]const u8) = .empty,
+    /// `timingresolution`, when written
+    slot_set: ?u16 = null,
 
     /// Notes what Skein does not take: `what`, written at `t`
     pub fn skip(self: *Reader, t: Token, what: []const u8) Error!void {
@@ -123,6 +126,7 @@ pub const Reader = struct {
         for (scenarios[@min(1, scenarios.len)..]) |s| if (s.token) |t| try self.skip(t, "scenarios other than the first");
         for (self.plan.others.items) |n| try self.other(n);
         for (try self.own(&self.plan.global)) |n| try self.global(n);
+        self.model.slot = self.slot_set orelse zones.largestSlot(self.model.timezone);
     }
 
     /// An attribute of the project header or of the top level
@@ -135,6 +139,12 @@ pub const Reader = struct {
             self.model.hours_a_day = values.number(v[0]) orelse self.model.hours_a_day;
         } else if (eql(k, "workinghours")) {
             values.workingHours(n, &self.model.week);
+        } else if (eql(k, "timingresolution") or eql(k, "timezone")) {
+            // each gives the project the default working hours again (#545)
+            self.model.week = values.default_week;
+            if (eql(k, "timezone")) self.model.timezone = v[0].token.text else if (values.number(v[0])) |x| {
+                self.slot_set = @intFromFloat(x);
+            }
         } else if (eql(k, "now")) {
             if (values.dateOf(v[0])) |d| self.model.now = d.day;
         } else if (eql(k, "rate")) {

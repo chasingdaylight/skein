@@ -28,17 +28,15 @@ pub fn task(self: *Reader, p: *const Property) Error!void {
     for (try self.own(p)) |n| {
         const k = n.keyword.word;
         const v = n.values;
-        if (eql(k, "effort") or eql(k, "length") or eql(k, "duration")) {
+        if (eql(k, "effort") or eql(k, "length")) {
             const text = try values.amountText(self.arena, v[0]);
             if (text == null) {
-                try self.skip(n.token, "amounts in months or years");
+                try self.skip(n.token, "amounts of working time in months or years");
             } else if (eql(k, "effort")) {
                 t.effort = text;
-            } else {
-                // a duration counts days of the calendar, a length working days
-                if (eql(k, "duration")) try self.skip(n.token, "duration (calendar days), taken as working days");
-                t.length = text;
-            }
+            } else t.length = text;
+        } else if (eql(k, "duration")) {
+            t.duration = values.calendarMinutes(v[0]);
         } else if (eql(k, "milestone")) {
             t.milestone = true;
         } else if (eql(k, "start")) {
@@ -95,7 +93,10 @@ fn dependencies(self: *Reader, n: *const Tree.Node, t: *Model.Task) Error!void {
             const k = s.keyword.word;
             if (eql(k, "gaplength") or eql(k, "gapduration")) {
                 if (values.calendarDays(s.values[0])) |d| dep.gap = @intCast(@max(d, 0));
-                if (eql(k, "gapduration")) try self.skip(s.token, "gapduration (calendar days), taken as working days");
+                if (eql(k, "gaplength")) {
+                    dep.gap_length = try values.amountText(self.arena, s.values[0]);
+                    if (dep.gap_length == null) try self.skip(s.token, "amounts of working time in months or years");
+                } else dep.gap_duration = values.calendarMinutes(s.values[0]);
             } else if (eql(k, "onstart")) {
                 dep.on_start = true;
             } else if (!eql(k, "onend")) try self.skip(s.token, try self.arena.print("depends {s}", .{k}));

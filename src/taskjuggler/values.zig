@@ -74,6 +74,14 @@ pub fn calendarDays(v: Tree.Value) ?day.Day {
     return @intFromFloat(@ceil(a.number * per));
 }
 
+/// An amount of calendar time in minutes: a day is 24 hours, a week 7
+/// days, a month 30.4167 days and a year 365, as tj3 counts them
+pub fn calendarMinutes(v: Tree.Value) ?u64 {
+    const a = amount(v) orelse return null;
+    const per: f64 = if (eql(a.unit, "min")) 1 else if (eql(a.unit, "h")) 60 else if (eql(a.unit, "d")) 1440 else if (eql(a.unit, "w")) 7 * 1440 else if (eql(a.unit, "m")) 30.4167 * 1440 else if (eql(a.unit, "y")) 365 * 1440 else return null;
+    return @intFromFloat(@floor(a.number * per));
+}
+
 /// An amount as Skein writes one (`2.5d`, `6h`, `30min`, `1w`); null for
 /// one in months or years, which Skein has no unit for
 pub fn amountText(arena: std.mem.Allocator, v: Tree.Value) std.mem.Allocator.Error!?[]const u8 {
