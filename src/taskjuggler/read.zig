@@ -51,6 +51,24 @@ pub fn read(arena: std.mem.Allocator, plan: *Plan, taken: Taken) Error!Model {
     return r.model;
 }
 
+/// `flags a, b` added to `before`
+pub fn flagsOf(arena: std.mem.Allocator, before: []const []const u8, v: Tree.Value) Error![]const []const u8 {
+    var out: std.ArrayList([]const u8) = .empty;
+    try out.appendSlice(arena, before);
+    if (v == .list) for (v.list) |item| {
+        const t = if (item == .group) item.group[0].token else item.token;
+        try out.append(arena, t.text);
+    };
+    return out.items;
+}
+
+/// The `fail` or `warn` `n` added to `before`
+pub fn checkOf(arena: std.mem.Allocator, before: []const Model.Check, n: *const Tree.Node) Error![]const Model.Check {
+    if (n.values[0] != .expression) return before;
+    const c: Model.Check = .{ .fail = eql(n.keyword.word, "fail"), .expr = n.values[0].expression, .file = n.token.at.file, .line = n.token.at.line };
+    return std.mem.concat(arena, Model.Check, &.{ before, &.{c} });
+}
+
 pub const Reader = struct {
     arena: std.mem.Allocator,
     plan: *Plan,
@@ -171,6 +189,7 @@ pub const Reader = struct {
             }
         }
         const scenarios = self.plan.scenarios.items;
+        if (scenarios.len > 0) self.model.scenario = scenarios[0].id;
         for (scenarios[@min(1, scenarios.len)..]) |s| if (s.token) |t| try self.skip(t, "scenarios other than the first");
         for (self.plan.others.items) |n| try self.other(n);
         for (try self.own(&self.plan.global)) |n| try self.global(n);
@@ -183,6 +202,8 @@ pub const Reader = struct {
         const v = n.values;
         if (eql(k, "currency")) {
             self.model.currency = v[0].token.text;
+        } else if (eql(k, "flags")) {
+            // declares the flags tasks and resources may have, which tj3 checks
         } else if (eql(k, "dailyworkinghours")) {
             self.model.hours_a_day = values.number(v[0]) orelse self.model.hours_a_day;
         } else if (eql(k, "workinghours")) {
@@ -251,6 +272,10 @@ pub const Reader = struct {
                 r.week = week;
             } else if (eql(k, "Login")) {
                 r.login = n.values[0].token.text;
+            } else if (eql(k, "flags")) {
+                r.flags = try flagsOf(self.arena, r.flags, n.values[0]);
+            } else if (eql(k, "fail") or eql(k, "warn")) {
+                r.checks = try checkOf(self.arena, r.checks, n);
             } else try self.skip(n.token, try self.arena.print("resource {s}", .{k}));
         }
         try self.resources.append(self.arena, r);

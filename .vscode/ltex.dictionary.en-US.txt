@@ -124,3 +124,16 @@ zwanzig
 SSDF
 alap
 Xoshiro
+isleaf
+istask
+isresource
+ischildof
+isvalid
+isactive
+isongoing
+isdutyof
+isdependencyof
+isfeatureof
+isresponsibilityof
+treelevel
+hasalert

@@ -8,6 +8,7 @@ const std = @import("std");
 
 const day = @import("../planning/day.zig");
 const values = @import("values.zig");
+const Tree = @import("grammar/Tree.zig");
 
 const Model = @This();
 
@@ -16,6 +17,8 @@ name: []const u8 = "",
 /// the project's first and last day
 start: ?day.Day = null,
 last: ?day.Day = null,
+/// the first scenario's ID: the one Skein schedules
+scenario: []const u8 = "plan",
 /// `now`: the day the plan is as of
 now: ?day.Day = null,
 currency: []const u8 = "",
@@ -51,7 +54,18 @@ pub const Resource = struct {
     week: ?[7]f64 = null,
     /// its login on the forge (`Login`, declared with `extend resource`)
     login: ?[]const u8 = null,
+    flags: []const []const u8 = &.{},
+    checks: []const Check = &.{},
     line: u32 = 0,
+};
+
+/// A `fail` or `warn` of a task or a resource: a logical expression tj3
+/// evaluates after scheduling, reported when it is true
+pub const Check = struct {
+    fail: bool,
+    expr: *const Tree.Expr,
+    file: []const u8,
+    line: u32,
 };
 
 pub const Account = struct {
@@ -112,6 +126,8 @@ pub const Task = struct {
     daily: ?[]const u8 = null,
     weekly: ?[]const u8 = null,
     note: []const u8 = "",
+    flags: []const []const u8 = &.{},
+    checks: []const Check = &.{},
     /// the values of the attributes `extend` declares for tasks, but `Skein`
     attributes: []const Attribute = &.{},
     file: []const u8 = "",

@@ -79,6 +79,10 @@ pub fn task(self: *Reader, p: *const Property) Error!void {
             try self.limits(n, .{ .hours = null, .text = &limits, .hours_a_day = self.model.hours_a_day });
             t.daily = limits[0];
             t.weekly = limits[1];
+        } else if (eql(k, "flags")) {
+            t.flags = try read.flagsOf(self.arena, t.flags, v[0]);
+        } else if (eql(k, "fail") or eql(k, "warn")) {
+            t.checks = try read.checkOf(self.arena, t.checks, n);
         } else if (eql(k, "note")) {
             t.note = v[0].token.text;
         } else if (read.isSkein(k)) {
