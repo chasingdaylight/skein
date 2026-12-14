@@ -58,6 +58,8 @@ pub const Resource = struct {
     /// its own week, when it has one: the project's as it was where the
     /// resource is declared, with its own `workinghours` over it
     week: ?values.Week = null,
+    /// its shifts, whose hours replace its own in their intervals
+    shifts: []const values.Shift = &.{},
     /// its login on the forge (`Login`, declared with `extend resource`)
     login: ?[]const u8 = null,
     flags: []const []const u8 = &.{},
@@ -156,6 +158,8 @@ pub const Task = struct {
     checks: []const Check = &.{},
     /// its own and those its resources' `booking`s give it
     bookings: []const Booking = &.{},
+    /// its shifts, out of whose hours it is not worked in their intervals
+    shifts: []const values.Shift = &.{},
     /// the values of the attributes `extend` declares for tasks, but `Skein`
     attributes: []const Attribute = &.{},
     file: []const u8 = "",
@@ -173,6 +177,8 @@ pub const AllocateOptions = struct {
     mandatory: bool = false,
     /// the mode of `select`, as written
     select: ?[]const u8 = null,
+    /// the shifts it books in (`shifts`)
+    shifts: []const values.Shift = &.{},
 };
 
 /// An attribute of the user's own (`extend`), its value as written

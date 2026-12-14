@@ -45,6 +45,8 @@ slots: []u32,
 scratch: []usize,
 /// one kept for the task (`persistent`) who had no time left for it, by name
 broken: ?[]const u8 = null,
+/// the task's shifts: in their intervals, only their working slots are booked
+shifts: []const Calendar.Shift = &.{},
 
 /// How the project picks among alternatives where an allocation does not say
 pub const Way = struct {
@@ -106,6 +108,7 @@ pub fn init(arena: std.mem.Allocator, book: *Book, calendar: *const Calendar, wo
         .in_week = in_week,
         .slots = try arena.alloc(u32, people.len),
         .scratch = try arena.alloc(usize, widest),
+        .shifts = w.shifts,
     };
 }
 
@@ -148,9 +151,15 @@ pub fn can(self: *const Offer, k: usize, d: day.Day, i: u32, used: usize) bool {
 /// work, has nobody free.
 pub fn choose(self: *Offer, d: day.Day, i: u32, at: []const std.ArrayList(u16), chosen: []bool, order: Placer.Order) Error!bool {
     @memset(chosen, false);
+    if (!self.book.clock.allows(self.shifts, d, i)) return false;
     const slot: Slot = .{ .d = d, .i = i, .at = at, .chosen = chosen };
     for (self.choices) |*c| {
         const must = c.how.mandatory or !self.anyWorks(c);
+        // an allocation's shifts: none of it outside their working slots
+        if (!self.book.clock.allows(c.how.shifts, d, i)) {
+            if (must) return false;
+            continue;
+        }
         if (c.how.persistent) if (c.kept) |x| {
             if (self.isOpen(c, x, slot)) {
                 mark(self, c.of[x], slot);

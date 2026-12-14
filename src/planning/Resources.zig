@@ -176,6 +176,7 @@ pub fn fromPlan(arena: std.mem.Allocator, plan: *const Graph.Plan) std.mem.Alloc
         for (plan.model.resources) |r| if (std.mem.eql(u8, plan.model.handle(r.id), p.handle)) {
             p.line = r.line;
             if (r.week) |w| p.calendar.spans = w.days;
+            p.calendar.shifts = r.shifts;
         };
     }
     out.people = people;
