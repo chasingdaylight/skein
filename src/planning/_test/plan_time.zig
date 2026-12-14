@@ -141,3 +141,27 @@ test "the slot of a zone off the hour; the same plan there as in UTC" {
     _ = try hour.graph(&said);
     try expectContains(try said.render(hour.arena.allocator()), "plan.tjp:1:88: error: the timing resolution is at most 30 minutes in the time zone Asia/Kolkata (too_large_timing_res)");
 }
+
+test "working hours as spans of the day: a slot works when its start is in one (#554)" {
+    var r: Run = undefined;
+    try r.init(
+        \\project farm "Farm" 2027-03-01 - 2027-06-30 {
+        \\  timingresolution 30min
+        \\  workinghours mon - fri 8:00 - 12:00, 13:30 - 17:30
+        \\}
+        \\resource ann "Ann"
+        \\resource ben "Ben" { workinghours mon 13:15 - 14:15 }
+        \\task a "A" { effort 4h allocate ann }
+        \\task b "B" { depends !a effort 2h allocate ann }
+        \\task c "C" { effort 2h allocate ben }
+        \\
+    );
+    defer r.deinit();
+    const stored = try r.schedule();
+    // the morning span, then the afternoon's from 13:30
+    try expectContains(stored, "[items.\"a\"]\nstart = 2027-03-01\nfinish = 2027-03-01\nend_time = \"12:00\"\n");
+    try expectContains(stored, "[items.\"b\"]\nstart = 2027-03-01\nstart_time = \"13:30\"\nfinish = 2027-03-01\nend_time = \"15:30\"\n");
+    // 13:15 to 14:15 holds the slots that start at 13:30 and 14:00; on
+    // Tuesday, Ben has the project's spans, as they were where he is declared
+    try expectContains(stored, "[items.\"c\"]\nstart = 2027-03-01\nstart_time = \"13:30\"\nfinish = 2027-03-02\nend_time = \"09:00\"\n");
+}

@@ -95,6 +95,8 @@ pub const Person = struct {
 
     fn hoursOn(calendar: *const Calendar, d: day.Day, share: f64, weekly_hours: ?f64) f64 {
         if (!calendar.isWorking(d)) return 0;
+        // a plan's spans of the day are the person's hours (#554)
+        if (calendar.spans != null) return calendar.hoursOn(d);
         if (weekly_hours) |h| {
             var week: f64 = 0;
             for (calendar.workdays) |w| if (w) {
@@ -167,10 +169,15 @@ pub fn fromPlan(arena: std.mem.Allocator, plan: *const Graph.Plan) std.mem.Alloc
     // what is wrong with the plan is reported as it is read
     var ignored: Report = .{ .arena = arena };
     var out = try fromTable(arena, table, plan.file, &ignored);
+    out.calendar.spans = plan.model.week.days;
     const people = try arena.dupe(Person, out.people);
-    for (people) |*p| for (plan.model.resources) |r| {
-        if (std.mem.eql(u8, plan.model.handle(r.id), p.handle)) p.line = r.line;
-    };
+    for (people) |*p| {
+        p.calendar.spans = plan.model.week.days;
+        for (plan.model.resources) |r| if (std.mem.eql(u8, plan.model.handle(r.id), p.handle)) {
+            p.line = r.line;
+            if (r.week) |w| p.calendar.spans = w.days;
+        };
+    }
     out.people = people;
     return out;
 }

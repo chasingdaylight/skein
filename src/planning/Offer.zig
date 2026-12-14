@@ -129,7 +129,7 @@ pub fn on(self: *Offer, d: day.Day) Error!void {
         @memset(self.in_week, 0);
     }
     for (self.people, self.slots, self.in_week) |maybe, *n, taken| {
-        const has = if (maybe) |p| try self.book.free(p, d) else self.book.clock.working(self.calendar, d).count;
+        const has = if (maybe) |p| try self.book.free(p, d) else self.book.clock.working(self.calendar, d).count();
         n.* = @min(has, self.caps.daily, self.caps.weekly -| taken);
     }
 }
@@ -139,8 +139,7 @@ pub fn on(self: *Offer, d: day.Day) Error!void {
 pub fn can(self: *const Offer, k: usize, d: day.Day, i: u32, used: usize) bool {
     if (self.slots[k] <= used) return false;
     if (self.people[k]) |p| return self.book.freeAt(p, d, i);
-    const w = self.book.clock.working(self.calendar, d);
-    return i >= w.first and i < w.first + w.count;
+    return self.book.clock.working(self.calendar, d).contains(i);
 }
 
 /// Picks one of each choice for the slot `i` of `d`, marking them in

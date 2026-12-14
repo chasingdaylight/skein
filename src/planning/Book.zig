@@ -70,17 +70,21 @@ pub fn init(arena: std.mem.Allocator, resources: *const Resources, slot_minutes:
     return .{ .arena = arena, .resources = resources, .slot = @as(f64, @floatFromInt(slot_minutes)) / 60.0, .clock = .{ .slot = slot_minutes }, .used = used, .days = days, .weeks = weeks, .months = months, .totals = totals, .week_caps = caps };
 }
 
-/// The person's working slots on `d`, by their place in the day: from
-/// 9:00, their capacity that day, each slot begun counted
-pub fn window(self: *const Book, p: usize, d: day.Day) struct { first: u32, count: u32 } {
+/// The person's working slots on `d`, by their place in the day: in
+/// their spans where the plan gives them (#554), else from 9:00 for their
+/// capacity that day, each slot begun counted
+pub fn window(self: *const Book, p: usize, d: day.Day) Clock.Window {
+    const person = &self.resources.people[p];
+    if (person.calendar.spans != null) return self.clock.working(&person.calendar, d);
     const first = Clock.day_start / self.clock.slot;
-    return .{ .first = first, .count = @min(self.slotsOf(self.resources.people[p].capacity(d)), self.clock.perDay() - first) };
+    var w: Clock.Window = .{};
+    w.add(first, first + @min(self.slotsOf(person.capacity(d)), self.clock.perDay() - first));
+    return w;
 }
 
 /// Whether the slot `i` of `d` is one the person works and nothing has booked
 pub fn freeAt(self: *const Book, p: usize, d: day.Day, i: u32) bool {
-    const w = self.window(p, d);
-    if (i < w.first or i >= w.first + w.count) return false;
+    if (!self.window(p, d).contains(i)) return false;
     const bits = self.used[p].getPtr(d) orelse return true;
     return !bits.isSet(i);
 }
@@ -175,16 +179,18 @@ pub fn take(self: *Book, work: usize, p: usize, d: day.Day, at: []const u16) Err
 }
 
 /// Books `n` slots of the person on `d` where they are free: those they
-/// work first, from 9:00, then the rest of the day
+/// work first, then the rest of the day
 pub fn takeFirst(self: *Book, work: usize, p: usize, d: day.Day, n: u32) Error!void {
     var at: std.ArrayList(u16) = .empty;
     const w = self.window(p, d);
     const per = self.clock.perDay();
-    var k: u32 = 0;
-    while (k < per and at.items.len < n) : (k += 1) {
-        const i = (w.first + k) % per;
-        const taken = if (self.used[p].getPtr(d)) |bits| bits.isSet(i) else false;
-        if (!taken) try at.append(self.arena, @intCast(i));
+    for ([_]bool{ true, false }) |worked| {
+        var i: u32 = 0;
+        while (i < per and at.items.len < n) : (i += 1) {
+            if (w.contains(i) != worked) continue;
+            const taken = if (self.used[p].getPtr(d)) |bits| bits.isSet(i) else false;
+            if (!taken) try at.append(self.arena, @intCast(i));
+        }
     }
     try self.take(work, p, d, at.items);
 }

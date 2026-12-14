@@ -19,7 +19,7 @@ pub fn text(arena: std.mem.Allocator, m: *const Model) Error![]const u8 {
     try out.appendSlice(arena, "# From TaskJuggler's project");
     if (m.name.len > 0) try out.print(arena, " {s}", .{try write.string(arena, m.name)});
     try out.appendSlice(arena, " ('skein import taskjuggler').\n\n[calendar]\n");
-    try out.print(arena, "workdays = {s}\nhours = {d}\n", .{ try workdays(arena, m.week), m.hours_a_day });
+    try out.print(arena, "workdays = {s}\nhours = {d}\n", .{ try workdays(arena, &m.week), m.hours_a_day });
     if (m.holidays.len > 0) {
         try out.appendSlice(arena, "holidays = [");
         var first = true;
@@ -42,12 +42,13 @@ pub fn text(arena: std.mem.Allocator, m: *const Model) Error![]const u8 {
         if (m.isGroup(r.id)) continue;
         try out.print(arena, "\n[people.{s}]\n", .{try key(arena, m.handle(r.id))});
         if (r.name.len > 0 and !std.mem.eql(u8, r.name, r.id)) try out.print(arena, "name = {s}\n", .{try write.string(arena, r.name)});
-        if (r.week) |w| {
-            if (!std.meta.eql(dayMask(w), dayMask(m.week))) try out.print(arena, "workdays = {s}\n", .{try workdays(arena, w)});
+        if (r.week) |*w| {
+            if (!std.meta.eql(dayMask(w), dayMask(&m.week))) try out.print(arena, "workdays = {s}\n", .{try workdays(arena, w)});
             // hours a week, when its days are not the calendar's
             var own: f64 = 0;
             var usual: f64 = 0;
-            for (w) |h| {
+            for (0..7) |d| {
+                const h = w.hours(d);
                 own += h;
                 if (h > 0) usual += m.hours_a_day;
             }
@@ -86,15 +87,15 @@ pub fn text(arena: std.mem.Allocator, m: *const Model) Error![]const u8 {
     return out.items;
 }
 
-fn dayMask(week: [7]f64) [7]bool {
+fn dayMask(week: *const values.Week) [7]bool {
     var out: [7]bool = undefined;
-    for (week, &out) |h, *o| o.* = h > 0;
+    for (&out, 0..) |*o, d| o.* = week.hours(d) > 0;
     return out;
 }
 
-fn workdays(arena: std.mem.Allocator, week: [7]f64) Error![]const u8 {
+fn workdays(arena: std.mem.Allocator, week: *const values.Week) Error![]const u8 {
     var names: std.ArrayList([]const u8) = .empty;
-    for (week, values.day_names) |h, name| if (h > 0) try names.append(arena, name);
+    for (values.day_names, 0..) |name, d| if (week.hours(d) > 0) try names.append(arena, name);
     return write.strings(arena, names.items);
 }
 

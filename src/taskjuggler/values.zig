@@ -6,6 +6,7 @@
 
 const std = @import("std");
 
+const Calendar = @import("../planning/Calendar.zig");
 const day = @import("../planning/day.zig");
 const Token = @import("Token.zig");
 const Tree = @import("grammar/Tree.zig");
@@ -115,27 +116,41 @@ pub fn number(v: Tree.Value) ?f64 {
 
 pub const day_names = [_][]const u8{ "mon", "tue", "wed", "thu", "fri", "sat", "sun" };
 
+pub const Span = Calendar.Span;
+
+/// The working hours of each day of the week, Monday first, as spans of the day (#554)
+pub const Week = struct {
+    days: [7][]const Span,
+
+    /// The hours of the day `d` of the week
+    pub fn hours(self: *const Week, d: usize) f64 {
+        return Calendar.hoursIn(self.days[d]);
+    }
+};
+
+const nine_to_five = [_]Span{.{ .from = 9 * 60, .to = 17 * 60 }};
+
 /// tj3's week when nothing says otherwise: Monday to Friday, 9:00 to 17:00 in
 /// one span (the sixth reading on #457; its manual says 9 to 12 and 13 to 18)
-pub const default_week: [7]f64 = .{ 8, 8, 8, 8, 8, 0, 0 };
+pub const default_week: Week = .{ .days = .{ &nine_to_five, &nine_to_five, &nine_to_five, &nine_to_five, &nine_to_five, &.{}, &.{} } };
 
-/// Sets the hours of the days a `workinghours` node names: `mon - fri 9:00 -
+/// Sets the spans of the days a `workinghours` node names: `mon - fri 9:00 -
 /// 12:00, 13:00 - 18:00`, or `sat, sun off`
-pub fn workingHours(n: *const Tree.Node, week: *[7]f64) void {
-    var hours: f64 = 0;
-    const spans = n.values[1].group;
-    if (spans[0] == .list) for (spans[0].list) |span| {
+pub fn workingHours(arena: std.mem.Allocator, n: *const Tree.Node, week: *Week) std.mem.Allocator.Error!void {
+    var spans: std.ArrayList(Span) = .empty;
+    const given = n.values[1].group;
+    if (given[0] == .list) for (given[0].list) |span| {
         const g = span.group;
-        const from = g[0].token.value.time;
-        const to = g[2].token.value.time;
-        hours += @as(f64, @floatFromInt(@max(to, from) - from)) / 3600;
+        const from: u16 = @intCast(g[0].token.value.time / 60);
+        const to: u16 = @intCast(g[2].token.value.time / 60);
+        if (to > from) try spans.append(arena, .{ .from = from, .to = to });
     };
     for (n.values[0].list) |item| {
         const from = dayIndex(item.group[0].token);
         const to = if (item.group[1] == .group) dayIndex(item.group[1].group[1].token) else from;
         var d = from;
         while (true) : (d = (d + 1) % 7) {
-            week[d] = hours;
+            week.days[d] = spans.items;
             if (d == to) break;
         }
     }

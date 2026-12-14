@@ -16,8 +16,29 @@ holidays: []const Day = &.{},
 absences: []const Range = &.{},
 /// the hours of a working day
 hours: f64 = 8,
+/// the working hours of each day of the week, Monday first, where the plan
+/// gives them as spans of the day (TaskJuggler's `workinghours`, #554);
+/// else a working day runs from 9:00 for its hours (Clock.zig)
+spans: ?[7][]const Span = null,
 
 pub const Range = struct { first: Day, last: Day };
+
+/// Minutes of the day, from the first to the one after the last
+pub const Span = struct { from: u16, to: u16 };
+
+/// The hours of `spans`
+pub fn hoursIn(spans: []const Span) f64 {
+    var minutes: u32 = 0;
+    for (spans) |s| minutes += s.to - s.from;
+    return @as(f64, @floatFromInt(minutes)) / 60;
+}
+
+/// The hours of the day `d` when it is a working day: its spans', else the calendar's
+pub fn hoursOn(self: *const Calendar, d: Day) f64 {
+    if (!self.isWorking(d)) return 0;
+    const s = self.spans orelse return self.hours;
+    return hoursIn(s[day.weekday(d)]);
+}
 
 /// Every day a working day of 8 hours
 pub const every_day: Calendar = .{};

@@ -30,8 +30,8 @@ hours_a_day: f64 = 8,
 slot: u16 = 60,
 /// `timezone`, when the project sets one
 timezone: ?[]const u8 = null,
-/// the hours of each day of the week, Monday first
-week: [7]f64 = values.default_week,
+/// the working hours of each day of the week, Monday first
+week: values.Week = values.default_week,
 holidays: []const values.Range = &.{},
 resources: []const Resource = &.{},
 accounts: []const Account = &.{},
@@ -50,8 +50,9 @@ pub const Resource = struct {
     /// hours booked at most: a day, a week, a month
     limits: [3]?f64 = @splat(null),
     absent: []const values.Range = &.{},
-    /// its own week, when it has one
-    week: ?[7]f64 = null,
+    /// its own week, when it has one: the project's as it was where the
+    /// resource is declared, with its own `workinghours` over it
+    week: ?values.Week = null,
     /// its login on the forge (`Login`, declared with `extend resource`)
     login: ?[]const u8 = null,
     flags: []const []const u8 = &.{},
