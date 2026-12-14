@@ -45,6 +45,9 @@ A task with no tasks under it, no `effort`, `length` or `duration` and no alloca
 %req[planning.tj.runaway]
 With `[schedule] file`, effort shall be booked only within the plan's time, from its start to the end of its interval, in place of the 1830 days of `planning.booking`; work whose effort does not fit is `runaway`, which `skein check` reports as an error, as tj3 does, naming the work placed before it that took its people's time. Late work looks for room back to the plan's start. (Part of #477.)
 
+%req[planning.tj.schedule-checks]
+With `[schedule] file`, `skein check`'s reports of the schedule (`planning.schedule-checks`) shall end with TaskJuggler's ID for each, as tj3's own messages do: `task_pred_before` for work that starts before its predecessors let it, `task_start_in_parent` and `task_end_in_parent` for work outside its parent, `deadlock`, `unscheduled_tasks`, `runaway` and `broken_persistence`; and it shall report, as errors, work that starts before the plan's first day (`task_start_range`) or ends after its last (`task_end_range`). The wording is Skein's. (Part of #477.)
+
 %req[planning.tj.shifts planned]
 Shifts shall be TaskJuggler's: a `shift` declares working hours of its own, and a resource's, a task's or an allocation's `shifts` restricts its booking to the slots of the shift in each interval given. (#559.)
 

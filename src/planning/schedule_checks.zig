@@ -34,6 +34,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Proje
         try report.warn(w.item.file, w.item.line, 1, "{s}: it writes {s} that its issue {s} on the forge says otherwise of; the forge's are the truth, so leave them out", .{ w.item.id, what, w.issue.? });
     };
     const entries = try schedule.compute(arena, works, resources, try tracking.settings(io, arena, root, project));
+    const tj: Tags = .{ .on = project.schedule_file != null };
     for (entries) |*e| {
         // what is wrong with another repository's work is for its own `check`
         if (e.work.repo != null) continue;
@@ -47,35 +48,41 @@ pub fn run(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Proje
             continue;
         }
         if (e.stuck) if (project.schedule_end) |last| {
-            try report.add(item.file, item.line, 1, "{s}: its {d:.1} hours of effort do not fit in the plan's time, whose last day is {s} (TaskJuggler's runaway){s}", .{ item.id, e.wanted, &day.format(last), try placedBefore(arena, entries, e, .any) });
+            try report.add(item.file, item.line, 1, "{s}: its {d:.1} hours of effort do not fit in the plan's time, whose last day is {s}{s}{s}", .{ item.id, e.wanted, &day.format(last), try placedBefore(arena, entries, e, .any), tj.of("runaway") });
             continue;
         };
         if (e.stuck) {
             try report.warn(item.file, item.line, 1, "{s}: it cannot be scheduled: its people have no room for its {d:.1} hours within {d} days", .{ item.id, e.wanted, schedule.horizon });
             continue;
         }
-        if (e.broken) |who| try report.warn(item.file, item.line, 1, "{s}: {s}, kept for it (persistent), has no time left for it, so others do the rest (TaskJuggler's broken_persistence)", .{ item.id, who });
+        if (e.broken) |who| try report.warn(item.file, item.line, 1, "{s}: {s}, kept for it (persistent), has no time left for it, so others do the rest{s}", .{ item.id, who, if (tj.on) tj.of("broken_persistence") else " (TaskJuggler's broken_persistence)" });
         if (e.short()) try report.warn(item.file, item.line, 1, "{s}: its people have {d:.1} of the {d:.1} hours it asks of them on its dates{s}", .{ item.id, e.hours, e.wanted, try bookedOf(arena, e) });
         try tracked(e, project, calendar, report);
         if (e.source == .unscheduled) if (try waitsOn(arena, entries, e)) |others| {
-            try report.warn(item.file, item.line, 1, "{s}: it cannot be scheduled: it waits for the dates of {s}, which wait in turn (a deadlock): give one of them a start or an end", .{ item.id, others });
+            try report.warn(item.file, item.line, 1, "{s}: it cannot be scheduled: it waits for the dates of {s}, which wait in turn (a deadlock): give one of them a start or an end{s}", .{ item.id, others, tj.of("deadlock") });
             continue;
         };
         if (e.source == .unscheduled) {
-            try report.warn(item.file, item.line, 1, "{s}: it cannot be scheduled: it follows nothing with dates, and has no parent with a start", .{item.id});
+            try report.warn(item.file, item.line, 1, "{s}: it cannot be scheduled: it follows nothing with dates, and has no parent with a start{s}", .{ item.id, tj.of("unscheduled_tasks") });
             continue;
         }
         const start = e.start orelse continue;
         const finish = e.finish orelse continue;
         try bounds(e, report);
+        if (project.schedule_start) |first| if (tj.on and start < first) {
+            try report.add(item.file, item.line, 1, "{s}: it starts on {s}, before the plan's first day, {s}{s}", .{ item.id, &day.format(start), &day.format(first), tj.of("task_start_range") });
+        };
+        if (project.schedule_end) |last| if (tj.on and finish > last) {
+            try report.add(item.file, item.line, 1, "{s}: it finishes on {s}, after the plan's last day, {s}{s}", .{ item.id, &day.format(finish), &day.format(last), tj.of("task_end_range") });
+        };
         if (e.mode == .fixed and e.work.after.len > 0) {
             if (earliest(entries, e, calendar)) |may| if (start < may) {
-                try report.add(item.file, item.line, 1, "{s}: it starts on {s}, and its predecessors let it start on {s} at the earliest", .{ item.id, &day.format(start), &day.format(may) });
+                try report.add(item.file, item.line, 1, "{s}: it starts on {s}, and its predecessors let it start on {s} at the earliest{s}", .{ item.id, &day.format(start), &day.format(may), tj.of("task_pred_before") });
             };
         }
         if (e.mode == .fixed) if (starts.floorsOf(entries, e.work)) |floors| {
             if (floors.start) |may| if (start < may) {
-                try report.add(item.file, item.line, 1, "{s}: it starts on {s}, before what it starts with, on {s}", .{ item.id, &day.format(start), &day.format(may) });
+                try report.add(item.file, item.line, 1, "{s}: it starts on {s}, before what it starts with, on {s}{s}", .{ item.id, &day.format(start), &day.format(may), tj.of("task_pred_before") });
             };
             if (floors.finish) |may| if (finish < may) {
                 try report.add(item.file, item.line, 1, "{s}: it finishes on {s}, and what it finishes with lets it finish on {s} at the earliest", .{ item.id, &day.format(finish), &day.format(may) });
@@ -88,7 +95,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Proje
             const ps = parent.start orelse continue;
             const pf = parent.finish orelse continue;
             if (start < ps or finish > pf) {
-                try report.add(item.file, item.line, 1, "{s}: it runs from {s} to {s}, outside its parent {s} ({s} to {s})", .{ item.id, &day.format(start), &day.format(finish), id, &day.format(ps), &day.format(pf) });
+                try report.add(item.file, item.line, 1, "{s}: it runs from {s} to {s}, outside its parent {s} ({s} to {s}){s}", .{ item.id, &day.format(start), &day.format(finish), id, &day.format(ps), &day.format(pf), if (start < ps) tj.of("task_start_in_parent") else tj.of("task_end_in_parent") });
             }
         }
         if (milestoneOf(project, e.work)) |m| {
@@ -105,6 +112,15 @@ pub fn run(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Proje
     }
     try checkStored(io, arena, root, project, entries, report);
 }
+
+/// TaskJuggler's ID for a message, where the plan is its file
+const Tags = struct {
+    on: bool,
+
+    fn of(self: Tags, comptime id: []const u8) []const u8 {
+        return if (self.on) " (" ++ id ++ ")" else "";
+    }
+};
 
 fn find(entries: []schedule.Entry, id: []const u8) ?*schedule.Entry {
     for (entries) |*e| if (std.mem.eql(u8, e.work.id, id)) return e;
