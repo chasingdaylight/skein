@@ -19,10 +19,7 @@ const Report = report_model.Report;
 
 /// The columns Skein renders, besides the attributes of the plan's own
 pub const known_columns = [_][]const u8{
-    "alert",      "bsi",        "complete",   "completed", "cost",     "criticalness", "duration", "duties",        "effort",
-    "effortdone", "effortleft", "efficiency", "end",       "flags",    "followers",    "freetime", "hierarchindex", "id",
-    "journal",    "line",       "maxend",     "maxstart",  "minend",   "minstart",     "name",     "no",            "note",
-    "precursors", "priority",   "rate",       "resources", "scenario", "scheduling",   "seqno",    "start",         "wbs",
+    "alert", "bsi", "chart", "complete", "completed", "cost", "criticalness", "daily", "duration", "duties", "effort", "effortdone", "effortleft", "efficiency", "end", "flags", "followers", "freetime", "hierarchindex", "id", "journal", "line", "maxend", "maxstart", "minend", "minstart", "monthly", "name", "no", "note", "precursors", "priority", "quarterly", "rate", "resources", "scenario", "scheduling", "seqno", "start", "wbs", "weekly", "yearly",
 };
 
 /// The report `p`, in `out`; null for one of a kind Skein does not render
@@ -113,11 +110,32 @@ fn columns(r: *Reader, a: Property.Attr) Error![]const report_model.Column {
         const g = item.group;
         const id = g[0].token;
         var c: report_model.Column = .{ .id = id.text };
-        if (g.len > 1 and g[1] == .block) for (g[1].block) |x| {
-            if (eql(x.keyword.word, "title")) {
-                c.title = x.values[0].token.text;
-            } else if (!a.inherited) try r.skip(x.token, try r.arena.print("column {s}", .{x.keyword.word}));
+        var texts: std.ArrayList(report_model.CellText) = .empty;
+        if (g.len > 1 and g[1] == .block) for (g[1].block) |*x| {
+            const w = x.keyword.word;
+            const v = x.values;
+            if (eql(w, "title")) {
+                c.title = v[0].token.text;
+            } else if (eql(w, "celltext")) {
+                if (v[0] == .expression) try texts.append(r.arena, .{ .expr = v[0].expression, .text = v[1].token.text });
+            } else if (eql(w, "start")) {
+                c.start = values.momentOf(v[0]);
+            } else if (eql(w, "end")) {
+                c.end = values.momentOf(v[0]);
+            } else if (eql(w, "period")) {
+                if (values.momentsOf(v[0])) |m| {
+                    c.start = m.from;
+                    c.end = m.to;
+                }
+            } else if (eql(w, "timeformat1")) {
+                c.timeformat1 = v[0].token.text;
+            } else if (eql(w, "timeformat2")) {
+                c.timeformat2 = v[0].token.text;
+            } else if (eql(w, "scale")) {
+                // the chart's scale: Mermaid chooses its own
+            } else if (!a.inherited) try r.skip(x.token, try r.arena.print("column {s}", .{w}));
         };
+        c.celltext = texts.items;
         if (!isKnown(r, id.text)) {
             if (!a.inherited) try r.skip(id, try r.arena.print("the report column {s}", .{id.text}));
         }

@@ -162,7 +162,8 @@ pub fn spans(a: std.mem.Allocator, t: []const u8, g: Generators) Error![]const u
                 i += n;
                 continue;
             };
-            const inner = rest[n .. n + close];
+            // code as written; bold and italic may hold other markup
+            const inner = if (n == 4) rest[n .. n + close] else try spans(a, rest[n .. n + close], g);
             const mark = switch (n) {
                 2 => "*",
                 3 => "**",
