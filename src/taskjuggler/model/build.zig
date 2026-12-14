@@ -49,6 +49,7 @@ fn top(b: *Builder, n: *const Tree.Node) Error!void {
     }
     if (eql(u8, name, "include.properties")) return include(b, n);
     if (eql(u8, name, "supplement")) return supplement(b, n);
+    if (eql(u8, name, "journalentry")) return b.plan.journal.append(b.arena, .{ .node = n, .property = null });
     // `extend` here only as Skein's exports before #540 wrote it
     if (isOther(name) or eql(u8, name, "extend")) return b.plan.others.append(b.arena, n);
     try refs.check(b, null, n);
@@ -80,6 +81,7 @@ fn headerAttr(b: *Builder, n: *const Tree.Node, parent: ?u32) Error!void {
         return;
     }
     if (std.mem.eql(u8, name, "extend")) return b.plan.others.append(b.arena, n);
+    if (std.mem.eql(u8, name, "journalentry")) return b.plan.journal.append(b.arena, .{ .node = n, .property = null });
     try refs.check(b, null, n);
     try attrs.set(b, &b.plan.global, n);
 }
@@ -110,7 +112,7 @@ fn kindOf(name: []const u8) ?KindOf {
 
 /// Kept as written, belonging to no property
 fn isOther(name: []const u8) bool {
-    const others = [_][]const u8{ "macro", "include.macro", "journalentry", "navigator", "timesheet", "statussheet" };
+    const others = [_][]const u8{ "macro", "include.macro", "navigator", "timesheet", "statussheet" };
     for (others) |o| if (std.mem.eql(u8, o, name)) return true;
     return false;
 }
@@ -223,7 +225,7 @@ fn inside(b: *Builder, i: u32, n: *const Tree.Node) Error!void {
     }
     if (eql(u8, name, "adopt.task")) return adopt(b, i, n);
     if (eql(u8, name, "purge")) return attrs.purge(b, b.plan.get(i), n);
-    if (eql(u8, name, "journalentry")) return b.plan.others.append(b.arena, n);
+    if (eql(u8, name, "journalentry")) return b.plan.journal.append(b.arena, .{ .node = n, .property = i });
     try refs.check(b, i, n);
     try attrs.set(b, b.plan.get(i), n);
 }

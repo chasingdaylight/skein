@@ -13,6 +13,7 @@ const Token = @import("Token.zig");
 const Tree = @import("grammar/Tree.zig");
 const Plan = @import("model/Plan.zig");
 const Property = @import("model/Property.zig");
+const read_journal = @import("read_journal.zig");
 const read_sheets = @import("read_sheets.zig");
 const read_shifts = @import("read_shifts.zig");
 const read_task = @import("read_task.zig");
@@ -47,6 +48,7 @@ pub fn read(arena: std.mem.Allocator, plan: *Plan, how: How) Error!Model {
     for (r.pending_bookings.items) |x| for (r.tasks.items) |*t| if (eql(t.id, x.task)) {
         t.bookings = try std.mem.concat(arena, Model.Booking, &.{ t.bookings, &.{x.booking} });
     };
+    try read_journal.journal(&r);
     for (r.pending_precedes.items) |x| for (r.tasks.items) |*t| if (eql(t.id, x.task)) {
         t.depends = try std.mem.concat(arena, Model.Dependency, &.{ t.depends, &.{x.dependency} });
     };
@@ -293,6 +295,12 @@ pub const Reader = struct {
             if (g.len == 2) try self.revenue.append(self.arena, g[1].token.text);
         } else if (eql(k, "leaves") or eql(k, "vacation")) {
             try self.holidays.appendSlice(self.arena, try leaves(self.arena, n));
+        } else if (eql(k, "alertlevels")) {
+            var levels: std.ArrayList([]const u8) = .empty;
+            if (v[0] == .list) for (v[0].list) |item| {
+                try levels.append(self.arena, if (item == .group) item.group[0].token.text else item.token.text);
+            };
+            if (levels.items.len > 0) self.model.alert_levels = levels.items;
         } else if (self.inHeader(n)) {
             try self.skip(n.token, try self.arena.print("project {s}", .{k}));
         } else try self.skip(n.token, k);
@@ -312,7 +320,7 @@ pub const Reader = struct {
     /// resources, which are listed
     fn other(self: *Reader, n: *const Tree.Node) Error!void {
         const k = n.keyword.name();
-        if (eql(k, "macro") or eql(k, "include.macro") or eql(k, "timesheet")) return;
+        if (eql(k, "macro") or eql(k, "include.macro") or eql(k, "timesheet") or eql(k, "statussheet")) return;
         if (eql(k, "extend")) {
             if (eql(n.values[0].token.text, "task")) return;
             if (n.values[1] == .block) for (n.values[1].block) |d| {

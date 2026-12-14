@@ -55,6 +55,7 @@ Each task is scheduled with the values TaskJuggler's keywords give it, its own a
 - **Money:** `chargeset` and `charge`.
 - **Work done:** `booking` (with `overtime` and `sloppy`), `effortdone` and `effortleft`, and time sheets (`timesheet`): each task's `work` booked in the resource's working hours of the sheet's period, the greater `priority` first, unless the resource has bookings there already; in the tracking scenario.
 - **Checks:** `fail` and `warn`, evaluated on the schedule.
+- **The journal:** `journalentry` of the project, a task or a resource, with `alert`, `author`, `summary`, `details` and `flags`, and the `status` of time sheets and of status sheets (`statussheet`), dated the last day of the sheet's period. A document shows it with the request `journal [task=ID] [resource=ID]`: the entries by date under their tasks and resources, a task's issue on the forge and its comments among them when the mirror holds them (`skein mirror`). It is read only: nothing is written to the plan or the forge (#601).
 
 The people, teams, calendar, rates and accounts are the plan's resources: each person named by its resource's attribute `Login` (declared with `extend resource`), else its ID; `workinghours`, `leaves`, `rate`, `efficiency` and `limits`; a group of resources a team; `account`, `balance` and `currency` for [cost](commands.md#skein-cost).
 
@@ -71,7 +72,7 @@ The people, teams, calendar, rates and accounts are the plan's resources: each p
 `skein check` warns of each keyword of the plan that Skein reads but does not act on yet, where it is first written, with how often, and of each attribute of tasks of the user's own other than those above. Among them:
 
 - **Reports**, which tj3 renders: Skein's own views are its documents' requests ([generated pages](commands.md#generated-pages)); TaskJuggler's reports as Skein's views are #482.
-- **The journal and status sheets**, and a time sheet's `remaining`, `end`, `status` and `newtask`: #482.
+- **A time sheet's** `remaining`, `end` and `newtask`: #482.
 - **A plan across repositories** (`[planning] span` and `repository`): #588.
 
 ## Commands that change the plan

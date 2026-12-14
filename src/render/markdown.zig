@@ -47,6 +47,8 @@ pub const Context = struct {
     planning: ?*const gantt.Plan = null,
     /// the numbers of the baselines, for measurements over time
     history: ?*measures.History = null,
+    /// issues and their comments as the mirror holds them, for the journal
+    mirror: ?generated.IssueOf = null,
 };
 
 /// The document `file`, whose text is `source`, rendered.
@@ -184,6 +186,7 @@ const Page = struct {
                 .control = self.ctx.control,
                 .planning = self.ctx.planning,
                 .history = self.ctx.history,
+                .mirror = self.ctx.mirror,
             }, request);
             try self.generated.put(self.ctx.arena, b.first_line, .{ .last_line = b.last_line, .text = std.mem.trimEnd(u8, text, "\n") });
         }

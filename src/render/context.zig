@@ -7,12 +7,15 @@ const std = @import("std");
 const Io = std.Io;
 
 const Control = @import("control.zig");
+const Forge = @import("../forge/Forge.zig");
+const Mirror = @import("../forge/Mirror.zig");
 const Results = @import("../results/Results.zig");
 const measures = @import("measures.zig");
 const Schema = @import("../schema/Schema.zig");
 const Workspace = @import("../commands/Workspace.zig");
 const files = @import("../files.zig");
 const forge = @import("../forge/checks.zig");
+const generated = @import("generated.zig");
 const markdown = @import("markdown.zig");
 const plan = @import("plan.zig");
 
@@ -71,5 +74,22 @@ pub fn build(io: Io, arena: std.mem.Allocator, ws: *Workspace, options: Options)
             h.* = .{ .io = io, .arena = arena, .ws = ws };
             break :blk h;
         },
+        .mirror = blk: {
+            const m = try arena.create(MirrorReader);
+            m.* = .{ .io = io, .arena = arena, .root = ws.root };
+            break :blk .{ .ctx = m, .get = MirrorReader.get };
+        },
     };
 }
+
+/// Issues and their comments, read from the mirror when the journal asks
+const MirrorReader = struct {
+    io: Io,
+    arena: std.mem.Allocator,
+    root: Io.Dir,
+
+    fn get(ctx: *const anyopaque, r: Forge.Ref) generated.Error!?Mirror.Issue {
+        const self: *const MirrorReader = @ptrCast(@alignCast(ctx));
+        return Mirror.issue(self.io, self.arena, self.root, r);
+    }
+};
