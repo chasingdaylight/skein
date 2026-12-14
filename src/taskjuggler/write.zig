@@ -106,11 +106,12 @@ const Writer = struct {
         try self.out.print(a, "  dailyworkinghours {d}\n", .{cal.hours});
         try self.week(cal.workdays, cal.hours, "  ");
         if (self.in.settings.as_of) |n| try self.out.print(a, "  now {s}\n", .{&day.format(n)});
-        if (balance(r)) |b| try self.out.print(a, "  balance {s} {s}\n", .{ b[0], b[1] });
-        try self.out.appendSlice(a, "}\n\nextend task {\n  text Skein \"Skein ID\"\n}\n");
+        try self.out.appendSlice(a, "  extend task {\n    text Skein \"Skein ID\"\n  }\n}\n");
         for (cal.holidays) |h| try self.out.print(a, "\nleaves holiday \"Holiday\" {s} - {s}", .{ &day.format(h), &day.format(h + 1) });
         if (cal.holidays.len > 0) try self.out.append(a, '\n');
         for (r.accounts) |*acc| if (acc.parent == null) try self.account(acc, "");
+        // at the top level, once its accounts are declared (#540)
+        if (balance(r)) |b| try self.out.print(a, "\nbalance {s} {s}\n", .{ b[0], b[1] });
         for (r.people) |*p| try self.person(p);
         if (r.teams.len > 0) try self.note("teams, which are written as their members", .{});
         for (self.in.works, 0..) |*w, i| if (parentOf(w) == null or Work.find(self.in.works, parentOf(w).?) == null) try self.task(i, "");
