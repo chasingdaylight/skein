@@ -71,6 +71,16 @@ test "mandatory: no slot is booked unless the allocation has one free, a group a
     try expectContains(with, "booked = { \"cy\" = 6.0, \"dee\" = 5.0, \"eve\" = 5.0 }\n");
 }
 
+test "a group among alternatives, picked, books each of its members who is free" {
+    var r: Run = undefined;
+    defer r.deinit();
+    const group = "resource staff \"Staff\" { resource dee \"Dee\" resource eve \"Eve\" }\ntask v \"Cy busy\" { start 2027-03-01 effort 1d allocate cy }\n";
+    const out = try scheduled(&r, "", group, "task t \"T\" { effort 2d allocate cy { alternative staff select order } }\n");
+    // Cy is busy on Monday: the staff, both of them, do it that day
+    try expectContains(out, "[items.\"t\"]\nstart = 2027-03-01\nfinish = 2027-03-01\n");
+    try expectContains(out, "booked = { \"dee\" = 8.0, \"eve\" = 8.0 }\n");
+}
+
 /// Who did `t`, picked at random with the seed `seed`
 fn atRandom(seed: []const u8) ![]const u8 {
     var r: Run = undefined;
