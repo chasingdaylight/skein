@@ -59,7 +59,7 @@ pub const text =
     \\  schedule [--as-of DATE | --today]
     \\                    Schedule the work items, and write .skein/schedule.toml;
     \\                    a date sets the day the plan is as of ([schedule] as_of)
-    \\  gitlab-requirements [--profile NAME] [--dry-run]
+    \\  gitlab-requirements [--profile NAME [--archive-outside]] [--dry-run]
     \\                    Bring the project's GitLab requirements to its items, through
     \\                    GitLab's API: create, update, archive; and keep the map
     \\  jama [--profile NAME] [--dry-run]
@@ -118,6 +118,8 @@ pub const text =
     \\                    init: a template's option; may be given more than once
     \\  --dry-run         apply, sync, publish, rewrite-refs, jama, gitlab-requirements:
     \\                    say what would be written, and write nothing
+    \\  --archive-outside gitlab-requirements --profile: archive the requirements
+    \\                    of items outside the profile too
     \\  --force           apply, sync: write a field that changed on the forge too
     \\  --remove          overlay: give the field back to the forge
     \\  --as-of DATE, --today

@@ -173,6 +173,10 @@ test "the forge commands: mirror, sync, publish with its forge and address, rewr
     try testing.expectEqualStrings("http://gitlab.example:8080", p.url.?);
     try testing.expect(p.dry_run);
     try testing.expect((try f.run(&.{ "rewrite-refs", "--dry-run" })).rewrite_refs.dry_run);
+    // the requirements of items outside a profile are archived only when asked, under a profile (#419)
+    try testing.expect((try f.run(&.{ "gitlab-requirements", "--profile", "done", "--archive-outside" })).gitlab_requirements.archive_outside);
+    try testing.expect(!(try f.run(&.{ "gitlab-requirements", "--profile", "done" })).gitlab_requirements.archive_outside);
+    try testing.expectEqualStrings("gitlab-requirements: --archive-outside needs --profile", (try f.run(&.{ "gitlab-requirements", "--archive-outside" })).misuse);
 }
 
 test "new takes a type, and maybe an ID" {

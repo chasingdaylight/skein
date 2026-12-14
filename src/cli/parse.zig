@@ -63,6 +63,7 @@ const options = [_]struct { name: []const u8, takes_value: bool, repeatable: boo
     .{ .name = "--option", .takes_value = true, .repeatable = true },
     .{ .name = "--remove", .takes_value = false },
     .{ .name = "--dry-run", .takes_value = false },
+    .{ .name = "--archive-outside", .takes_value = false },
     .{ .name = "--force", .takes_value = false },
     .{ .name = "--skill", .takes_value = false },
     .{ .name = "--file", .takes_value = true },
@@ -235,9 +236,10 @@ fn parseWith(arena: std.mem.Allocator, args: []const []const u8, capture: ?*[]co
         return .{ .time = .{ .common = common, .id = if (words.len == 2) words[0] else null, .hours = if (words.len == 2) words[1] else null, .by = p.value("--by"), .on = p.value("--on"), .note = p.value("--note"), .json = p.flag("--json") } };
     }
     if (eql(name, "gitlab-requirements")) {
-        if (try p.allow(&.{ "--root", "--profile", "--dry-run" })) |problem| return .{ .misuse = problem };
+        if (try p.allow(&.{ "--root", "--profile", "--dry-run", "--archive-outside" })) |problem| return .{ .misuse = problem };
         if (words.len > 0) return .{ .misuse = "gitlab-requirements takes no items" };
-        return .{ .gitlab_requirements = .{ .common = common, .profile = p.value("--profile"), .dry_run = p.flag("--dry-run") } };
+        if (p.flag("--archive-outside") and p.value("--profile") == null) return .{ .misuse = "gitlab-requirements: --archive-outside needs --profile" };
+        return .{ .gitlab_requirements = .{ .common = common, .profile = p.value("--profile"), .dry_run = p.flag("--dry-run"), .archive_outside = p.flag("--archive-outside") } };
     }
     if (eql(name, "jama")) {
         if (try p.allow(&.{ "--root", "--profile", "--dry-run" })) |problem| return .{ .misuse = problem };

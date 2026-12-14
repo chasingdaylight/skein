@@ -153,6 +153,8 @@ pub const GitlabRequirements = struct {
     common: Common = .{},
     profile: ?[]const u8 = null,
     dry_run: bool = false,
+    /// gitlab-requirements: archive the requirements of items outside the profile (#419)
+    archive_outside: bool = false,
 };
 
 pub const Schedule = struct {
