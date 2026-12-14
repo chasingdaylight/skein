@@ -2,7 +2,7 @@
 //! `maxstart`, `minend` and `maxend` warn, and move nothing; and the
 //! milestones it makes of tasks with no size.
 
-// req: planning.tj.checks, planning.tj.unsized
+// req: planning.tj.checks, planning.tj.unsized, planning.tj.runaway
 const std = @import("std");
 
 const availability = @import("availability.zig");
@@ -50,4 +50,19 @@ test "a task with no size and no allocation, placed at one end only: a milestone
     try expectContains(out, "[items.\"l\"]\nstart = 2027-03-09\nfinish = 2027-03-09\nmode = \"late\"");
     // an allocation makes it no milestone
     try expectContains(out, "booked = { \"ann\" = 8.0 }");
+}
+
+test "effort that does not fit before the plan's end: TaskJuggler's runaway, naming what took the time" {
+    var r: Run = undefined;
+    defer r.deinit();
+    try r.init(
+        \\project p "P" 2027-03-01 - 2027-03-05
+        \\resource ann "Ann"
+        \\task a "A" { effort 3d allocate ann }
+        \\task b "B" { effort 3d allocate ann }
+        \\
+    );
+    const out = try r.schedule();
+    try expectContains(out, "[items.\"a\"]\nstart = 2027-03-01\nfinish = 2027-03-03\n");
+    try expectContains(try r.check(), "plan.tjp:4:1: error: b: its 24.0 hours of effort do not fit in the plan's time, whose last day is 2027-03-04 (TaskJuggler's runaway); work placed before it took their time: a\n");
 }

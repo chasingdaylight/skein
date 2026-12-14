@@ -43,9 +43,13 @@ pub fn run(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Proje
             continue;
         }
         if (e.stuck and e.mode == .late) {
-            try report.warn(item.file, item.line, 1, "{s}: it cannot be scheduled late: its people have no room for its {d:.1} hours before what follows it{s}", .{ item.id, e.wanted, try lowerBefore(arena, entries, e) });
+            try report.warn(item.file, item.line, 1, "{s}: it cannot be scheduled late: its people have no room for its {d:.1} hours before what follows it{s}", .{ item.id, e.wanted, try placedBefore(arena, entries, e, .lower) });
             continue;
         }
+        if (e.stuck) if (project.schedule_end) |last| {
+            try report.add(item.file, item.line, 1, "{s}: its {d:.1} hours of effort do not fit in the plan's time, whose last day is {s} (TaskJuggler's runaway){s}", .{ item.id, e.wanted, &day.format(last), try placedBefore(arena, entries, e, .any) });
+            continue;
+        };
         if (e.stuck) {
             try report.warn(item.file, item.line, 1, "{s}: it cannot be scheduled: its people have no room for its {d:.1} hours within {d} days", .{ item.id, e.wanted, schedule.horizon });
             continue;
@@ -151,19 +155,20 @@ fn bounds(e: *const schedule.Entry, report: *Report) Error!void {
     }
 }
 
-/// The work of lower priority than `e`, placed before it and sharing its
-/// people, as a clause; empty when there is none
-fn lowerBefore(arena: std.mem.Allocator, entries: []const schedule.Entry, e: *const schedule.Entry) Error![]const u8 {
+/// The work placed before `e` that shares its people, of lower priority
+/// or `any`, as a clause; empty when there is none
+fn placedBefore(arena: std.mem.Allocator, entries: []const schedule.Entry, e: *const schedule.Entry, which: enum { lower, any }) Error![]const u8 {
     const rank = e.rank orelse return "";
     var out: std.ArrayList(u8) = .empty;
     for (entries) |*other| {
         const r = other.rank orelse continue;
-        if (r >= rank or other.work.priority >= e.work.priority) continue;
+        if (r >= rank or (which == .lower and other.work.priority >= e.work.priority)) continue;
         const shares = for (other.assigned) |h| {
             if (assign.among(e.assigned, h)) break true;
         } else false;
         if (!shares) continue;
-        try out.print(arena, "{s}{s}", .{ if (out.items.len == 0) "; work of lower priority placed before it took their time: " else ", ", other.work.id });
+        const lead = if (which == .lower) "; work of lower priority placed before it took their time: " else "; work placed before it took their time: ";
+        try out.print(arena, "{s}{s}", .{ if (out.items.len == 0) lead else ", ", other.work.id });
     }
     return out.items;
 }

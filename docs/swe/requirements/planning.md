@@ -42,6 +42,9 @@ With `[schedule] file`, each task shall be scheduled with the values it inherits
 %req[planning.tj.unsized]
 A task with no tasks under it, no `effort`, `length` or `duration` and no allocation, its own or inherited, shall be a milestone when one end alone places it, as tj3 makes one: when it is scheduled as soon as possible and has no `end`, or as late as possible and has neither a `start` nor a dependency; the plan's schedule and `skein import taskjuggler` take it so. Other tasks with no size keep one day (`planning.sizes`) until #457 says what tj3 does with them. (Part of #477.)
 
+%req[planning.tj.runaway]
+With `[schedule] file`, effort shall be booked only within the plan's time, from its start to the end of its interval, in place of the 1830 days of `planning.booking`; work whose effort does not fit is `runaway`, which `skein check` reports as an error, as tj3 does, naming the work placed before it that took its people's time. Late work looks for room back to the plan's start. (Part of #477.)
+
 %req[planning.tj.shifts planned]
 Shifts shall be TaskJuggler's: a `shift` declares working hours of its own, and a resource's, a task's or an allocation's `shifts` restricts its booking to the slots of the shift in each interval given. (#559.)
 

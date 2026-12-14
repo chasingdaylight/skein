@@ -288,6 +288,7 @@ pub fn plan(arena: std.mem.Allocator, works: []const Work, resources: *const Res
         .contention = &.{},
         .random = .init(settings.seed),
         .as_of = settings.as_of,
+        .frame = if (settings.end) |l| .{ .first = settings.start, .last = l } else null,
         .logs = undefined,
     };
     @memset(placer.wanted, 0);

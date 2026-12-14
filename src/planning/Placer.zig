@@ -38,6 +38,9 @@ contention: []const f64,
 random: std.Random.Xoshiro256,
 as_of: ?day.Day,
 logs: tracking.Logs,
+/// the plan's first and last days, where its file gives them: effort is
+/// booked within them (TaskJuggler's frame), else within the horizon
+frame: ?struct { first: ?day.Day, last: day.Day } = null,
 
 /// Whether entry `i` is finished, and the plan is as of a day: it books
 /// nothing more than was logged
@@ -204,7 +207,8 @@ pub fn effort(self: *Placer, i: usize, start: Clock.Moment) Error!bool {
     var last: Clock.Moment = from;
     const day0 = Clock.dayOf(from);
     var d = day0;
-    while (left > 1e-9 and d < day0 + horizon) : (d += 1) {
+    const stop = if (self.frame) |f| f.last + 1 else day0 + horizon;
+    while (left > 1e-9 and d < stop) : (d += 1) {
         const lo: u32 = if (d == day0) Clock.minuteOf(from) / c.slot else 0;
         const worked = try self.workIn(&offer, d, lo, c.perDay(), &left, .forward);
         if (worked.done == 0) continue;
