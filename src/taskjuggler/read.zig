@@ -160,14 +160,15 @@ pub const Reader = struct {
     }
 
     /// What belongs to no property: macros are expanded already; `extend`
-    /// declares the attribute of Skein's IDs, others are listed
+    /// declares attributes of tasks, whose values are taken, and of
+    /// resources, which are listed
     fn other(self: *Reader, n: *const Tree.Node) Error!void {
         const k = n.keyword.name();
         if (eql(k, "macro") or eql(k, "include.macro")) return;
         if (eql(k, "extend")) {
+            if (eql(n.values[0].token.text, "task")) return;
             if (n.values[1] == .block) for (n.values[1].block) |d| {
-                const ours = eql(d.keyword.word, "text") and isSkein(d.values[0].token.text);
-                if (!ours) try self.skip(d.token, "attributes of their own (extend)");
+                try self.skip(d.token, "attributes of their own of resources (extend)");
             };
             return;
         }

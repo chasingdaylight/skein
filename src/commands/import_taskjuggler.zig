@@ -13,6 +13,7 @@
 const std = @import("std");
 const Io = std.Io;
 
+const Files = @import("../taskjuggler/Files.zig");
 const Model = @import("../taskjuggler/Model.zig");
 const Planning = @import("../schema/Planning.zig");
 const Project = @import("../Project.zig");
@@ -24,9 +25,6 @@ const cli = @import("../cli.zig");
 const config_key = @import("../edit/config_key.zig");
 const day = @import("../planning/day.zig");
 const import_csv = @import("import_csv.zig");
-const Parser = @import("../taskjuggler/grammar/Parser.zig");
-const env = @import("../env.zig");
-const load = @import("../taskjuggler/load.zig");
 const resources_file = @import("../taskjuggler/resources_file.zig");
 const write = @import("../toml/write.zig");
 
@@ -82,15 +80,8 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Import) !Workspace.Out
     var project = try Project.load(io, arena, root, &report);
 
     const path = options.paths[0];
-    const text = root.readFileAlloc(io, path, arena, .limited(1 << 26)) catch return fail(arena, "cannot read '{s}'", .{path});
     var files: Files = .{ .io = io, .root = root };
-    // tj3's `now` until the file sets one: the clock, cut to the hour
-    const clock = Io.Clock.real.now(io).toSeconds();
-    const loaded = try load.load(arena, path, text, .{
-        .loader = .{ .ctx = &files, .read = Files.read },
-        .env = .{ .get = environment },
-        .now = clock - @mod(clock, 3600),
-    });
+    const loaded = try files.loadFile(arena, path) orelse return fail(arena, "cannot read '{s}'", .{path});
     var messages: std.ArrayList(u8) = .empty;
     for (loaded.messages) |msg| try messages.print(arena, "{s}:{d}: {t}: {s} ({s})\n", .{ msg.at.file, msg.at.line, msg.severity, msg.text, msg.id });
     if (loaded.failed) return .{ .text = try arena.print("{s}skein: import taskjuggler: {s} has errors, so nothing is imported\n", .{ messages.items, path }), .status = .misuse };
@@ -162,6 +153,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Import) !Workspace.Out
         if (t.account) |a| try w.text(.account, a);
         if (t.start_charge) |c| try w.text(.start_charge, try arena.print("{d}", .{c}));
         if (t.end_charge) |c| try w.text(.finish_charge, try arena.print("{d}", .{c}));
+        for (t.attributes) |a| try unwritten.put(arena, try arena.print("the task attribute {s} (extend)", .{a.name}), {});
         var gap: u32 = 0;
         var after: std.ArrayList([]const u8) = .empty;
         var with: std.ArrayList([]const u8) = .empty;
@@ -252,23 +244,6 @@ fn linkType(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *Project, r
     try root.writeFile(io, .{ .sub_path = try arena.print("{s}/links/{s}.toml", .{ Project.dir_name, name }), .data = try arena.print("[planning]\nrole = \"{s}\"\n", .{role_text}) });
     try made.append(arena, try arena.print("the link type {s}", .{name}));
     return .{ .name = name, .role = roles[0] };
-}
-
-/// Reads the files `include` names, from the directory of the file that names them
-const Files = struct {
-    io: Io,
-    root: Io.Dir,
-
-    fn read(ctx: ?*anyopaque, arena: std.mem.Allocator, from: []const u8, path: []const u8) std.mem.Allocator.Error!?Parser.Loader.Loaded {
-        const self: *Files = @ptrCast(@alignCast(ctx.?));
-        const full = if (Io.Dir.path.dirname(from)) |d| try Io.Dir.path.join(arena, &.{ d, path }) else path;
-        const text = self.root.readFileAlloc(self.io, full, arena, .limited(1 << 26)) catch return null;
-        return .{ .path = full, .text = text };
-    }
-};
-
-fn environment(_: ?*anyopaque, name: []const u8) ?[]const u8 {
-    return env.get(name);
 }
 
 fn fail(arena: std.mem.Allocator, comptime fmt: []const u8, args: anytype) !Workspace.Outcome {

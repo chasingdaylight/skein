@@ -20,9 +20,11 @@ pub fn task(self: *Reader, p: *const Property) Error!void {
         .id = p.full_id,
         .name = p.name,
         .parent = if (p.parent) |i| self.plan.get(i).full_id else null,
+        .file = p.token.at.file,
         .line = p.token.at.line,
     };
     var accounts: usize = 0;
+    var attributes: std.ArrayList(Model.Attribute) = .empty;
     for (try self.own(p)) |n| {
         const k = n.keyword.word;
         const v = n.values;
@@ -74,8 +76,12 @@ pub fn task(self: *Reader, p: *const Property) Error!void {
             t.note = v[0].token.text;
         } else if (read.isSkein(k)) {
             t.skein_id = v[0].token.text;
+        } else if (std.ascii.isUpper(k[0])) {
+            // an attribute of the user's own: TaskJuggler's own are lowercase
+            try attributes.append(self.arena, .{ .name = k, .value = v[0].token.text, .line = n.token.at.line });
         } else try self.skip(n.token, try self.arena.print("task {s}", .{k}));
     }
+    t.attributes = attributes.items;
     try self.tasks.append(self.arena, t);
 }
 
