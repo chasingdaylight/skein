@@ -27,6 +27,7 @@ pub fn build(arena: Allocator, parsed: Parser.Parsed) Error!*Plan {
     var b: Builder = .{ .arena = arena, .plan = plan, .extensions = parsed.extensions };
     for (parsed.nodes) |*n| try top(&b, n);
     try task_checks.check(&b);
+    try refs.later(&b);
     plan.extensions = parsed.extensions;
     return plan;
 }
@@ -122,10 +123,12 @@ fn include(b: *Builder, n: *const Tree.Node) Error!void {
         };
         const id = x.values[0].token;
         const full = try b.prefixed(kind, id.text);
-        set[@backingInt(kind)] = b.plan.find(kind, full) orelse {
+        const found = b.plan.find(kind, full) orelse {
             try b.report(.@"error", unknown(kind), id, "there is no {t} '{s}' to put the included file's under", .{ kind, full });
             continue;
         };
+        try b.use(id, found);
+        set[@backingInt(kind)] = found;
         if (kind == .resource or kind == .account) try b.report(.warning, "skein_prefix_breaks_references", x.token, "tj3 puts '{s}' before every {t} the included file names, and {t} IDs are not nested, so none of those references finds its {t}", .{ full, kind, kind, kind });
     };
     b.prefix = set;
@@ -200,12 +203,13 @@ fn inside(b: *Builder, i: u32, n: *const Tree.Node) Error!void {
         const id = n.values[1].token;
         const full = try b.arena.print("{s}.{s}", .{ b.plan.get(i).full_id, id.text });
         const t = b.plan.find(.task, full) orelse return b.report(.@"error", "unknown_task", id, "there is no task '{s}'", .{full});
+        try b.use(id, t);
         if (n.values[2] == .block) for (n.values[2].block) |*x| try inside(b, t, x);
         return;
     }
     if (eql(u8, name, "supplement.resource")) {
         const id = n.values[0].token;
-        const r = try b.find(.resource, id.text) orelse return b.report(.@"error", "resource_id_expected", id, "there is no resource '{s}'{s}", .{ try b.prefixed(.resource, id.text), b.whyNot(.resource) });
+        const r = try b.ref(.resource, id) orelse return b.report(.@"error", "resource_id_expected", id, "there is no resource '{s}'{s}", .{ try b.prefixed(.resource, id.text), b.whyNot(.resource) });
         try b.report(.warning, "skein_supplement_resource", id, "tj3 fails on a supplement inside a resource; Skein adds the block to '{s}'", .{id.text});
         if (n.values[1] == .block) for (n.values[1].block) |*x| try inside(b, r, x);
         return;
@@ -226,7 +230,7 @@ fn supplement(b: *Builder, n: *const Tree.Node) Error!void {
         't' => .task,
         else => if (g[0].token.text.len == 6) .report else .resource,
     };
-    const i = try b.find(kind, id.text) orelse return b.report(.@"error", unknown(kind), id, "there is no {t} '{s}'{s}", .{ kind, try b.prefixed(kind, id.text), b.whyNot(kind) });
+    const i = try b.ref(kind, id) orelse return b.report(.@"error", unknown(kind), id, "there is no {t} '{s}'{s}", .{ kind, try b.prefixed(kind, id.text), b.whyNot(kind) });
     if (g[2] == .block) for (g[2].block) |*x| try inside(b, i, x);
 }
 
@@ -234,7 +238,7 @@ fn supplement(b: *Builder, n: *const Tree.Node) Error!void {
 fn adopt(b: *Builder, i: u32, n: *const Tree.Node) Error!void {
     for (n.values[0].list) |item| {
         const t = item.group[0].token;
-        const a = try b.task(t.text) orelse {
+        const a = try b.ref(.task, t) orelse {
             try b.report(.@"error", "unknown_abs_task", t, "there is no task '{s}'", .{t.text});
             continue;
         };

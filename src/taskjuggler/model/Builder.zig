@@ -53,6 +53,18 @@ pub fn find(b: *Builder, kind: Property.Kind, id: []const u8) Error!?u32 {
     return b.plan.find(kind, try b.prefixed(kind, id));
 }
 
+/// The property of `kind` the reference `t` names, recorded as a use of it
+pub fn ref(b: *Builder, kind: Property.Kind, t: Token) Error!?u32 {
+    const i = try b.find(kind, t.text) orelse return null;
+    try b.use(t, i);
+    return i;
+}
+
+/// Records that `t` names the property `i`
+pub fn use(b: *Builder, t: Token, i: u32) Error!void {
+    try b.plan.uses.append(b.arena, .{ .token = t, .property = i });
+}
+
 /// The task an absolute ID names, under the task prefix of the file it is written in
 pub fn task(b: *Builder, id: []const u8) Error!?u32 {
     return b.find(.task, id);

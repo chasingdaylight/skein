@@ -9,7 +9,8 @@
 //! - `textDocument/definition`, `references` and `hover` on the ID of an
 //!   item, wherever it is written; completion and rename
 //! - code lenses above items (lens.zig) and quick fixes (fixes.zig)
-//! - the outline of a TaskJuggler file (symbols.zig)
+//! - the outline of a TaskJuggler file (symbols.zig), and definition,
+//!   references and hover in it (navigate.zig)
 //! - skein's own requests for the editor's views (views.zig) and its
 //!   planning views (planning.zig)
 //!
@@ -47,6 +48,7 @@ const Schema = @import("../schema/Schema.zig");
 const jsonrpc = @import("jsonrpc.zig");
 const protocol = @import("protocol.zig");
 const query = @import("query.zig");
+const navigate = @import("navigate.zig");
 const symbols = @import("symbols.zig");
 const uri_paths = @import("uri.zig");
 
@@ -426,6 +428,7 @@ fn locationOf(s: *Server, a: Allocator, ws: *const Workspace, file: []const u8, 
 }
 
 fn definition(s: *Server, a: Allocator, id: json.Value, params: json.Value) Error!void {
+    if (try navigate.definition(s, a, id, params)) return;
     if (try s.otherDefinition(a, params)) |location| return s.respond(a, id, location);
     var found = try s.find(a, params) orelse return s.respond(a, id, null);
     defer found.ws.close();
@@ -433,6 +436,7 @@ fn definition(s: *Server, a: Allocator, id: json.Value, params: json.Value) Erro
 }
 
 fn references(s: *Server, a: Allocator, id: json.Value, params: json.Value) Error!void {
+    if (try navigate.references(s, a, id, params)) return;
     var found = try s.find(a, params) orelse return s.respond(a, id, null);
     defer found.ws.close();
     const ws = &found.ws;
@@ -591,6 +595,7 @@ fn rename(s: *Server, a: Allocator, id: json.Value, params: json.Value) Error!vo
 }
 
 fn hover(s: *Server, a: Allocator, id: json.Value, params: json.Value) Error!void {
+    if (try navigate.hover(s, a, id, params)) return;
     var found = try s.find(a, params) orelse return s.respond(a, id, null);
     defer found.ws.close();
     const item = found.item;
@@ -648,5 +653,6 @@ test {
     _ = @import("_test/views.zig");
     _ = @import("_test/planning.zig");
     _ = @import("_test/symbols.zig");
+    _ = @import("_test/navigate.zig");
     _ = @import("_test/form.zig");
 }

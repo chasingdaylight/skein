@@ -47,7 +47,7 @@ pub fn check(b: *Builder, i: ?u32, n: *const Tree.Node) Error!void {
         try resource(b, n.values[0].token);
     } else if (eql(u8, name, "booking.resource")) {
         const t = n.values[0].token;
-        if (try b.task(t.text) == null) try b.report(.@"error", "unknown_task", t, "there is no task '{s}'", .{t.text});
+        if (try b.ref(.task, t) == null) try b.report(.@"error", "unknown_task", t, "there is no task '{s}'", .{t.text});
     } else if (eql(u8, name, "chargeset")) {
         try chargeset.check(b, i.?, n);
     } else if (eql(u8, name, "shift.task") or eql(u8, name, "shifts.task") or eql(u8, name, "shift.resource") or eql(u8, name, "shifts.resource")) {
@@ -76,7 +76,7 @@ pub fn check(b: *Builder, i: ?u32, n: *const Tree.Node) Error!void {
 }
 
 fn resource(b: *Builder, t: Token) Error!void {
-    if (try b.find(.resource, t.text) == null) try b.report(.@"error", "resource_id_expected", t, "there is no resource '{s}'{s}", .{ try b.prefixed(.resource, t.text), b.whyNot(.resource) });
+    if (try b.ref(.resource, t) == null) try b.report(.@"error", "resource_id_expected", t, "there is no resource '{s}'{s}", .{ try b.prefixed(.resource, t.text), b.whyNot(.resource) });
 }
 
 fn shifts(b: *Builder, n: *const Tree.Node) Error!void {
@@ -90,8 +90,26 @@ fn shifts(b: *Builder, n: *const Tree.Node) Error!void {
             .token => |t| t,
             else => continue,
         };
-        if (b.plan.find(.shift, t.text) == null) try b.report(.@"error", "shift_id_expected", t, "there is no shift '{s}'", .{t.text});
+        if (b.plan.find(.shift, t.text)) |x| try b.use(t, x) else try b.report(.@"error", "shift_id_expected", t, "there is no shift '{s}'", .{t.text});
     }
+}
+
+/// The resources `responsible` and `managers` name, which may be declared
+/// after them, recorded once the plan is read
+pub fn later(b: *Builder) Error!void {
+    for (b.plan.properties.items) |*p| for (p.attrs.items) |a| {
+        if (a.inherited) continue;
+        const word = a.keyword.word;
+        if (!std.mem.eql(u8, word, "responsible") and !std.mem.eql(u8, word, "managers")) continue;
+        for (a.nodes) |n| if (n.values[0] == .list) for (n.values[0].list) |item| {
+            const t = switch (item) {
+                .group => |g| g[0].token,
+                .token => |t| t,
+                else => continue,
+            };
+            if (b.plan.find(.resource, t.text)) |x| try b.use(t, x);
+        };
+    };
 }
 
 /// tj3 refuses some attributes once a property has children

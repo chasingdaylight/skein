@@ -144,7 +144,7 @@ For a project with a plan (`[schedule] file`, as in the [planning tutorial](tuto
 
 ### The plan's files
 
-A project's plan is a TaskJuggler file (see [planning](planning.md)). `.tjp` and `.tji` files open as the language TaskJuggler: colored, with comments toggled (`#`) and brackets matched as the language has them. The problems `skein check` finds in them are shown as for any file, when it is saved, and the Outline view and the breadcrumbs list the tasks, resources and accounts the file declares, tasks under their parents.
+A project's plan is a TaskJuggler file (see [planning](planning.md)). `.tjp` and `.tji` files open as the language TaskJuggler: colored, with comments toggled (`#`) and brackets matched as the language has them. The problems `skein check` finds in them are shown as for any file, when it is saved, and the Outline view and the breadcrumbs list the tasks, resources and accounts the file declares, tasks under their parents. On the ID of a task, resource, account or shift, where it is declared or wherever it is named (`depends !radio`, `allocate ann`), **Go to Definition** goes to its declaration, **Find All References** lists every place the plan names it, in all its files, and hovering shows what is written for it. The same work for a macro (`${size}`), and **Go to Definition** on an `include` opens the file.
 
 ## AI agents
 

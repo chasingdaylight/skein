@@ -62,6 +62,7 @@ fn dependencies(b: *Builder, p: *const Property, n: *const Tree.Node, seen: *std
     for (n.values[0].list) |item| {
         const t = item.group[0].token;
         const target = try read_task.resolve(b.arena, p.full_id, t.text);
+        if (b.plan.find(.task, target)) |x| try b.use(t, x);
         if (eql(u8, target, p.full_id)) {
             try b.report(.@"error", "task_depend_self", t, "the task '{s}' depends on itself", .{p.full_id});
         } else if (within(p.full_id, target)) {
