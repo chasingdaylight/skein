@@ -1,7 +1,8 @@
-//! Sets one key of a table in the text of a TOML file, as a person would:
-//! the line that gives it is replaced, else it is added after the last
-//! line of the table, which is added at the end of the file when there is
-//! none. The rest of the text is kept as it is.
+//! Sets or removes one key of a table in the text of a TOML file, as a
+//! person would: the line that gives it is replaced, else it is added
+//! after the last line of the table, which is added at the end of the file
+//! when there is none; or the line is taken out. The rest of the text is
+//! kept as it is.
 
 const std = @import("std");
 
@@ -43,6 +44,28 @@ pub fn set(arena: std.mem.Allocator, text: []const u8, table: []const u8, key: [
     return join(arena, lines.items);
 }
 
+/// `text` without the line of `key` in `[table]`, a value on one line; as
+/// it is where there is none
+pub fn remove(arena: std.mem.Allocator, text: []const u8, table: []const u8, key: []const u8) Error![]const u8 {
+    const header = try arena.print("[{s}]", .{table});
+    var lines: std.ArrayList([]const u8) = .empty;
+    var it = std.mem.splitScalar(u8, text, '\n');
+    while (it.next()) |l| try lines.append(arena, l);
+    const ends = lines.items.len > 0 and lines.items[lines.items.len - 1].len == 0;
+    if (ends) _ = lines.pop();
+    var in_table = false;
+    for (lines.items, 0..) |l, i| {
+        const t = std.mem.trim(u8, l, " \t\r");
+        if (std.mem.startsWith(u8, t, "[")) {
+            in_table = std.mem.eql(u8, t, header);
+        } else if (in_table and gives(t, key)) {
+            _ = lines.orderedRemove(i);
+            return join(arena, lines.items);
+        }
+    }
+    return text;
+}
+
 /// Whether the line gives `key`
 fn gives(t: []const u8, key: []const u8) bool {
     if (!std.mem.startsWith(u8, t, key)) return false;
@@ -67,4 +90,13 @@ test "a key set in its table: replaced, added after the table's last line, or wi
     try testing.expectEqualStrings("[schedule]\nas_of = 2027-03-08\n", try set(a, "", "schedule", "as_of", "2027-03-08"));
     // a key that only begins with the name is another key
     try testing.expectEqualStrings("[schedule]\nas_of_old = 1\nas_of = 2\n", try set(a, "[schedule]\nas_of_old = 1\n", "schedule", "as_of", "2"));
+}
+
+test "a key removed from its table, and from no other" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try testing.expectEqualStrings("[schedule]\nfile = \"p.tjp\"\n\n[serve]\nslot = 1\n", try remove(a, "[schedule]\nfile = \"p.tjp\"\nslot = 30\n\n[serve]\nslot = 1\n", "schedule", "slot"));
+    try testing.expectEqualStrings("[serve]\nslot = 1\n", try remove(a, "[serve]\nslot = 1\n", "schedule", "slot"));
+    try testing.expectEqualStrings("[planning]\nstart = \"s\"\n", try remove(a, "[planning]\nstart_charge = \"c\"\nstart = \"s\"\n", "planning", "start_charge"));
 }

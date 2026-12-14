@@ -30,11 +30,18 @@ pub const Select = enum {
 
     pub const expected = "\"least-asked\", \"least-booked\", \"most-booked\", \"first\" or \"random\"";
 
+    const tj_names = [_]struct { []const u8, Select }{ .{ "minallocated", .least_asked }, .{ "minloaded", .least_booked }, .{ "maxloaded", .most_booked }, .{ "order", .first }, .{ "random", .random } };
+
     /// The mode of TaskJuggler's `select` named `word`
     pub fn ofTaskJuggler(word: []const u8) ?Select {
-        const names = [_]struct { []const u8, Select }{ .{ "minallocated", .least_asked }, .{ "minloaded", .least_booked }, .{ "maxloaded", .most_booked }, .{ "order", .first }, .{ "random", .random } };
-        for (names) |n| if (std.mem.eql(u8, n[0], word)) return n[1];
+        for (tj_names) |n| if (std.mem.eql(u8, n[0], word)) return n[1];
         return null;
+    }
+
+    /// The word of TaskJuggler's `select` for the mode
+    pub fn taskJuggler(self: Select) []const u8 {
+        for (tj_names) |n| if (n[1] == self) return n[0];
+        unreachable;
     }
 
     pub fn parse(text: []const u8) ?Select {

@@ -62,6 +62,7 @@ test {
     _ = @import("taskjuggler/read_task.zig");
     _ = @import("taskjuggler/_test/read.zig");
     _ = @import("taskjuggler/_test/import_export.zig");
+    _ = @import("taskjuggler/_test/export_roles.zig");
     _ = @import("edit/config_key.zig");
     _ = @import("planning/Book.zig");
     _ = @import("planning/amount.zig");

@@ -28,15 +28,34 @@ pub const Input = struct {
     entries: []const schedule.Entry,
 };
 
-pub fn project(arena: std.mem.Allocator, in: Input) Error![]const u8 {
+/// The project file in its parts, for a plan written over several files
+pub const Parts = struct {
+    /// the project header, with the declarations of the attributes used
+    header: []const u8,
+    /// the holidays, the accounts and the people
+    resources: []const u8,
+    tasks: []const u8,
+    /// one task report, for TaskJuggler itself
+    report: []const u8,
+    /// what TaskJuggler has no place for
+    notes: []const []const u8,
+};
+
+pub fn parts(arena: std.mem.Allocator, in: Input) Error!Parts {
     var w: Writer = .{ .arena = arena, .in = in };
     try w.ids();
     try w.body();
+    const o = w.out.items;
+    return .{ .header = o[0..w.marks[0]], .resources = o[w.marks[0]..w.marks[1]], .tasks = o[w.marks[1]..w.marks[2]], .report = o[w.marks[2]..], .notes = w.notes.keys() };
+}
+
+pub fn project(arena: std.mem.Allocator, in: Input) Error![]const u8 {
+    const p = try parts(arena, in);
     var out: std.ArrayList(u8) = .empty;
     try out.appendSlice(arena, "# The plan of a Skein project, written by 'skein export tjp'.\n");
-    for (w.notes.keys()) |n| try out.print(arena, "# Not in TaskJuggler's terms: {s}\n", .{n});
+    for (p.notes) |n| try out.print(arena, "# Not in TaskJuggler's terms: {s}\n", .{n});
     try out.append(arena, '\n');
-    try out.appendSlice(arena, w.out.items);
+    for ([_][]const u8{ p.header, p.resources, p.tasks, p.report }) |part| try out.appendSlice(arena, part);
     return out.items;
 }
 
@@ -47,6 +66,8 @@ const Writer = struct {
     notes: std.array_hash_map.String(void) = .empty,
     /// each work item's full ID in TaskJuggler, by its place
     tj: []const []const u8 = &.{},
+    /// where the header, the resources and the tasks end
+    marks: [3]usize = .{ 0, 0, 0 },
 
     fn note(self: *Writer, comptime fmt: []const u8, args: anytype) Error!void {
         try self.notes.put(self.arena, try self.arena.print(fmt, args), {});
@@ -106,7 +127,13 @@ const Writer = struct {
         try self.out.print(a, "  dailyworkinghours {d}\n", .{cal.hours});
         try self.week(cal.workdays, cal.hours, "  ");
         if (self.in.settings.as_of) |n| try self.out.print(a, "  now {s}\n", .{&day.format(n)});
-        try self.out.appendSlice(a, "  extend task {\n    text Skein \"Skein ID\"\n  }\n}\n");
+        if (self.in.settings.slot != 60) try self.out.print(a, "  timingresolution {d}min\n", .{self.in.settings.slot});
+        try self.out.appendSlice(a, "  extend task {\n    text Skein \"Skein ID\"\n");
+        for (self.in.works) |w| if (w.issue != null) break try self.out.appendSlice(a, "    text Issue \"Issue\"\n");
+        try self.out.appendSlice(a, "  }\n");
+        for (r.people) |p| if (!std.mem.eql(u8, try idOf(a, p.handle), p.handle)) break try self.out.appendSlice(a, "  extend resource {\n    text Login \"Login\"\n  }\n");
+        try self.out.appendSlice(a, "}\n");
+        self.marks[0] = self.out.items.len;
         for (cal.holidays) |h| try self.out.print(a, "\nleaves holiday \"Holiday\" {s} - {s}", .{ &day.format(h), &day.format(h + 1) });
         if (cal.holidays.len > 0) try self.out.append(a, '\n');
         for (r.accounts) |*acc| if (acc.parent == null) try self.account(acc, "");
@@ -114,7 +141,9 @@ const Writer = struct {
         if (balance(r)) |b| try self.out.print(a, "\nbalance {s} {s}\n", .{ b[0], b[1] });
         for (r.people) |*p| try self.person(p);
         if (r.teams.len > 0) try self.note("teams, which are written as their members", .{});
+        self.marks[1] = self.out.items.len;
         for (self.in.works, 0..) |*w, i| if (parentOf(w) == null or Work.find(self.in.works, parentOf(w).?) == null) try self.task(i, "");
+        self.marks[2] = self.out.items.len;
         try self.out.appendSlice(a, "\ntaskreport plan \"plan\" {\n  formats html\n  columns bsi, name, start, end, effort, resources, chart\n}\n");
     }
 
@@ -147,6 +176,8 @@ const Writer = struct {
         const a = self.arena;
         const cal = &self.in.resources.calendar;
         try self.out.print(a, "\nresource {s} {s} {{\n", .{ try idOf(a, p.handle), try quoted(a, if (p.name.len > 0) p.name else p.handle) });
+        // the handle the forge knows, where the ID is not it
+        if (!std.mem.eql(u8, try idOf(a, p.handle), p.handle)) try self.out.print(a, "  Login {s}\n", .{try quoted(a, p.handle)});
         // TaskJuggler's rate is a day's
         if (p.rate) |rate| try self.out.print(a, "  rate {d}\n", .{rate * cal.hours});
         if (p.efficiency != 1) try self.out.print(a, "  efficiency {d}\n", .{p.efficiency});
@@ -175,12 +206,20 @@ const Writer = struct {
         try self.out.print(a, "\n{s}task {s} {s} {{\n", .{ indent, local, try quoted(a, title(w)) });
         const in = try a.print("{s}  ", .{indent});
         try self.out.print(a, "{s}Skein {s}\n", .{ in, try quoted(a, w.id) });
+        if (w.issue) |issue| try self.out.print(a, "{s}Issue {s}\n", .{ in, try quoted(a, issue) });
         if (w.isMilestone()) {
             try self.out.print(a, "{s}milestone\n", .{in});
         } else if (w.duration) |d| {
             try self.out.print(a, "{s}length {d}d\n", .{ in, d.wholeDays(cal) });
             if (w.estimate != null) try self.note("effort within a span: the span is written ({s})", .{w.id});
-        } else if (w.estimate) |e| try self.out.print(a, "{s}effort {d}h\n", .{ in, e.hours(cal) });
+        } else if (w.estimate) |e| {
+            try self.out.print(a, "{s}effort {d}h\n", .{ in, e.hours(cal) });
+            if (w.remaining) |left| try self.out.print(a, "{s}effortleft {d}h\n", .{ in, left.hours(cal) });
+        } else if (!self.hasChildren(w)) {
+            // work with no size takes a day (#479)
+            try self.out.print(a, "{s}length 1d\n", .{in});
+        }
+        if (w.remaining != null and (w.estimate == null or w.duration != null)) try self.note("effort left of work with no effort, or with a span ({s})", .{w.id});
         const mode = w.mode() orelse .float;
         if (mode == .fixed) {
             if (w.start) |s| try self.out.print(a, "{s}start {s}\n", .{ in, &day.format(s) });
@@ -195,6 +234,11 @@ const Writer = struct {
             if (lag > 0) try self.out.print(a, " {{ gaplength {d}d }}", .{lag});
             try self.out.append(a, '\n');
         }
+        // a milestone follows the work that belongs to it
+        for (self.in.works, 0..) |*other, j| if (other.milestone) |m| if (std.mem.eql(u8, m, w.id)) {
+            try self.out.print(a, "{s}depends {s}\n", .{ in, self.tj[j] });
+        };
+        if (w.milestone) |m| if (indexOf(self.in.works, m) == null) try self.note("milestones that are no work ({s} of {s})", .{ m, w.id });
         for (w.bounds) |b| {
             const j = indexOf(self.in.works, b.target) orelse continue;
             if (b.kind == .start_to_start) {
@@ -221,8 +265,8 @@ const Writer = struct {
         const r = self.in.resources;
         for (w.assignees) |written| {
             var names: std.ArrayList([]const u8) = .empty;
-            var parts = std.mem.splitScalar(u8, written, '|');
-            while (parts.next()) |raw| {
+            var names_written = std.mem.splitScalar(u8, written, '|');
+            while (names_written.next()) |raw| {
                 const name = std.mem.trim(u8, raw, " ");
                 if (r.person(name) != null) {
                     try names.append(a, name);
@@ -240,10 +284,17 @@ const Writer = struct {
             if (names.items.len > 1) {
                 try self.out.appendSlice(a, " { alternative ");
                 for (names.items[1..], 0..) |n, k| try self.out.print(a, "{s}{s}", .{ if (k > 0) ", " else "", try idOf(a, n) });
+                const select = self.in.settings.select;
+                if (select != .least_asked) try self.out.print(a, " select {s}", .{select.taskJuggler()});
                 try self.out.appendSlice(a, " }");
             }
             try self.out.append(a, '\n');
         }
+    }
+
+    fn hasChildren(self: *const Writer, w: *const Work) bool {
+        for (self.in.works) |*other| if (parentOf(other)) |p| if (std.mem.eql(u8, p, w.id)) return true;
+        return false;
     }
 };
 
