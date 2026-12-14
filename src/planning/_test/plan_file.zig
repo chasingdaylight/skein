@@ -1,7 +1,7 @@
 //! A project whose plan is a TaskJuggler file: its work and people are
 //! the plan's, and `skein schedule` schedules them.
 
-// req: planning.tj.plan, planning.tj.milestones
+// req: planning.tj.source, planning.tj.plan, planning.tj.milestones
 const std = @import("std");
 const testing = std.testing;
 
