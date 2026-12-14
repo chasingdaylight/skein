@@ -46,6 +46,7 @@ test {
     _ = @import("planning/_test/plan_dates.zig");
     _ = @import("planning/_test/plan_bookings.zig");
     _ = @import("planning/_test/plan_shifts.zig");
+    _ = @import("taskjuggler/edit/edit.zig");
     _ = @import("planning/_test/plan_inherit.zig");
     _ = @import("planning/_test/cost.zig");
     _ = @import("planning/accounts.zig");

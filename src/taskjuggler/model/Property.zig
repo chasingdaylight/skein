@@ -23,6 +23,8 @@ full_id: []const u8,
 name: []const u8,
 /// where it is declared
 token: Token,
+/// the node that declares it; null for the top level
+node: ?*const Tree.Node = null,
 parent: ?u32 = null,
 children: std.ArrayList(u32) = .empty,
 /// tasks it adopted (`adopt`): children that keep their own parent
