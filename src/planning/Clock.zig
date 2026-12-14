@@ -73,8 +73,13 @@ pub fn hoursOf(self: Clock, slots: u32) f64 {
 pub fn working(self: Clock, cal: *const Calendar, d: Day) struct { first: u32, count: u32 } {
     const first = day_start / self.slot;
     if (cal.works() and !cal.isWorking(d)) return .{ .first = first, .count = 0 };
+    return .{ .first = first, .count = self.workingDay(cal) };
+}
+
+/// The slots of the calendar's working day
+pub fn workingDay(self: Clock, cal: *const Calendar) u32 {
     const held: u32 = @intFromFloat(@floor(cal.hours * 60 / @as(f64, @floatFromInt(self.slot)) + 1e-9));
-    return .{ .first = first, .count = @min(@max(held, 1), self.perDay() - first) };
+    return @min(@max(held, 1), self.perDay() - day_start / self.slot);
 }
 
 /// The start of the first working slot at or after `from`
@@ -102,6 +107,33 @@ pub fn afterWorking(self: Clock, cal: *const Calendar, from: Moment, n: u32) Mom
         if (left <= here) return m + @as(Moment, left) * self.slot;
         left -= here;
         m = self.nextWorking(cal, end);
+    }
+}
+
+/// The end of the last working slot at or before `to`
+pub fn prevWorking(self: Clock, cal: *const Calendar, to: Moment) Moment {
+    var d = dayOf(to);
+    while (true) : (d -= 1) {
+        const w = self.working(cal, d);
+        if (w.count == 0) continue;
+        const start = at(d, w.first * self.slot);
+        const end = start + @as(Moment, w.count) * self.slot;
+        if (to > start) return @min(end, @divFloor(to, self.slot) * self.slot);
+    }
+}
+
+/// The start of `n` slots of working time that end by `to`; `to` for none
+pub fn beforeWorking(self: Clock, cal: *const Calendar, to: Moment, n: u32) Moment {
+    if (n == 0) return to;
+    var m = self.prevWorking(cal, to);
+    var left = n;
+    while (true) {
+        const d = dayOf(m - 1);
+        const start = at(d, self.working(cal, d).first * self.slot);
+        const here: u32 = @intCast(@divExact(m - start, self.slot));
+        if (left <= here) return m - @as(Moment, left) * self.slot;
+        left -= here;
+        m = self.prevWorking(cal, start);
     }
 }
 

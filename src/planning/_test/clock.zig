@@ -74,3 +74,15 @@ test "calendar time: every slot, from the slot begun" {
     try testing.expectEqual(hm(monday, 10, 0), quarter.afterCalendar(hm(monday, 9, 10), 3));
     try testing.expectEqual(hm(monday + 1, 9, 0), (Clock{}).afterCalendar(hm(monday, 9, 0), 24));
 }
+
+test "working time backward: the last working moment, and the start of so many slots before" {
+    const c: Clock = .{};
+    try testing.expectEqual(hm(monday, 17, 0), c.prevWorking(&week, hm(monday, 20, 0)));
+    try testing.expectEqual(hm(monday, 13, 0), c.prevWorking(&week, hm(monday, 13, 30)));
+    // before 9:00 on Monday: Friday's end
+    try testing.expectEqual(hm(monday - 3, 17, 0), c.prevWorking(&week, hm(monday, 8, 0)));
+    try testing.expectEqual(hm(monday, 15, 0), c.beforeWorking(&week, hm(monday + 1, 11, 0), 4));
+    try testing.expectEqual(hm(monday, 9, 0), c.beforeWorking(&week, hm(monday, 17, 0), 8));
+    try testing.expectEqual(hm(monday - 3, 16, 0), c.beforeWorking(&week, hm(monday, 10, 0), 2));
+    try testing.expectEqual(hm(monday, 12, 30), c.beforeWorking(&week, hm(monday, 12, 30), 0));
+}
