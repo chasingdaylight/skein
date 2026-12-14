@@ -6,7 +6,7 @@
 //! booked on those dates first. Float items are then taken in order: the
 //! higher priority first, then the more contended path (criticalness.zig),
 //! then the order of the plan; each time, the first in that order whose
-//! start is known. Time is counted in slots at times of day (Clock.zig,
+//! start is known, or, for late work (late.zig), its end. Time is counted in slots at times of day (Clock.zig,
 //! #472): a float item starts no earlier than the slot after all its
 //! predecessors have finished (plus its lag in working time), or, with
 //! none, when its parent starts, or on the plan's start.
@@ -68,6 +68,8 @@ pub const Settings = struct {
     slot: u16 = 60,
     /// where float work with nothing else to place it starts
     start: ?day.Day = null,
+    /// the plan's last day, where its file gives one
+    end: ?day.Day = null,
     /// how one of alternatives is picked
     select: assign.Select = .least_asked,
     /// the day the plan is as of, and the hours logged (tracking.zig)
@@ -77,7 +79,7 @@ pub const Settings = struct {
     /// The settings of the project's configuration, without the hours
     /// logged: tracking.settings reads those
     pub fn of(project: *const Project) Settings {
-        return .{ .slot = project.schedule_slot, .start = project.schedule_start, .select = project.schedule_select, .as_of = project.schedule_as_of };
+        return .{ .slot = project.schedule_slot, .start = project.schedule_start, .end = project.schedule_end, .select = project.schedule_select, .as_of = project.schedule_as_of };
     }
 };
 
@@ -118,8 +120,8 @@ pub const Entry = struct {
     picked: bool = false,
     /// its people have no room for its effort within the horizon
     stuck: bool = false,
-    /// for late work, its place in the order late work was booked in
-    late_rank: ?u32 = null,
+    /// its place in the order float work was placed in
+    rank: ?u32 = null,
 
     /// The moment it starts: as placed, else the start of its first day
     pub fn startMoment(self: *const Entry) ?Clock.Moment {
@@ -223,6 +225,42 @@ fn spanParents(entries: []Entry) bool {
     return changed;
 }
 
+/// Work ready to be placed: from the moment it starts, or, late, backward
+/// from the moment it ends by
+const Next = struct { i: usize, at: union(enum) { start: Clock.Moment, end: Clock.Moment } };
+
+fn isLate(placer: *const Placer, i: usize) bool {
+    return placer.entries[i].mode == .late and !placer.has_children[i];
+}
+
+fn waits(e: *const Entry) bool {
+    return e.mode != .fixed and e.source == .unscheduled and !e.stuck;
+}
+
+/// The first work in `order` that is ready
+fn nextOf(placer: *Placer, order: []const usize, settings: Settings) ?Next {
+    for (order) |i| {
+        const e = &placer.entries[i];
+        if (!waits(e)) continue;
+        if (isLate(placer, i)) switch (late.endOf(placer, e)) {
+            .by => |m| return .{ .i = i, .at = .{ .end = m } },
+            .waiting, .none => continue,
+        };
+        if (starts.startOf(placer.entries, e, placer.clock(), placer.calendar, settings, placer.has_children[i])) |s| return .{ .i = i, .at = .{ .start = s } };
+    }
+    return null;
+}
+
+/// The first late work in `order` with nothing to end it by, by the end of the plan
+fn lastLate(placer: *Placer, order: []const usize, settings: Settings) ?Next {
+    for (order) |i| {
+        const e = &placer.entries[i];
+        if (!waits(e) or !isLate(placer, i) or late.endOf(placer, e) != .none) continue;
+        return .{ .i = i, .at = .{ .end = late.planEnd(placer, settings.end) orelse return null } };
+    }
+    return null;
+}
+
 pub fn plan(arena: std.mem.Allocator, works: []const Work, resources: *const Resources, settings: Settings) Error!Plan {
     const calendar = &resources.calendar;
     const entries = try arena.alloc(Entry, works.len);
@@ -270,7 +308,7 @@ pub fn plan(arena: std.mem.Allocator, works: []const Work, resources: *const Res
     }
     // what was logged before the plan's day has happened, and is booked first
     placer.logs = try tracking.book(arena, works, settings.logged, settings.as_of, &placer.book);
-    const contention = try criticalness.of(arena, works, resources, first, has_children);
+    const contention = try criticalness.of(arena, works, resources, &placer.book, .{ .first = first, .last = settings.end }, has_children);
     placer.contention = contention.people;
     // work with dates of its own is booked first, in the order of the plan
     for (entries, 0..) |*e, i| {
@@ -303,24 +341,19 @@ pub fn plan(arena: std.mem.Allocator, works: []const Work, resources: *const Res
     };
     std.mem.sort(usize, order, By{ .works = works, .contended = contended }, By.lt);
 
-    // each time the first in the order that can start; a loop of
-    // predecessors stays unscheduled
+    // each time the first in the order whose start is known, or, for late
+    // work, its end; late work with nothing to end it by only when no
+    // other work can be placed; what waits on itself stays unscheduled
+    var rank: u32 = 0;
     while (true) {
-        const next = for (order) |i| {
-            const e = &entries[i];
-            if (e.mode == .fixed or e.source != .unscheduled or e.stuck or (e.mode == .late and !has_children[i])) continue;
-            if (starts.startOf(entries, e, placer.clock(), calendar, settings, has_children[i])) |start| break .{ i, start };
-        } else null;
-        if (next) |n| {
-            try placer.place(n[0], n[1]);
-            continue;
+        const next = nextOf(&placer, order, settings) orelse if (spanParents(entries)) continue else lastLate(&placer, order, settings) orelse break;
+        switch (next.at) {
+            .start => |s| try placer.place(next.i, s),
+            .end => |by| try late.place(&placer, next.i, by),
         }
-        if (!spanParents(entries)) break;
+        entries[next.i].rank = rank;
+        rank += 1;
     }
-    // then late work, backward from what follows it, with what is left;
-    // and the parents of late work span it
-    try late.placeAll(&placer, order);
-    while (spanParents(entries)) {}
 
     // what each got, in hours, by person
     for (entries, 0..) |*e, i| {

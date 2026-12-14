@@ -96,14 +96,16 @@ test "late work ends where what follows starts, or with its finish; slack in wor
     defer arena.deinit();
     const e = try plan(arena.allocator(), &.{
         .{ .item = &item, .id = "a", .estimate = hours(3), .assignees = &.{"ann"} },
-        .{ .item = &item, .id = "b", .estimate = hours(4), .assignees = &.{"ben"}, .after = &.{ "a", "m" } },
+        .{ .item = &item, .id = "b", .estimate = hours(4), .assignees = &.{"ben"}, .after = &.{"a"} },
         .{ .item = &item, .id = "l", .estimate = hours(2), .assignees = &.{"ann"}, .written_mode = "late", .finish = monday + 1 },
         .{ .item = &item, .id = "m", .estimate = hours(3), .assignees = &.{"cy"}, .written_mode = "late" },
+        .{ .item = &item, .id = "c", .estimate = hours(2), .assignees = &.{"cy"}, .written_mode = "late", .finish = monday, .after = &.{"m"} },
     });
-    // b starts when a ends, at 12:00; m, late, ends then
+    // b starts when a ends, at 12:00; m, late, ends where c starts, at 15:00
     try testing.expectEqual(hm(monday, 12, 0), e[1].start_at.?);
-    try testing.expectEqual(hm(monday, 9, 0), e[3].start_at.?);
-    try testing.expectEqual(hm(monday, 12, 0), e[3].end_at.?);
+    try testing.expectEqual(hm(monday, 15, 0), e[4].start_at.?);
+    try testing.expectEqual(hm(monday, 12, 0), e[3].start_at.?);
+    try testing.expectEqual(hm(monday, 15, 0), e[3].end_at.?);
     // l ends at the end of its finish day
     try testing.expectEqual(hm(monday + 1, 15, 0), e[2].start_at.?);
     try testing.expectEqual(hm(monday + 1, 17, 0), e[2].end_at.?);

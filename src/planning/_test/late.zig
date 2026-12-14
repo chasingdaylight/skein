@@ -55,7 +55,7 @@ test "late work: backward from what follows it, from its finish, or from the end
         \\
         \\%task[t.b effort=1 owner=ben mode=late] Just before t.c needs it.
         \\
-        \\%task[t.c effort=1 owner=ann follows=t.a,t.b] After t.a; t.b fits in before.
+        \\%task[t.c begin=2027-03-03 effort=1 owner=ann follows=t.a,t.b] Fixed; t.b fits in before.
         \\
         \\%task[t.d days=2 mode=late rank=1] At the end of the plan.
         \\
@@ -85,7 +85,7 @@ test "late work that finds no room, after late work of lower priority took its p
     );
     defer r.deinit();
     _ = try r.stored();
-    try expectContains(try r.check(), "t.g: it cannot be scheduled late: its people have no room for its 8.0 hours before what follows it; work of lower priority placed late before it took their time: t.h");
+    try expectContains(try r.check(), "t.g: it cannot be scheduled late: its people have no room for its 8.0 hours before what follows it; work of lower priority placed before it took their time: t.h");
 }
 
 test "start to start, finish to finish and start to finish" {

@@ -212,7 +212,7 @@ source = "written"
 slack = 1
 critical = false
 hours = 32.0
-criticalness = 6.17
+criticalness = 7.17
 booked = { "bob" = 32.0 }
 ```
 
@@ -230,7 +230,7 @@ source = "computed"
 slack = 13
 critical = false
 hours = 32.0
-criticalness = 3.23
+criticalness = 2.46
 booked = { "ann" = 20.0, "bob" = 12.0 }
 ```
 

@@ -44,8 +44,7 @@ pub fn floorsOf(entries: []Entry, w: *const Work) ?Floors {
 /// The moment a float item can start: when its predecessors end (plus its
 /// lag in working time), else with its parent, else, for work that is no
 /// parent, on the plan's start; and no earlier than what it starts with.
-/// Predecessors scheduled late are placed after it, backward, and give it
-/// no start. Null while what it waits for has no dates.
+/// Null while what it waits for, late work too, has no dates.
 pub fn startOf(entries: []Entry, e: *const Entry, clock: Clock, calendar: *const Calendar, settings: schedule.Settings, parent_of_others: bool) ?Clock.Moment {
     const floors = floorsOf(entries, e.work) orelse return null;
     const base = baseOf(entries, e, clock, calendar, settings, parent_of_others) catch return null;
@@ -56,19 +55,12 @@ pub fn startOf(entries: []Entry, e: *const Entry, clock: Clock, calendar: *const
 fn baseOf(entries: []Entry, e: *const Entry, clock: Clock, calendar: *const Calendar, settings: schedule.Settings, parent_of_others: bool) error{Waiting}!?Clock.Moment {
     if (e.work.after.len > 0) {
         var latest: ?Clock.Moment = null;
-        var only_late = true;
         for (e.work.after) |id| {
-            const before = find(entries, id) orelse {
-                only_late = false;
-                continue;
-            };
-            if (before.mode == .late) continue;
-            only_late = false;
+            const before = find(entries, id) orelse continue;
             const end = before.endMoment() orelse return error.Waiting;
             if (latest == null or end > latest.?) latest = end;
         }
-        if (latest) |l| return e.work.afterGap(clock, calendar, l);
-        if (!only_late) return null;
+        return e.work.afterGap(clock, calendar, latest orelse return null);
     }
     for (e.work.parents) |id| {
         const parent = find(entries, id) orelse continue;

@@ -62,6 +62,8 @@ schedule_also: []const []const u8 = &.{},
 schedule_slot: u16 = 60,
 /// where float work with nothing else to place it starts (`[schedule] start`), in days since 1970
 schedule_start: ?i32 = null,
+/// the last day of the plan, where its file gives one, in days since 1970
+schedule_end: ?i32 = null,
 /// how the schedule picks one of alternatives (`[schedule] select`)
 schedule_select: planning_assign.Select = .least_asked,
 /// the day the plan is as of (`[schedule] as_of`): logged hours before it are bookings, and what is left is booked from it on
