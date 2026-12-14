@@ -48,6 +48,10 @@ pub fn add(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Proje
         .@"error" => try report.add(m.at.file, m.at.line, m.at.column, "{s} ({s})", .{ m.text, m.id }),
         .warning => try report.warn(m.at.file, m.at.line, m.at.column, "{s} ({s})", .{ m.text, m.id }),
     };
+    for (loaded.model.skipped) |s| {
+        const times = if (s.count > 1) try arena.print(" ({d} times, the first here)", .{s.count}) else "";
+        try report.warn(s.file, s.line, 1, "Skein does not act on this yet: {s}{s}", .{ s.what, times });
+    }
     try merge(arena, &project.schema, report, path, &loaded.model, items);
     return .{ .file = path, .model = loaded.model };
 }
@@ -63,6 +67,11 @@ pub fn merge(arena: std.mem.Allocator, schema: *const Schema, report: *Report, p
     }
     const scheduled = try arena.alloc(bool, documented);
     @memset(scheduled, false);
+    var unused: std.StringHashMapUnmanaged(void) = .empty;
+    for (model.tasks) |*t| for (t.attributes) |a| {
+        if (isKnown(schema, a.name) or (try unused.getOrPut(arena, a.name)).found_existing) continue;
+        try report.warn(t.file, a.line, 1, "Skein does not act on this yet: the attribute {s} of tasks", .{a.name});
+    };
     for (model.tasks, 0..) |*t, i| {
         const half = try taskItem(arena, schema, t, @intCast(i));
         if (by_id.get(half.id)) |at| if (!scheduled[at]) {
@@ -207,6 +216,12 @@ fn linkOf(schema: *const Schema, name: []const u8) ?*const Schema.LinkType {
         } else return l;
     }
     return null;
+}
+
+/// Whether Skein acts on the attribute `name` of a task
+fn isKnown(schema: *const Schema, name: []const u8) bool {
+    for ([_][]const u8{ "Type", "Status", "Issue" }) |n| if (eql(u8, n, name)) return true;
+    return linkOf(schema, name) != null;
 }
 
 fn hasLink(links: []const Item.Link, type_name: []const u8) bool {

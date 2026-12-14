@@ -31,6 +31,7 @@ const header =
     \\    text Type "Type"
     \\    text Delivers "Delivers"
     \\    text Derives_from "Derives from"
+    \\    text Phase "Phase"
     \\  }
     \\}
     \\
@@ -76,7 +77,7 @@ test "each task is a work item; one of the documents with its ID is its other ha
     const fence = graph.find("t.fence").?;
     try testing.expectEqualStrings("task", fence.type_name);
     try testing.expectEqualStrings("plan.tjp", fence.file);
-    try testing.expectEqual(12, fence.line);
+    try testing.expectEqual(13, fence.line);
     try testing.expectEqualStrings("Fence", fence.text);
     try testing.expectEqualStrings("approved", fence.status.?);
     try testing.expectEqual(3, fence.links.len);
@@ -113,22 +114,26 @@ test "what is wrong with the two halves" {
         \\task untyped "No type" {}
         \\task req "Not work" { Skein "REQ-002" }
         \\task odd "Odd" { Type "req" }
+        \\task more "More" { Type "task" Phase "one" complete 50 }
+        \\task again "Again" { Type "task" Phase "two" complete 20 }
         \\
     );
 
     var report: Report = .{ .arena = a };
     _ = try load(a, tmp.dir, &report);
     try testing.expectEqualStrings(
-        \\docs/work.md:1:1: error: both: its delivers links are written both here and in its task at plan.tjp:10: each has one place
-        \\docs/work.md:1:1: error: both: its status is written both here and in its task at plan.tjp:10: it has one place
+        \\docs/work.md:1:1: error: both: its delivers links are written both here and in its task at plan.tjp:11: each has one place
+        \\docs/work.md:1:1: error: both: its status is written both here and in its task at plan.tjp:11: it has one place
         \\docs/work.md:4:1: warning: alone: 'start' belongs in its task in plan.tjp: the plan holds what schedules work
         \\docs/work.md:4:1: warning: alone: no task of plan.tjp has its ID, so it is not scheduled
         \\docs/work.md:7:1: warning: a-b: no task of plan.tjp has its ID, so it is not scheduled
-        \\plan.tjp:10:1: error: both: the task's Type is 'chore', and its item at docs/work.md:1 is of type task
-        \\plan.tjp:11:1: error: a_b: in TaskJuggler it is 'a_b', as 'a-b' is
-        \\plan.tjp:12:1: error: untyped: the task names no Type, and the project has several types of work
-        \\plan.tjp:13:1: error: REQ-002: the task has the ID of the item at docs/reqs.md:4, which is no work
-        \\plan.tjp:14:1: error: odd: 'req' is no type of work of the project
+        \\plan.tjp:11:1: error: both: the task's Type is 'chore', and its item at docs/work.md:1 is of type task
+        \\plan.tjp:12:1: error: a_b: in TaskJuggler it is 'a_b', as 'a-b' is
+        \\plan.tjp:13:1: error: untyped: the task names no Type, and the project has several types of work
+        \\plan.tjp:14:1: error: REQ-002: the task has the ID of the item at docs/reqs.md:4, which is no work
+        \\plan.tjp:15:1: error: odd: 'req' is no type of work of the project
+        \\plan.tjp:16:1: warning: Skein does not act on this yet: task complete (2 times, the first here)
+        \\plan.tjp:16:1: warning: Skein does not act on this yet: the attribute Phase of tasks
         \\
     , try report.render(a));
 }

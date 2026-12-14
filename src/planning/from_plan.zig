@@ -1,6 +1,7 @@
 //! A work item's planning values from its task in the plan (`[schedule]
 //! file`, #473), in place of its attributes: TaskJuggler's keywords are the
-//! roles, its `depends` and `precedes` the order, its task tree the parents.
+//! roles, its `depends` and `precedes` the order, its task tree the parents,
+//! and the work a milestone depends on its scope.
 
 const std = @import("std");
 
@@ -33,6 +34,36 @@ pub fn fill(arena: std.mem.Allocator, w: *Work, model: *const Model, t: *const M
     w.account = t.account;
     w.start_charge = if (t.start_charge) |c| try arena.print("{d}", .{c}) else null;
     w.finish_charge = if (t.end_charge) |c| try arena.print("{d}", .{c}) else null;
+}
+
+/// Gives each work of `works` the milestone whose scope it is in: all a
+/// milestone depends on, directly or through other tasks, stopping at
+/// another milestone, a container bringing in its children. Of two
+/// milestones, the first written takes the work.
+pub fn scopes(arena: std.mem.Allocator, works: []Work, model: *const Model) Error!void {
+    const of_task = try arena.alloc(?*Work, model.tasks.len);
+    @memset(of_task, null);
+    for (works) |*w| of_task[w.item.task.?] = w;
+    var index: std.StringHashMapUnmanaged(usize) = .empty;
+    for (model.tasks, 0..) |t, i| try index.put(arena, t.id, i);
+    const seen = try arena.alloc(bool, model.tasks.len);
+    for (model.tasks, 0..) |*m, i| {
+        if (!m.milestone) continue;
+        const milestone = of_task[i] orelse continue;
+        @memset(seen, false);
+        var todo: std.ArrayList(usize) = .empty;
+        for (m.depends) |d| if (index.get(d.target)) |x| try todo.append(arena, x);
+        while (todo.pop()) |x| {
+            const t = &model.tasks[x];
+            if (seen[x] or t.milestone) continue;
+            seen[x] = true;
+            if (of_task[x]) |w| if (w.milestone == null) {
+                w.milestone = milestone.id;
+            };
+            for (t.depends) |d| if (index.get(d.target)) |y| try todo.append(arena, y);
+            for (model.tasks, 0..) |c, y| if (c.parent) |p| if (std.mem.eql(u8, p, t.id)) try todo.append(arena, y);
+        }
+    }
 }
 
 /// The IDs of the work items of the tasks, by the tasks' full TaskJuggler IDs
