@@ -7,6 +7,9 @@ const std = @import("std");
 const Io = std.Io;
 
 const Calendar = @import("../planning/Calendar.zig");
+const Clock = @import("../planning/Clock.zig");
+const baseline_schedule = @import("../planning/baseline_schedule.zig");
+const earned = @import("../planning/earned.zig");
 const Resources = @import("../planning/Resources.zig");
 const Report = @import("../Report.zig");
 const Time = @import("../planning/Time.zig");
@@ -37,7 +40,8 @@ pub fn load(io: Io, arena: std.mem.Allocator, ws: *const Workspace, offline: boo
     const scenarios = try arena.create(std.StringHashMapUnmanaged(?[]const schedule.Entry));
     scenarios.* = .empty;
     at.* = .{ .io = io, .arena = arena, .root = ws.root, .works = works, .ws = ws, .offline = offline, .scenarios = scenarios };
-    const planned = try schedule.plan(arena, works, resources, try tracking.settings(io, arena, ws.root, &ws.project));
+    const settings = try tracking.settings(io, arena, ws.root, &ws.project);
+    const planned = try schedule.plan(arena, works, resources, settings);
     const plan = try arena.create(gantt.Plan);
     plan.* = .{
         .works = works,
@@ -55,6 +59,8 @@ pub fn load(io: Io, arena: std.mem.Allocator, ws: *const Workspace, offline: boo
         .scenario = History.scenario,
         .baseline_ctx = at,
         .today = @intCast(@divFloor(Io.Clock.real.now(io).toSeconds(), 86400)),
+        .as_of = settings.as_of orelse if (settings.now) |m| Clock.dayOf(m) else null,
+        .base = History.base,
     };
     return plan;
 }
@@ -85,6 +91,11 @@ const History = struct {
         const entries: ?[]const schedule.Entry = if (got) |s| s.entries else null;
         try self.scenarios.put(self.arena, id, entries);
         return entries;
+    }
+
+    fn base(ctx: *const anyopaque, name: []const u8) gantt.Error!?[]const earned.Base {
+        const self: *const History = @ptrCast(@alignCast(ctx));
+        return baseline_schedule.load(self.io, self.arena, self.root, &self.ws.project, &self.ws.graph, self.offline, name);
     }
 
     fn points(ctx: *const anyopaque, milestone: []const u8, first: day.Day, last: day.Day, count: burn.Count) gantt.Error![]const burn.Point {

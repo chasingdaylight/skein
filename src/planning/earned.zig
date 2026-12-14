@@ -112,26 +112,25 @@ pub const Input = struct {
     works: []const Work,
     base: []const Base,
     spent: []const Spent,
-    resources: *const Resources,
+    /// who did the work, with their rates
+    people: []const Resources.Person,
+    calendar: *const Calendar,
     /// the plan's day: what is logged before it counts
     as_of: day.Day,
 };
 
 pub fn compute(arena: std.mem.Allocator, in: Input) Error!Result {
-    const calendar = &in.resources.calendar;
-    var money = false;
-    for (in.base) |b| if (b.cost != null) {
-        money = true;
-    };
+    const calendar = in.calendar;
+    const money = inMoney(in.base);
     var tasks: std.ArrayList(Row) = .empty;
     var groups: [2]std.array_hash_map.String(Figures) = .{ .empty, .empty };
     var whole: Figures = .{};
     // the baseline's tasks, then those added since that cost something
     for (in.base) |b| {
         const w = Work.find(in.works, b.id);
-        var f: Figures = .{ .bac = if (money) b.cost orelse 0 else b.hours };
+        var f: Figures = .{ .bac = budget(b, money) };
         f.pv = f.bac * planned(calendar, b, in.as_of);
-        const spent = actual(in, b.id, money);
+        const spent = actual(in, b.id, money, in.as_of);
         f.ac = spent.ac;
         if (w) |work| f.ev = f.bac * doneShare(work, calendar, spent.hours);
         // what costs nothing, a milestone, has no row
@@ -140,7 +139,7 @@ pub fn compute(arena: std.mem.Allocator, in: Input) Error!Result {
     }
     for (in.works) |*w| {
         if (findBase(in.base, w.id) != null) continue;
-        const spent = actual(in, w.id, money);
+        const spent = actual(in, w.id, money, in.as_of);
         if (spent.ac > 0) try tasks.append(arena, .{ .kind = .task, .id = w.id, .figures = .{ .ac = spent.ac } });
     }
     for (tasks.items) |row| {
@@ -179,14 +178,31 @@ pub fn planned(calendar: *const Calendar, b: Base, as_of: day.Day) f64 {
     return @as(f64, @floatFromInt(before)) / @as(f64, @floatFromInt(all));
 }
 
-/// The hours logged on `id` before the plan's day, and what they cost
-fn actual(in: Input, id: []const u8, money: bool) struct { hours: f64, ac: f64 } {
+/// Whether the baseline's figures are in money: it has costs
+pub fn inMoney(base: []const Base) bool {
+    for (base) |b| if (b.cost != null) return true;
+    return false;
+}
+
+/// A task's budget: its cost in the baseline, or its hours
+pub fn budget(b: Base, money: bool) f64 {
+    return if (money) b.cost orelse 0 else b.hours;
+}
+
+/// The rate of the person `handle`; none for one not among the people
+fn rateOf(people: []const Resources.Person, handle: []const u8) f64 {
+    for (people) |p| if (std.mem.eql(u8, p.handle, handle)) return p.rate orelse 0;
+    return 0;
+}
+
+/// The hours spent on `id` before `before`, and what they cost
+pub fn actual(in: Input, id: []const u8, money: bool, before: day.Day) struct { hours: f64, ac: f64 } {
     var hours: f64 = 0;
     var ac: f64 = 0;
     for (in.spent) |s| {
-        if (!std.mem.eql(u8, s.item, id) or s.on >= in.as_of) continue;
+        if (!std.mem.eql(u8, s.item, id) or s.on >= before) continue;
         hours += s.hours;
-        ac += if (!money) s.hours else if (in.resources.person(s.by)) |p| s.hours * (p.rate orelse 0) else 0;
+        ac += if (money) s.hours * rateOf(in.people, s.by) else s.hours;
     }
     return .{ .hours = hours, .ac = ac };
 }
