@@ -11,7 +11,6 @@ const Files = @import("../taskjuggler/Files.zig");
 const Item = @import("../graph/Item.zig");
 const Workspace = @import("Workspace.zig");
 const edit = @import("../taskjuggler/edit/edit.zig");
-const link_plan = @import("link_plan.zig");
 const rename = @import("../edit/rename.zig");
 
 /// A task to give the attribute `Skein` with its new ID, by its full TaskJuggler ID
@@ -29,7 +28,7 @@ pub fn ownLine(ws: *const Workspace, item: *const Item) ?u32 {
 pub fn toAdd(io: Io, arena: std.mem.Allocator, ws: *Workspace, renames: *const rename.Renames) !union(enum) { tasks: []const Added, refused: []const u8 } {
     var out: std.ArrayList(Added) = .empty;
     for (ws.graph.items) |*item| {
-        if (!link_plan.inPlan(item)) continue;
+        if (!item.inPlan()) continue;
         const new_id = renames.get(item.id) orelse continue;
         if (ownLine(ws, item) != null) continue;
         try out.append(arena, .{ .task = ws.graph.plan.?.model.tasks[item.task.?].id, .id = new_id });

@@ -13,11 +13,6 @@ const edit = @import("../taskjuggler/edit/edit.zig");
 
 pub const Added = union(enum) { file: []const u8, refused: []const u8 };
 
-/// Whether the item is written in the plan's files only
-pub fn inPlan(item: *const Item) bool {
-    return item.task != null and (std.mem.endsWith(u8, item.file, ".tjp") or std.mem.endsWith(u8, item.file, ".tji"));
-}
-
 /// The attribute of tasks that holds links of `link_type`: `Delivers` for `delivers`
 pub fn attributeOf(arena: std.mem.Allocator, link_type: []const u8) ![]const u8 {
     const out = try arena.dupe(u8, link_type);
