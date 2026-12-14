@@ -68,6 +68,30 @@ pub fn interval(v: Tree.Value) ?Range {
     return .{ .first = first, .last = first + @max(days, 1) - 1 };
 }
 
+/// An interval at times of day, in minutes from the epoch's midnight: from
+/// the first to the one after the last
+pub const Moments = struct { from: i64, to: i64 };
+
+/// `2027-03-01-09:00 - 2027-03-01-13:00`, `2027-03-01-09:00 +4h`, or a date
+/// alone for the 24 hours from it
+pub fn momentsOf(v: Tree.Value) ?Moments {
+    const g = switch (v) {
+        .group => |g| g,
+        else => return null,
+    };
+    const from = momentOf(g[0]) orelse return null;
+    if (g.len < 3) return .{ .from = from, .to = from + 24 * 60 };
+    if (g[1].token.is(.literal, "-")) return .{ .from = from, .to = momentOf(g[2]) orelse return null };
+    const minutes = calendarMinutes(g[2]) orelse return null;
+    return .{ .from = from, .to = from + @as(i64, @intCast(minutes)) };
+}
+
+/// A date and its time of day, in minutes from the epoch's midnight
+pub fn momentOf(v: Tree.Value) ?i64 {
+    const d = dateOf(v) orelse return null;
+    return @as(i64, d.day) * 24 * 60 + (minuteOf(v) orelse 0);
+}
+
 pub const Amount = struct { number: f64, unit: []const u8 };
 
 /// A duration, `5 d`, as a number and its unit

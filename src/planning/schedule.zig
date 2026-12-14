@@ -38,6 +38,7 @@ const Time = @import("Time.zig");
 const Work = @import("Work.zig");
 const amount = @import("amount.zig");
 const assign = @import("assign.zig");
+const bookings = @import("bookings.zig");
 const criticalness = @import("criticalness.zig");
 const day = @import("day.zig");
 const late = @import("late.zig");
@@ -125,6 +126,8 @@ pub const Entry = struct {
     stuck: bool = false,
     /// its place in the order float work was placed in
     rank: ?u32 = null,
+    /// what is wrong with the bookings the plan gives it
+    booking_problems: []const bookings.Problem = &.{},
 
     /// The moment it starts: as placed, else the start of its first day
     pub fn startMoment(self: *const Entry) ?Clock.Moment {
@@ -316,6 +319,8 @@ pub fn plan(arena: std.mem.Allocator, works: []const Work, resources: *const Res
     }
     // what was logged before the plan's day has happened, and is booked first
     placer.logs = try tracking.book(arena, works, settings.logged, settings.as_of, &placer.book);
+    // and so is what the plan books (TaskJuggler's `booking`)
+    try bookings.book(arena, entries, &placer.book, &placer.logs);
     const contention = try criticalness.of(arena, works, resources, &placer.book, .{ .first = first, .last = settings.end }, has_children);
     placer.contention = contention.people;
     // work with dates of its own is booked first, in the order of the plan

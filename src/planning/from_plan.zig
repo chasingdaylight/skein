@@ -49,6 +49,9 @@ pub fn fill(arena: std.mem.Allocator, w: *Work, model: *const Model, t: *const M
     const how = try arena.alloc(assign.Options, t.allocate_options.len);
     for (t.allocate_options, how) |o, *h| h.* = .{ .persistent = o.persistent, .mandatory = o.mandatory, .select = if (o.select) |s| assign.Select.ofTaskJuggler(s) else null };
     w.allocation = how;
+    const booked = try arena.alloc(Work.Booking, t.bookings.len);
+    for (t.bookings, booked) |b, *x| x.* = .{ .handle = model.handle(b.resource), .from = b.from, .to = b.to, .overtime = b.overtime, .sloppy = b.sloppy, .file = b.file, .line = b.line };
+    w.bookings = booked;
     w.written_mode = if (t.late) "late" else null;
     w.issue = if (t.attribute("Issue")) |a| a.value else null;
     w.account = t.account;
