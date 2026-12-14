@@ -61,7 +61,7 @@ pub fn book(arena: std.mem.Allocator, works: []const Work, logged: []const Time.
         out.hours[i] += e.hours;
         if (out.first[i] == null or d < out.first[i].?) out.first[i] = d;
         if (out.last[i] == null or d > out.last[i].?) out.last[i] = d;
-        if (into.personOf(e.by)) |p| try into.take(i, p, d, into.slotsOf(e.hours));
+        if (into.personOf(e.by)) |p| try into.takeFirst(i, p, d, into.slotsOf(e.hours));
     }
     return out;
 }

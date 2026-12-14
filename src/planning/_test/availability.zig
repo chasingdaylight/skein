@@ -106,8 +106,9 @@ test "effort is finished when its people have put it in: half time takes twice a
     const out = try r.stored();
     try expectContains(out, "[items.\"t.a\"]\nstart = 2027-03-01\nfinish = 2027-03-12\nmode = \"float\"\nsource = \"computed\"\nslack = 0\ncritical = true\nhours = 40.0\n");
     try expectContains(out, "booked = { \"ann\" = 40.0 }\n");
-    // what follows starts on the next working day
-    try expectContains(out, "[items.\"t.b\"]\nstart = 2027-03-15\nfinish = 2027-03-15\n");
+    // what follows starts in the slot after it: ann's last half day ends at
+    // 13:00, and ben works from then, then on Monday (#472)
+    try expectContains(out, "[items.\"t.b\"]\nstart = 2027-03-12\nfinish = 2027-03-15\n");
     try expectContains(try r.check(), "no problems");
     const load = (try load_command.run(testing.io, r.arena.allocator(), .{ .common = .{ .root = r.root } })).text;
     try expectContains(load, "ann\n  2027-W09  2027-03-01    20.0 h of  20.0 h\n  2027-W10  2027-03-08    20.0 h of  20.0 h\n");
