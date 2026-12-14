@@ -1,7 +1,8 @@
 //! `skein schedule`: computes the schedule of the work items and writes it
 //! to `.skein/schedule.toml` (and the formats `[schedule] also` names),
 //! and writes `float` into the float items that name no mode, so that from
-//! then on every item gives its mode.
+//! then on every item gives its mode. A plan's other active scenarios are
+//! scheduled and stored beside its first (#481).
 
 const std = @import("std");
 const Io = std.Io;
@@ -17,6 +18,7 @@ const day = @import("../planning/day.zig");
 const planning_forge = @import("../planning/forge.zig");
 const tracking = @import("../planning/tracking.zig");
 const schedule = @import("../planning/schedule.zig");
+const scenario_schedules = @import("../planning/scenario_schedules.zig");
 const stored = @import("../planning/stored.zig");
 
 pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Schedule) !Workspace.Outcome {
@@ -44,6 +46,8 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Schedule) !Workspace.O
     const works = (try planning_forge.collect(io, arena, ws.root, &ws.project, &ws.graph, options.common.offline)).works;
     if (works.len == 0) return .{ .text = try arena.print("skein: there are no work items: no item type has [planning]\n", .{}), .status = .misuse };
     const entries = try schedule.compute(arena, works, all, try tracking.settings(io, arena, ws.root, &ws.project));
+    const others = try scenario_schedules.others(io, arena, ws.root, &ws.project, &ws.graph, options.common.offline);
+    const first = if (ws.graph.plan) |*p| p.model.scenario else "";
 
     var out: std.ArrayList(u8) = .empty;
     // the mode, where the type has one and the item names none; a plan's tasks say theirs
@@ -66,11 +70,11 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Schedule) !Workspace.O
         marked += 1;
     }
 
-    try ws.root.writeFile(io, .{ .sub_path = stored.toml_file, .data = try stored.toml(arena, entries) });
+    try ws.root.writeFile(io, .{ .sub_path = stored.toml_file, .data = try stored.toml(arena, entries, others) });
     var files: std.ArrayList([]const u8) = .empty;
     try files.append(arena, stored.toml_file);
     for (ws.project.schedule_also) |format| {
-        const data = if (std.mem.eql(u8, format, "json")) try stored.json(arena, entries) else try stored.csv(arena, entries);
+        const data = if (std.mem.eql(u8, format, "json")) try stored.json(arena, entries, others) else try stored.csv(arena, entries, others, first);
         try ws.root.writeFile(io, .{ .sub_path = stored.fileOf(format), .data = data });
         try files.append(arena, stored.fileOf(format));
     }
@@ -86,6 +90,11 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Schedule) !Workspace.O
     try out.print(arena, "skein: {d} work items scheduled, {d} on the critical path", .{ entries.len - unscheduled, critical });
     if (unscheduled > 0) try out.print(arena, "; {d} cannot be scheduled", .{unscheduled});
     if (short > 0) try out.print(arena, "; {d} without the hours asked", .{short});
+    if (others.len > 0) {
+        var ids: std.ArrayList([]const u8) = .empty;
+        for (others) |s| try ids.append(arena, s.id);
+        try out.print(arena, "; and the scenario{s} {s}", .{ if (others.len == 1) "" else "s", try std.mem.join(arena, ", ", ids.items) });
+    }
     try out.print(arena, "; wrote {s}\n", .{try std.mem.join(arena, ", ", files.items)});
     if (set_day) |d| try out.print(arena, "skein: the plan is as of {s} ([schedule] as_of in {s})\n", .{ d, Project.config_file });
     if (marked > 0) try out.print(arena, "skein: wrote the mode float into {d} items that named none\n", .{marked});
