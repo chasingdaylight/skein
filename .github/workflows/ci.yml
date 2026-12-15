@@ -218,8 +218,10 @@ jobs:
         run: |
           grep -q "^Usage: skein" <<< "$(./zig-out/bin/skein --help)"
           body='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"rootUri":null,"capabilities":{}}}'
+          # exit after shutdown, or the server ends with 1, as the protocol says
+          end='{"jsonrpc":"2.0","id":2,"method":"shutdown"}'
           bye='{"jsonrpc":"2.0","method":"exit"}'
-          out=$({ printf 'Content-Length: %d\r\n\r\n%s' "${#body}" "$body"; printf 'Content-Length: %d\r\n\r\n%s' "${#bye}" "$bye"; } | ./zig-out/bin/skein lsp)
+          out=$(for m in "$body" "$end" "$bye"; do printf 'Content-Length: %d\r\n\r\n%s' "${#m}" "$m"; done | ./zig-out/bin/skein lsp)
           grep -q '"capabilities"' <<< "$out" || { echo "skein lsp: $out"; exit 1; }
           out=$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"0"}}}' | ./zig-out/bin/skein mcp)
           grep -q '"protocolVersion"' <<< "$out" || { echo "skein mcp: $out"; exit 1; }
