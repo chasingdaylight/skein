@@ -2,6 +2,7 @@
 .zig-cache*/
 zig-out/
 .static-analysis/
+.coverage/
 *.o
 zig-pkg/
 .zigversion
