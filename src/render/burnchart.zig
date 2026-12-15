@@ -51,7 +51,7 @@ pub fn render(ctx: generated.Context, kind: Kind, args: []const []const u8) Erro
         if (std.mem.eql(u8, e.work.id, milestone)) finish = e.finish;
         const m = e.work.milestone orelse continue;
         if (!std.mem.eql(u8, m, milestone)) continue;
-        if (e.start) |s| if (first_start == null or s < first_start.?) {
+        if (e.start) |s| if (if (first_start) |had| s < had else true) {
             first_start = s;
         };
     }

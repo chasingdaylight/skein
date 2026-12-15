@@ -46,7 +46,7 @@ pub fn board(ctx: generated.Context, args: []const []const u8) Error![]const u8 
             if (t.planning == null) continue;
             if (filter.types.items.len > 0 and !Schema.names.contains(filter.types.items, t.name)) continue;
             for (t.statuses) |s| {
-                if (t.tombstone != null and std.mem.eql(u8, s, t.tombstone.?)) continue;
+                if (if (t.tombstone) |had| std.mem.eql(u8, s, had) else false) continue;
                 _ = try columnOf(a, &columns, s);
             }
         }
@@ -160,9 +160,9 @@ pub fn roadmap(ctx: generated.Context, args: []const []const u8) Error![]const u
         fn lt(_: void, x: Row, y: Row) bool {
             const fx = if (x.entry) |e| e.finish else null;
             const fy = if (y.entry) |e| e.finish else null;
-            if (fx == null) return false;
-            if (fy == null) return true;
-            return fx.? < fy.?;
+            const x_finish = fx orelse return false;
+            const y_finish = fy orelse return true;
+            return x_finish < y_finish;
         }
     }.lt);
 
@@ -181,7 +181,7 @@ pub fn roadmap(ctx: generated.Context, args: []const []const u8) Error![]const u
             if (!std.mem.eql(u8, m, r.name)) continue;
             try work.append(a, e);
             const s = e.startMoment() orelse continue;
-            if (first == null or s < first.?.startMoment().?) first = e;
+            if (if (first) |had| s < (had.startMoment() orelse s) else true) first = e;
         }
         var from: [16]u8 = undefined;
         var to: [16]u8 = undefined;

@@ -76,7 +76,8 @@ pub fn document(ctx: Context, file: []const u8, source: []const u8) Error![]cons
 fn withControl(ctx: Context, control: *const Control, d: Control.Document, rendered: []const u8) Error![]const u8 {
     const a = ctx.arena;
     const table = try control.table(a, d);
-    const record = try control.record(a, ctx.project.?, d.file);
+    const project = ctx.project orelse return rendered;
+    const record = try control.record(a, project, d.file);
     const heading = if (std.mem.startsWith(u8, rendered, "# ")) @as(?usize, 0) else if (std.mem.find(u8, rendered, "\n# ")) |at| at + 1 else null;
     const at = if (heading) |h| (std.mem.findScalarPos(u8, rendered, h, '\n') orelse rendered.len) else 0;
     const end_nl = if (rendered.len > 0 and rendered[rendered.len - 1] != '\n') "\n" else "";
@@ -302,7 +303,7 @@ const Page = struct {
     fn resolve(self: *const Page, id: []const u8) Error!Resolved {
         if (Forge.isRef(id)) {
             const known = self.ctx.issues orelse return .plain;
-            const r = known.forge.ref(id).?;
+            const r = known.forge.ref(id) orelse return .plain;
             const url = try known.forge.page(self.ctx.arena, r);
             const answer = try known.of(self.ctx.arena, id) orelse return .{ .issue = .{ .url = url } };
             return switch (answer) {
@@ -372,7 +373,7 @@ pub fn relative(arena: std.mem.Allocator, from: []const u8, to: []const u8) Erro
         if (same) {
             const before = there.index;
             const next = there.next();
-            if (next != null and there.index != null and std.mem.eql(u8, next.?, dir)) {
+            if (if (next) |had| there.index != null and std.mem.eql(u8, had, dir) else false) {
                 rest = there.rest();
                 continue;
             }

@@ -148,13 +148,13 @@ fn embedImages(arena: std.mem.Allocator, io: Io, root: Io.Dir, file: []const u8,
         const src = rest[start..end];
         try out.appendSlice(arena, rest[0..start]);
         const kind = mimeOf(src);
-        const embedded = if (kind == null or std.mem.findScalar(u8, src, ':') != null or std.mem.startsWith(u8, src, "/")) null else blk: {
+        const embedded = if (std.mem.findScalar(u8, src, ':') != null or std.mem.startsWith(u8, src, "/")) null else if (kind) |k| blk: {
             const path = try fromRoot(arena, Io.Dir.path.dirnamePosix(file) orelse ".", src) orelse break :blk null;
             if (!try files.staysInside(arena, io, root, path)) break :blk null;
             const data = root.readFileAlloc(io, path, arena, .limited(1 << 26)) catch break :blk null;
             const encoded = try arena.alloc(u8, std.base64.standard.Encoder.calcSize(data.len));
-            break :blk try arena.print("data:{s};base64,{s}", .{ kind.?, std.base64.standard.Encoder.encode(encoded, data) });
-        };
+            break :blk try arena.print("data:{s};base64,{s}", .{ k, std.base64.standard.Encoder.encode(encoded, data) });
+        } else null;
         try out.appendSlice(arena, embedded orelse src);
         rest = rest[end..];
     }

@@ -152,7 +152,8 @@ pub fn passesWork(filter: *const Filter, schema: *const Schema, graph: *const Gr
 /// of another repository, what it names
 pub fn statusOf(schema: *const Schema, w: *const Work) []const u8 {
     if (w.repo != null) return w.item.status orelse "(not named)";
-    return w.item.effectiveStatus(schema.itemType(w.item.type_name).?);
+    const item_type = schema.itemType(w.item.type_name) orelse return w.item.status orelse "(not named)";
+    return w.item.effectiveStatus(item_type);
 }
 
 /// Reads `KEY=VALUE` words into `filter`, and bare words as item types;
@@ -251,7 +252,7 @@ fn list(ctx: Context, args: []const []const u8) Error![]const u8 {
         try out.appendSlice(a, " | ");
         try cell(a, &out, item.category orelse "");
         try out.appendSlice(a, " | ");
-        try cell(a, &out, item.effectiveStatus(ctx.project.schema.itemType(item.type_name).?));
+        try cell(a, &out, if (ctx.project.schema.itemType(item.type_name)) |t| item.effectiveStatus(t) else item.status orelse "");
         try out.appendSlice(a, " | ");
         try cell(a, &out, firstParagraph(item.text));
         try out.appendSlice(a, " |\n");
@@ -298,7 +299,7 @@ fn matrix(ctx: Context, args: []const []const u8) Error![]const u8 {
         for (try walk.incoming(a, ctx.graph, item.id)) |in| {
             // a waiver that counts as this link type is listed as one, and named so
             const as = if (schema.linkType(in.link.type_name)) |t| t.counts_as else null;
-            const counts = std.mem.eql(u8, in.link.type_name, link_type.name) or (as != null and std.mem.eql(u8, as.?, link_type.name));
+            const counts = std.mem.eql(u8, in.link.type_name, link_type.name) or (if (as) |had| std.mem.eql(u8, had, link_type.name) else false);
             if (!counts) continue;
             if (!first) try out.appendSlice(a, ", ");
             first = false;

@@ -84,7 +84,11 @@ fn noBase(_: *const anyopaque, _: []const u8) Error!?[]const earned.Base {
 /// The bars of a schedule's entries that have dates
 fn barsOfEntries(a: std.mem.Allocator, entries: []const schedule.Entry) Error![]const Bar {
     var out: std.ArrayList(Bar) = .empty;
-    for (entries) |e| if (e.start != null and e.finish != null) try out.append(a, .{ .id = e.work.id, .start = e.start.?, .finish = e.finish.? });
+    for (entries) |e| {
+        const start = e.start orelse continue;
+        const finish = e.finish orelse continue;
+        try out.append(a, .{ .id = e.work.id, .start = start, .finish = finish });
+    }
     return out.items;
 }
 
@@ -116,9 +120,11 @@ pub fn render(ctx: generated.Context, args: []const []const u8) Error![]const u8
         } else if (std.mem.startsWith(u8, word, "scenarios=")) {
             const v = word["scenarios=".len..];
             const comma = std.mem.findScalar(u8, v, ',') orelse return a.print("> **skein:** scenarios= takes two, as scenarios=plan,late\n", .{});
-            drawn = v[0..comma];
-            under = v[comma + 1 ..];
-            if (drawn.?.len == 0 or under.?.len == 0 or std.mem.findScalar(u8, under.?, ',') != null) return a.print("> **skein:** scenarios= takes two, as scenarios=plan,late\n", .{});
+            const first = v[0..comma];
+            const second = v[comma + 1 ..];
+            drawn = first;
+            under = second;
+            if (first.len == 0 or second.len == 0 or std.mem.findScalar(u8, second, ',') != null) return a.print("> **skein:** scenarios= takes two, as scenarios=plan,late\n", .{});
         } else try conditions.append(a, word);
     }
     if (baseline != null and under != null) return a.print("> **skein:** give baseline= or scenarios=, not both\n", .{});
@@ -202,18 +208,20 @@ const Rows = struct {
     }
 
     fn bar(self: *Rows, e: *const schedule.Entry) Error!void {
+        const start_day = e.start orelse return;
         const a = self.a;
         const id = e.work.id;
         const label = try safe(a, id);
         self.n += 1;
         var s: [16]u8 = undefined;
         var f: [16]u8 = undefined;
-        const start = self.at(&s, e.start.?, e.start_minute);
+        const start = self.at(&s, start_day, e.start_minute);
         if (e.work.isMilestone()) {
             try self.out.print(a, "  {s} :milestone, t{d}, {s}, 0d\n", .{ label, self.n, start });
         } else {
             // the end Mermaid takes is the first moment after the bar
-            const end = if (e.end_minute) |m| self.at(&f, e.finish.?, m) else self.at(&f, e.finish.? + 1, null);
+            const finish_day = e.finish orelse start_day;
+            const end = if (e.end_minute) |m| self.at(&f, finish_day, m) else self.at(&f, finish_day + 1, null);
             try self.out.print(a, "  {s} :{s}t{d}, {s}, {s}\n", .{ label, if (e.critical()) "crit, " else "", self.n, start, end });
         }
         const old = self.old orelse return;

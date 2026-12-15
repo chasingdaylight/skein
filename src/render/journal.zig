@@ -73,7 +73,7 @@ pub fn render(ctx: generated.Context, args: []const []const u8) Error![]const u8
 
 /// The task by its full ID or its item's ID
 fn taskOf(m: *const Model, id: []const u8) ?*const Model.Task {
-    for (m.tasks) |*t| if (eql(u8, t.id, id) or (t.skein_id != null and eql(u8, t.skein_id.?, id))) return t;
+    for (m.tasks) |*t| if (eql(u8, t.id, id) or (if (t.skein_id) |had| eql(u8, had, id) else false)) return t;
     return null;
 }
 
