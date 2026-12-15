@@ -418,6 +418,32 @@ jobs:
           name: coverage
           path: .coverage/
 
+  # The fuzz tests (#494; docs/swe/stp.md): Zig's own fuzzer feeds the readers
+  # of what Skein does not control 50K inputs each (fuzz.sh). A failure fails
+  # the run, with the input in the artifact, for the test's corpus with the fix.
+  fuzz:
+    name: Fuzz
+    needs: changes
+    if: needs.changes.outputs.ci == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: randyos-org/setup-zig@bd9719185e5350e25dfaed832f37f7e869f47469  # node24: v2.2.1 on Node.js 24, until upstream releases it
+        with:
+          version: ${{ env.ZIG_VERSION }}
+
+      - name: Fuzz
+        run: bash .github/workflows/fuzz.sh
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: fuzz
+          path: .fuzz/
+
   # Skein's own action (action.yml, #266) on a project from a template: the
   # controlled documents printed to PDF and zipped, with the skein just built
   engineering-docs:
@@ -1008,7 +1034,7 @@ jobs:
     # the one check main's ruleset requires: passes when every job passed or
     # was skipped for a change that needs none
     if: always()
-    needs: [changes, version, test, lint, analysis, coverage, engineering-docs, mermaid, extension, compile, sign-windows, sign-macos, pkg-macos, package]
+    needs: [changes, version, test, lint, analysis, coverage, fuzz, engineering-docs, mermaid, extension, compile, sign-windows, sign-macos, pkg-macos, package]
     runs-on: ubuntu-24.04
     steps:
       - name: Check the jobs

@@ -8,7 +8,10 @@ const std = @import("std");
 const Io = std.Io;
 const Allocator = std.mem.Allocator;
 
-pub const ReadError = error{ MissingContentLength, BadContentLength, BadHeader, TruncatedMessage, ReadFailed, OutOfMemory };
+pub const ReadError = error{ MissingContentLength, BadContentLength, MessageTooLong, BadHeader, TruncatedMessage, ReadFailed, OutOfMemory };
+
+/// The longest body read: a file's text, read to 64 MiB, with room for its escapes
+const most = 1 << 28;
 
 /// Reads one message body, owned by the caller; null at the end of the
 /// stream before a message begins
@@ -32,6 +35,7 @@ pub fn readMessage(a: Allocator, r: *Io.Reader) ReadError!?[]u8 {
         }
     }
     const len = content_length orelse return error.MissingContentLength;
+    if (len > most) return error.MessageTooLong;
     // zwanzig-disable-next-line swallowed-error -- each error becomes one of the function's own
     return r.readAllocAll(a, len) catch |e| switch (e) {
         error.EndOfStream => error.TruncatedMessage,
@@ -67,6 +71,8 @@ test "readMessage: bad input" {
     try testing.expectError(error.MissingContentLength, readMessage(a, &no_length));
     var bad_length: Io.Reader = .fixed("Content-Length: x\r\n\r\n{}");
     try testing.expectError(error.BadContentLength, readMessage(a, &bad_length));
+    var too_long: Io.Reader = .fixed("Content-Length: 99999999999\r\n\r\n{}");
+    try testing.expectError(error.MessageTooLong, readMessage(a, &too_long));
     var no_colon: Io.Reader = .fixed("Content-Length 2\r\n\r\n{}");
     try testing.expectError(error.BadHeader, readMessage(a, &no_colon));
     var short: Io.Reader = .fixed("Content-Length: 5\r\n\r\n{}");

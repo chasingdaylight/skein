@@ -51,6 +51,12 @@ pub fn build(b: *std.Build) void {
     run_tests.has_side_effects = true;
     test_step.dependOn(&run_tests.step);
 
+    // the fuzz tests alone (#494), for `zig build fuzz --fuzz[=N]`; `test` runs their corpora
+    const fuzz_tests = b.addTest(.{ .name = "skein-fuzz", .root_module = mod, .filters = &.{"fuzz:"}, .use_llvm = true });
+    const run_fuzz = b.addRunArtifact(fuzz_tests);
+    run_fuzz.has_side_effects = true;
+    b.step("fuzz", "Run the fuzz tests: --fuzz feeds them the fuzzer's inputs").dependOn(&run_fuzz.step);
+
     // the generator of the npr7150.2d template's requirements, run by hand
     // when NASA revises the NPR; not part of the skein program
     const npr = b.createModule(.{
