@@ -75,7 +75,7 @@ test "a token goes only to the forge's own server (#503)" {
     defer env.map = saved;
 
     const public: Forge = .{ .repository = "o/r" };
-    try std.testing.expectEqualStrings("t", get(&public, &.{"GH_TOKEN"}).?);
+    try std.testing.expectEqualStrings("t", get(&public, &.{"GH_TOKEN"}) orelse return error.TestUnexpectedNull);
     try std.testing.expectEqual(0, heldFromProgram(&public).len);
 
     // a server only the repository names gets no token, and the reason says what would send it
@@ -83,27 +83,27 @@ test "a token goes only to the forge's own server (#503)" {
     try std.testing.expect(get(&named, &.{"GH_TOKEN"}) == null);
     try std.testing.expectEqualStrings(
         "GH_TOKEN is not sent to ghe.example.com, which only the repository's configuration names: set GH_HOST=ghe.example.com to send it there",
-        (try withheld(a, &named, &.{"GH_TOKEN"})).?,
+        (try withheld(a, &named, &.{"GH_TOKEN"})) orelse return error.TestUnexpectedNull,
     );
     try std.testing.expectEqual(4, heldFromProgram(&named).len);
     try std.testing.expect(try withheld(a, &named, &.{"GITHUB_TOKEN"}) == null);
     try m.put("GH_HOST", "GHE.example.com");
-    try std.testing.expectEqualStrings("t", get(&named, &.{"GH_TOKEN"}).?);
+    try std.testing.expectEqualStrings("t", get(&named, &.{"GH_TOKEN"}) orelse return error.TestUnexpectedNull);
     try std.testing.expectEqual(0, heldFromProgram(&named).len);
 
     // never over http, whatever the environment names
     const plain: Forge = .{ .repository = "o/r", .url = "http://ghe.example.com" };
     try std.testing.expect(get(&plain, &.{"GH_TOKEN"}) == null);
-    try std.testing.expectEqualStrings("GH_TOKEN is not sent to http://ghe.example.com: a token goes over https only", (try withheld(a, &plain, &.{"GH_TOKEN"})).?);
+    try std.testing.expectEqualStrings("GH_TOKEN is not sent to http://ghe.example.com: a token goes over https only", (try withheld(a, &plain, &.{"GH_TOKEN"})) orelse return error.TestUnexpectedNull);
 
     // a host with a port, named as an address; and the public server written out
     const lab: Forge = .{ .kind = .gitlab, .repository = "g/p", .url = "https://gitlab.example.com:8443" };
     try std.testing.expect(get(&lab, &.{"GITLAB_TOKEN"}) == null);
     try m.put("GITLAB_HOST", "https://gitlab.example.com:8443/");
-    try std.testing.expectEqualStrings("g", get(&lab, &.{"GITLAB_TOKEN"}).?);
+    try std.testing.expectEqualStrings("g", get(&lab, &.{"GITLAB_TOKEN"}) orelse return error.TestUnexpectedNull);
     const dot_com: Forge = .{ .kind = .gitlab, .repository = "g/p", .url = "https://gitlab.com" };
     try m.put("GITLAB_HOST", "gitlab.example.com:8443");
-    try std.testing.expectEqualStrings("g", get(&dot_com, &.{"GITLAB_TOKEN"}).?);
+    try std.testing.expectEqualStrings("g", get(&dot_com, &.{"GITLAB_TOKEN"}) orelse return error.TestUnexpectedNull);
     const jo: Forge = .{ .kind = .forgejo, .repository = "o/r", .url = "https://git.example.org" };
     try std.testing.expectEqual(1, heldFromProgram(&jo).len);
 }

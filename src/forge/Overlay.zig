@@ -163,7 +163,7 @@ test "deviations are written as sorted lines and read back" {
     const again = try load(a, testing.io, tmp.dir, &report);
     try testing.expect(report.ok());
     try testing.expectEqual(2, again.entries.items.len);
-    try testing.expectEqualStrings("bob,carol", again.get("example/plan#12", .assignees).?.value);
+    try testing.expectEqualStrings("bob,carol", (again.get("example/plan#12", .assignees) orelse return error.TestUnexpectedNull).value);
     try testing.expectEqual(null, again.get("example/plan#13", .state));
     var changed = again;
     try testing.expect(changed.remove("example/plan#12", .state));

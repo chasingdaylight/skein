@@ -69,5 +69,5 @@ test "the request that opens a pull request, on each forge" {
     const gl = try request(a, &.{ .kind = .gitlab, .repository = "group/spec" }, "main", "x");
     try std.testing.expectEqualStrings("projects/group%2Fspec/merge_requests", gl[0]);
     try std.testing.expectEqualStrings("{\"title\":\"Change x\",\"source_branch\":\"edit/x\",\"target_branch\":\"main\",\"description\":\"Proposed from skein serve.\"}", gl[1]);
-    try std.testing.expectEqualStrings("https://github.com/example/spec/pull/3", addressIn(a, "{\"html_url\":\"https://github.com/example/spec/pull/3\"}").?);
+    try std.testing.expectEqualStrings("https://github.com/example/spec/pull/3", addressIn(a, "{\"html_url\":\"https://github.com/example/spec/pull/3\"}") orelse return error.TestUnexpectedNull);
 }
