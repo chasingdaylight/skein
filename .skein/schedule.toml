@@ -1,0 +1,573 @@
+# The schedule of the work items, written by 'skein schedule'; not to be
+# edited. 'skein check' reports when it is not the one the items give.
+
+[items."work"]
+start = 2026-12-15
+finish = 2027-04-02
+end_time = "14:00"
+mode = "float"
+source = "computed"
+slack = 0
+critical = true
+criticalness = 2.02
+
+[items."work.v030"]
+start = 2026-12-15
+finish = 2027-01-07
+end_time = "10:00"
+mode = "float"
+source = "computed"
+slack = 62
+critical = false
+criticalness = 2.02
+
+[items."work.v030.plan"]
+start = 2026-12-15
+finish = 2027-01-01
+end_time = "16:00"
+mode = "float"
+source = "computed"
+slack = 65
+critical = false
+criticalness = 1.86
+
+[items."work.v030.plan.agent"]
+start = 2026-12-15
+finish = 2027-01-01
+end_time = "15:00"
+mode = "float"
+source = "computed"
+slack = 1
+critical = false
+hours = 6.0
+criticalness = 1.86
+booked = { "claude" = 6.0 }
+
+[items."work.v030.plan.approve"]
+start = 2027-01-01
+start_time = "15:00"
+finish = 2027-01-01
+end_time = "16:00"
+mode = "float"
+source = "computed"
+slack = 1
+critical = false
+hours = 1.0
+criticalness = 1.81
+booked = { "emanspeaks" = 1.0 }
+
+[items."work.v030.perf"]
+start = 2027-01-01
+start_time = "15:00"
+finish = 2027-01-04
+end_time = "14:00"
+mode = "float"
+source = "computed"
+slack = 64
+critical = false
+criticalness = 1.86
+
+[items."work.v030.perf.agent"]
+start = 2027-01-01
+start_time = "15:00"
+finish = 2027-01-04
+end_time = "13:00"
+mode = "float"
+source = "computed"
+slack = 0
+critical = true
+hours = 6.0
+criticalness = 1.86
+booked = { "claude" = 6.0 }
+
+[items."work.v030.perf.approve"]
+start = 2027-01-04
+start_time = "13:00"
+finish = 2027-01-04
+end_time = "14:00"
+mode = "float"
+source = "computed"
+slack = 0
+critical = true
+hours = 1.0
+criticalness = 1.81
+booked = { "emanspeaks" = 1.0 }
+
+[items."work.v030.order"]
+start = 2026-12-15
+finish = 2026-12-17
+end_time = "10:00"
+mode = "float"
+source = "computed"
+slack = 77
+critical = false
+criticalness = 2.02
+
+[items."work.v030.order.answer"]
+start = 2026-12-15
+finish = 2026-12-15
+end_time = "10:00"
+mode = "float"
+source = "computed"
+slack = 11
+critical = false
+hours = 1.0
+criticalness = 2.02
+booked = { "emanspeaks" = 1.0 }
+
+[items."work.v030.order.agent"]
+start = 2026-12-15
+start_time = "10:00"
+finish = 2026-12-17
+end_time = "10:00"
+mode = "float"
+source = "computed"
+slack = 11
+critical = false
+hours = 16.0
+criticalness = 2.02
+booked = { "claude" = 16.0 }
+
+[items."work.v030.tracking"]
+start = 2026-12-15
+start_time = "12:00"
+finish = 2026-12-28
+end_time = "10:00"
+mode = "float"
+source = "computed"
+slack = 70
+critical = false
+criticalness = 1.93
+
+[items."work.v030.tracking.answer"]
+start = 2026-12-15
+start_time = "12:00"
+finish = 2026-12-15
+end_time = "13:00"
+mode = "float"
+source = "computed"
+slack = 12
+critical = false
+hours = 1.0
+criticalness = 1.93
+booked = { "emanspeaks" = 1.0 }
+
+[items."work.v030.tracking.agent"]
+start = 2026-12-24
+start_time = "10:00"
+finish = 2026-12-28
+end_time = "10:00"
+mode = "float"
+source = "computed"
+slack = 6
+critical = false
+hours = 16.0
+criticalness = 1.93
+booked = { "claude" = 16.0 }
+
+[items."work.v030.dates"]
+start = 2026-12-15
+start_time = "10:00"
+finish = 2026-12-21
+end_time = "10:00"
+mode = "float"
+source = "computed"
+slack = 75
+critical = false
+criticalness = 1.99
+
+[items."work.v030.dates.answer"]
+start = 2026-12-15
+start_time = "10:00"
+finish = 2026-12-15
+end_time = "11:00"
+mode = "float"
+source = "computed"
+slack = 11
+critical = false
+hours = 1.0
+criticalness = 1.99
+booked = { "emanspeaks" = 1.0 }
+
+[items."work.v030.dates.agent"]
+start = 2026-12-17
+start_time = "10:00"
+finish = 2026-12-21
+end_time = "10:00"
+mode = "float"
+source = "computed"
+slack = 10
+critical = false
+hours = 16.0
+criticalness = 1.99
+booked = { "claude" = 16.0 }
+
+[items."work.v030.shifts"]
+start = 2026-12-15
+start_time = "13:00"
+finish = 2026-12-29
+end_time = "14:00"
+mode = "float"
+source = "computed"
+slack = 68
+critical = false
+criticalness = 1.90
+
+[items."work.v030.shifts.answer"]
+start = 2026-12-15
+start_time = "13:00"
+finish = 2026-12-15
+end_time = "14:00"
+mode = "float"
+source = "computed"
+slack = 13
+critical = false
+hours = 1.0
+criticalness = 1.90
+booked = { "emanspeaks" = 1.0 }
+
+[items."work.v030.shifts.agent"]
+start = 2026-12-28
+start_time = "10:00"
+finish = 2026-12-29
+end_time = "14:00"
+mode = "float"
+source = "computed"
+slack = 4
+critical = false
+hours = 12.0
+criticalness = 1.90
+booked = { "claude" = 12.0 }
+
+[items."work.v030.span"]
+start = 2026-12-15
+start_time = "11:00"
+finish = 2026-12-24
+end_time = "10:00"
+mode = "float"
+source = "computed"
+slack = 72
+critical = false
+criticalness = 1.99
+
+[items."work.v030.span.answer"]
+start = 2026-12-15
+start_time = "11:00"
+finish = 2026-12-15
+end_time = "12:00"
+mode = "float"
+source = "computed"
+slack = 11
+critical = false
+hours = 1.0
+criticalness = 1.99
+booked = { "emanspeaks" = 1.0 }
+
+[items."work.v030.span.agent"]
+start = 2026-12-21
+start_time = "10:00"
+finish = 2026-12-24
+end_time = "10:00"
+mode = "float"
+source = "computed"
+slack = 8
+critical = false
+hours = 24.0
+criticalness = 1.99
+booked = { "claude" = 24.0 }
+
+[items."work.v030.why"]
+start = 2026-12-29
+start_time = "14:00"
+finish = 2026-12-31
+end_time = "10:00"
+mode = "float"
+source = "computed"
+slack = 3
+critical = false
+hours = 12.0
+criticalness = 1.90
+booked = { "claude" = 12.0 }
+
+[items."work.v030.constraints"]
+start = 2026-12-31
+start_time = "10:00"
+finish = 2027-01-01
+end_time = "10:00"
+mode = "float"
+source = "computed"
+slack = 2
+critical = false
+hours = 8.0
+criticalness = 1.87
+booked = { "claude" = 8.0 }
+
+[items."work.v030.tlr004"]
+start = 2026-12-15
+start_time = "14:00"
+finish = 2026-12-15
+end_time = "15:00"
+mode = "float"
+source = "computed"
+slack = 14
+critical = false
+hours = 1.0
+criticalness = 1.81
+booked = { "emanspeaks" = 1.0 }
+
+[items."work.v030.release"]
+start = 2027-01-04
+start_time = "14:00"
+finish = 2027-01-05
+end_time = "12:00"
+mode = "float"
+source = "computed"
+slack = 63
+critical = false
+criticalness = 1.81
+
+[items."work.v030.release.agent"]
+start = 2027-01-04
+start_time = "14:00"
+finish = 2027-01-05
+end_time = "10:00"
+mode = "float"
+source = "computed"
+slack = 0
+critical = true
+hours = 4.0
+criticalness = 1.81
+booked = { "claude" = 4.0 }
+
+[items."work.v030.release.merge"]
+start = 2027-01-05
+start_time = "10:00"
+finish = 2027-01-05
+end_time = "12:00"
+mode = "float"
+source = "computed"
+slack = 0
+critical = true
+hours = 2.0
+criticalness = 1.78
+booked = { "emanspeaks" = 2.0 }
+
+[items."work.v030.routes"]
+start = 2027-01-06
+start_time = "12:00"
+finish = 2027-01-07
+end_time = "10:00"
+mode = "float"
+source = "computed"
+slack = 62
+critical = false
+hours = 6.0
+criticalness = 0.04
+booked = { "claude" = 6.0 }
+
+[items."work.acceptance"]
+start = 2027-01-05
+start_time = "12:00"
+finish = 2027-04-02
+end_time = "14:00"
+mode = "float"
+source = "computed"
+slack = 0
+critical = true
+criticalness = 1.78
+
+[items."work.acceptance.criteria"]
+start = 2027-01-05
+start_time = "12:00"
+finish = 2027-02-01
+end_time = "11:00"
+mode = "float"
+source = "computed"
+slack = 44
+critical = false
+criticalness = 1.78
+
+[items."work.acceptance.criteria.agent"]
+start = 2027-01-05
+start_time = "12:00"
+finish = 2027-01-06
+end_time = "12:00"
+mode = "float"
+source = "computed"
+slack = 0
+critical = true
+hours = 8.0
+criticalness = 1.78
+booked = { "claude" = 8.0 }
+
+[items."work.acceptance.criteria.decide"]
+start = 2027-01-06
+start_time = "12:00"
+finish = 2027-02-01
+end_time = "11:00"
+mode = "float"
+source = "computed"
+slack = 0
+critical = true
+hours = 8.0
+criticalness = 1.72
+booked = { "emanspeaks" = 8.0 }
+
+[items."work.acceptance.rethink"]
+start = 2027-02-01
+start_time = "11:00"
+finish = 2027-03-15
+end_time = "11:00"
+mode = "float"
+source = "computed"
+slack = 14
+critical = false
+criticalness = 1.72
+
+[items."work.acceptance.rethink.decide"]
+start = 2027-02-01
+start_time = "11:00"
+finish = 2027-03-01
+end_time = "11:00"
+mode = "float"
+source = "computed"
+slack = 0
+critical = true
+hours = 10.0
+criticalness = 1.72
+booked = { "emanspeaks" = 10.0 }
+
+[items."work.acceptance.rethink.agent"]
+start = 2027-03-01
+start_time = "11:00"
+finish = 2027-03-15
+end_time = "11:00"
+mode = "float"
+source = "computed"
+slack = 0
+critical = true
+hours = 80.0
+criticalness = 1.70
+booked = { "claude" = 80.0 }
+
+[items."work.acceptance.procedures"]
+start = 2027-02-01
+start_time = "11:00"
+finish = 2027-03-01
+end_time = "13:00"
+mode = "float"
+source = "computed"
+slack = 24
+critical = false
+criticalness = 1.25
+
+[items."work.acceptance.procedures.agent"]
+start = 2027-02-01
+start_time = "11:00"
+finish = 2027-02-03
+end_time = "11:00"
+mode = "float"
+source = "computed"
+slack = 28
+critical = false
+hours = 16.0
+criticalness = 1.25
+booked = { "claude" = 16.0 }
+
+[items."work.acceptance.procedures.approve"]
+start = 2027-03-01
+start_time = "11:00"
+finish = 2027-03-01
+end_time = "13:00"
+mode = "float"
+source = "computed"
+slack = 10
+critical = false
+hours = 2.0
+criticalness = 1.13
+booked = { "emanspeaks" = 2.0 }
+
+[items."work.acceptance.testing"]
+start = 2027-03-15
+start_time = "11:00"
+finish = 2027-04-01
+end_time = "11:00"
+mode = "float"
+source = "computed"
+slack = 1
+critical = false
+criticalness = 1.13
+
+[items."work.acceptance.testing.agent"]
+start = 2027-03-15
+start_time = "11:00"
+finish = 2027-03-16
+end_time = "11:00"
+mode = "float"
+source = "computed"
+slack = 0
+critical = true
+hours = 8.0
+criticalness = 1.13
+booked = { "claude" = 8.0 }
+
+[items."work.acceptance.testing.users"]
+start = 2027-03-16
+start_time = "11:00"
+finish = 2027-04-01
+end_time = "11:00"
+mode = "float"
+source = "computed"
+slack = 0
+critical = true
+hours = 8.0
+criticalness = 1.07
+booked = { "emanspeaks" = 8.0 }
+
+[items."work.acceptance.release"]
+start = 2027-04-01
+start_time = "11:00"
+finish = 2027-04-02
+end_time = "14:00"
+mode = "float"
+source = "computed"
+slack = 0
+critical = true
+criticalness = 1.06
+
+[items."work.acceptance.release.agent"]
+start = 2027-04-01
+start_time = "11:00"
+finish = 2027-04-02
+end_time = "11:00"
+mode = "float"
+source = "computed"
+slack = 0
+critical = true
+hours = 8.0
+criticalness = 1.06
+booked = { "claude" = 8.0 }
+
+[items."work.acceptance.release.merge"]
+start = 2027-04-02
+start_time = "11:00"
+finish = 2027-04-02
+end_time = "14:00"
+mode = "float"
+source = "computed"
+slack = 0
+critical = true
+hours = 3.0
+criticalness = 1.00
+booked = { "emanspeaks" = 3.0 }
+
+[items."work.acceptance.accepted"]
+start = 2027-04-02
+start_time = "14:00"
+finish = 2027-04-02
+end_time = "14:00"
+mode = "float"
+source = "computed"
+slack = 0
+critical = true
+criticalness = 1.00

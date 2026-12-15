@@ -41,3 +41,9 @@ expected = true
 # bug) are traced to the requirements their Requirements line names (#507)
 [forge]
 repository = "chasingdaylight/skein"
+
+# Skein plans its own work to v1.0.0 with its planning (#448): the work,
+# the people and the costs are in docs/swe/plan.tjp; the estimate made from
+# it is docs/swe/estimates.md
+[schedule]
+file = "docs/swe/plan.tjp"

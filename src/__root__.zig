@@ -55,6 +55,7 @@ test {
     _ = @import("taskjuggler/flatten.zig");
     _ = @import("planning/_test/plan_inherit.zig");
     _ = @import("planning/_test/cost.zig");
+    _ = @import("planning/_test/credits.zig");
     _ = @import("planning/accounts.zig");
     _ = @import("taskjuggler/Source.zig");
     _ = @import("taskjuggler/Macros.zig");

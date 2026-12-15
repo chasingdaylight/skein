@@ -12,6 +12,7 @@ The measurements of Skein and its work (%[SWE-090], %[SWE-093], %[SWE-094]), aft
 ## Progress
 
 - **Work:** the issues of each milestone, open and closed, and their status in the Roadmap; the releases made.
+- **The plan:** the forecast of the cost and the schedule to v1.0.0 against the actuals, at each release ([cost and schedule](estimates.md)).
 - **Tests:** the tests run and passed in each CI run, on each platform.
 
 ## Functionality and quality
@@ -27,6 +28,10 @@ The requirements added, changed and removed between two releases, from `skein di
 ```skein
 coverage profile=implemented
 ```
+
+## Analysis
+
+At each release, an agent compares each measure with the last release's and files an issue for a change that calls for action: fewer tests passing, more open bugs, requirements implemented with no test, or the forecast's moving by more than a month, which goes to emanspeaks as [cost and schedule](estimates.md) says (%[SWE-093]). The issue is in the Roadmap like any other work.
 
 ## Characteristics
 

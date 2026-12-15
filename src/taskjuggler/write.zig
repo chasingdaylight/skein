@@ -168,13 +168,18 @@ const Writer = struct {
     fn account(self: *Writer, acc: *const accounts.Account, indent: []const u8) Error!void {
         const a = self.arena;
         try self.out.print(a, "\n{s}account {s} {s}", .{ indent, try idOf(a, acc.key), try quoted(a, if (acc.name.len > 0) acc.name else acc.key) });
-        var children = false;
+        var open = false;
+        if (acc.credits.len > 0) {
+            try self.out.print(a, " {{\n{s}  credits ", .{indent});
+            open = true;
+            for (acc.credits, 0..) |c, i| try self.out.print(a, "{s}{s} {s} {d}", .{ if (i > 0) ", " else "", &day.format(c.on), try quoted(a, c.text), c.amount });
+        }
         for (self.in.resources.accounts) |*c| if (c.parent) |p| if (std.mem.eql(u8, p, acc.key)) {
-            if (!children) try self.out.appendSlice(a, " {");
-            children = true;
+            if (!open) try self.out.appendSlice(a, " {");
+            open = true;
             try self.account(c, try a.print("{s}  ", .{indent}));
         };
-        if (children) try self.out.print(a, "\n{s}}}", .{indent});
+        if (open) try self.out.print(a, "\n{s}}}", .{indent});
         if (indent.len == 0) try self.out.append(a, '\n');
     }
 

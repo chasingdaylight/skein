@@ -8,6 +8,7 @@ const std = @import("std");
 
 const Message = @import("Message.zig");
 const day = @import("../planning/day.zig");
+const planning_accounts = @import("../planning/accounts.zig");
 const report_model = @import("report_model.zig");
 const values = @import("values.zig");
 const Tree = @import("grammar/Tree.zig");
@@ -134,7 +135,12 @@ pub const Account = struct {
     name: []const u8,
     parent: ?[]const u8 = null,
     revenue: bool = false,
+    /// `credits`: amounts booked to it on their days
+    credits: []const Credit = &.{},
 };
+
+/// An amount booked to an account on a day
+pub const Credit = planning_accounts.Credit;
 
 pub const Dependency = struct {
     /// the task depended on, by its full ID

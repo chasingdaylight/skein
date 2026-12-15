@@ -1,8 +1,9 @@
 //! What a TaskJuggler report is rendered from (#482): the plan as read,
 //! its schedule, who is booked to which task, day by day, and what is
 //! charged to which account: the booked hours at the rates of those
-//! booked, to the task's account (else its nearest parent's), and a
-//! task's `charge` `onstart` and `onend` on its first and last day.
+//! booked, to the task's account (else its nearest parent's), a task's
+//! `charge` `onstart` and `onend` on its first and last day, and an
+//! account's `credits` on their days.
 
 const std = @import("std");
 
@@ -72,6 +73,7 @@ fn chargesOf(self: *const Data) Error![]const Charge {
         if (t.start_charge) |x| try out.append(self.arena, .{ .account = account, .on = @intCast(@divFloor(s.start, 24 * 60)), .amount = x });
         if (t.end_charge) |x| try out.append(self.arena, .{ .account = account, .on = @intCast(@divFloor(@max(s.end, s.start + 1) - 1, 24 * 60)), .amount = x });
     }
+    for (self.model.accounts, 0..) |acc, i| for (acc.credits) |c| try out.append(self.arena, .{ .account = i, .on = c.on, .amount = c.amount });
     return out.items;
 }
 

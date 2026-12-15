@@ -83,6 +83,11 @@ pub fn text(arena: std.mem.Allocator, m: *const Model) Error![]const u8 {
         if (a.name.len > 0 and !std.mem.eql(u8, a.name, a.id)) try out.print(arena, "name = {s}\n", .{try write.string(arena, a.name)});
         if (a.parent) |p| try out.print(arena, "parent = {s}\n", .{try write.string(arena, p)});
         if (a.revenue) try out.appendSlice(arena, "revenue = true\n");
+        if (a.credits.len > 0) {
+            try out.appendSlice(arena, "credits = [");
+            for (a.credits, 0..) |c, i| try out.print(arena, "{s}{{ on = {s}, text = {s}, amount = {d} }}", .{ if (i > 0) ", " else "", &day.format(c.on), try write.string(arena, c.text), c.amount });
+            try out.appendSlice(arena, "]\n");
+        }
     }
     return out.items;
 }

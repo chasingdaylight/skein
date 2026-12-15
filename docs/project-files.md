@@ -235,13 +235,15 @@ name = "Development"
 parent = "dev"                                   # accounts form a tree
 [accounts.sales]
 revenue = true                                   # what is charged here is income
+[accounts.tools]
+credits = [{ on = 2027-03-01, text = "March", amount = 200 }]  # booked on its day
 ```
 
 A person is named by a handle the project chooses (here `ann`), which work items give as their assignees. `skein load` shows the hours each person is booked week by week beside the hours they can work, and `skein check` warns of work whose people have fewer hours on its dates than it asks of them, and reports an assignee who is not listed. A share of full time limits the hours a day (rounded up to a slot) and a week: four fifths of 8 hours are 7 hours a day at most and 32 a week. `limits` are further ones, each in whole slots. In a period, the share, hours or working days it gives are the person's in place of their own; where periods overlap, the first written that has the day counts. An efficiency of 2 does two hours of work in each hour booked; one of 0 is for a room or a machine, which does no work but must be free: work it is assigned is done only in the hours it has free, and books it for them, and work that only such are assigned cannot be scheduled.
 
 An assignee is a handle, a team, which stands for all its members, or alternatives written `ann|ben` (or `ann|web`), of which the schedule picks one for each slot, the first free in the order `schedule.select` gives; a team picked books each of its members who is free.
 
-**Cost.** A rate is what an hour booked costs (`day_rate` is a day of the calendar's working hours); without one, `[cost] rate`. The cost of work is the hours booked to it at the rates of those booked: in the stored schedule, `skein load`, `skein time`'s report and the table under a Gantt chart. Work is charged to the account its `account` role names, else to its parent's; `skein cost` gives each account with what is charged to it, and to the accounts under it, month by month. A charge to an account of income (`revenue = true`, or under one) is income; the cost of work, and any other charge, is cost. `skein check` reports an account that is not there and a parent that is not there or makes a loop.
+**Cost.** A rate is what an hour booked costs (`day_rate` is a day of the calendar's working hours); without one, `[cost] rate`. The cost of work is the hours booked to it at the rates of those booked: in the stored schedule, `skein load`, `skein time`'s report and the table under a Gantt chart. Work is charged to the account its `account` role names, else to its parent's; `skein cost` gives each account with what is charged to it, and to the accounts under it, month by month. An account's `credits` are amounts booked to it on their days, whatever the schedule: a subscription each month, say. A charge to an account of income (`revenue = true`, or under one) is income; the cost of work, and any other charge, is cost. `skein check` reports an account that is not there, a parent that is not there or makes a loop, and a credit without its day or its amount.
 
 ## `.skein/links/<name>.toml`: a link type
 
