@@ -18,6 +18,8 @@
 //! - `burndown MILESTONE`, `burnup MILESTONE`: a milestone's charts (burnchart.zig)
 //! - `board [...]`, `roadmap [...]`, `time [...]`: boards, the roadmap and
 //!   time spent against estimates (boards.zig)
+//! - `journal [task=ID] [resource=ID]`: the plan's journal (journal.zig)
+//! - `bugs`: the bugs of the forge and what each is against (bugs_page.zig)
 
 const std = @import("std");
 
@@ -30,14 +32,20 @@ const Results = @import("../results/Results.zig");
 const Work = @import("../planning/Work.zig");
 const summary = @import("../results/summary.zig");
 const matrix_columns = @import("matrix_columns.zig");
-const Control = @import("control.zig");
+const Control = @import("Control.zig");
 const boards = @import("boards.zig");
+const bugs = @import("../forge/bugs.zig");
+const bugs_page = @import("bugs_page.zig");
 const burnchart = @import("burnchart.zig");
 const gantt = @import("gantt.zig");
+const journal = @import("journal.zig");
+const earned_view = @import("earned_view.zig");
 const measures = @import("measures.zig");
 const walk = @import("../graph/walk.zig");
 
 pub const Error = std.mem.Allocator.Error;
+
+pub const IssueOf = journal.IssueOf;
 
 pub const Context = struct {
     arena: std.mem.Allocator,
@@ -60,6 +68,10 @@ pub const Context = struct {
     planning: ?*const gantt.Plan = null,
     /// the numbers of the baselines, for measurements over time
     history: ?*measures.History = null,
+    /// issues and their comments as the mirror holds them, for the journal
+    mirror: ?IssueOf = null,
+    /// the bugs of the forge; null without a forge or a bug label
+    bugs: ?*const bugs.Bugs = null,
 };
 
 /// Test results, and which items they belong to
@@ -83,7 +95,7 @@ pub fn render(ctx: Context, text: []const u8) Error![]const u8 {
     var words: std.ArrayList([]const u8) = .empty;
     var it = std.mem.tokenizeAny(u8, text, " \t\r\n");
     while (it.next()) |w| try words.append(a, w);
-    if (words.items.len == 0) return problem(a, "the request is empty: list, matrix, coverage, documents, gantt, burndown, burnup, board, roadmap, time or history", .{});
+    if (words.items.len == 0) return problem(a, "the request is empty: list, matrix, coverage, documents, gantt, burndown, burnup, board, roadmap, time, history, journal or bugs", .{});
     const what = words.items[0];
     const args = words.items[1..];
     if (std.mem.eql(u8, what, "list")) return list(ctx, args);
@@ -97,7 +109,10 @@ pub fn render(ctx: Context, text: []const u8) Error![]const u8 {
     if (std.mem.eql(u8, what, "roadmap")) return boards.roadmap(ctx, args);
     if (std.mem.eql(u8, what, "time")) return boards.timeTable(ctx, args);
     if (std.mem.eql(u8, what, "history")) return measures.render(ctx, args);
-    return problem(a, "'{s}' is no request skein knows: list, matrix, coverage, documents, gantt, burndown, burnup, board, roadmap, time or history", .{what});
+    if (std.mem.eql(u8, what, "journal")) return journal.render(ctx, args);
+    if (std.mem.eql(u8, what, "earned-value")) return earned_view.render(ctx, args);
+    if (std.mem.eql(u8, what, "bugs")) return bugs_page.render(ctx, args);
+    return problem(a, "'{s}' is no request skein knows: list, matrix, coverage, documents, gantt, burndown, burnup, board, roadmap, time, history, journal or bugs", .{what});
 }
 
 fn problem(a: std.mem.Allocator, comptime fmt: []const u8, args: anytype) Error![]const u8 {
@@ -143,7 +158,8 @@ pub fn passesWork(filter: *const Filter, schema: *const Schema, graph: *const Gr
 /// of another repository, what it names
 pub fn statusOf(schema: *const Schema, w: *const Work) []const u8 {
     if (w.repo != null) return w.item.status orelse "(not named)";
-    return w.item.effectiveStatus(schema.itemType(w.item.type_name).?);
+    const item_type = schema.itemType(w.item.type_name) orelse return w.item.status orelse "(not named)";
+    return w.item.effectiveStatus(item_type);
 }
 
 /// Reads `KEY=VALUE` words into `filter`, and bare words as item types;
@@ -242,7 +258,7 @@ fn list(ctx: Context, args: []const []const u8) Error![]const u8 {
         try out.appendSlice(a, " | ");
         try cell(a, &out, item.category orelse "");
         try out.appendSlice(a, " | ");
-        try cell(a, &out, item.effectiveStatus(ctx.project.schema.itemType(item.type_name).?));
+        try cell(a, &out, if (ctx.project.schema.itemType(item.type_name)) |t| item.effectiveStatus(t) else item.status orelse "");
         try out.appendSlice(a, " | ");
         try cell(a, &out, firstParagraph(item.text));
         try out.appendSlice(a, " |\n");
@@ -289,7 +305,7 @@ fn matrix(ctx: Context, args: []const []const u8) Error![]const u8 {
         for (try walk.incoming(a, ctx.graph, item.id)) |in| {
             // a waiver that counts as this link type is listed as one, and named so
             const as = if (schema.linkType(in.link.type_name)) |t| t.counts_as else null;
-            const counts = std.mem.eql(u8, in.link.type_name, link_type.name) or (as != null and std.mem.eql(u8, as.?, link_type.name));
+            const counts = std.mem.eql(u8, in.link.type_name, link_type.name) or (if (as) |had| std.mem.eql(u8, had, link_type.name) else false);
             if (!counts) continue;
             if (!first) try out.appendSlice(a, ", ");
             first = false;
@@ -396,13 +412,20 @@ test {
     _ = @import("_test/matrix_columns.zig");
     _ = @import("_test/control.zig");
     _ = @import("_test/gantt.zig");
+    _ = @import("_test/gantt_scenarios.zig");
+    _ = @import("_test/journal_view.zig");
+    _ = @import("_test/tj_reports.zig");
+    _ = @import("_test/tj_report_views.zig");
+    _ = @import("_test/tj_accounts_trace.zig");
+    _ = @import("_test/tj_ical.zig");
+    _ = @import("_test/tj_export.zig");
+    _ = @import("_test/tj_report_styles.zig");
+    _ = @import("_test/tj_report_hours.zig");
+    _ = @import("_test/tj_richtext.zig");
     _ = @import("_test/boards.zig");
 }
 
 /// Whether `item` is in `profile`, and so is the item it is a part of
 fn inProfile(profile: *const Schema.Profile, schema: *const Schema, graph: *const Graph, item: *const Item) bool {
-    const item_type = schema.itemType(item.type_name) orelse return false;
-    if (!coverage.inProfile(profile, item, item_type)) return false;
-    const whole = graph.find(item.parent orelse return true) orelse return true;
-    return inProfile(profile, schema, graph, whole);
+    return coverage.inProfile(profile, schema, graph, item);
 }

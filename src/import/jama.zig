@@ -13,7 +13,7 @@ const Rows = @import("../commands/import_csv.zig").Rows;
 const jama = @import("../forge/jama.zig");
 const text = @import("../forge/jama_text.zig");
 
-const Map = std.StringArrayHashMapUnmanaged([]const u8);
+const Map = std.array_hash_map.String([]const u8);
 
 pub fn rows(arena: std.mem.Allocator, client: *const jama.Client, project: i64, only: []const u8) !Rows {
     // the names of item types and relationship types, by id
@@ -35,7 +35,7 @@ pub fn rows(arena: std.mem.Allocator, client: *const jama.Client, project: i64, 
     try columns.appendSlice(arena, &.{ "id", "text", "title", "jama", "jama-type" });
     var records: std.ArrayList(Map) = .empty;
     // the row of each item by its Jama id, and its ID
-    var index: std.AutoArrayHashMapUnmanaged(i64, usize) = .empty;
+    var index: std.array_hash_map.Auto(i64, usize) = .empty;
     var keys: std.AutoHashMapUnmanaged(i64, []const u8) = .empty;
     for (try all(client, try arena.print("items?project={d}", .{project}), &why) orelse return .{ .failed = why }) |item| {
         const id = jama.integer(jama.field(item, &.{"id"})) orelse continue;

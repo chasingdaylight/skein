@@ -5,6 +5,7 @@ const std = @import("std");
 const testing = std.testing;
 
 const blocks = @import("../blocks.zig");
+const markdown = @import("../../markdown.zig");
 
 fn expectHtml(expected: []const u8, source: []const u8) !void {
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
@@ -26,7 +27,7 @@ test "headings get anchors, kept apart; the first sets the title" {
         \\<h3 id="a-b-c-d">A <em>b</em>: c, d!</h3>
         \\
     , doc.out.items);
-    try testing.expectEqualStrings("The `skein` tool", doc.title.?);
+    try testing.expectEqualStrings("The `skein` tool", doc.title orelse return error.TestUnexpectedNull);
 }
 
 test "paragraphs, quotes, breaks, HTML and front matter" {
@@ -111,4 +112,29 @@ test "CRLF line ends give the same HTML" {
 
 test "a paragraph that starts with an inline tag is a paragraph" {
     try expectHtml("<p><a id=\"x\"></a><strong>x</strong> text</p>\n<!-- a comment -->\n", "<a id=\"x\"></a>**x** text\n\n<!-- a comment -->\n");
+}
+
+/// The HTML of `n` times `prefix` and then `x`
+fn deep(arena: std.mem.Allocator, n: usize, prefix: []const u8) ![]const u8 {
+    var s: std.ArrayList(u8) = .empty;
+    for (0..n) |_| try s.appendSlice(arena, prefix);
+    try s.appendSlice(arena, "x\n");
+    var doc: blocks.Document = .{ .arena = arena };
+    try doc.render(s.items);
+    return doc.out.items;
+}
+
+test "quotes and lists nest as deep as they are read; further in is text (#501)" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const levels = markdown.max_depth + 1;
+    try testing.expectEqual(levels, std.mem.count(u8, try deep(a, levels, "> "), "<blockquote>"));
+    const quotes = try deep(a, 100_000, "> ");
+    try testing.expectEqual(levels, std.mem.count(u8, quotes, "<blockquote>"));
+    try testing.expect(std.mem.find(u8, quotes, "<p>&gt; &gt; ") != null);
+    try testing.expectEqual(levels, std.mem.count(u8, try deep(a, levels, "- "), "<ul>"));
+    const lists = try deep(a, 100_000, "- ");
+    try testing.expectEqual(levels, std.mem.count(u8, lists, "<ul>"));
+    try testing.expect(std.mem.find(u8, lists, "<p>- - ") != null);
 }

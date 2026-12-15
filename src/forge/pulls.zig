@@ -8,10 +8,11 @@ const Forge = @import("Forge.zig");
 const github = @import("github.zig");
 const forgejo = @import("forgejo.zig");
 const gitlab = @import("gitlab.zig");
+const names = @import("../schema/names.zig");
 
 /// How the forge's API is asked: the forge itself, or something else in tests
-pub var call: *const fn (Io, std.mem.Allocator, *const Forge, []const u8) anyerror!github.Reply = github.api;
-pub var forgejo_call: *const fn (Io, std.mem.Allocator, *const Forge, []const u8) anyerror!github.Reply = forgejo.api;
+pub var call: *const fn (std.mem.Allocator, Io, *const Forge, []const u8) anyerror!github.Reply = github.api;
+pub var forgejo_call: *const fn (std.mem.Allocator, Io, *const Forge, []const u8) anyerror!github.Reply = forgejo.api;
 
 pub const Pull = struct {
     /// `YYYY-MM-DD`; null when it is not merged
@@ -26,7 +27,18 @@ pub const Pull = struct {
     url: ?[]const u8 = null,
     /// whether the forge asks a reviewer to sign in again to approve (GitLab's setting)
     reauth: bool = false,
+    /// those of the approvers that are bots or service accounts (#410)
+    bots: []const []const u8 = &.{},
 };
+
+/// Whether a reviewer, as GitHub's API (and Forgejo's) gives one, is a bot:
+/// its `type` is `Bot`, or its login ends in `[bot]`
+pub fn isBot(user: std.json.Value) bool {
+    if (user != .object) return false;
+    if (user.object.get("type")) |t| if (t == .string and std.mem.eql(u8, t.string, "Bot")) return true;
+    const login = user.object.get("login") orelse return false;
+    return login == .string and std.mem.endsWith(u8, login.string, "[bot]");
+}
 
 pub const Got = union(enum) {
     pull: Pull,
@@ -35,20 +47,20 @@ pub const Got = union(enum) {
 };
 
 /// What the forge says of pull request `number` of the project's repository
-pub fn get(io: Io, arena: std.mem.Allocator, forge: *const Forge, number: u64) !Got {
+pub fn get(arena: std.mem.Allocator, io: Io, forge: *const Forge, number: u64) !Got {
     // Forgejo's pull requests and reviews are GitHub's shape, from its own API
     const ask = switch (forge.kind) {
         .github => call,
-        .gitlab => return gitlab.pull(io, arena, forge, number),
+        .gitlab => return gitlab.pull(arena, io, forge, number),
         .forgejo => forgejo_call,
     };
-    const head = try ask(io, arena, forge, try arena.print("repos/{s}/pulls/{d}", .{ forge.repository, number }));
+    const head = try ask(arena, io, forge, try arena.print("repos/{s}/pulls/{d}", .{ forge.repository, number }));
     const json = switch (head) {
         .body => |b| b,
         .missing => return .missing,
         .unreachable_ => |why| return .{ .unreachable_ = why },
     };
-    const reviews = switch (try ask(io, arena, forge, try arena.print("repos/{s}/pulls/{d}/reviews?per_page=100", .{ forge.repository, number }))) {
+    const reviews = switch (try ask(arena, io, forge, try arena.print("repos/{s}/pulls/{d}/reviews?per_page=100", .{ forge.repository, number }))) {
         .body => |b| b,
         .missing => "[]",
         .unreachable_ => |why| return .{ .unreachable_ = why },
@@ -73,6 +85,7 @@ pub fn parse(arena: std.mem.Allocator, pull_json: []const u8, reviews_json: []co
     const r = std.json.parseFromSliceLeaky(std.json.Value, arena, reviews_json, .{}) catch return null;
     if (r != .array) return null;
     var last: std.array_hash_map.String(bool) = .empty;
+    var bots: std.ArrayList([]const u8) = .empty;
     for (r.array.items) |review| {
         if (review != .object) continue;
         const user = review.object.get("user") orelse continue;
@@ -80,9 +93,10 @@ pub fn parse(arena: std.mem.Allocator, pull_json: []const u8, reviews_json: []co
         const login = user.object.get("login") orelse continue;
         const state = review.object.get("state") orelse continue;
         if (login != .string or state != .string) continue;
+        if (isBot(user) and !names.contains(bots.items, login.string)) bots.append(arena, login.string) catch return null;
         // Forgejo's: `REQUEST_CHANGES`, and `dismissed` on the review
         const dismissed = review.object.get("dismissed");
-        if (dismissed != null and dismissed.? == .bool and dismissed.?.bool) {
+        if (if (dismissed) |had| had == .bool and had.bool else false) {
             last.put(arena, login.string, false) catch return null;
         } else if (std.mem.eql(u8, state.string, "APPROVED")) {
             last.put(arena, login.string, true) catch return null;
@@ -91,8 +105,11 @@ pub fn parse(arena: std.mem.Allocator, pull_json: []const u8, reviews_json: []co
         }
     }
     var approvers: std.ArrayList([]const u8) = .empty;
+    var approving_bots: std.ArrayList([]const u8) = .empty;
     for (last.keys(), last.values()) |login, approved| {
-        if (approved) approvers.append(arena, login) catch return null;
+        if (!approved) continue;
+        approvers.append(arena, login) catch return null;
+        if (names.contains(bots.items, login)) approving_bots.append(arena, login) catch return null;
     }
     std.mem.sort([]const u8, approvers.items, {}, struct {
         fn lt(_: void, a: []const u8, b: []const u8) bool {
@@ -106,6 +123,7 @@ pub fn parse(arena: std.mem.Allocator, pull_json: []const u8, reviews_json: []co
         .base = base_sha.string,
         .merge = if (merge) |m| (if (m == .string) m.string else null) else null,
         .approvers = approvers.items,
+        .bots = approving_bots.items,
     };
 }
 
@@ -120,7 +138,7 @@ test "who approved a pull request on Forgejo, whose reviews say it otherwise" {
         \\ {"user": {"login": "dave"}, "state": "APPROVED", "dismissed": true},
         \\ {"user": {"login": "ann"}, "state": "APPROVED"},
         \\ {"user": {"login": "ann"}, "state": "REQUEST_CHANGES"}]
-    ).?;
+    ) orelse return error.TestUnexpectedNull;
     try std.testing.expectEqual(1, pull.approvers.len);
     try std.testing.expectEqualStrings("carol", pull.approvers[0]);
 }
@@ -138,10 +156,10 @@ test "who approved a pull request, by their last review" {
         \\ {"user": {"login": "ann"}, "state": "CHANGES_REQUESTED"},
         \\ {"user": {"login": "ann"}, "state": "APPROVED"},
         \\ {"user": {"login": "ann"}, "state": "COMMENTED"}]
-    ).?;
-    try std.testing.expectEqualStrings("2026-11-21", pull.merged_on.?);
+    ) orelse return error.TestUnexpectedNull;
+    try std.testing.expectEqualStrings("2026-11-21", pull.merged_on orelse return error.TestUnexpectedNull);
     try std.testing.expectEqualStrings("b1", pull.base);
-    try std.testing.expectEqualStrings("m1", pull.merge.?);
+    try std.testing.expectEqualStrings("m1", pull.merge orelse return error.TestUnexpectedNull);
     try std.testing.expectEqual(2, pull.approvers.len);
     try std.testing.expectEqualStrings("ann", pull.approvers[0]);
     try std.testing.expectEqualStrings("carol", pull.approvers[1]);

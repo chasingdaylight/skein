@@ -32,7 +32,7 @@ pub fn login(c: *const Context) []const u8 {
 pub fn of(arena: std.mem.Allocator, main: *Site, people: *People, sites: *Sites, user: ?People.User) !Context {
     var c: Context = .{ .main = main, .site = main, .user = user, .people = people, .sites = sites };
     if (people.changeOf(c.login())) |name| {
-        if (try worktrees.place(main.io, arena, main.root, name)) |p| {
+        if (try worktrees.place(arena, main.io, main.root, name)) |p| {
             c.site = sites.of(name, p.project, main.options) catch blk: {
                 // its worktree is gone (merged or abandoned by someone else)
                 try people.setChange(c.login(), null);

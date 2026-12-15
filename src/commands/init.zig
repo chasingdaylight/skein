@@ -1,9 +1,9 @@
 //! `skein init [--template NAME]...`: starts a project here: `.skein/` with
 //! its configuration, and, from each template, what the template's
 //! `config.toml` adds to it, its document skeletons (`documents/`) under
-//! `docs/`, and its standards (`project/standards/`, which skein provides and
-//! git leaves out: template/standards.zig); and what coding agents
-//! should know of Skein, in the project's agent instructions (agents.zig).
+//! `docs/swe/` (its standards are skein's, never written here:
+//! template/standards.zig); and what coding agents should know of Skein, in
+//! the project's agent instructions (agents.zig).
 
 const std = @import("std");
 const Io = std.Io;
@@ -11,15 +11,15 @@ const Io = std.Io;
 const Project = @import("../Project.zig");
 const Template = @import("../template/Template.zig");
 const files = @import("../files.zig");
-const standards = @import("../template/standards.zig");
 const template_documents = @import("../template/documents.zig");
 const todo = @import("../agents/todo.zig");
 const Workspace = @import("Workspace.zig");
 const agents = @import("agents.zig");
 const init_workflow = @import("init_workflow.zig");
 const cli = @import("../cli.zig");
+const build_options = @import("build_options");
 
-pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Init) !Workspace.Outcome {
+pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Init) !Workspace.Outcome {
     var root = Io.Dir.cwd().openDir(io, options.root, .{}) catch |e| return misuse(arena, "cannot open '{s}' ({s})", .{ options.root, @errorName(e) });
     defer root.close(io);
     if (root.access(io, Project.dir_name, .{})) |_| {
@@ -32,6 +32,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Init) !Workspace.Outco
         g.* = .{ .name = o[0..eq], .value = o[eq + 1 ..] };
     }
 
+    // zwanzig-disable-next-line swallowed-error -- a folder whose path cannot be had gets the default name
     const full = root.realPathFileAlloc(io, ".", arena) catch "";
     const config = try configuration(arena, try projectName(arena, Io.Dir.path.basename(full)), options.templates, given);
     if (config.problem) |p| return misuse(arena, "{s}", .{p});
@@ -41,29 +42,27 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Init) !Workspace.Outco
     var written: usize = 0;
     for (options.templates, config.values) |name, values| {
         for (try Template.filesOf(arena, name, "documents/")) |f| {
-            const path = try arena.print("docs/{s}", .{f.path["documents/".len..]});
+            const path = try template_documents.pathOf(arena, Project.default_documents, f);
             if (try files.writeNew(io, root, path, try Template.substitute(arena, f.data, values))) written += 1;
         }
-        // the standards it carries, which skein provides, kept out of git
-        _ = try standards.writeFor(io, arena, root, name);
     }
     try root.createDirPath(io, "docs");
     // on GitHub: the workflow that checks the documents and collects them as PDFs
-    const workflow = try init_workflow.write(io, arena, root, @import("build_options").version);
+    const workflow = try init_workflow.write(arena, io, root, build_options.version);
     // what coding agents should know of it, in the project's instructions for them
     var agents_file: []const u8 = "";
     // and what is still to do, which the agent that ran it is told too
     var still: []const []const u8 = &.{};
-    switch (try Workspace.open(io, arena, .{ .root = options.root })) {
+    switch (try Workspace.open(arena, io, .{ .root = options.root })) {
         .ok => |ws_ok| {
             var ws = ws_ok;
             defer ws.close();
             // the documents of the templates the options bring along
             for (ws.project.templates) |u| if (u.brought_by != null) {
-                written += try template_documents.write(io, arena, ws.root, u);
+                written += try template_documents.write(arena, io, ws.root, &ws.project, u);
             };
-            agents_file = try agents.write(io, arena, &ws, false, null);
-            still = try todo.list(io, arena, &ws);
+            agents_file = try agents.write(arena, io, &ws, false, null);
+            still = try todo.list(arena, io, &ws);
         },
         .failed => |outcome| still = try arena.dupe([]const u8, &.{try arena.print("Give the options the templates need in `.skein/config.toml`, then run `skein agents`, which says what else is to do:\n  {s}", .{std.mem.trim(u8, outcome.text, " \n")})}),
     }

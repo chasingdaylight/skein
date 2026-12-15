@@ -5,6 +5,7 @@
 
 const std = @import("std");
 
+const csp = @import("csp.zig");
 const inline_html = @import("../html/inline.zig");
 const markdown = @import("markdown.zig");
 const vendor = @import("vendor");
@@ -17,13 +18,21 @@ pub fn hasDiagram(body: []const u8) bool {
     return std.mem.find(u8, body, "<pre class=\"mermaid\">") != null;
 }
 
-/// Starts mermaid.js on a page, in the reader's light or dark
-const mermaid_start = "<script>mermaid.initialize({startOnLoad:true,theme:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'default'});</script>\n";
+/// Starts mermaid.js on a page, in the reader's light or dark: the one
+/// script inside a page of the site, allowed by its hash (render/csp.zig)
+pub const mermaid_start_script = "mermaid.initialize({startOnLoad:true,theme:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'default'});";
+const mermaid_start = "<script>" ++ mermaid_start_script ++ "</script>\n";
 
-/// mermaid.js inside a page: any `</script` in it is written so that it
-/// does not end the element
-fn inlineMermaid(arena: std.mem.Allocator, out: *std.ArrayList(u8)) Error!void {
-    try out.appendSlice(arena, "<script>\n");
+/// The policy a page of the site carries, and `skein serve` sends
+pub fn pagePolicy(arena: std.mem.Allocator) Error![]const u8 {
+    return csp.policy(arena, &.{mermaid_start_script});
+}
+
+/// mermaid.js as the text of a script inside a page: any `</script` in it
+/// is written so that it does not end the element
+fn inlineMermaid(arena: std.mem.Allocator) Error![]const u8 {
+    var out: std.ArrayList(u8) = .empty;
+    try out.append(arena, '\n');
     var rest: []const u8 = vendor.mermaid;
     while (std.mem.find(u8, rest, "</script")) |at| {
         try out.appendSlice(arena, rest[0..at]);
@@ -31,7 +40,8 @@ fn inlineMermaid(arena: std.mem.Allocator, out: *std.ArrayList(u8)) Error!void {
         rest = rest[at + "</script".len ..];
     }
     try out.appendSlice(arena, rest);
-    try out.appendSlice(arena, "\n</script>\n");
+    try out.append(arena, '\n');
+    return out.items;
 }
 
 pub const Error = std.mem.Allocator.Error;
@@ -70,17 +80,20 @@ pub const style =
 /// A document that stands alone, for delivery: the same styles, no
 /// navigation and nothing that refers to the rest of the site
 pub fn standalone(arena: std.mem.Allocator, title: []const u8, body: []const u8) Error![]const u8 {
+    // a document stands alone: mermaid.js goes inside it, only when it has a diagram
+    const mermaid: ?[]const u8 = if (hasDiagram(body)) try inlineMermaid(arena) else null;
     var out: std.ArrayList(u8) = .empty;
-    try out.appendSlice(arena, "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>");
+    try out.appendSlice(arena, "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n");
+    try out.appendSlice(arena, try csp.meta(arena, if (mermaid) |m| &.{ m, mermaid_start_script } else &.{}));
+    try out.appendSlice(arena, "<title>");
     try inline_html.escape(arena, &out, title);
     try out.appendSlice(arena, "</title>\n<style>\n");
     try out.appendSlice(arena, style);
     try out.appendSlice(arena, "\n.page{display:block}main{padding:2rem 1.5rem}\n</style>\n</head>\n<body>\n<div class=\"page\">\n<main>\n<article>\n");
     try out.appendSlice(arena, body);
     try out.appendSlice(arena, "</article>\n</main>\n</div>\n");
-    // a document stands alone: mermaid.js goes inside it, only when it has a diagram
-    if (hasDiagram(body)) {
-        try inlineMermaid(arena, &out);
+    if (mermaid) |m| {
+        try out.print(arena, "<script>{s}</script>\n", .{m});
         try out.appendSlice(arena, mermaid_start);
     }
     try out.appendSlice(arena, "</body>\n</html>\n");
@@ -91,7 +104,8 @@ pub fn standalone(arena: std.mem.Allocator, title: []const u8, body: []const u8)
 /// `pages`
 pub fn page(arena: std.mem.Allocator, project: []const u8, pages: []const Page, current: Page, body: []const u8) Error![]const u8 {
     var out: std.ArrayList(u8) = .empty;
-    try out.appendSlice(arena, "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>");
+    try out.appendSlice(arena, "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n");
+    try out.print(arena, "<meta http-equiv=\"Content-Security-Policy\" content=\"{s}\">\n<title>", .{try pagePolicy(arena)});
     if (!std.mem.eql(u8, current.path, "index.html")) {
         try inline_html.escape(arena, &out, current.title);
         try out.appendSlice(arena, " · ");

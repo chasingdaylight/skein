@@ -4,9 +4,11 @@
 const std = @import("std");
 const testing = std.testing;
 
-const Fixture = @import("../../graph/_test/fixture.zig").Fixture;
-const fixture_schema = @import("../../graph/_test/fixture.zig").schema;
+const Fixture = fixture.Fixture;
+const fixture_schema = fixture.schema;
 const render = @import("../markdown.zig");
+const fixture = @import("../../graph/_test/fixture.zig");
+const Graph = @import("../../graph/Graph.zig");
 
 const lex =
     \\# Lexical structure
@@ -43,7 +45,7 @@ const srs =
     \\
 ;
 
-fn context(f: *Fixture, graph: *const @import("../../graph/Graph.zig")) render.Context {
+fn context(f: *Fixture, graph: *const Graph) render.Context {
     return .{ .arena = f.arena.allocator(), .graph = graph, .schema = &fixture_schema, .item_sources = &.{"requirements"} };
 }
 
@@ -54,7 +56,7 @@ test "markers become anchors and IDs, references become links" {
     try f.document("spec/lex.md", lex);
     try f.document("spec/terms/terms.md", terms);
     try f.itemFile("requirements/SRS-001.md", srs, "srs");
-    var graph = try @import("../../graph/Graph.zig").init(f.arena.allocator(), f.items.items, &f.report);
+    var graph = try Graph.init(f.arena.allocator(), f.items.items, &f.report);
     graph.mentions = f.mentions.items;
     const ctx = context(&f, &graph);
 
@@ -94,7 +96,7 @@ test "an item file gets the front matter of site generators" {
     defer f.deinit();
     try f.document("spec/lex.md", lex);
     try f.itemFile("requirements/SRS-001.md", srs, "srs");
-    var graph = try @import("../../graph/Graph.zig").init(f.arena.allocator(), f.items.items, &f.report);
+    var graph = try Graph.init(f.arena.allocator(), f.items.items, &f.report);
     graph.mentions = f.mentions.items;
     const ctx = context(&f, &graph);
 

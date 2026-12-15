@@ -6,6 +6,7 @@ const testing = std.testing;
 
 const diff = @import("../diff.zig");
 const git_program = @import("../../git.zig");
+const history = @import("../../history.zig");
 const review = @import("../review.zig");
 
 const Repo = struct {
@@ -26,7 +27,7 @@ const Repo = struct {
     }
 
     fn git(self: *Repo, args: []const []const u8) !void {
-        if (try git_program.output(testing.io, self.arena.allocator(), self.tmp.dir, args) == null) return error.GitFailed;
+        if (try git_program.output(self.arena.allocator(), testing.io, self.tmp.dir, args) == null) return error.GitFailed;
     }
 
     fn write(self: *Repo, path: []const u8, data: []const u8) !void {
@@ -40,7 +41,7 @@ const Repo = struct {
     }
 
     fn run(self: *Repo, options: struct { revisions: []const []const u8 = &.{}, impact: bool = false, json: bool = false, markdown: bool = false }) ![]const u8 {
-        const out = try diff.run(testing.io, self.arena.allocator(), .{
+        const out = try diff.run(self.arena.allocator(), testing.io, .{
             .common = .{ .root = self.root },
             .revisions = options.revisions,
             .impact = options.impact,
@@ -84,7 +85,7 @@ const Repo = struct {
             \\Rests on the case above.
         );
         try self.write("tests/token.zig", "// spec: lex.token\n");
-        _ = try review.run(testing.io, self.arena.allocator(), .{ .common = .{ .root = self.root }, .all = true }, .from);
+        _ = try review.run(self.arena.allocator(), testing.io, .{ .common = .{ .root = self.root }, .all = true }, .from);
         try self.commit("first");
     }
 
@@ -233,4 +234,34 @@ test "a commit from before the project was one, and a commit that is none" {
     const text = try repo.run(.{ .revisions = &.{"HEAD~1"} });
     try testing.expect(std.mem.find(u8, text, "Added (6):") != null);
     try testing.expectEqualStrings("skein: git knows no commit 'no-such-tag'\n", try repo.run(.{ .revisions = &.{"no-such-tag"} }));
+}
+
+test "a project that cites from its root, and whose paths lie inside one another" {
+    var repo: Repo = undefined;
+    try repo.init();
+    defer repo.deinit();
+    try repo.first();
+    // "." holds .skein/ and spec/ again, and "./spec/" is spec: each is taken once
+    try repo.write(".skein/config.toml",
+        \\[[sources]]
+        \\path = "./spec/"
+        \\[[citations]]
+        \\name = "test"
+        \\path = "."
+        \\files = [".zig"]
+        \\marker = "// spec:"
+    );
+    try repo.commit("from the root");
+    try repo.second();
+    try testing.expect(std.mem.find(u8, try repo.run(.{ .revisions = &.{"HEAD"} }), "Added (1):\n  lex.new") != null);
+}
+
+test "the paths taken out of a commit: each once, none inside another" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try testing.expectEqualDeep(@as([]const []const u8, &.{"."}), try history.outermost(a, &.{ ".skein", "spec", "." }));
+    try testing.expectEqualDeep(@as([]const []const u8, &.{ ".skein", "spec", "tests" }), try history.outermost(a, &.{ ".skein", "spec", "spec/lex", "tests", "spec" }));
+    // a name that only starts with another's is not inside it
+    try testing.expectEqualDeep(@as([]const []const u8, &.{ ".skein", "spec", "specs" }), try history.outermost(a, &.{ ".skein", "spec", "specs" }));
 }

@@ -52,7 +52,7 @@ test "strings are written so that they read back the same" {
             std.debug.print("{d}:{d}: {s}\n{s}\n", .{ diag.line, diag.column, diag.message, doc });
             return e;
         };
-        try std.testing.expectEqualStrings(s, table.get("a").?.string);
-        try std.testing.expectEqualStrings(s, table.get("b").?.array.values()[0].string);
+        try std.testing.expectEqualStrings(s, (table.get("a") orelse return error.TestUnexpectedNull).string);
+        try std.testing.expectEqualStrings(s, (table.get("b") orelse return error.TestUnexpectedNull).array.values()[0].string);
     }
 }

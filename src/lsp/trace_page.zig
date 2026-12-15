@@ -11,14 +11,15 @@ const Item = @import("../graph/Item.zig");
 const Report = @import("../Report.zig");
 const Results = @import("../results/Results.zig");
 const Workspace = @import("../commands/Workspace.zig");
+const bugs = @import("../forge/bugs.zig");
 const describe = @import("../output/describe.zig");
 const generated = @import("../render/generated.zig");
 const walk = @import("../graph/walk.zig");
 
-pub fn markdown(io: Io, a: Allocator, ws: *Workspace, item: *const Item, results: *const Results) Allocator.Error![]const u8 {
+pub fn markdown(a: Allocator, io: Io, ws: *Workspace, item: *const Item, results: *const Results) Allocator.Error![]const u8 {
     var ignored: Report = .{ .arena = a };
-    const reviews = try Graph.Reviews.load(io, a, ws.root, &ignored);
-    const approvals = try Graph.Approvals.load(io, a, ws.root, &ignored);
+    const reviews = try Graph.Reviews.load(a, io, ws.root, &ignored);
+    const approvals = try Graph.Approvals.load(a, io, ws.root, &ignored);
     const ctx: describe.Context = .{
         .arena = a,
         .project = &ws.project,
@@ -110,9 +111,12 @@ pub fn markdown(io: Io, a: Allocator, ws: *Workspace, item: *const Item, results
         try out.append(a, '\n');
     }
     try resultsOf(&p, results, item, &ws.graph, &ws.citations);
+    // what the cache and the mirror say: the view asks the forge nothing
+    if (try bugs.read(a, io, ws.root, ws.project.forge, true)) |known| try bugsOf(&p, &known, &ws.graph, item);
 
     try p.ids("Above (all it rests on)", try walk.reach(a, &ws.graph, item.id, .above));
     try p.ids("Below (all that rests on it)", try walk.reach(a, &ws.graph, item.id, .below));
+    // zwanzig-disable-next-line stack-escape-engine -- the list's items are in the allocator's memory, not the stack
     return out.items;
 }
 
@@ -132,6 +136,19 @@ fn resultsOf(p: *Page, r: *const Results, item: *const Item, graph: *const Graph
             try generated.cell(a, &p.out, one.label());
             try p.out.print(a, " | {s} |\n", .{@tagName(one.outcome)});
         }
+    }
+    try p.out.append(a, '\n');
+}
+
+fn bugsOf(p: *Page, known: *const bugs.Bugs, graph: *const Graph, item: *const Item) Allocator.Error!void {
+    const a = p.a;
+    const against = try known.against(a, graph, item.id);
+    if (against.len == 0) return;
+    try p.out.appendSlice(a, "## Bugs\n\n| Issue | State | Title |\n| --- | --- | --- |\n");
+    for (against) |t| {
+        try p.out.print(a, "| [#{d}]({s}) | {s} | ", .{ t.bug.number, t.url, try t.state(a) });
+        try generated.cell(a, &p.out, t.bug.title);
+        try p.out.appendSlice(a, " |\n");
     }
     try p.out.append(a, '\n');
 }

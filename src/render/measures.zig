@@ -52,13 +52,13 @@ pub const History = struct {
     pub fn points(self: *History) Error![]const Point {
         if (self.cached) |c| return c;
         var out: std.ArrayList(Point) = .empty;
-        for (try history.baselines(self.io, self.arena, self.ws.root)) |b| {
-            var snap = history.snapshot(self.io, self.arena, self.ws.root, b.name) catch |e| switch (e) {
+        for (try history.baselines(self.arena, self.io, self.ws.root)) |b| {
+            var snap = history.snapshot(self.arena, self.io, self.ws.root, b.name) catch |e| switch (e) {
                 error.OutOfMemory => return error.OutOfMemory,
                 else => continue,
             };
             defer snap.deinit();
-            var old = switch (Workspace.open(self.io, self.arena, .{ .root = snap.path, .offline = true }) catch continue) {
+            var old = switch (Workspace.open(self.arena, self.io, .{ .root = snap.path, .offline = true }) catch continue) {
                 .ok => |w| w,
                 .failed => continue,
             };
@@ -97,8 +97,9 @@ pub fn render(ctx: generated.Context, args: []const []const u8) Error![]const u8
     var only: ?[]const u8 = null;
     for (args) |word| {
         if (std.mem.startsWith(u8, word, "type=")) {
-            only = word["type=".len..];
-            if (ctx.project.schema.itemType(only.?) == null) return a.print("> **skein:** there is no item type '{s}'\n", .{only.?});
+            const name = word["type=".len..];
+            only = name;
+            if (ctx.project.schema.itemType(name) == null) return a.print("> **skein:** there is no item type '{s}'\n", .{name});
         } else return a.print("> **skein:** history takes type=TYPE, not '{s}'\n", .{word});
     }
     const points = try h.points();
@@ -114,7 +115,8 @@ pub fn render(ctx: generated.Context, args: []const []const u8) Error![]const u8
     try out.print(a, "]\n  y-axis \"Items\" 0 --> {d}\n", .{top});
     var lines: std.ArrayList([]const u8) = .empty;
     if (only) |t| {
-        for (ctx.project.schema.itemType(t).?.statuses) |s| {
+        const only_type = ctx.project.schema.itemType(t) orelse return a.print("> **skein:** there is no item type '{s}'\n", .{t});
+        for (only_type.statuses) |s| {
             try lines.append(a, s);
             try out.appendSlice(a, "  line [");
             for (points, 0..) |p, i| try out.print(a, "{s}{d}", .{ if (i > 0) ", " else "", statusCount(p, t, s) });

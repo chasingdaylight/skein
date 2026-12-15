@@ -31,7 +31,7 @@ test "each old address redirects to the page's new one, relatively" {
     for (placed) |page| {
         const former = page.former orelse continue;
         seen += 1;
-        const html = try redirects.render(a, page);
+        const html = try redirects.render(a, former, page);
         const want: []const u8 = if (std.mem.eql(u8, former, "quickstart.html"))
             "guides/quickstart/"
         else if (std.mem.eql(u8, former, "requirements/index.html"))
@@ -40,12 +40,12 @@ test "each old address redirects to the page's new one, relatively" {
             "../skein/requirements/items/"
         else
             return error.TestUnexpectedResult;
-        try expectContains(html, try std.fmt.allocPrint(a, "<link rel=\"canonical\" href=\"{s}\">", .{want}));
-        try expectContains(html, try std.fmt.allocPrint(a, "<meta http-equiv=\"refresh\" content=\"0; url={s}\">", .{want}));
+        try expectContains(html, try a.print("<link rel=\"canonical\" href=\"{s}\">", .{want}));
+        try expectContains(html, try a.print("<meta http-equiv=\"refresh\" content=\"0; url={s}\">", .{want}));
         // no domain: the site is served under more than one
         try testing.expect(std.mem.find(u8, html, "://") == null);
     }
     // the home page and the earlier editions' pages have no old address
     try testing.expectEqual(3, seen);
-    for (placed) |page| if (std.mem.eql(u8, page.slug, "quickstart")) try expectContains(try redirects.render(a, page), "Quickstart &amp; more");
+    for (placed) |page| if (std.mem.eql(u8, page.slug, "quickstart")) try expectContains(try redirects.render(a, page.former orelse return error.TestUnexpectedNull, page), "Quickstart &amp; more");
 }

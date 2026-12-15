@@ -3,6 +3,7 @@
 //! driver, named after its ID with its language's extension, and an index
 //! of them, `examples.json`. skein runs none of them.
 
+// implements: DES-004
 const std = @import("std");
 const Io = std.Io;
 
@@ -15,8 +16,8 @@ const fence = @import("../markdown.zig").fence;
 
 pub const index_file = "examples.json";
 
-pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Examples) !Workspace.Outcome {
-    var ws = switch (try Workspace.open(io, arena, options.common)) {
+pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Examples) !Workspace.Outcome {
+    var ws = switch (try Workspace.open(arena, io, options.common)) {
         .ok => |ws| ws,
         .failed => |outcome| return outcome,
     };
@@ -40,7 +41,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Examples) !Workspace.O
             return misuse(arena, "cannot write '{s}' ({s})", .{ name, @errorName(e) });
         var shows: std.ArrayList([]const u8) = .empty;
         for (item.links) |link| {
-            if (ex.link == null or std.mem.eql(u8, link.type_name, ex.link.?)) try shows.append(arena, link.target);
+            if (if (ex.link) |had| std.mem.eql(u8, link.type_name, had) else true) try shows.append(arena, link.target);
         }
         const rejected = if (item.category) |c| std.mem.eql(u8, c, ex.rejects) else false;
         try j.beginObject();

@@ -7,6 +7,7 @@ const std = @import("std");
 
 const Graph = @import("Graph.zig");
 const Item = @import("Item.zig");
+const Report = @import("../Report.zig");
 
 pub const Incoming = Graph.Incoming;
 
@@ -61,7 +62,7 @@ test "above and below, through several links and around a loop" {
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
-    var report: @import("../Report.zig") = .{ .arena = a };
+    var report: Report = .{ .arena = a };
     // test -> srs.2 -> srs.1 -> need; srs.1 <-> srs.3 (a loop); lone
     const items = [_]Item{
         .{ .id = "need", .type_name = "t", .file = "f", .line = 1 },

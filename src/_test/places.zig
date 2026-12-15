@@ -31,14 +31,14 @@ test "the configuration, the sources' Markdown, the citations' files and the res
     try write(dir, "zig-out/bin/x.zig", "// a build's copy");
 
     var report: Report = .{ .arena = a };
-    const project = try Project.load(testing.io, a, dir, &report);
+    const project = try Project.load(a, testing.io, dir, &report);
     try testing.expect(report.ok());
-    const found = try places.list(testing.io, a, dir, try places.of(a, &project, .check));
+    const found = try places.list(a, testing.io, dir, try places.of(a, &project, &.{}, .check));
     const want = [_][]const u8{ ".skein/config.toml", ".skein/types/rule.toml", "spec/a.md", "data/.skein-cites", "src/main.zig", "results.json" };
     try testing.expectEqual(want.len, found.len);
     for (want, found) |w, f| try testing.expectEqualStrings(w, f);
     // for the site, the pictures beside the documents too
-    const site = try places.list(testing.io, a, dir, try places.of(a, &project, .site));
+    const site = try places.list(a, testing.io, dir, try places.of(a, &project, &.{}, .site));
     try testing.expectEqual(want.len + 1, site.len);
     try testing.expectEqualStrings("spec/picture.png", site[3]);
 }

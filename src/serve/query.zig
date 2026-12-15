@@ -30,7 +30,7 @@ test "a value read from a query, and written into one" {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
-    try std.testing.expectEqualStrings("spec/a b.md", (try param(a, "x=1&file=spec%2Fa+b.md", "file")).?);
+    try std.testing.expectEqualStrings("spec/a b.md", (try param(a, "x=1&file=spec%2Fa+b.md", "file")) orelse return error.TestUnexpectedNull);
     try std.testing.expect(try param(a, "x=1", "file") == null);
     try std.testing.expectEqualStrings("https%3A%2F%2Fx.example%2F_skein", try escaped(a, "https://x.example/_skein"));
 }

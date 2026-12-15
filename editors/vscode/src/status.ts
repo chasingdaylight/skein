@@ -25,7 +25,7 @@ export class Status {
       this.item.hide();
       return;
     }
-    const result = await this.server.request<{ covered: number; total: number }>("skein/coverage");
+    const result = await this.server.quietly<{ covered: number; total: number }>("skein/coverage");
     if (!result) {
       this.item.hide();
       return;

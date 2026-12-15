@@ -31,19 +31,19 @@ test "a project's configuration and schema are loaded from its files" {
     );
     try write(tmp.dir, ".skein/types/srs.toml", "id = \"numbered\"\nprefix = \"SRS\"\n");
     try write(tmp.dir, ".skein/types/rule.toml", "categories = [\"syntax\", \"legality\"]\n");
-    try write(tmp.dir, ".skein/types/notes.txt", "not a type");
+    try write(tmp.dir, ".skein/types/.gitkeep", "");
     try write(tmp.dir, ".skein/links/refines.toml", "from = [\"srs\"]\nto = [\"srs\"]\n");
     try write(tmp.dir, ".skein/profiles/core.toml", "types = [\"rule\"]\n");
 
     var report: Report = .{ .arena = a };
-    const project = try Project.load(testing.io, a, tmp.dir, &report);
+    const project = try Project.load(a, testing.io, tmp.dir, &report);
     try testing.expectEqualStrings("", try report.render(a));
     try testing.expectEqualStrings("example", project.name);
     try testing.expectEqual(2, project.sources.len);
     try testing.expectEqualStrings("docs/spec", project.sources[0].path);
     try testing.expectEqual(.documents, project.sources[0].kind);
     try testing.expectEqual(.items, project.sources[1].kind);
-    try testing.expectEqualStrings("srs", project.sources[1].item_type.?);
+    try testing.expectEqualStrings("srs", project.sources[1].item_type orelse return error.TestUnexpectedNull);
     // by name, whatever order the directory lists them in
     try testing.expectEqual(2, project.schema.types.len);
     try testing.expectEqualStrings("rule", project.schema.types[0].name);
@@ -73,11 +73,12 @@ test "mistakes in a project's files are reported with their files" {
         \\type = "need"
     );
     try write(tmp.dir, ".skein/types/Rule.toml", "");
+    try write(tmp.dir, ".skein/types/task.tml", "");
     try write(tmp.dir, ".skein/types/srs.toml", "id = \"numbered\"\nprefix = \n");
     try write(tmp.dir, ".skein/links/verifies.toml", "to = [\"rule\"]\n");
 
     var report: Report = .{ .arena = a };
-    _ = try Project.load(testing.io, a, tmp.dir, &report);
+    _ = try Project.load(a, testing.io, tmp.dir, &report);
     try testing.expectEqualStrings(
         \\.skein/config.toml: error: sources: there is no item type 'need'
         \\.skein/config.toml:2:1: error: project.title: unknown key
@@ -86,6 +87,7 @@ test "mistakes in a project's files are reported with their files" {
         \\.skein/links/verifies.toml: error: to: there is no item type 'rule'
         \\.skein/types/Rule.toml: error: the file's name is the name it declares: a name is lowercase letters, digits, '-' and '_', starting with a letter
         \\.skein/types/srs.toml:2:10: error: expected a value
+        \\.skein/types/task.tml: warning: not read: what .skein/types/ declares is in .toml files
         \\
     , try report.render(a));
 }
@@ -99,7 +101,7 @@ test "a project without a configuration file says so" {
     try tmp.dir.createDirPath(testing.io, ".skein");
 
     var report: Report = .{ .arena = a };
-    _ = try Project.load(testing.io, a, tmp.dir, &report);
+    _ = try Project.load(a, testing.io, tmp.dir, &report);
     try testing.expectEqualStrings(
         \\.skein/config.toml: error: cannot read the file (FileNotFound)
         \\
@@ -118,5 +120,5 @@ test "the root is found from a directory inside the project" {
     const base = try tmp.dir.realPathFileAlloc(testing.io, ".", a);
     const inside = try std.Io.Dir.path.join(a, &.{ base, "project", "docs", "spec" });
     const expected = try std.Io.Dir.path.join(a, &.{ base, "project" });
-    try testing.expectEqualStrings(expected, (try Project.findRoot(testing.io, a, inside)).?);
+    try testing.expectEqualStrings(expected, (try Project.findRoot(a, testing.io, inside)) orelse return error.TestUnexpectedNull);
 }

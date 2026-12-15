@@ -79,10 +79,10 @@ const testing = std.testing;
 
 test toPath {
     const a = testing.allocator;
-    const win = (try toPath(a, "file:///c%3A/Program%20Files/a.csm", .windows)).?;
+    const win = (try toPath(a, "file:///c%3A/Program%20Files/a.csm", .windows)) orelse return error.TestUnexpectedNull;
     defer a.free(win);
     try testing.expectEqualStrings("c:\\Program Files\\a.csm", win);
-    const posix = (try toPath(a, "file:///home/me/a%23b.csm", .posix)).?;
+    const posix = (try toPath(a, "file:///home/me/a%23b.csm", .posix)) orelse return error.TestUnexpectedNull;
     defer a.free(posix);
     try testing.expectEqualStrings("/home/me/a#b.csm", posix);
     try testing.expect((try toPath(a, "untitled:Untitled-1", .posix)) == null);
@@ -103,7 +103,7 @@ test "fromPath and toPath round trip" {
     const a = testing.allocator;
     const uri = try fromPath(a, "c:\\x y\\%z.csm", .windows);
     defer a.free(uri);
-    const path = (try toPath(a, uri, .windows)).?;
+    const path = (try toPath(a, uri, .windows)) orelse return error.TestUnexpectedNull;
     defer a.free(path);
     try testing.expectEqualStrings("c:\\x y\\%z.csm", path);
 }

@@ -33,16 +33,16 @@ test "an approval counts only when given by someone the type lets approve" {
     const root = try tmp.dir.realPathFileAlloc(testing.io, ".", a);
     const approve = struct {
         fn run(al: std.mem.Allocator, r: []const u8, by: []const u8) !Outcome {
-            return approve_command.run(testing.io, al, .{ .common = .{ .root = r }, .ids = &.{"p.a"}, .by = by, .on = "2026-11-22" });
+            return approve_command.run(al, testing.io, .{ .common = .{ .root = r }, .ids = &.{"p.a"}, .by = by, .on = "2026-11-22" });
         }
     }.run;
 
     // anyone may, until the type says who
     _ = try approve(a, root, "bot");
-    try expectContains((try check_command.run(testing.io, a, .{ .root = root })).text, "no problems");
+    try expectContains((try check_command.run(a, testing.io, .{ .root = root })).text, "no problems");
 
     try write(tmp.dir, ".skein/types/proposal.toml", "statuses = [\"draft\", \"accepted\"]\n\n[approval]\nstatuses = [\"accepted\"]\napprovers = [\"emanspeaks\"]\n");
-    try expectContains((try check_command.run(testing.io, a, .{ .root = root })).text, "p.a: the status 'accepted' needs an approval by emanspeaks; bot approved it, who may not");
+    try expectContains((try check_command.run(a, testing.io, .{ .root = root })).text, "p.a: the status 'accepted' needs an approval by emanspeaks; bot approved it, who may not");
 
     // and the command refuses an approval that would not count
     const refused = try approve(a, root, "bot");
@@ -50,7 +50,7 @@ test "an approval counts only when given by someone the type lets approve" {
     try expectContains(refused.text, "bot may not approve 'p.a'; those who may: emanspeaks");
 
     _ = try approve(a, root, "emanspeaks");
-    try expectContains((try check_command.run(testing.io, a, .{ .root = root })).text, "no problems");
+    try expectContains((try check_command.run(a, testing.io, .{ .root = root })).text, "no problems");
 }
 
 test "who may approve in each role, and a role the type does not have" {
@@ -75,7 +75,7 @@ test "who may approve in each role, and a role the type does not have" {
     );
     try write(tmp.dir, "spec/rmm.md", "%tailoring[t.cost approved] No cost estimate in dollars.\n");
     const root = try tmp.dir.realPathFileAlloc(testing.io, ".", a);
-    try expectContains((try check_command.run(testing.io, a, .{ .root = root })).text, "'cio' is not one of the roles");
+    try expectContains((try check_command.run(a, testing.io, .{ .root = root })).text, "'cio' is not one of the roles");
     try write(tmp.dir, ".skein/types/tailoring.toml",
         \\statuses = ["draft", "approved"]
         \\
@@ -90,13 +90,13 @@ test "who may approve in each role, and a role the type does not have" {
     );
     const as = struct {
         fn run(al: std.mem.Allocator, r: []const u8, by: []const u8, role: []const u8) ![]const u8 {
-            return (try approve_command.run(testing.io, al, .{ .common = .{ .root = r }, .ids = &.{"t.cost"}, .by = by, .on = "2026-11-22", .as = role })).text;
+            return (try approve_command.run(al, testing.io, .{ .common = .{ .root = r }, .ids = &.{"t.cost"}, .by = by, .on = "2026-11-22", .as = role })).text;
         }
     }.run;
     try expectContains(try as(a, root, "ann", "sma-ta"), "ann may not approve 't.cost' as sma-ta; those who may: bob");
     _ = try as(a, root, "ann", "engineering-ta");
     _ = try as(a, root, "bob", "sma-ta");
-    try expectContains((try check_command.run(testing.io, a, .{ .root = root })).text, "no problems");
+    try expectContains((try check_command.run(a, testing.io, .{ .root = root })).text, "no problems");
 }
 
 test "how a reviewer approves: plainly, in the role they act in, or not at all" {
@@ -106,7 +106,16 @@ test "how a reviewer approves: plainly, in the role they act in, or not at all" 
     try testing.expectEqual(.none, Approvals.basisOf(&plain, "bot"));
     const open: Schema.ItemType = .{ .name = "o" };
     try testing.expectEqual(.plain, Approvals.basisOf(&open, "anyone"));
+    // a role that names no one lets anyone act in it (approval.roles), as `approve --as` does
     const roles: Schema.ItemType = .{ .name = "r", .approval_roles = &.{ "a", "b" }, .role_approvers = &.{.{ .role = "b", .people = &.{"bob"} }} };
-    try testing.expectEqualStrings("b", Approvals.basisOf(&roles, "bob").role);
-    try testing.expectEqual(.none, Approvals.basisOf(&roles, "ann"));
+    try testing.expectEqualStrings("a", Approvals.basisOf(&roles, "bob").role);
+    try testing.expectEqualStrings("a", Approvals.basisOf(&roles, "ann").role);
+    // when every role names its people, only they may act, each in theirs
+    const named: Schema.ItemType = .{ .name = "n", .approval_roles = &.{ "a", "b" }, .role_approvers = &.{ .{ .role = "a", .people = &.{"amy"} }, .{ .role = "b", .people = &.{"bob"} } } };
+    try testing.expectEqualStrings("b", Approvals.basisOf(&named, "bob").role);
+    try testing.expectEqual(.none, Approvals.basisOf(&named, "ann"));
+    // a flat list is the role's list when the role has none
+    const flat: Schema.ItemType = .{ .name = "f", .approval_roles = &.{"a"}, .approvers = &.{"amy"} };
+    try testing.expectEqualStrings("a", Approvals.basisOf(&flat, "amy").role);
+    try testing.expectEqual(.none, Approvals.basisOf(&flat, "ann"));
 }

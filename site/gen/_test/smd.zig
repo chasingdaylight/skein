@@ -11,7 +11,7 @@ const smd = @import("../smd.zig");
 fn renderOne(a: std.mem.Allocator, all: []const content.Page, index: usize) ![]const u8 {
     var report: portable.Report = .{ .arena = a };
     const rendered = try smd.render(a, all, all[index], "2026-11-27T00:00:00", "Skein 0.2.1", &report);
-    const body = rendered.text[std.mem.find(u8, rendered.text[3..], "---\n").? + 7 ..];
+    const body = rendered.text[(std.mem.find(u8, rendered.text[3..], "---\n") orelse return error.TestUnexpectedNull) + 7 ..];
     // the last line end of the page, and the one the split adds
     return std.mem.trimEnd(u8, body, "\n");
 }
@@ -77,6 +77,30 @@ test "what opens an HTML block" {
     try testing.expect(!smd.startsHtml("<https://example.com>"));
     try testing.expect(!smd.startsHtml("<a id=\"x\"></a>**[x](#x)**"));
     try testing.expect(!smd.startsHtml("< 3"));
+    try testing.expect(smd.startsHtml("<!-- a note -->"));
+}
+
+test "a controlled document's front matter is left out, and a link above docs/ stays at it" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var all = [_]content.Page{
+        content.parse("sdp", "+++\ndocument = \"SW-SDP\"\nrevision = \"A\"\n+++\n\n# Development plan\n\nAs [SWE-013](../standards/npr7150.2d/chapter-3.md#SWE-013) asks.\n"),
+        content.parse("requirements/items", "# Items\n\nSee [SWE-050](../../standards/npr7150.2d/chapter-3.md#SWE-050).\n"),
+        content.parse("standards/npr7150.2d/chapter-3", "<!-- NPR 7150.2D, from NODIS,\nretrieved 2026-11-22. -->\n\n# Chapter 3\n\nThe requirements.\n"),
+        content.parse("v0.3.0/sdp", "# Plan\n\nSee [SWE-013](../standards/npr7150.2d/chapter-3.md#SWE-013).\n"),
+        content.parse("v0.3.0/standards/npr7150.2d/chapter-3", "# Chapter 3\n"),
+    };
+    try testing.expectEqualStrings("Development plan", all[0].title);
+    // a standard's note of where its text comes from is left out with the title
+    try testing.expectEqualStrings("Chapter 3", all[2].title);
+    try testing.expectEqualStrings("The requirements.\n", all[2].body);
+    all[2].site = "skein/standards/npr7150.2d/chapter-3";
+    all[4].site = "v0.3.0/skein/standards/npr7150.2d/chapter-3";
+    try testing.expectEqualStrings("As [SWE-013]($link.page('skein/standards/npr7150.2d/chapter-3').ref('SWE-013')) asks.", try renderOne(a, &all, 0));
+    try testing.expectEqualStrings("See [SWE-050]($link.page('skein/standards/npr7150.2d/chapter-3').ref('SWE-050')).", try renderOne(a, &all, 1));
+    // an edition's page, to its own edition's standard
+    try testing.expectEqualStrings("See [SWE-013]($link.page('v0.3.0/skein/standards/npr7150.2d/chapter-3').unsafeRef('SWE-013')).", try renderOne(a, &all, 3));
 }
 
 test "a path relative to a directory" {

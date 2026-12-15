@@ -4,6 +4,7 @@
 //!
 //!     "t.lex.comment".verifies."lex.comment.line" = "9f2c..."
 
+// implements: DES-006
 const std = @import("std");
 const Io = std.Io;
 
@@ -24,6 +25,8 @@ const header = "# Review records, written by skein. Do not edit: use 'skein revi
 
 /// by `key`
 records: std.array_hash_map.String([]const u8) = .empty,
+/// the file each item's records were read from, by its ID
+origins: std.array_hash_map.String([]const u8) = .empty,
 
 fn key(arena: std.mem.Allocator, from: []const u8, link_type: []const u8, target: []const u8) ![]const u8 {
     return arena.print("{s}\n{s}\n{s}", .{ from, link_type, target });
@@ -45,10 +48,10 @@ pub fn fileOf(arena: std.mem.Allocator, item: *const Item) ![]const u8 {
 
 /// Reads every record under `.skein/reviews/`. Files that cannot be read
 /// are reported.
-pub fn load(io: Io, arena: std.mem.Allocator, root: Io.Dir, report: *Report) std.mem.Allocator.Error!Reviews {
+pub fn load(arena: std.mem.Allocator, io: Io, root: Io.Dir, report: *Report) std.mem.Allocator.Error!Reviews {
     var out: Reviews = .{};
-    for (try record_files.load(io, arena, root, dir, report)) |file| {
-        out.read(arena, file.table) catch |e| switch (e) {
+    for (try record_files.load(arena, io, root, dir, report)) |file| {
+        out.read(arena, file.table, file.path) catch |e| switch (e) {
             error.OutOfMemory => return error.OutOfMemory,
             error.NotRecords => try report.add(file.path, 0, 0, "this is no file of review records; skein writes them, with 'skein review'", .{}),
         };
@@ -56,15 +59,13 @@ pub fn load(io: Io, arena: std.mem.Allocator, root: Io.Dir, report: *Report) std
     return out;
 }
 
-fn read(self: *Reviews, arena: std.mem.Allocator, table: *const toml.Table) !void {
-    for (table.keys()) |from| {
-        const by_type = table.get(from).?;
+fn read(self: *Reviews, arena: std.mem.Allocator, table: *const toml.Table, path: []const u8) !void {
+    for (table.keys(), table.values()) |from, by_type| {
         if (by_type != .table) return error.NotRecords;
-        for (by_type.table.keys()) |link_type| {
-            const by_target = by_type.table.get(link_type).?;
+        try self.origins.put(arena, from, path);
+        for (by_type.table.keys(), by_type.table.values()) |link_type, by_target| {
             if (by_target != .table) return error.NotRecords;
-            for (by_target.table.keys()) |target| {
-                const fp = by_target.table.get(target).?;
+            for (by_target.table.keys(), by_target.table.values()) |target, fp| {
                 if (fp != .string) return error.NotRecords;
                 try self.put(arena, from, link_type, target, fp.string);
             }
@@ -82,7 +83,8 @@ pub fn stateOf(self: *const Reviews, arena: std.mem.Allocator, schema: *const Sc
     if (!link_type.review) return null;
     if (try targetFingerprint(arena, schema, graph, link.target) == null) return null;
     const recorded = try self.get(arena, item.id, link.type_name, link.target) orelse return .never_reviewed;
-    return if ((try targetMatches(arena, schema, graph, link.target, recorded)).?) .reviewed else .suspect;
+    const matches = try targetMatches(arena, schema, graph, link.target, recorded) orelse return null;
+    return if (matches) .reviewed else .suspect;
 }
 
 /// The fingerprint of the item `id` names, in this repository or another;
@@ -119,7 +121,8 @@ pub fn citationState(self: *const Reviews, arena: std.mem.Allocator, project: *c
     if (!set.review) return null;
     if (try targetFingerprint(arena, &project.schema, graph, c.target) == null) return null;
     const recorded = try self.get(arena, c.file, try citationLink(arena, c.set), c.target) orelse return .never_reviewed;
-    return if ((try targetMatches(arena, &project.schema, graph, c.target, recorded)).?) .reviewed else .suspect;
+    const matches = try targetMatches(arena, &project.schema, graph, c.target, recorded) orelse return null;
+    return if (matches) .reviewed else .suspect;
 }
 
 /// Records that the citation `c` was reviewed against the item as it is now
@@ -142,7 +145,7 @@ pub fn checkCitations(self: *const Reviews, arena: std.mem.Allocator, project: *
 
 /// Writes the record files named in `files` again, from the records held of
 /// the citations that still exist
-pub fn writeCitations(self: *const Reviews, io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Project, citations: *const Citations, files: []const []const u8) !void {
+pub fn writeCitations(self: *const Reviews, arena: std.mem.Allocator, io: Io, root: Io.Dir, project: *const Project, citations: *const Citations, files: []const []const u8) !void {
     var buckets: std.array_hash_map.String(std.ArrayList([]const u8)) = .empty;
     for (files) |file| try buckets.put(arena, file, .empty);
     for (citations.all) |c| {
@@ -152,7 +155,7 @@ pub fn writeCitations(self: *const Reviews, io: Io, arena: std.mem.Allocator, ro
         const fp = try self.get(arena, c.file, try citationLink(arena, c.set), c.target) orelse continue;
         try lines.append(arena, try arena.print("\"{s}\".\"{s}\".\"{s}\" = \"{s}\"\n", .{ try record_files.escape(arena, c.file), try citationLink(arena, c.set), c.target, fp }));
     }
-    for (buckets.keys(), buckets.values()) |file, *lines| try record_files.write(io, arena, root, file, header, lines.items);
+    for (buckets.keys(), buckets.values()) |file, *lines| try record_files.write(arena, io, root, file, header, lines.items);
 }
 
 /// Reports the reviewed links that were never reviewed, and the suspect
@@ -173,9 +176,11 @@ pub fn check(self: *const Reviews, arena: std.mem.Allocator, schema: *const Sche
 
 /// Writes the record files named in `files` again, from the records held:
 /// those of links that still exist. A file left without records is deleted.
-pub fn write(self: *const Reviews, io: Io, arena: std.mem.Allocator, root: Io.Dir, schema: *const Schema, graph: *const Graph, files: []const []const u8) !void {
+/// An item whose records were in one of them and that has moved has its
+/// new file written too, so its records move with it.
+pub fn write(self: *const Reviews, arena: std.mem.Allocator, io: Io, root: Io.Dir, schema: *const Schema, graph: *const Graph, files: []const []const u8) !void {
     var buckets: std.array_hash_map.String(std.ArrayList([]const u8)) = .empty;
-    for (files) |file| try buckets.put(arena, file, .empty);
+    for (try record_files.withMoved(arena, dir, files, &self.origins, graph)) |file| try buckets.put(arena, file, .empty);
     for (graph.items) |*item| {
         // an item without links has no file to be in
         if (item.links.len == 0) continue;
@@ -187,7 +192,7 @@ pub fn write(self: *const Reviews, io: Io, arena: std.mem.Allocator, root: Io.Di
             try lines.append(arena, try arena.print("\"{s}\".{s}.\"{s}\" = \"{s}\"\n", .{ item.id, link.type_name, link.target, fp }));
         }
     }
-    for (buckets.keys(), buckets.values()) |file, *lines| try record_files.write(io, arena, root, file, header, lines.items);
+    for (buckets.keys(), buckets.values()) |file, *lines| try record_files.write(arena, io, root, file, header, lines.items);
 }
 
 test {

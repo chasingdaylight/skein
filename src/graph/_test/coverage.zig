@@ -1,6 +1,6 @@
 //! Coverage and profiles, on a project on disk.
 
-// req: coverage.expected, coverage.profile, coverage.reports, coverage.parts, coverage.markdown
+// req: coverage.expected, coverage.profile, coverage.reports, coverage.parts, coverage.markdown, schema.profile
 const std = @import("std");
 const testing = std.testing;
 
@@ -57,7 +57,7 @@ fn project(dir: std.Io.Dir) !void {
 
 fn run(a: std.mem.Allocator, dir: std.Io.Dir, profile: ?[]const u8, json: bool) ![]const u8 {
     const root = try dir.realPathFileAlloc(testing.io, ".", a);
-    const out = try coverage_command.run(testing.io, a, .{ .common = .{ .root = root }, .profile = profile, .json = json });
+    const out = try coverage_command.run(a, testing.io, .{ .common = .{ .root = root }, .profile = profile, .json = json });
     return out.text;
 }
 
@@ -111,6 +111,24 @@ test "a profile narrows what is counted" {
         \\
     , try run(arena.allocator(), tmp.dir, "s0", false));
     try testing.expectEqualStrings("skein: there is no profile 'nope'\n", try run(arena.allocator(), tmp.dir, "nope", false));
+}
+
+test "a part is in a profile only when its whole is, as render has it" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    try project(tmp.dir);
+    try write(tmp.dir, "spec/parts.md",
+        \\%rule[lex.e legality stage=s1]
+        \\Of S1.
+        \\
+        \\- %rule[.x legality stage=s0] A part marked s0, inside a rule of S1.
+    );
+    const all = try run(arena.allocator(), tmp.dir, null, false);
+    try testing.expect(std.mem.find(u8, all, "lex.e.x") != null);
+    // s0 takes the part's own stage, but not its whole's (render.profiles)
+    try testing.expect(std.mem.find(u8, try run(arena.allocator(), tmp.dir, "s0", false), "lex.e.x") == null);
 }
 
 test "coverage as JSON" {
@@ -170,7 +188,7 @@ test "an item is covered when each of its parts is" {
     );
     try write(tmp.dir, "tests/a.zig", "// spec: all.a, all.b.x, some.a, itself\n");
     const text = try run(arena.allocator(), tmp.dir, null, false);
-    const citations = text[std.mem.find(u8, text, "test citations").?..];
+    const citations = text[(std.mem.find(u8, text, "test citations") orelse return error.TestUnexpectedNull)..];
     try testing.expectEqualStrings(
         \\test citations of rule items: 6 of 10 (60%)
         \\  syntax: 6 of 10 (60%)
@@ -191,7 +209,7 @@ test "coverage as Markdown" {
     defer tmp.cleanup();
     try project(tmp.dir);
     const root = try tmp.dir.realPathFileAlloc(testing.io, ".", a);
-    const out = try coverage_command.run(testing.io, a, .{ .common = .{ .root = root }, .profile = "s0", .markdown = true });
+    const out = try coverage_command.run(a, testing.io, .{ .common = .{ .root = root }, .profile = "s0", .markdown = true });
     try testing.expectEqualStrings(
         \\## Coverage of example, profile s0
         \\

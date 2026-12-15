@@ -28,7 +28,7 @@ const Options = struct {
 
 fn run(a: std.mem.Allocator, dir: std.Io.Dir, options: Options) ![]const u8 {
     const root = try dir.realPathFileAlloc(testing.io, ".", a);
-    return (try import_csv.run(testing.io, a, .{
+    return (try import_csv.run(a, testing.io, .{
         .common = .{ .root = root },
         .format = .csv,
         .paths = &.{options.file},
@@ -97,7 +97,7 @@ test "a standard's requirements become items, a type and a source" {
     try testing.expectEqualStrings("[[sources]]\npath = \"standard\"\nkind = \"items\"\ntype = \"swe\"\n", try read(a, tmp.dir, ".skein/config.toml"));
 
     const root = try tmp.dir.realPathFileAlloc(testing.io, ".", a);
-    try testing.expect(std.mem.find(u8, (try check.run(testing.io, a, .{ .root = root })).text, "no problems (2 items of 1 types") != null);
+    try testing.expect(std.mem.find(u8, (try check.run(a, testing.io, .{ .root = root })).text, "no problems (2 items of 1 types") != null);
 
     // again: the files are there, and are written over only when asked
     try testing.expectEqualStrings("skein: standard/SWE-013.md is there already (--replace writes over it)\n", try run(a, tmp.dir, .{}));
@@ -140,6 +140,23 @@ test "into a project: its type is kept, and a column named after a link type is 
     , try read(a, tmp.dir, ".skein/config.toml"));
 }
 
+test "with --root a directory inside a project: a project of its own there, not the one above" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    try write(tmp.dir, ".skein/config.toml", "[project]\nname = \"outer\"\n");
+    try write(tmp.dir, "sub/standard.csv", standard);
+    var sub = try tmp.dir.openDir(testing.io, "sub", .{});
+    defer sub.close(testing.io);
+    // standard.csv and standard/ are read and written from sub
+    try testing.expect(std.mem.startsWith(u8, try run(a, sub, .{}), "skein: imported 2 items"));
+    try sub.access(testing.io, "standard/SWE-013.md", .{});
+    try testing.expect(std.mem.find(u8, try read(a, sub, ".skein/config.toml"), "path = \"standard\"") != null);
+    try testing.expectEqualStrings("[project]\nname = \"outer\"\n", try read(a, tmp.dir, ".skein/config.toml"));
+}
+
 test "files that cannot be imported, and why" {
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
@@ -178,8 +195,8 @@ test "import csv on the command line" {
     const i = (try cli.parse(a, &.{ "import", "csv", "in.csv", "--type", "swe", "--to", "standard", "--id-column", "Key", "--replace" })).import;
     try testing.expectEqual(.csv, i.format);
     try testing.expectEqualStrings("in.csv", i.paths[0]);
-    try testing.expectEqualStrings("swe", i.item_type.?);
-    try testing.expectEqualStrings("Key", i.id_column.?);
+    try testing.expectEqualStrings("swe", i.item_type orelse return error.TestUnexpectedNull);
+    try testing.expectEqualStrings("Key", i.id_column orelse return error.TestUnexpectedNull);
     try testing.expect(i.replace);
     try testing.expectEqualStrings("import csv: name one CSV file", (try cli.parse(a, &.{ "import", "csv" })).misuse);
     try testing.expectEqualStrings("--type does not go with import", (try cli.parse(a, &.{ "import", "doorstop", "docs", "--type", "x" })).misuse);

@@ -16,7 +16,6 @@ const std = @import("std");
 
 const Schema = @import("../schema/Schema.zig");
 const burn = @import("../planning/burn.zig");
-const day = @import("../planning/day.zig");
 const generated = @import("generated.zig");
 const Time = @import("../planning/Time.zig");
 const schedule = @import("../planning/schedule.zig");
@@ -47,7 +46,7 @@ pub fn board(ctx: generated.Context, args: []const []const u8) Error![]const u8 
             if (t.planning == null) continue;
             if (filter.types.items.len > 0 and !Schema.names.contains(filter.types.items, t.name)) continue;
             for (t.statuses) |s| {
-                if (t.tombstone != null and std.mem.eql(u8, s, t.tombstone.?)) continue;
+                if (if (t.tombstone) |had| std.mem.eql(u8, s, had) else false) continue;
                 _ = try columnOf(a, &columns, s);
             }
         }
@@ -118,7 +117,7 @@ pub fn timeTable(ctx: generated.Context, args: []const []const u8) Error![]const
     var estimate: f64 = 0;
     var spent: f64 = 0;
     var rows: usize = 0;
-    for (try Time.summarize(a, plan.works, plan.spent, plan.hours_a_day)) |r| {
+    for (try Time.summarize(a, plan.works, plan.spent, plan.calendar)) |r| {
         if (!generated.passesWork(&filter, &ctx.project.schema, ctx.graph, r.work)) continue;
         rows += 1;
         try out.appendSlice(a, "| ");
@@ -161,9 +160,9 @@ pub fn roadmap(ctx: generated.Context, args: []const []const u8) Error![]const u
         fn lt(_: void, x: Row, y: Row) bool {
             const fx = if (x.entry) |e| e.finish else null;
             const fy = if (y.entry) |e| e.finish else null;
-            if (fx == null) return false;
-            if (fy == null) return true;
-            return fx.? < fy.?;
+            const x_finish = fx orelse return false;
+            const y_finish = fy orelse return true;
+            return x_finish < y_finish;
         }
     }.lt);
 
@@ -172,19 +171,21 @@ pub fn roadmap(ctx: generated.Context, args: []const []const u8) Error![]const u
     for (rows.items) |r| {
         try out.appendSlice(a, "| ");
         if (ctx.graph.find(r.name)) |item| try generated.link(ctx, &out, item) else try out.print(a, "`{s}`", .{r.name});
-        // its dates: its own, else those its work spans
-        var first: ?day.Day = if (r.entry) |e| e.start else null;
-        const last: ?day.Day = if (r.entry) |e| e.finish else null;
+        // its dates: its own, else those its work spans; with the time of
+        // day where one is within a working day
+        var first: ?*const schedule.Entry = if (r.entry) |e| (if (e.start != null) e else null) else null;
+        const last: ?*const schedule.Entry = if (r.entry) |e| (if (e.finish != null) e else null) else null;
         var work: std.ArrayList(*const schedule.Entry) = .empty;
         for (plan.entries) |*e| {
             const m = e.work.milestone orelse continue;
             if (!std.mem.eql(u8, m, r.name)) continue;
             try work.append(a, e);
-            if (e.start) |s| if (first == null or s < first.?) {
-                first = s;
-            };
+            const s = e.startMoment() orelse continue;
+            if (if (first) |had| s < (had.startMoment() orelse s) else true) first = e;
         }
-        try out.print(a, " | {s} | {s} | ", .{ if (first) |d| try a.dupe(u8, &day.format(d)) else "", if (last) |d| try a.dupe(u8, &day.format(d)) else "" });
+        var from: [16]u8 = undefined;
+        var to: [16]u8 = undefined;
+        try out.print(a, " | {s} | {s} | ", .{ if (first) |e| e.startText(&from) else "", if (last) |e| e.finishText(&to) else "" });
         const m = burn.measure(plan.works, r.name, .items);
         const percent: u64 = if (m.total == 0) 0 else @intFromFloat(@round(m.done * 100 / m.total));
         try out.print(a, "{d} of {d} ({d}%) {s} | ", .{ @as(u64, @intFromFloat(m.done)), @as(u64, @intFromFloat(m.total)), percent, try bar(a, percent) });

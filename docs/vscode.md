@@ -38,7 +38,7 @@ The Skein icon in the activity bar opens the **Items** view: every item of the p
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="img/vscode/items-dark.png">
-  <img src="img/vscode/items-light.png" alt="The Items view beside docs/srs.md, with SRS-001 and SRS-002 under srs.md and code lenses above them in the editor.">
+  <img src="img/vscode/items-light.png" alt="The Items view beside docs/swe/srs.md, with SRS-001 and SRS-002 under srs.md and code lenses above them in the editor.">
 </picture>
 
 A Markdown editor of a project has a **Skein** menu on its title bar, the Skein icon beside VS Code's own buttons:
@@ -57,7 +57,7 @@ Items are written in Markdown, as [writing items](writing-items.md) describes. A
   <img src="img/vscode/completion-light.png" alt="Completion after %requirement[SRS-003: the link types addresses and derives, the categories and statuses of a requirement.">
 </picture>
 
-Hovering over an ID shows the item; **Go to Definition** (`F12`) leads to it, **Find All References** (`Shift+F12`) lists every place that names it, and **Rename Symbol** (`F2`) gives it another ID everywhere, as `skein move` does.
+Hovering over an ID shows the item; **Go to Definition** (`F12`) leads to it, **Find All References** (`Shift+F12`) lists every place that names it, and **Rename Symbol** (`F2`) gives it another ID everywhere, as `skein move` does. An item of a standard Skein provides (`SWE-013`, say) opens read-only, its text from the language server, as it is not on disk.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="img/vscode/hover-dark.png">
@@ -77,7 +77,7 @@ VS Code's Markdown preview (**Open Preview to the Side**, the button at the top 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="img/vscode/preview-dark.png">
-  <img src="img/vscode/preview-light.png" alt="docs/srs.md beside its preview, where SRS-001 and SRS-002 are shown with their IDs and categories.">
+  <img src="img/vscode/preview-light.png" alt="docs/swe/srs.md beside its preview, where SRS-001 and SRS-002 are shown with their IDs and categories.">
 </picture>
 
 ## Forms
@@ -86,7 +86,7 @@ VS Code's Markdown preview (**Open Preview to the Side**, the button at the top 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="img/vscode/form-new-dark.png">
-  <img src="img/vscode/form-new-light.png" alt="The New item form beside docs/srs.md: type requirement, document docs/srs.md, category, status, verification, rationale, links and text.">
+  <img src="img/vscode/form-new-light.png" alt="The New item form beside docs/swe/srs.md: type requirement, document docs/swe/srs.md, category, status, verification, rationale, links and text.">
 </picture>
 
 **Edit Item...**, on an item, opens the same form with its values; **Save** writes each change into its marker or front matter.
@@ -130,7 +130,7 @@ VS Code's Markdown preview (**Open Preview to the Side**, the button at the top 
 
 ## Plan
 
-For a project with work items (item types with `[planning]`, as in the [planning tutorial](tutorial-planning.md)), **Show Plan** opens a Gantt chart of the schedule, with the critical path in red, and a board by status. Drag a bar to move an item, its right end to change its length, or a card to another column: the change is written into the item's marker or front matter, and the stored schedule follows.
+For a project with a plan (`[schedule] file`, as in the [planning tutorial](tutorial-planning.md)), **Show Plan** opens a Gantt chart of the schedule, with the critical path in red, and a board by status. Dragging the bar of a task of the plan writes the task in its TaskJuggler file: its `start`, and its right end its `length` in working days (or its `duration`, where it has one); a task sized by its effort, or a milestone, keeps its size, and the drag says why. A card dragged to another column sets the task's `Status` (declared with `extend task`), or the status of a work item written in a document. **Edit Item...** on a task writes its status and links into the task the same way. In a project that plans with its items' attributes, not yet moved to a plan by `skein migrate plan`, drag a bar to move an item, its right end to change its length, or a card to another column: the change is written into the item's marker or front matter, and the stored schedule follows.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="img/vscode/plan-dark.png">
@@ -141,6 +141,10 @@ For a project with work items (item types with `[planning]`, as in the [planning
   <source media="(prefers-color-scheme: dark)" srcset="img/vscode/board-dark.png">
   <img src="img/vscode/board-light.png" alt="The board of the station's plan: the five tasks under Todo, with their dates and who does them.">
 </picture>
+
+### The plan's files
+
+A project's plan is a TaskJuggler file (see [planning](planning.md)). `.tjp` and `.tji` files open as the language TaskJuggler: colored, with comments toggled (`#`) and brackets matched as the language has them. The problems `skein check` finds in them are shown as for any file, when it is saved, and the Outline view and the breadcrumbs list the tasks, resources and accounts the file declares, tasks under their parents. On the ID of a task, resource, account or shift, where it is declared or wherever it is named (`depends !radio`, `allocate ann`), **Go to Definition** goes to its declaration, **Find All References** lists every place the plan names it, in all its files, and hovering shows what is written for it. The same work for a macro (`${size}`), and **Go to Definition** on an `include` opens the file. Completion offers the keywords of the block you are in, the attributes `extend` declares, after `depends` the tasks, after `allocate` the resources, and after `${` the macros. **Rename Symbol** (F2) on an ID renames it in every file of the plan, in `t.radio` only the part you are on; a task keeps its Skein ID, written into its attribute `Skein` when it has none, so its work item and the links to it stay as they are. A reference a macro writes is renamed in the macro, by hand: the rename says which. Above a work item written in a document, a lens **task t.radio** opens its task in the plan, and above the task a lens **work item t.radio** opens the work item; hovering on the task shows the work item, its status and links, and the days it is scheduled now.
 
 ## AI agents
 

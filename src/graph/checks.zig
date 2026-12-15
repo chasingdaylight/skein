@@ -1,6 +1,7 @@
 //! What `skein check` holds every item to: its type's rules for IDs,
 //! categories, statuses and attributes, and the schema's rules for links.
 
+// implements: DES-005
 const std = @import("std");
 
 const Graph = @import("Graph.zig");
@@ -53,6 +54,7 @@ const Context = struct {
     /// Reports a problem with `item`, at `line` (0: where it is declared)
     fn problem(self: Context, item: *const Item, line: u32, comptime fmt: []const u8, args: anytype) Error!void {
         var buf: [512]u8 = undefined;
+        // zwanzig-disable-next-line swallowed-error -- the one error is a message longer than the buffer
         const message = std.mem.print(&buf, fmt, args) catch "(a message too long to show)";
         try self.report.add(item.file, if (line > 0) line else item.line, 1, "{s}: {s}", .{ item.id, message });
     }
@@ -156,7 +158,10 @@ fn checkAttributes(ctx: Context, item: *const Item, item_type: *const Schema.Ite
 
 fn checkLinks(ctx: Context, item: *const Item, item_type: *const Schema.ItemType) Error!void {
     for (item.links) |link| {
-        const link_type = ctx.schema.linkType(link.type_name).?;
+        const link_type = ctx.schema.linkType(link.type_name) orelse {
+            try ctx.problem(item, 0, "there is no link type '{s}'", .{link.type_name});
+            continue;
+        };
         if (link_type.from.len > 0 and !Schema.names.contains(link_type.from, item.type_name)) {
             try ctx.problem(item, link.line, "a '{s}' cannot have a '{s}' link", .{ item.type_name, link.type_name });
         }

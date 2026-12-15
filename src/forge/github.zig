@@ -7,7 +7,7 @@ const std = @import("std");
 const Io = std.Io;
 
 const Forge = @import("Forge.zig");
-const env = @import("../env.zig");
+const token = @import("token.zig");
 const tool = @import("tool.zig");
 
 /// How long `gh` may take to answer
@@ -23,7 +23,21 @@ pub const Issue = struct {
     /// the title of its milestone, and when it is due (`YYYY-MM-DD`)
     milestone: ?[]const u8 = null,
     due: ?[]const u8 = null,
+    /// what it is when it is no issue: GitLab gives every work item from
+    /// its issues API, a requirement or a test case too (#407)
+    other: ?[]const u8 = null,
 };
+
+/// What a GitLab work item that is no issue is, by its `issue_type`:
+/// "requirement" or "test case"; null for an issue, an incident or a task
+pub fn otherOf(v: std.json.Value) ?[]const u8 {
+    if (v != .object) return null;
+    const t = v.object.get("issue_type") orelse return null;
+    if (t != .string) return null;
+    if (std.mem.eql(u8, t.string, "requirement")) return "requirement";
+    if (std.mem.eql(u8, t.string, "test_case")) return "test case";
+    return null;
+}
 
 pub const Answer = union(enum) {
     found: Issue,
@@ -34,8 +48,8 @@ pub const Answer = union(enum) {
 };
 
 /// What the forge says of `r`
-pub fn lookup(io: Io, arena: std.mem.Allocator, forge: *const Forge, r: Forge.Ref) !Answer {
-    return switch (try api(io, arena, forge, try arena.print("repos/{s}/issues/{d}", .{ r.repository, r.number }))) {
+pub fn lookup(arena: std.mem.Allocator, io: Io, forge: *const Forge, r: Forge.Ref) !Answer {
+    return switch (try api(arena, io, forge, try arena.print("repos/{s}/issues/{d}", .{ r.repository, r.number }))) {
         .body => |json| if (parse(arena, json)) |issue| .{ .found = issue } else .{ .unreachable_ = "the forge gave an answer skein cannot read" },
         .missing => .missing,
         .unreachable_ => |why| .{ .unreachable_ = why },
@@ -54,30 +68,35 @@ pub const Reply = union(enum) {
 
 /// GET `path` (`repos/owner/repo/...`) of the forge's REST API: through
 /// `gh api` when it is installed, else over HTTPS
-pub fn api(io: Io, arena: std.mem.Allocator, forge: *const Forge, path: []const u8) !Reply {
-    if (try viaGh(io, arena, forge, path)) |reply| return reply;
-    return viaHttps(io, arena, forge, path);
+pub fn api(arena: std.mem.Allocator, io: Io, forge: *const Forge, path: []const u8) !Reply {
+    if (try viaGh(arena, io, forge, path)) |reply| return reply;
+    return viaHttps(arena, io, forge, path);
 }
 
 /// Through `gh api`; null when `gh` is not installed
-fn viaGh(io: Io, arena: std.mem.Allocator, forge: *const Forge, path: []const u8) !?Reply {
+fn viaGh(arena: std.mem.Allocator, io: Io, forge: *const Forge, path: []const u8) !?Reply {
     var argv: std.ArrayList([]const u8) = .empty;
     try argv.appendSlice(arena, &.{ "gh", "api", path });
     if (forge.url != null) try argv.appendSlice(arena, &.{ "--hostname", forge.host() });
-    return tool.cli(io, arena, argv.items, null);
+    return tool.cli(arena, io, argv.items, .{ .withhold = token.heldFromProgram(forge) });
 }
 
 /// Through GitHub's API, over HTTPS
-fn viaHttps(io: Io, arena: std.mem.Allocator, forge: *const Forge, path: []const u8) !Reply {
+fn viaHttps(arena: std.mem.Allocator, io: Io, forge: *const Forge, path: []const u8) !Reply {
     const base = if (forge.url) |u| try arena.print("{s}/api/v3", .{u}) else "https://api.github.com";
     const url = try arena.print("{s}/{s}", .{ base, path });
-    var headers: std.ArrayList(std.http.Header) = .empty;
-    try headers.append(arena, .{ .name = "Accept", .value = "application/vnd.github+json" });
-    try headers.append(arena, .{ .name = "User-Agent", .value = "skein" });
-    if (env.get("GH_TOKEN") orelse env.get("GITHUB_TOKEN")) |token| {
-        try headers.append(arena, .{ .name = "Authorization", .value = try arena.print("Bearer {s}", .{token}) });
-    }
-    return tool.https(io, arena, url, headers.items, forge.host(), "GitHub");
+    return tool.https(arena, io, url, try headers(arena, forge), forge.host(), "GitHub");
+}
+
+const token_names: []const []const u8 = &.{ "GH_TOKEN", "GITHUB_TOKEN" };
+
+/// The headers of a request to GitHub's API: its token only where it may go
+pub fn headers(arena: std.mem.Allocator, forge: *const Forge) ![]const std.http.Header {
+    var out: std.ArrayList(std.http.Header) = .empty;
+    try out.append(arena, .{ .name = "Accept", .value = "application/vnd.github+json" });
+    try out.append(arena, .{ .name = "User-Agent", .value = "skein" });
+    if (token.get(forge, token_names)) |t| try out.append(arena, .{ .name = "Authorization", .value = try arena.print("Bearer {s}", .{t}) });
+    return out.items;
 }
 
 /// What `skein apply` writes to an issue
@@ -91,9 +110,10 @@ pub const Changes = struct {
 };
 
 /// Writes `changes` to the issue `r`, through `gh` (which holds the
-/// sign-in); null when it was written, else why not. `body_path` is a file
+/// sign-in) or over HTTPS with a token (`send`); null when it was written,
+/// else why not. `body_path` is a file
 /// skein may write the request in.
-pub fn update(io: Io, arena: std.mem.Allocator, forge: *const Forge, r: Forge.Ref, changes: Changes, body_path: []const u8) !?[]const u8 {
+pub fn update(arena: std.mem.Allocator, io: Io, forge: *const Forge, r: Forge.Ref, changes: Changes, body_path: []const u8) !?[]const u8 {
     var body: std.ArrayList(u8) = .empty;
     try body.append(arena, '{');
     var first = true;
@@ -109,7 +129,7 @@ pub fn update(io: Io, arena: std.mem.Allocator, forge: *const Forge, r: Forge.Re
         if (title.len == 0) {
             try body.appendSlice(arena, "\"milestone\":null");
         } else {
-            const number = try milestoneNumber(io, arena, forge, r.repository, title) orelse
+            const number = try milestoneNumber(arena, io, forge, r.repository, title) orelse
                 return try arena.print("the forge has no milestone '{s}' in {s}", .{ title, r.repository });
             try body.print(arena, "\"milestone\":{d}", .{number});
         }
@@ -119,34 +139,32 @@ pub fn update(io: Io, arena: std.mem.Allocator, forge: *const Forge, r: Forge.Re
         try body.print(arena, "\"state\":{f}", .{std.json.fmt(state, .{})});
     }
     try body.append(arena, '}');
-    if (Io.Dir.path.dirname(body_path)) |d| Io.Dir.cwd().createDirPath(io, d) catch {};
-    Io.Dir.cwd().writeFile(io, .{ .sub_path = body_path, .data = body.items }) catch return "the request could not be written";
-    defer Io.Dir.cwd().deleteFile(io, body_path) catch {};
-
-    var argv: std.ArrayList([]const u8) = .empty;
-    try argv.appendSlice(arena, &.{ "gh", "api", "--method", "PATCH", try arena.print("repos/{s}/issues/{d}", .{ r.repository, r.number }), "--input", body_path });
-    if (forge.url != null) try argv.appendSlice(arena, &.{ "--hostname", forge.host() });
-    const result = std.process.run(arena, io, .{
-        .argv = argv.items,
-        .stdout_limit = .limited(1 << 22),
-        .timeout = .{ .duration = .{ .raw = .fromSeconds(idle_seconds), .clock = .awake } },
-    }) catch |e| return switch (e) {
-        error.OutOfMemory => error.OutOfMemory,
-        error.FileNotFound => "gh is not installed: writing to the forge needs it, signed in",
-        else => try arena.print("gh could not be run ({t})", .{e}),
+    const reply = try send(arena, io, forge, "PATCH", try arena.print("repos/{s}/issues/{d}", .{ r.repository, r.number }), body.items, body_path);
+    return switch (reply) {
+        .body => null,
+        .missing => "the forge has no such issue",
+        .unreachable_ => |why| why,
     };
-    if (result.term.success()) return null;
-    return try arena.print("gh: {s}", .{std.mem.trim(u8, result.stderr, " \r\n")});
 }
 
-/// Sends `json` to `path` of the forge's REST API, through `gh`
-pub fn send(io: Io, arena: std.mem.Allocator, forge: *const Forge, method: []const u8, path: []const u8, json: []const u8, body_path: []const u8) !Reply {
-    return tool.send(io, arena, "gh", if (forge.url != null) forge.host() else null, null, &.{}, method, path, json, body_path);
+/// Sends `json` to `path` of the forge's REST API: through `gh` when it is
+/// installed, else over HTTPS with `GH_TOKEN` or `GITHUB_TOKEN`
+pub fn send(arena: std.mem.Allocator, io: Io, forge: *const Forge, method: []const u8, path: []const u8, json: []const u8, body_path: []const u8) !Reply {
+    const base = if (forge.url) |u| try arena.print("{s}/api/v3", .{u}) else "https://api.github.com";
+    return tool.sendOrHttps(arena, io, "gh", if (forge.url != null) forge.host() else null, .{ .withhold = token.heldFromProgram(forge) }, &.{}, method, path, json, body_path, .{
+        .url = try arena.print("{s}/{s}", .{ base, path }),
+        .headers = try headers(arena, forge),
+        .has_token = token.get(forge, token_names) != null,
+        .token_names = "GH_TOKEN or GITHUB_TOKEN",
+        .withheld = try token.withheld(arena, forge, token_names),
+        .host = forge.host(),
+        .name = "GitHub",
+    });
 }
 
 /// The number of the milestone titled `title` of `repository`
-fn milestoneNumber(io: Io, arena: std.mem.Allocator, forge: *const Forge, repository: []const u8, title: []const u8) !?u64 {
-    const reply = try api(io, arena, forge, try arena.print("repos/{s}/milestones?state=all&per_page=100", .{repository}));
+fn milestoneNumber(arena: std.mem.Allocator, io: Io, forge: *const Forge, repository: []const u8, title: []const u8) !?u64 {
+    const reply = try api(arena, io, forge, try arena.print("repos/{s}/milestones?state=all&per_page=100", .{repository}));
     const text = switch (reply) {
         .body => |t| t,
         else => return null,
@@ -172,12 +190,13 @@ pub fn parse(arena: std.mem.Allocator, json: []const u8) ?Issue {
     if (title != .string or state != .string) return null;
     // Forgejo gives `"pull_request": null` for an issue
     const pull_request = v.object.get("pull_request");
-    var out: Issue = .{ .title = title.string, .open = std.mem.eql(u8, state.string, "open"), .pull = pull_request != null and pull_request.? != .null };
+    // the cache writes `issue_type` of a GitLab work item that is no issue
+    var out: Issue = .{ .title = title.string, .open = std.mem.eql(u8, state.string, "open"), .pull = if (pull_request) |p| p != .null else false, .other = otherOf(v) };
     if (v.object.get("assignees")) |list| if (list == .array) {
         var logins: std.ArrayList([]const u8) = .empty;
         for (list.array.items) |a| {
             const login = if (a == .object) a.object.get("login") else null;
-            if (login != null and login.? == .string) logins.append(arena, login.?.string) catch return null;
+            if (login) |l| if (l == .string) logins.append(arena, l.string) catch return null;
         }
         out.assignees = logins.items;
     };
@@ -196,7 +215,7 @@ pub fn parse(arena: std.mem.Allocator, json: []const u8) ?Issue {
 test "an issue as GitHub's API gives it" {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
-    const issue = parse(arena.allocator(), "{\"number\": 97, \"title\": \"Proposal 0000\", \"state\": \"closed\", \"pull_request\": {\"url\": \"x\"}}").?;
+    const issue = parse(arena.allocator(), "{\"number\": 97, \"title\": \"Proposal 0000\", \"state\": \"closed\", \"pull_request\": {\"url\": \"x\"}}") orelse return error.TestUnexpectedNull;
     try std.testing.expectEqualStrings("Proposal 0000", issue.title);
     try std.testing.expect(!issue.open);
     try std.testing.expect(issue.pull);
@@ -206,12 +225,12 @@ test "an issue as GitHub's API gives it" {
 test "the planning fields of an issue: assignees, milestone and its due day" {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
-    const issue = parse(arena.allocator(), "{\"title\": \"T\", \"state\": \"open\", \"assignees\": [{\"login\": \"ann\"}, {\"login\": \"bob\"}], \"milestone\": {\"title\": \"v1\", \"due_on\": \"2027-03-12T07:00:00Z\"}}").?;
+    const issue = parse(arena.allocator(), "{\"title\": \"T\", \"state\": \"open\", \"assignees\": [{\"login\": \"ann\"}, {\"login\": \"bob\"}], \"milestone\": {\"title\": \"v1\", \"due_on\": \"2027-03-12T07:00:00Z\"}}") orelse return error.TestUnexpectedNull;
     try std.testing.expectEqual(2, issue.assignees.len);
     try std.testing.expectEqualStrings("bob", issue.assignees[1]);
-    try std.testing.expectEqualStrings("v1", issue.milestone.?);
-    try std.testing.expectEqualStrings("2027-03-12", issue.due.?);
-    const bare = parse(arena.allocator(), "{\"title\": \"T\", \"state\": \"open\", \"milestone\": null}").?;
+    try std.testing.expectEqualStrings("v1", issue.milestone orelse return error.TestUnexpectedNull);
+    try std.testing.expectEqualStrings("2027-03-12", issue.due orelse return error.TestUnexpectedNull);
+    const bare = parse(arena.allocator(), "{\"title\": \"T\", \"state\": \"open\", \"milestone\": null}") orelse return error.TestUnexpectedNull;
     try std.testing.expectEqual(0, bare.assignees.len);
     try std.testing.expectEqual(null, bare.milestone);
 }

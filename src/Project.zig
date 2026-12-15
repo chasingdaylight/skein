@@ -7,22 +7,38 @@
 //! - `.skein/network.toml`: the recorded state of the other repositories
 //!   (`network/record.zig`)
 
+// implements: DES-002
 const std = @import("std");
 const Io = std.Io;
 
 const Report = @import("Report.zig");
+const planning_assign = @import("planning/assign.zig");
+const planning_day = @import("planning/day.zig");
 const Schema = @import("schema/Schema.zig");
+
+/// The formats `[schedule] also` may name, besides the TOML
+pub const schedule_formats = [_][]const u8{ "json", "csv", "xlsx" };
 const Workflow = @import("serve/Workflow.zig");
+const source_files = @import("sources.zig");
 const toml = @import("toml.zig");
 
 const Project = @This();
 
 pub const dir_name = ".skein";
 pub const config_file = dir_name ++ "/config.toml";
+/// where the templates' documents are, when `[project] documents` names no other place
+pub const default_documents = "docs/swe";
 
 name: []const u8 = "",
 /// what other projects know this one by, whatever short name they give it
 id: ?[]const u8 = null,
+/// the directory the templates' documents are written in and looked for in
+documents: []const u8 = default_documents,
+/// whether `[project] documents` names the place (else the default is used)
+documents_given: bool = false,
+/// where the templates' standards are copied and read from (`[project]
+/// standards`); null when skein provides them and writes nothing (#495)
+standards: ?[]const u8 = null,
 sources: []const Source = &.{},
 citations: []const CitationSet = &.{},
 /// the other repositories its items refer to (`name:id`)
@@ -42,9 +58,29 @@ planning_repository: ?[]const u8 = null,
 /// whether this project is a planning repository (`[planning] span`): its
 /// schedule and views span the work of the repositories it declares
 planning_span: bool = false,
+/// the TaskJuggler file of the plan (`[schedule] file`), from the root:
+/// its tasks are the work items, its resources the people (#473)
+schedule_file: ?[]const u8 = null,
 /// the formats the schedule is also written in (`[schedule] also`), besides
 /// `.skein/schedule.toml`
 schedule_also: []const []const u8 = &.{},
+/// the minutes of a slot of the schedule (`[schedule] slot`)
+schedule_slot: u16 = 60,
+/// where float work with nothing else to place it starts (`[schedule] start`), in days since 1970
+schedule_start: ?i32 = null,
+/// the last day of the plan, where its file gives one, in days since 1970
+schedule_end: ?i32 = null,
+/// how the schedule picks one of alternatives (`[schedule] select`)
+schedule_select: planning_assign.Select = .least_asked,
+/// the seed of picks at random (`[schedule] seed`)
+schedule_seed: u64 = 0,
+/// the day the plan is as of (`[schedule] as_of`): logged hours before it are bookings, and what is left is booked from it on
+schedule_as_of: ?i32 = null,
+/// the plan's `now`, in minutes from 1970: work begun goes on from it
+schedule_now: ?i64 = null,
+/// the baseline earned value is reckoned against (`[schedule] baseline`, #462):
+/// a scenario of the plan or a baseline's tag
+schedule_baseline: ?[]const u8 = null,
 schema: Schema = .{},
 /// `[serve]`: how a save from `skein serve` reaches git
 workflow: Workflow = .{},
@@ -54,6 +90,8 @@ unsaved: []const Unsaved = &.{},
 /// the baseline the project is read as, whose frozen forge values its plan
 /// takes (planning/frozen.zig); null for the files as they are
 baseline: ?[]const u8 = null,
+/// the scenario of the plan read (`--scenario`, #481); null for the first
+scenario: ?[]const u8 = null,
 
 pub const Unsaved = struct { file: []const u8, text: []const u8 };
 
@@ -146,6 +184,9 @@ pub const Source = struct {
     /// what skein's editing commands do not change: an external standard,
     /// which is imported again, not edited
     read_only: bool = false,
+    /// the template whose standard it is: its files are skein's, read from
+    /// the template it carries and never from the disk (#495)
+    provided_by: ?[]const u8 = null,
     /// items: the attribute whose values give the order the files are
     /// rendered in, such as Doorstop's `level`
     order_by: ?[]const u8 = null,
@@ -160,20 +201,20 @@ pub const Source = struct {
 
 /// What `root`'s `.skein/` declares. Everything is allocated in `arena`.
 /// Mistakes go to `report`, and what could be read is still returned.
-pub fn load(io: Io, arena: std.mem.Allocator, root: Io.Dir, report: *Report) std.mem.Allocator.Error!Project {
+pub fn load(arena: std.mem.Allocator, io: Io, root: Io.Dir, report: *Report) std.mem.Allocator.Error!Project {
     var out: Project = .{};
-    if (try readToml(io, arena, root, config_file, report)) |table| {
+    if (try readToml(arena, io, root, config_file, report)) |table| {
         try out.readConfig(.{ .report = report, .arena = arena, .file = config_file, .table = table });
     }
     // the standards of the templates it names, which skein provides
-    try template_standards.provide(io, arena, root, &out, report);
+    try template_standards.provide(arena, io, root, &out, report);
     if (out.forge) |*f| if (f.formerly.len > 0) {
-        f.moved = try ForgeMap.load(io, arena, root);
+        f.moved = try ForgeMap.load(arena, io, root);
     };
     out.schema = .{
-        .types = try loadEach(Schema.ItemType, io, arena, root, "types", out.templates, report),
-        .links = try loadEach(Schema.LinkType, io, arena, root, "links", out.templates, report),
-        .profiles = try loadEach(Schema.Profile, io, arena, root, "profiles", out.templates, report),
+        .types = try loadEach(Schema.ItemType, arena, io, root, "types", out.templates, report),
+        .links = try loadEach(Schema.LinkType, arena, io, root, "links", out.templates, report),
+        .profiles = try loadEach(Schema.Profile, arena, io, root, "profiles", out.templates, report),
     };
     try out.schema.validate(report, dir_name);
     for (out.sources) |s| {
@@ -223,10 +264,32 @@ fn readConfig(self: *Project, r: Schema.Reader) Schema.Reader.Error!void {
         }
     }
     if (try r.child("schedule")) |s| {
-        try s.known(&.{"also"});
+        try s.known(&.{ "file", "also", "slot", "start", "select", "seed", "as_of", "baseline" });
+        self.schedule_baseline = try s.string("baseline");
+        if (try s.string("file")) |f| {
+            if (try pathOk(s, f)) self.schedule_file = f;
+        }
+        if (s.table.get("as_of")) |v| {
+            const date = if (v == .datetime and v.datetime.time == null) v.datetime.date else null;
+            if (date) |d| self.schedule_as_of = planning_day.fromCivil(d.year, d.month, d.day) else try s.complain("as_of", "a date, like 2027-03-01: the day the plan is as of", .{});
+        }
+        if (try s.string("select")) |text| {
+            if (planning_assign.Select.parse(text)) |sel| self.schedule_select = sel else try s.complain("select", "how one of alternatives is picked: " ++ planning_assign.Select.expected, .{});
+        }
+        if (try s.integer("seed")) |seed| {
+            if (seed >= 0) self.schedule_seed = @intCast(seed) else try s.complain("seed", "a whole number from 0: the seed of picks at random", .{});
+        }
+        if (try s.integer("slot")) |minutes| switch (minutes) {
+            5, 10, 15, 20, 30, 60 => self.schedule_slot = @intCast(minutes),
+            else => try s.complain("slot", "the minutes of a slot of the schedule: 5, 10, 15, 20, 30 or 60", .{}),
+        };
+        if (s.table.get("start")) |v| {
+            const date = if (v == .datetime and v.datetime.time == null) v.datetime.date else null;
+            if (date) |d| self.schedule_start = planning_day.fromCivil(d.year, d.month, d.day) else try s.complain("start", "a date, like 2027-03-01: where work with nothing else to place it starts", .{});
+        }
         self.schedule_also = try s.strings("also");
         for (self.schedule_also) |f| {
-            if (!std.mem.eql(u8, f, "json") and !std.mem.eql(u8, f, "csv")) try s.complain("also", "'{s}' is no format skein writes the schedule in: \"json\" or \"csv\"", .{f});
+            if (!Schema.names.contains(&schedule_formats, f)) try s.complain("also", "'{s}' is no format skein writes the schedule in: \"json\", \"csv\" or \"xlsx\"", .{f});
         }
     }
     if (try r.child("results")) |results| {
@@ -240,9 +303,18 @@ fn readConfig(self: *Project, r: Schema.Reader) Schema.Reader.Error!void {
         }
     }
     if (try r.child("project")) |project| {
-        try project.known(&.{ "name", "id" });
+        try project.known(&.{ "name", "id", "documents", "standards" });
         self.name = try project.string("name") orelse "";
         self.id = try project.string("id");
+        if (try project.string("documents")) |d| {
+            self.documents = std.mem.trimEnd(u8, d, "/");
+            self.documents_given = true;
+        }
+        if (try project.string("standards")) |d| {
+            if (std.Io.Dir.path.isAbsolute(d) or std.mem.find(u8, d, "..") != null or std.mem.findScalar(u8, d, '\\') != null or d.len == 0) {
+                try project.complain("standards", "a path is written from the project's root, with forward slashes", .{});
+            } else self.standards = std.mem.trimEnd(u8, d, "/");
+        }
     }
     self.repositories = try Repository.readAll(r);
     var sources: std.ArrayList(Source) = .empty;
@@ -311,8 +383,8 @@ fn pathOk(r: Schema.Reader, path: []const u8) Schema.Reader.Error!bool {
 /// template's, and two templates that declare one name are reported
 fn loadEach(
     comptime T: type,
-    io: Io,
     arena: std.mem.Allocator,
+    io: Io,
     root: Io.Dir,
     comptime sub: []const u8,
     templates: []const template_use.Use,
@@ -320,6 +392,9 @@ fn loadEach(
 ) std.mem.Allocator.Error![]const T {
     const Source_ = struct { name: []const u8, path: []const u8, text: ?[]const u8 };
     var sources: std.ArrayList(Source_) = .empty;
+    // a name two templates declare: reported unless the project declares it itself
+    const Clash = struct { name: []const u8, first: []const u8, second: []const u8 };
+    var clashes: std.ArrayList(Clash) = .empty;
     for (templates) |use| {
         for (try Template.filesOf(arena, use.name, sub ++ "/")) |f| {
             if (!std.mem.endsWith(u8, f.path, ".toml") or std.mem.findScalar(u8, f.path[sub.len + 1 ..], '/') != null) continue;
@@ -327,7 +402,10 @@ fn loadEach(
             const path = try arena.print("template {s}: {s}", .{ use.name, f.path });
             const text = try Template.substitute(arena, f.data, use.options);
             for (sources.items) |s| {
-                if (std.mem.eql(u8, s.name, name)) try report.add(config_file, 0, 0, "template: '{s}' is declared by two templates ({s}, and {s}); declare it in .skein/{s}/ to choose", .{ name, s.path, path, sub });
+                if (std.mem.eql(u8, s.name, name)) {
+                    try clashes.append(arena, .{ .name = name, .first = s.path, .second = path });
+                    break;
+                }
             } else try sources.append(arena, .{ .name = name, .path = path, .text = text });
         }
     }
@@ -337,7 +415,12 @@ fn loadEach(
         defer dir.close(io);
         var it = dir.iterate();
         while (it.next(io) catch null) |entry| {
-            if (entry.kind != .file or !std.mem.endsWith(u8, entry.name, ".toml")) continue;
+            if (entry.kind != .file) continue;
+            if (!std.mem.endsWith(u8, entry.name, ".toml")) {
+                // a misnamed declaration is not dropped silently; `.gitkeep` and the like are no declarations
+                if (entry.name.len > 0 and entry.name[0] != '.') try report.warn(try arena.print("{s}/{s}", .{ dir_path, entry.name }), 0, 0, "not read: what .skein/{s}/ declares is in .toml files", .{sub});
+                continue;
+            }
             const file = try arena.dupe(u8, entry.name);
             const name = file[0 .. file.len - ".toml".len];
             const own: Source_ = .{ .name = name, .path = try arena.print("{s}/{s}", .{ dir_path, file }), .text = null };
@@ -350,6 +433,12 @@ fn loadEach(
             } else try sources.append(arena, own);
         }
     } else |_| {}
+    for (clashes.items) |c| {
+        const own = for (sources.items) |s| {
+            if (std.mem.eql(u8, s.name, c.name)) break s.text == null;
+        } else false;
+        if (!own) try report.add(config_file, 0, 0, "template: '{s}' is declared by two templates ({s}, and {s}); declare it in .skein/{s}/ to choose", .{ c.name, c.first, c.second, sub });
+    }
     // the same order everywhere
     std.mem.sort(Source_, sources.items, {}, struct {
         fn lt(_: void, a: Source_, b: Source_) bool {
@@ -363,7 +452,7 @@ fn loadEach(
             try report.add(s.path, 0, 0, "the file's name is the name it declares: {s}", .{Schema.names.rule});
             continue;
         }
-        const table = (if (s.text) |text| try parseToml(arena, s.path, text, report) else try readToml(io, arena, root, s.path, report)) orelse continue;
+        const table = (if (s.text) |text| try parseToml(arena, s.path, text, report) else try readToml(arena, io, root, s.path, report)) orelse continue;
         try out.append(arena, try T.read(.{ .report = report, .arena = arena, .file = s.path, .table = table }, s.name));
     }
     return out.items;
@@ -382,7 +471,7 @@ fn parseToml(arena: std.mem.Allocator, path: []const u8, text: []const u8, repor
 
 /// The root table of the TOML file at `path`; null, with the reason
 /// reported, when it cannot be read
-pub fn readToml(io: Io, arena: std.mem.Allocator, root: Io.Dir, path: []const u8, report: *Report) std.mem.Allocator.Error!?*toml.Table {
+pub fn readToml(arena: std.mem.Allocator, io: Io, root: Io.Dir, path: []const u8, report: *Report) std.mem.Allocator.Error!?*toml.Table {
     const text = root.readFileAlloc(io, path, arena, .limited(1 << 24)) catch |e| switch (e) {
         error.OutOfMemory => return error.OutOfMemory,
         else => {
@@ -402,7 +491,7 @@ pub fn readToml(io: Io, arena: std.mem.Allocator, root: Io.Dir, path: []const u8
 
 /// The nearest directory at or above `start` (a path) that has a
 /// `.skein/`; null when none has
-pub fn findRoot(io: Io, arena: std.mem.Allocator, start: []const u8) !?[]const u8 {
+pub fn findRoot(arena: std.mem.Allocator, io: Io, start: []const u8) !?[]const u8 {
     var at: []const u8 = Io.Dir.cwd().realPathFileAlloc(io, start, arena) catch |e| switch (e) {
         // where there are no real paths (WebAssembly, in a page): the start itself, or none
         error.OperationUnsupported => {
@@ -425,9 +514,6 @@ test {
 /// The read-only source the file `file` (a path from the root) is in;
 /// null when it is in none
 pub fn readOnlySource(self: *const Project, file: []const u8) ?Source {
-    for (self.sources) |s| {
-        if (!s.read_only) continue;
-        if (std.mem.eql(u8, s.path, ".") or (file.len > s.path.len and std.mem.startsWith(u8, file, s.path) and file[s.path.len] == '/')) return s;
-    }
-    return null;
+    const s = self.sources[source_files.holding(self, file) orelse return null];
+    return if (s.read_only) s else null;
 }

@@ -11,12 +11,15 @@ const std = @import("std");
 const Io = std.Io;
 const Allocator = std.mem.Allocator;
 
+const Calendar = @import("Calendar.zig");
 const Project = @import("../Project.zig");
 const Report = @import("../Report.zig");
 const Work = @import("Work.zig");
 const day = @import("day.zig");
 const record_files = @import("../graph/record_files.zig");
 const toml = @import("../toml.zig");
+const Item = @import("../graph/Item.zig");
+const write = @import("../toml/write.zig");
 
 const Time = @This();
 
@@ -40,9 +43,9 @@ pub const Entry = struct {
 pub const max_hours_a_day = 24;
 
 /// Reads every record under `.skein/time/`; files that cannot be read are reported
-pub fn load(io: Io, arena: Allocator, root: Io.Dir, report: *Report) Allocator.Error!Time {
+pub fn load(arena: Allocator, io: Io, root: Io.Dir, report: *Report) Allocator.Error!Time {
     var out: Time = .{};
-    for (try record_files.load(io, arena, root, dir, report)) |file| {
+    for (try record_files.load(arena, io, root, dir, report)) |file| {
         out.read(arena, file.path, file.table) catch |e| switch (e) {
             error.OutOfMemory => return error.OutOfMemory,
             error.NotRecords => try report.add(file.path, 0, 0, "this is no file of time spent; skein writes them, with 'skein time'", .{}),
@@ -52,14 +55,11 @@ pub fn load(io: Io, arena: Allocator, root: Io.Dir, report: *Report) Allocator.E
 }
 
 fn read(self: *Time, arena: Allocator, path: []const u8, table: *const toml.Table) !void {
-    for (table.keys()) |item| {
-        const by_person = table.get(item).?;
+    for (table.keys(), table.values()) |item, by_person| {
         if (by_person != .table) return error.NotRecords;
-        for (by_person.table.keys()) |by| {
-            const days = by_person.table.get(by).?;
+        for (by_person.table.keys(), by_person.table.values()) |by, days| {
             if (days != .table) return error.NotRecords;
-            for (days.table.keys()) |on| {
-                const record = days.table.get(on).?;
+            for (days.table.keys(), days.table.values()) |on, record| {
                 if (record != .table or day.parse(on) == null) return error.NotRecords;
                 const hours = record.table.get("hours") orelse return error.NotRecords;
                 const h: f64 = switch (hours) {
@@ -75,13 +75,13 @@ fn read(self: *Time, arena: Allocator, path: []const u8, table: *const toml.Tabl
 }
 
 /// The file that holds the records of `item` (a work item of the graph)
-pub fn fileOf(arena: Allocator, item: *const @import("../graph/Item.zig")) ![]const u8 {
+pub fn fileOf(arena: Allocator, item: *const Item) ![]const u8 {
     return record_files.fileOf(arena, dir, item);
 }
 
 /// Adds `hours` by `by` on `on` to `item`'s day, and writes the file; the
 /// hours of the day so far, or why it was refused
-pub fn log(self: *Time, io: Io, arena: Allocator, root: Io.Dir, file: []const u8, item: []const u8, by: []const u8, on: []const u8, hours: f64, note: ?[]const u8) !union(enum) { total: f64, refused: []const u8 } {
+pub fn log(self: *Time, arena: Allocator, io: Io, root: Io.Dir, file: []const u8, item: []const u8, by: []const u8, on: []const u8, hours: f64, note: ?[]const u8) !union(enum) { total: f64, refused: []const u8 } {
     var total = hours;
     var found = false;
     for (self.all.items) |*e| {
@@ -98,7 +98,7 @@ pub fn log(self: *Time, io: Io, arena: Allocator, root: Io.Dir, file: []const u8
         if (!std.mem.eql(u8, e.file, file)) continue;
         try lines.append(arena, try line(arena, e));
     }
-    try record_files.write(io, arena, root, file, header, lines.items);
+    try record_files.write(arena, io, root, file, header, lines.items);
     return .{ .total = rounded(total) };
 }
 
@@ -107,7 +107,6 @@ fn rounded(h: f64) f64 {
 }
 
 fn line(arena: Allocator, e: Entry) ![]const u8 {
-    const write = @import("../toml/write.zig");
     const note = if (e.note) |n| try arena.print(", note = {s}", .{try write.string(arena, std.mem.trim(u8, n, " \t\r\n"))}) else "";
     return arena.print("\"{s}\".\"{s}\".\"{s}\" = {{ hours = {d}{s} }}\n", .{ try record_files.escape(arena, e.item), try record_files.escape(arena, e.by), e.on, e.hours, note });
 }
@@ -125,7 +124,7 @@ pub const Row = struct {
 };
 
 /// A row for each work item that has an estimate or time spent
-pub fn summarize(arena: Allocator, works: []const Work, entries: []const Entry, hours_a_day: f64) Allocator.Error![]const Row {
+pub fn summarize(arena: Allocator, works: []const Work, entries: []const Entry, calendar: *const Calendar) Allocator.Error![]const Row {
     var out: std.ArrayList(Row) = .empty;
     for (works) |*w| {
         var spent: f64 = 0;
@@ -142,7 +141,7 @@ pub fn summarize(arena: Allocator, works: []const Work, entries: []const Entry, 
             };
             who.hours += e.hours;
         }
-        const estimate: ?f64 = if (w.estimate) |d| @as(f64, @floatFromInt(d)) * hours_a_day else null;
+        const estimate: ?f64 = if (w.estimate) |effort| effort.hours(calendar) else null;
         if (estimate == null and by.items.len == 0) continue;
         try out.append(arena, .{ .work = w, .estimate = estimate, .spent = rounded(spent), .by = by.items });
     }
@@ -170,20 +169,20 @@ test "hours are added to the day, rounded, and written as one sorted line each" 
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     var time: Time = .{};
-    const first = try time.log(testing.io, a, tmp.dir, ".skein/time/plan.md.toml", "t.a", "ann", "2027-03-02", 1.1, "start");
+    const first = try time.log(a, testing.io, tmp.dir, ".skein/time/plan.md.toml", "t.a", "ann", "2027-03-02", 1.1, "start");
     try testing.expectEqual(1.1, first.total);
-    const second = try time.log(testing.io, a, tmp.dir, ".skein/time/plan.md.toml", "t.a", "ann", "2027-03-02", 2.2, null);
+    const second = try time.log(a, testing.io, tmp.dir, ".skein/time/plan.md.toml", "t.a", "ann", "2027-03-02", 2.2, null);
     try testing.expectEqual(3.3, second.total);
-    _ = try time.log(testing.io, a, tmp.dir, ".skein/time/plan.md.toml", "t.a", "bob", "2027-03-01", 4, null);
-    const refused = try time.log(testing.io, a, tmp.dir, ".skein/time/plan.md.toml", "t.a", "ann", "2027-03-02", 22, null);
+    _ = try time.log(a, testing.io, tmp.dir, ".skein/time/plan.md.toml", "t.a", "bob", "2027-03-01", 4, null);
+    const refused = try time.log(a, testing.io, tmp.dir, ".skein/time/plan.md.toml", "t.a", "ann", "2027-03-02", 22, null);
     try testing.expect(refused == .refused);
     var report: Report = .{ .arena = a };
-    const again = try load(testing.io, a, tmp.dir, &report);
+    const again = try load(a, testing.io, tmp.dir, &report);
     try testing.expect(report.ok());
     try testing.expectEqual(2, again.all.items.len);
     // by item, person and day, as the lines are sorted
     try testing.expectEqualStrings("ann", again.all.items[0].by);
     try testing.expectEqual(3.3, again.all.items[0].hours);
-    try testing.expectEqualStrings("start", again.all.items[0].note.?);
+    try testing.expectEqualStrings("start", again.all.items[0].note orelse return error.TestUnexpectedNull);
     try testing.expectEqualStrings("bob", again.all.items[1].by);
 }

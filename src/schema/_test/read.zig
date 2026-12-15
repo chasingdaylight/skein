@@ -59,11 +59,11 @@ test "an item type with everything declared" {
     try testing.expectEqualStrings("SRS", t.id.numbered.prefix);
     try testing.expectEqual(4, t.id.numbered.digits);
     try testing.expectEqual(2, t.categories.len);
-    try testing.expectEqualStrings("retired", t.tombstone.?);
+    try testing.expectEqualStrings("retired", t.tombstone orelse return error.TestUnexpectedNull);
     try testing.expectEqual(4, t.verification.len);
-    try testing.expect(t.attribute("priority").?.required);
-    try testing.expectEqual(.date, t.attribute("due").?.kind);
-    try testing.expect(t.attribute("due").?.normative);
+    try testing.expect((t.attribute("priority") orelse return error.TestUnexpectedNull).required);
+    try testing.expectEqual(.date, (t.attribute("due") orelse return error.TestUnexpectedNull).kind);
+    try testing.expect((t.attribute("due") orelse return error.TestUnexpectedNull).normative);
     try testing.expectEqual(null, t.attribute("other"));
 }
 
@@ -75,7 +75,7 @@ test "an empty item type takes the defaults" {
     try f.expectProblems("");
     try testing.expectEqual(.hierarchical, std.meta.activeTag(t.id));
     try testing.expectEqual(4, t.statuses.len);
-    try testing.expectEqualStrings("removed", t.tombstone.?);
+    try testing.expectEqualStrings("removed", t.tombstone orelse return error.TestUnexpectedNull);
 }
 
 test "statuses without \"removed\" leave the type without a tombstone" {

@@ -6,6 +6,7 @@
 //! A rename is not a change to what anything says: the reviews and the
 //! approvals that were current before it are current after it.
 
+// implements: DES-010
 const std = @import("std");
 const Io = std.Io;
 
@@ -20,10 +21,11 @@ const Schema = @import("../schema/Schema.zig");
 const Workspace = @import("Workspace.zig");
 const fingerprint = @import("../graph/fingerprint.zig");
 const alias = @import("../edit/alias.zig");
+const move_plan = @import("move_plan.zig");
 const rename = @import("../edit/rename.zig");
 
-pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Move) !Workspace.Outcome {
-    var ws = switch (try Workspace.open(io, arena, options.common)) {
+pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Move) !Workspace.Outcome {
+    var ws = switch (try Workspace.open(arena, io, options.common)) {
         .ok => |ws| ws,
         .failed => |outcome| return outcome,
     };
@@ -47,8 +49,8 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Move) !Workspace.Outco
 
     // the records, and which of them are current, before anything changes
     const before = ws.report.problems.items.len;
-    const reviews = try Reviews.load(io, arena, ws.root, &ws.report);
-    const approvals = try Approvals.load(io, arena, ws.root, &ws.report);
+    const reviews = try Reviews.load(arena, io, ws.root, &ws.report);
+    const approvals = try Approvals.load(arena, io, ws.root, &ws.report);
     if (ws.report.problems.items.len > before) return ws.problems();
     const kept = try Kept.find(arena, &ws, &reviews, &approvals, &renames);
 
@@ -69,7 +71,10 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Move) !Workspace.Outco
     // the old IDs kept as aliases: by default when others can cite the project
     const keep = options.alias orelse (ws.project.id != null);
     if (keep) for (renames.keys()) |old_id| {
+        // zwanzig-disable-next-line optional-unwrap -- the renames are of items of the graph
         const renamed = ws.graph.find(old_id).?;
+        // a task of the plan has no aliases
+        if (renamed.inPlan()) continue;
         for (changed.items) |*c| {
             if (!std.mem.eql(u8, c.file, renamed.file)) continue;
             c.text = if (renamed.in_document) try onLine(arena, c.text, renamed.line, old_id) else try alias.frontMatter(arena, c.text, old_id);
@@ -80,10 +85,17 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Move) !Workspace.Outco
     for (changed.items) |c| {
         if (ws.project.readOnlySource(c.file)) |s| return misuse(arena, "the rename would change {s}, which is in the read-only source '{s}'", .{ c.file, s.path });
     }
+    // tasks of the plan given their Skein ID: refused before anything is written
+    const added = switch (try move_plan.toAdd(arena, io, &ws, &renames)) {
+        .refused => |why| return misuse(arena, "{s}", .{why}),
+        .tasks => |t| t,
+    };
     // nothing is written before everything is known to be writable
     for (changed.items) |c| try ws.root.writeFile(io, .{ .sub_path = c.file, .data = c.text });
-    try renameItemFiles(io, arena, &ws, &renames);
-    try kept.write(io, arena, options.common, &ws, &reviews, &approvals, &renames);
+    if (try move_plan.add(arena, io, &ws, added)) |why| return misuse(arena, "{s}", .{why});
+    places += added.len;
+    try renameItemFiles(arena, io, &ws, &renames);
+    try kept.write(arena, io, options.common, &ws, &reviews, &approvals, &renames);
 
     var out: std.ArrayList(u8) = .empty;
     try out.print(arena, "skein: {s} is now {s}", .{ options.old, options.new });
@@ -137,12 +149,14 @@ const Edits = struct {
     fn collect(self: *Edits, ws: *const Workspace, renames: *const rename.Renames) !void {
         for (ws.graph.items) |*item| {
             const renamed = renames.contains(item.id);
-            // an item file names its ID and its links in its front matter
-            const own_line: u32 = if (item.in_document) item.line else 0;
-            if (renamed) try self.add(item.file, own_line);
+            // an item file names its ID and its links in its front matter; a
+            // task of the plan in its attributes
+            const in_plan = item.inPlan();
+            const own_line: ?u32 = if (in_plan) move_plan.ownLine(ws, item) else if (item.in_document) item.line else 0;
+            if (renamed) if (own_line) |l| try self.add(item.file, l);
             for (item.links) |link| {
                 if (!renames.contains(link.target)) continue;
-                try self.add(item.file, if (!item.in_document) 0 else if (link.line > 0) link.line else item.line);
+                try self.add(item.file, if (in_plan) link.line else if (!item.in_document) 0 else if (link.line > 0) link.line else item.line);
             }
             for (item.references) |r| {
                 if (renames.contains(r.target)) try self.add(item.file, r.line);
@@ -211,7 +225,7 @@ fn relativeMarker(arena: std.mem.Allocator, line: []const u8, item: *const Item,
 }
 
 /// An item file named after its ID is named after the new one
-fn renameItemFiles(io: Io, arena: std.mem.Allocator, ws: *Workspace, renames: *const rename.Renames) !void {
+fn renameItemFiles(arena: std.mem.Allocator, io: Io, ws: *Workspace, renames: *const rename.Renames) !void {
     for (ws.graph.items) |*item| {
         if (item.in_document) continue;
         const new_id = renames.get(item.id) orelse continue;
@@ -243,7 +257,7 @@ const Kept = struct {
         for (approvals.all.items) |approval| {
             const item = ws.graph.find(approval.item) orelse continue;
             if (try Approvals.isCurrent(arena, &ws.graph, schema, approval, item)) {
-                try kept.approvals.put(arena, try arena.print("{s}\n{s}", .{ approval.item, approval.by }), {});
+                try kept.approvals.put(arena, try arena.print("{s}\n{s}\n{s}", .{ approval.item, approval.by, approval.as orelse "" }), {});
             }
         }
         return kept;
@@ -253,8 +267,8 @@ const Kept = struct {
     /// it is after the renaming
     fn write(
         self: *const Kept,
-        io: Io,
         arena: std.mem.Allocator,
+        io: Io,
         common: cli.Common,
         old: *const Workspace,
         reviews: *const Reviews,
@@ -262,7 +276,7 @@ const Kept = struct {
         renames: *const rename.Renames,
     ) !void {
         if (reviews.records.count() == 0 and approvals.all.items.len == 0) return;
-        var now = switch (try Workspace.open(io, arena, common)) {
+        var now = switch (try Workspace.open(arena, io, common)) {
             .ok => |ws| ws,
             // the renaming cannot make the project unreadable; if it did, the records stay as they were
             .failed => return,
@@ -283,9 +297,9 @@ const Kept = struct {
         var new_reviews: Reviews = .{};
         for (reviews.records.keys(), reviews.records.values()) |key, recorded| {
             var parts = std.mem.splitScalar(u8, key, '\n');
-            const from = parts.next().?;
-            const link_type = parts.next().?;
-            const target = parts.next().?;
+            const from = parts.first();
+            const link_type = parts.next() orelse continue;
+            const target = parts.next() orelse continue;
             const new_target = renames.get(target) orelse target;
             var fp: []const u8 = recorded;
             if (self.reviews.contains(key)) {
@@ -293,18 +307,18 @@ const Kept = struct {
             }
             try new_reviews.put(arena, renames.get(from) orelse from, link_type, new_target, fp);
         }
-        if (reviews.records.count() > 0) try new_reviews.write(io, arena, now.root, schema, &now.graph, review_files.keys());
+        if (reviews.records.count() > 0) try new_reviews.write(arena, io, now.root, schema, &now.graph, review_files.keys());
 
         var new_approvals: Approvals = .{};
         for (approvals.all.items) |approval| {
             var moved = approval;
             moved.item = renames.get(approval.item) orelse approval.item;
-            if (self.approvals.contains(try arena.print("{s}\n{s}", .{ approval.item, approval.by }))) {
+            if (self.approvals.contains(try arena.print("{s}\n{s}\n{s}", .{ approval.item, approval.by, approval.as orelse "" }))) {
                 if (now.graph.find(moved.item)) |item| moved.fingerprint = try arena.dupe(u8, &try fingerprint.of(arena, &now.graph, schema, item));
             }
             try new_approvals.all.append(arena, moved);
         }
-        if (approvals.all.items.len > 0) try new_approvals.write(io, arena, now.root, &now.graph, approval_files.keys());
+        if (approvals.all.items.len > 0) try new_approvals.write(arena, io, now.root, &now.graph, approval_files.keys());
     }
 };
 

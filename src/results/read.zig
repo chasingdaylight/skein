@@ -68,8 +68,7 @@ fn fromToml(arena: std.mem.Allocator, text: []const u8, why: *[]const u8) Error!
     for (list.array.values()) |v| {
         if (v != .table) return bad(why, "'result' is not an array of tables ([[result]])");
         var r: Record = .{};
-        for (v.table.keys()) |k| {
-            const value = v.table.get(k).?;
+        for (v.table.keys(), v.table.values()) |k, value| {
             if (value == .array) {
                 try r.lists.put(arena, k, try tomlStrings(arena, value) orelse return bad(why, "a list of a result is not an array of strings"));
                 continue;
@@ -196,14 +195,14 @@ test "the same results in TOML, JSON and YAML" {
     for (texts) |t| {
         const rs = try records(a, t[0], t[1], &why);
         try std.testing.expectEqual(2, rs.len);
-        try std.testing.expectEqualStrings("lexer: line comment", rs[0].get("test").?);
-        try std.testing.expectEqualStrings("tests/lex.zig", rs[0].get("file").?);
-        try std.testing.expectEqualStrings("fail", rs[1].get("result").?);
-        try std.testing.expectEqualStrings("2026-11-21", rs[1].get("date").?);
+        try std.testing.expectEqualStrings("lexer: line comment", rs[0].get("test") orelse return error.TestUnexpectedNull);
+        try std.testing.expectEqualStrings("tests/lex.zig", rs[0].get("file") orelse return error.TestUnexpectedNull);
+        try std.testing.expectEqualStrings("fail", rs[1].get("result") orelse return error.TestUnexpectedNull);
+        try std.testing.expectEqualStrings("2026-11-21", rs[1].get("date") orelse return error.TestUnexpectedNull);
         try std.testing.expectEqualStrings("b", rs[1].list("items")[1]);
     }
     try std.testing.expectError(error.BadResults, records(a, .json, "{\"result\": 3}", &why));
-    try std.testing.expectEqual(.yaml, formatOf("run.yml").?);
-    try std.testing.expectEqual(.junit, formatOf("run.xml").?);
+    try std.testing.expectEqual(.yaml, formatOf("run.yml") orelse return error.TestUnexpectedNull);
+    try std.testing.expectEqual(.junit, formatOf("run.xml") orelse return error.TestUnexpectedNull);
     try std.testing.expectEqual(null, formatOf("run.txt"));
 }

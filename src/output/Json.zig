@@ -66,6 +66,12 @@ pub fn tenths(self: *Json, value: f64) Error!void {
     try self.out.print(self.arena, "{d:.1}", .{value});
 }
 
+/// A number with two decimals: money
+pub fn hundredths(self: *Json, value: f64) Error!void {
+    try self.separate();
+    try self.out.print(self.arena, "{d:.2}", .{value});
+}
+
 pub fn boolean(self: *Json, value: bool) Error!void {
     try self.separate();
     try self.out.appendSlice(self.arena, if (value) "true" else "false");
@@ -85,6 +91,7 @@ fn begin(self: *Json, bracket: u8) Error!void {
 }
 
 fn end(self: *Json, bracket: u8) Error!void {
+    // zwanzig-disable-next-line optional-unwrap -- every end follows its begin
     const had_members = self.open.pop().?;
     if (had_members) try self.newline();
     try self.out.append(self.arena, bracket);

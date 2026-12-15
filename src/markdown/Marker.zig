@@ -98,12 +98,14 @@ fn closingBold(line: []const u8) usize {
 pub fn parse(arena: std.mem.Allocator, line: []const u8) std.mem.Allocator.Error!?Marker {
     if (!startsOne(line)) return null;
     if (std.mem.startsWith(u8, line, bold)) {
+        // zwanzig-disable-next-line optional-unwrap -- startsOne holds for what follows the bold
         var inner = (try parse(arena, line[bold.len..])).?;
         const closing = closingBold(line[bold.len..]);
         inner.in_bold = closing == 0;
         inner.len += bold.len + closing;
         return inner;
     }
+    // zwanzig-disable-next-line optional-unwrap -- startsOne holds: the line has a '['
     const open = std.mem.findScalar(u8, line, '[').?;
     var out: Marker = .{ .type_name = line[1..open], .id = "", .len = line.len };
     const close = closingBracket(line, open) orelse {
@@ -201,7 +203,7 @@ test "a marker with only an ID, and the text after it" {
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const line = "%rule[lex.comment.line] A line comment starts with two slashes.";
-    const m = (try parse(arena.allocator(), line)).?;
+    const m = (try parse(arena.allocator(), line)) orelse return error.TestUnexpectedNull;
     try testing.expectEqualStrings("rule", m.type_name);
     try testing.expectEqualStrings("lex.comment.line", m.id);
     try testing.expectEqual(0, m.words.len);
@@ -213,7 +215,7 @@ test "a marker with only an ID, and the text after it" {
 test "a marker with words, attributes and links" {
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
-    const m = (try parse(arena.allocator(), "%rule[expr.as.narrow legality  final stage=s0 verifies=a.b,c.d note=\"two words, and a ]\"]")).?;
+    const m = (try parse(arena.allocator(), "%rule[expr.as.narrow legality  final stage=s0 verifies=a.b,c.d note=\"two words, and a ]\"]")) orelse return error.TestUnexpectedNull;
     try testing.expectEqualStrings("expr.as.narrow", m.id);
     try testing.expectEqual(2, m.words.len);
     try testing.expectEqualStrings("legality", m.words[0]);
@@ -230,7 +232,7 @@ test "a marker with words, attributes and links" {
 test "a part's name starts with a dot" {
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
-    const m = (try parse(arena.allocator(), "%rule[.as final] `as`")).?;
+    const m = (try parse(arena.allocator(), "%rule[.as final] `as`")) orelse return error.TestUnexpectedNull;
     try testing.expectEqualStrings(".as", m.id);
     try testing.expectEqual(null, m.problem);
 }
@@ -241,14 +243,14 @@ test "a marker wrapped in bold" {
     defer arena.deinit();
     const line = "**%rule[lex.comment legality]** A comment.";
     try testing.expect(startsOne(line));
-    const m = (try parse(arena.allocator(), line)).?;
+    const m = (try parse(arena.allocator(), line)) orelse return error.TestUnexpectedNull;
     try testing.expectEqualStrings("lex.comment", m.id);
     try testing.expectEqualStrings("legality", m.words[0]);
     try testing.expectEqual(null, m.problem);
     try testing.expectEqualStrings(" A comment.", line[m.len..]);
     try testing.expectEqual(m.len, extent(line));
     // from its `%`, as the commands that edit a marker see it
-    try testing.expectEqual(2, startIn(line).?);
+    try testing.expectEqual(2, startIn(line) orelse return error.TestUnexpectedNull);
     try testing.expectEqualStrings("%rule[lex.comment legality]", line[2 .. 2 + extent(line[2..])]);
     try testing.expectEqual(.wrapped, boldOf(line, 2));
     try testing.expectEqual(.none, boldOf("%rule[a] b", 0));
@@ -257,7 +259,7 @@ test "a marker wrapped in bold" {
 
     // bold that goes on into the text is the text's
     const open_line = "**%rule[lex.comment] A comment.**";
-    const open = (try parse(arena.allocator(), open_line)).?;
+    const open = (try parse(arena.allocator(), open_line)) orelse return error.TestUnexpectedNull;
     try testing.expectEqual(null, open.problem);
     try testing.expect(open.in_bold);
     try testing.expectEqualStrings(" A comment.**", open_line[open.len..]);
@@ -293,7 +295,7 @@ test "markers with mistakes are markers still" {
         "%rule[a.b key=a,,b]",
         "%rule[a.b key=\"open]",
     }) |line| {
-        const m = (try parse(arena.allocator(), line)).?;
+        const m = (try parse(arena.allocator(), line)) orelse return error.TestUnexpectedNull;
         testing.expect(m.problem != null) catch |e| {
             std.debug.print("no problem found in: {s}\n", .{line});
             return e;

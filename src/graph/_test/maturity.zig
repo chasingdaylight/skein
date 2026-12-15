@@ -33,7 +33,7 @@ test "a document below the maturity its item expects at the milestone" {
     try write(tmp.dir, "docs/lost.md", "+++\ndocument = \"LOST\"\nitem = \"p.none\"\n+++\n\n# Lost\n");
     const root = try tmp.dir.realPathFileAlloc(testing.io, ".", a);
 
-    const out = (try check_command.run(testing.io, a, .{ .root = root })).text;
+    const out = (try check_command.run(a, testing.io, .{ .root = root })).text;
     try expectContains(out, "document PLAN is at P; at pdr, p.plan is expected to be at B");
     try expectContains(out, "document ODD: 'Z' is not a maturity (D, P, B)");
     try expectContains(out, "document LOST is item 'p.none', and there is no such item");
@@ -43,5 +43,5 @@ test "a document below the maturity its item expects at the milestone" {
 
     // without a milestone, nothing is expected
     try write(tmp.dir, ".skein/config.toml", "[[sources]]\npath = \"docs\"\n\n[maturity]\norder = [\"D\", \"P\", \"B\"]\n");
-    try testing.expect(std.mem.find(u8, (try check_command.run(testing.io, a, .{ .root = root })).text, "document PLAN") == null);
+    try testing.expect(std.mem.find(u8, (try check_command.run(a, testing.io, .{ .root = root })).text, "document PLAN") == null);
 }

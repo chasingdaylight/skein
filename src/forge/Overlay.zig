@@ -46,7 +46,7 @@ pub fn canonical(arena: Allocator, forge: *const Forge, target: []const u8) Allo
     return try arena.print("{s}#{d}", .{ r.repository, r.number });
 }
 
-pub fn load(io: Io, arena: Allocator, root: Io.Dir, report: *Report) Allocator.Error!Overlay {
+pub fn load(arena: Allocator, io: Io, root: Io.Dir, report: *Report) Allocator.Error!Overlay {
     var out: Overlay = .{};
     const text = root.readFileAlloc(io, file, arena, .limited(1 << 24)) catch return out;
     var diag: toml.Diagnostic = .{};
@@ -65,12 +65,10 @@ pub fn load(io: Io, arena: Allocator, root: Io.Dir, report: *Report) Allocator.E
 }
 
 fn read(self: *Overlay, arena: Allocator, table: *const toml.Table) !void {
-    for (table.keys()) |issue| {
-        const fields = table.get(issue).?;
+    for (table.keys(), table.values()) |issue, fields| {
         if (fields != .table) return error.NotRecords;
-        for (fields.table.keys()) |name| {
+        for (fields.table.keys(), fields.table.values()) |name, v| {
             const field = std.meta.stringToEnum(Field, name) orelse return error.NotRecords;
-            const v = fields.table.get(name).?;
             if (v != .table) return error.NotRecords;
             const base = v.table.get("base") orelse return error.NotRecords;
             const value = v.table.get("value") orelse return error.NotRecords;
@@ -108,12 +106,12 @@ pub fn remove(self: *Overlay, issue: []const u8, field: Field) bool {
 }
 
 /// Writes the file; with no deviations it is deleted
-pub fn save(self: *const Overlay, io: Io, arena: Allocator, root: Io.Dir) !void {
+pub fn save(self: *const Overlay, arena: Allocator, io: Io, root: Io.Dir) !void {
     var lines: std.ArrayList([]const u8) = .empty;
     for (self.entries.items) |e| {
         try lines.append(arena, try arena.print("\"{s}\".{t} = {{ base = {s}, value = {s} }}\n", .{ try record_files.escape(arena, e.issue), e.field, try write.string(arena, e.base), try write.string(arena, e.value) }));
     }
-    try record_files.write(io, arena, root, file, header, lines.items);
+    try record_files.write(arena, io, root, file, header, lines.items);
 }
 
 /// The value of `field` of an issue as the forge gives it, in the form an
@@ -158,12 +156,12 @@ test "deviations are written as sorted lines and read back" {
     try o.set(a, "example/plan#12", .state, "open", "closed");
     try o.set(a, "example/plan#12", .assignees, "ann", "bob,carol");
     try o.set(a, "example/plan#12", .state, "open", "closed");
-    try o.save(testing.io, a, tmp.dir);
+    try o.save(a, testing.io, tmp.dir);
     var report: Report = .{ .arena = a };
-    const again = try load(testing.io, a, tmp.dir, &report);
+    const again = try load(a, testing.io, tmp.dir, &report);
     try testing.expect(report.ok());
     try testing.expectEqual(2, again.entries.items.len);
-    try testing.expectEqualStrings("bob,carol", again.get("example/plan#12", .assignees).?.value);
+    try testing.expectEqualStrings("bob,carol", (again.get("example/plan#12", .assignees) orelse return error.TestUnexpectedNull).value);
     try testing.expectEqual(null, again.get("example/plan#13", .state));
     var changed = again;
     try testing.expect(changed.remove("example/plan#12", .state));

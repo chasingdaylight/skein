@@ -35,14 +35,14 @@ pub const Citation = struct {
 
 /// Reads the citations of every citation set of `project`. Files and
 /// directories that cannot be read are reported.
-pub fn load(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Project, report: *Report) std.mem.Allocator.Error!Citations {
+pub fn load(arena: std.mem.Allocator, io: Io, root: Io.Dir, project: *const Project, report: *Report) std.mem.Allocator.Error!Citations {
     var out: std.ArrayList(Citation) = .empty;
     for (project.citations) |set| {
         // the directory files too, which are found by their name
         var suffixes: std.ArrayList([]const u8) = .empty;
         try suffixes.appendSlice(arena, set.files);
         try suffixes.append(arena, directory_file);
-        const paths = files.list(io, arena, root, set.path, suffixes.items) catch |e| switch (e) {
+        const paths = files.list(arena, io, root, set.path, suffixes.items) catch |e| switch (e) {
             error.OutOfMemory => return error.OutOfMemory,
             else => {
                 try report.add(Project.config_file, 0, 0, "citations: cannot read the directory '{s}' ({s})", .{ set.path, @errorName(e) });
@@ -148,7 +148,7 @@ pub fn check(self: *const Citations, project: *const Project, graph: *const Grap
             try report.add(c.file, c.line, c.column, "the citation names '{s}', and there is no such item", .{c.target});
             continue;
         };
-        const set = project.citationSet(c.set).?;
+        const set = project.citationSet(c.set) orelse continue;
         if (set.to.len > 0 and !Schema.names.contains(set.to, target.type_name)) {
             try report.add(c.file, c.line, c.column, "the citation names '{s}', a '{s}', which '{s}' citations do not cite", .{ c.target, target.type_name, set.name });
         }

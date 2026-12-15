@@ -1,0 +1,6 @@
+{
+  "rules": {
+    "no-print": "off",
+    "sort-imports": "off"
+  }
+}

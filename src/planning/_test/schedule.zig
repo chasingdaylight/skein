@@ -69,11 +69,11 @@ const Run = struct {
     }
 
     fn check(self: *Run) ![]const u8 {
-        return (try check_command.run(testing.io, self.arena.allocator(), .{ .root = self.root })).text;
+        return (try check_command.run(self.arena.allocator(), testing.io, .{ .root = self.root })).text;
     }
 
     fn schedule(self: *Run) ![]const u8 {
-        return (try schedule_command.run(testing.io, self.arena.allocator(), .{ .common = .{ .root = self.root } })).text;
+        return (try schedule_command.run(self.arena.allocator(), testing.io, .{ .common = .{ .root = self.root } })).text;
     }
 
     fn read(self: *Run, path: []const u8) ![]const u8 {
@@ -98,13 +98,13 @@ const plan =
 
 test "skein schedule: float work after its predecessors, parents spanning their children, the critical path" {
     var r: Run = undefined;
-    try r.init("[[sources]]\npath = \"plan\"\n[schedule]\nalso = [\"json\", \"csv\"]\n", plan);
+    try r.init("[[sources]]\npath = \"plan\"\n[schedule]\nalso = [\"json\", \"csv\", \"xlsx\"]\n", plan);
     defer r.deinit();
     // before it is run, check asks for it
     try expectContains(try r.check(), ".skein/schedule.toml: error: there is no stored schedule of the work items here: run 'skein schedule'");
 
     const said = try r.schedule();
-    try expectContains(said, "skein: 6 work items scheduled, 5 on the critical path; wrote .skein/schedule.toml, .skein/schedule.json, .skein/schedule.csv");
+    try expectContains(said, "skein: 6 work items scheduled, 5 on the critical path; wrote .skein/schedule.toml, .skein/schedule.json, .skein/schedule.csv, .skein/schedule.xlsx");
     try expectContains(said, "wrote the mode float into 5 items");
     const toml = try r.read(".skein/schedule.toml");
     // the design's finish is Friday; the build starts the Monday after
@@ -116,7 +116,8 @@ test "skein schedule: float work after its predecessors, parents spanning their 
     try expectContains(toml, "[items.\"t.docs\"]\nstart = 2027-03-08\nfinish = 2027-03-08\nmode = \"float\"\nsource = \"computed\"\nslack = 7\ncritical = false\n");
     try expectContains(toml, "[items.\"t.all\"]\nstart = 2027-03-01\nfinish = 2027-03-17\n");
     try expectContains(try r.read(".skein/schedule.json"), "\"id\": \"t.docs\"");
-    try expectContains(try r.read(".skein/schedule.csv"), "t.docs,2027-03-08,2027-03-08,float,computed,7,false\n");
+    try expectContains(try r.read(".skein/schedule.csv"), "t.docs,2027-03-08,2027-03-08,float,computed,7,false,,,,,\n");
+    try testing.expect(std.mem.startsWith(u8, try r.read(".skein/schedule.xlsx"), "PK\x03\x04"));
     // the mode is written into the items that named none
     try expectContains(try r.read("plan/plan.md"), "%task[t.build days=3 part_of=t.all precedes=t.test mode=float]");
 
@@ -126,6 +127,7 @@ test "skein schedule: float work after its predecessors, parents spanning their 
     const stale = try r.check();
     try expectContains(stale, ".skein/schedule.toml: error: the stored schedule is not the one the work items give now: run 'skein schedule'");
     try expectContains(stale, ".skein/schedule.csv: error: the stored schedule is not the one");
+    try expectContains(stale, ".skein/schedule.xlsx: error: the stored schedule is not the one");
 }
 
 // req: planning.link-roles

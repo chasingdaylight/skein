@@ -37,9 +37,9 @@ pub const Request = struct {
 };
 
 /// How the provider is asked: the provider itself, or recorded answers in tests
-pub var call: *const fn (Io, std.mem.Allocator, Request) anyerror!github.Reply = live;
+pub var call: *const fn (std.mem.Allocator, Io, Request) anyerror!github.Reply = live;
 
-fn live(io: Io, a: std.mem.Allocator, r: Request) anyerror!github.Reply {
+fn live(a: std.mem.Allocator, io: Io, r: Request) anyerror!github.Reply {
     var headers: std.ArrayList(std.http.Header) = .empty;
     try headers.append(a, .{ .name = "Accept", .value = "application/json" });
     try headers.append(a, .{ .name = "User-Agent", .value = "skein" });
@@ -48,7 +48,7 @@ fn live(io: Io, a: std.mem.Allocator, r: Request) anyerror!github.Reply {
     const host = if (uri.host) |h| switch (h) {
         .raw, .percent_encoded => |s| s,
     } else r.url;
-    return tool.httpsSendAs(io, a, r.method, r.url, headers.items, r.form, "application/x-www-form-urlencoded", host, "the sign-in provider");
+    return tool.httpsSendAs(a, io, r.method, r.url, headers.items, r.form, "application/x-www-form-urlencoded", host, "the sign-in provider");
 }
 
 pub const App = struct { id: []const u8, secret: []const u8 };
@@ -92,9 +92,9 @@ pub fn ofForge(a: std.mem.Allocator, forge: *const Forge) !Provider {
 }
 
 /// The OpenID Connect provider at `issuer`, from its discovery document
-pub fn discover(io: Io, a: std.mem.Allocator, issuer: []const u8) !union(enum) { ok: Provider, failed: []const u8 } {
+pub fn discover(a: std.mem.Allocator, io: Io, issuer: []const u8) !union(enum) { ok: Provider, failed: []const u8 } {
     const base = std.mem.trimEnd(u8, issuer, "/");
-    const body = switch (try call(io, a, .{ .method = .GET, .url = try a.print("{s}/.well-known/openid-configuration", .{base}) })) {
+    const body = switch (try call(a, io, .{ .method = .GET, .url = try a.print("{s}/.well-known/openid-configuration", .{base}) })) {
         .body => |b| b,
         .missing => return .{ .failed = try a.print("{s} has no OpenID Connect discovery document", .{base}) },
         .unreachable_ => |why| return .{ .failed = why },
@@ -123,35 +123,41 @@ pub fn authorizeUrl(a: std.mem.Allocator, p: Provider, app: App, back: []const u
     return out.items;
 }
 
-pub const Outcome = union(enum) { user: People.User, failed: []const u8 };
+/// Why a sign-in failed, and at which step: `token exchange` or `user`
+pub const Failure = struct { step: []const u8, why: []const u8 };
+
+pub const Outcome = union(enum) { user: People.User, failed: Failure };
 
 /// Who the person is that came back with `code`; `now` (seconds since the
-/// epoch) is when they signed in, unless the ID token says
-pub fn exchange(io: Io, a: std.mem.Allocator, p: Provider, app: App, back: []const u8, code: []const u8, now: i64) !Outcome {
+/// epoch) is when they signed in, unless the ID token says. A sign-in asked
+/// for `again` must have the ID token say (`auth_time`, #445).
+pub fn exchange(a: std.mem.Allocator, io: Io, p: Provider, app: App, back: []const u8, code: []const u8, now: i64, again: bool) !Outcome {
     const form = try a.print("grant_type=authorization_code&client_id={s}&client_secret={s}&code={s}&redirect_uri={s}", .{ try query.escaped(a, app.id), try query.escaped(a, app.secret), try query.escaped(a, code), try query.escaped(a, back) });
-    const token_body = switch (try call(io, a, .{ .method = .POST, .url = p.token, .form = form })) {
+    const token_body = switch (try call(a, io, .{ .method = .POST, .url = p.token, .form = form })) {
         .body => |b| b,
-        .missing => return .{ .failed = "the provider has no token endpoint there" },
-        .unreachable_ => |why| return .{ .failed = why },
+        .missing => return .{ .failed = .{ .step = "token exchange", .why = "the provider has no token endpoint there" } },
+        .unreachable_ => |why| return .{ .failed = .{ .step = "token exchange", .why = why } },
     };
-    const token = field(a, token_body, "access_token") orelse return .{ .failed = "the provider gave no token (the code may have expired: sign in again)" };
+    const token = field(a, token_body, "access_token") orelse return .{ .failed = .{ .step = "token exchange", .why = "the provider gave no token (the code may have expired: sign in again)" } };
     // an ID token's claims, when there is one; else who the token is of
     const claims = if (field(a, token_body, "id_token")) |jwt| try payloadOf(a, jwt) else null;
     var who: []const u8 = claims orelse "";
     if (claims == null or (field(a, who, "email") == null and p.user.len > 0)) {
-        if (p.user.len == 0) return .{ .failed = "the provider does not say who signed in" };
-        who = switch (try call(io, a, .{ .method = .GET, .url = p.user, .auth = try a.print("Bearer {s}", .{token}) })) {
+        if (p.user.len == 0) return .{ .failed = .{ .step = "user", .why = "the provider does not say who signed in" } };
+        who = switch (try call(a, io, .{ .method = .GET, .url = p.user, .auth = try a.print("Bearer {s}", .{token}) })) {
             .body => |b| b,
-            .missing => return .{ .failed = "the provider does not say who signed in" },
-            .unreachable_ => |why| return .{ .failed = why },
+            .missing => return .{ .failed = .{ .step = "user", .why = "the provider does not say who signed in" } },
+            .unreachable_ => |why| return .{ .failed = .{ .step = "user", .why = why } },
         };
     }
     const from = claims orelse who;
-    const login = field(a, who, "login") orelse field(a, who, "username") orelse field(a, from, "preferred_username") orelse field(a, from, "sub") orelse return .{ .failed = "the provider does not say who signed in" };
+    const login = field(a, who, "login") orelse field(a, who, "username") orelse field(a, from, "preferred_username") orelse field(a, from, "sub") orelse return .{ .failed = .{ .step = "user", .why = "the provider does not say who signed in" } };
     const name = field(a, who, "name") orelse field(a, from, "name") orelse field(a, who, "full_name") orelse login;
     const email = field(a, who, "email") orelse field(a, from, "email") orelse field(a, who, "public_email") orelse try a.print("{s}@users.noreply.{s}", .{ login, p.host });
-    const subject = field(a, from, "sub") orelse number(a, who, "id") orelse login;
-    const at_unix = if (claims) |c| integer(a, c, "auth_time") orelse now else now;
+    const subject = field(a, from, "sub") orelse (try number(a, who, "id")) orelse login;
+    const said_at = if (claims) |c| integer(a, c, "auth_time") else null;
+    if (again and said_at == null) return .{ .failed = .{ .step = "sign-in again", .why = "the provider did not say when you signed in (no auth_time)" } };
+    const at_unix = said_at orelse now;
     return .{ .user = .{ .login = login, .name = name, .email = email, .provider = p.name, .subject = subject, .at = try rfc3339(a, at_unix), .at_unix = at_unix } };
 }
 
@@ -199,9 +205,9 @@ fn integer(a: std.mem.Allocator, body: []const u8, key: []const u8) ?i64 {
 }
 
 /// A number member, as text: a forge's user id
-fn number(a: std.mem.Allocator, body: []const u8, key: []const u8) ?[]const u8 {
+fn number(a: std.mem.Allocator, body: []const u8, key: []const u8) std.mem.Allocator.Error!?[]const u8 {
     const n = integer(a, body, key) orelse return null;
-    return a.print("{d}", .{n}) catch null;
+    return try a.print("{d}", .{n});
 }
 
 test rfc3339 {

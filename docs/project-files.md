@@ -26,9 +26,13 @@ type = "srs"
 | `project.name` | The project's name, for reports. |
 | `template` | The templates the project uses: `"langspec"`, a list of names, or `[template.KEY]` tables with a `name` and options. See [templates](templates.md). |
 | `project.id` | What other projects know this one by, whatever short name they give it: `"cesiumlang/cesium"`. |
+| `project.standards` | A directory where Skein writes copies of the standards of the templates the project uses (`DIR/NAME/`) and reads them from, kept up to date, for the project to commit. Without it, Skein provides them without writing anything. See [templates](templates.md). |
+| `project.documents` | The directory the templates' documents are written in and looked for in. Without it, `docs/swe/`, apart from any user documentation in `docs/`; a language specification may keep them with its chapters (`"spec"`). A project that gives none and still has a template's documents in `docs/`, where Skein wrote them before v0.3.0, and none of that template's in `docs/swe/`, has them used there, with a warning, until it moves them or gives `"docs"`. See [templates](templates.md). |
 | `forge.kind`, `forge.repository`, `forge.url` | Where the project's issues and pull requests are: `"github"`, `"gitlab"` or `"forgejo"`, `"owner/repo"`, and a server other than the public one. See [the forge](forge.md). |
 | `forge.formerly` | The forges the project was on, `["github:example/spec"]`: references with their numbers resolve through `.skein/forge-map.toml`. See [the forge](forge.md#a-full-mirror-working-offline-for-long-and-moving-between-forges). |
 | `forge.mirror` | `"local"` (the default) for a full mirror that is per checkout and ignored by git, or `"committed"`. See [the forge](forge.md#a-full-mirror-working-offline-for-long-and-moving-between-forges). |
+| `forge.bug_labels` | The labels of the issues that are bugs, traced to the requirements they name; `["bug"]` by default, `[]` for none. See [the forge](forge.md#bugs-and-the-requirements-they-break). |
+| `forge.bot_approvals` | `true` to take approvals that bots and service accounts give in review (`skein approve --from-pull-request`); by default (`false`) they are left out and said. See [reviewing](reviewing.md#approvals-given-in-skein-serve-or-on-the-forge). |
 | `results.paths` | The test results files the project keeps, or directories of them: see [test results](results.md). |
 | `repositories` | The other repositories whose items this project's items refer to: see [other repositories](repositories.md). |
 | `repositories.name` | The short name targets use before the colon: `compiler` in `%[compiler:lex.token]`. |
@@ -37,7 +41,7 @@ type = "srs"
 | `repositories.ref` | For a `url`: the branch or tag `--current` follows. |
 | `repositories.site` | The address of its site, as `skein render --format html` writes it: references to its items link there. |
 | `sources` | The places that hold items. |
-| `sources.path` | A directory, from the project's root, with forward slashes. |
+| `sources.path` | A directory, or one Markdown file, from the project's root, with forward slashes. A source inside another holds its own files: the outer one does not read them, so a specification in `spec/` may keep its proposals in `spec/proposals/` as item files. |
 | `sources.kind` | `"documents"` (the default) or `"items"`. |
 | `sources.type` | For `"items"`: the item type of a file that names none. |
 | `sources.order_by` | For `"items"`: the attribute whose values give the order its files are rendered in, compared as dotted numbers, such as Doorstop's `level`. Without it, by path. |
@@ -50,15 +54,23 @@ type = "srs"
 | `citations.to` | The item types the citations may name; leave out for any. |
 | `citations.review` | `true` to review the citations as links of a reviewed type are: one of an item that has changed since is suspect. See [reviewing](reviewing.md#reviewed-citations). |
 | `citations.expected` | Every item of a `to` type should be cited by the set; coverage counts the ones that are not. |
-| `planning.repository` | The project's planning repository, one of its `repositories`: its `.skein/resources.toml` (people and calendar) is used when the project has none. |
-| `planning.span` | `true` in a planning repository: its schedule and its Gantt charts, boards, roadmap and time reports include the work of the repositories it declares, as `repository:ID`, and its work can precede theirs (`precedes=compiler:t.parse`). |
+| `planning.repository` | Without a plan (#588): the project's planning repository, one of its `repositories`: its `.skein/resources.toml` (people and calendar) is used when the project has none. |
+| `planning.span` | Without a plan (#588): `true` in a planning repository: its schedule and its Gantt charts, boards, roadmap and time reports include the work of the repositories it declares, as `repository:ID`, and its work can precede theirs (`precedes=compiler:t.parse`). |
 | `serve.save` | How a save from `skein serve` reaches git: `"pull-request"` (the default with a `forge`), `"branch"` (the default without one) or `"commit"`. See [the web interface](web.md#how-a-save-reaches-git). |
 | `serve.branch` | The branch changes go to; by default the branch checked out when `skein serve` started. |
 | `serve.approve_sign_in` | `"session"` (the default) or `"again"`: an approval that must be signed, given in `skein serve` or on the forge, needs the approver to have signed in again to give it. See [reviewing](reviewing.md#approvals-given-in-skein-serve-or-on-the-forge). |
-| `serve.editors` | With `save = "commit"`: who commits, by git's name; `check` warns of commits to the sources by anyone else. |
+| `serve.editors` | Who may change the project through `skein serve`, by login or e-mail; with `save = "commit"`, `check` warns of commits to the sources by anyone else (by the author's name or e-mail). See [the web interface](web.md#who-may-change-the-project). |
+| `serve.maintainers` | Who may merge, propose or abandon a change in `skein serve` that someone else started, by login or e-mail. |
 | `maturity.order`, `maturity.milestone`, `maturity.tbd` | The maturities a document may be at, lowest first; the milestone the project is at; the statuses that count as undecided. See [document control](commands.md#document-control). |
 | `maturity.gates.NAME.tbd`, `maturity.gates.NAME.volatility` | A milestone's gate: the most of the requirements, in percent, that may be undecided, and that may have changed since the last baseline. |
-| `schedule.also` | The formats `skein schedule` writes the schedule in besides `.skein/schedule.toml`: `["json", "csv"]` for `.skein/schedule.json` and `.skein/schedule.csv`. |
+| `schedule.file` | The plan's TaskJuggler file, from the project's root (`"plan.tjp"`): its tasks are the work items, its resources the people, calendar and accounts, in place of the work items' attributes and `.skein/resources.toml`. See [planning](planning.md). |
+| `schedule.also` | The formats `skein schedule` writes the schedule in besides `.skein/schedule.toml`: `["json", "csv", "xlsx"]` for `.skein/schedule.json`, `.skein/schedule.csv` and `.skein/schedule.xlsx`, the workbook [`skein export xlsx`](commands.md#skein-export-what) writes, without earned value. `skein check` holds each to the schedule the items give. |
+| `schedule.slot` | Without a plan (with one, its `timingresolution`): the minutes of a slot, the unit the schedule books people's time in: 5, 10, 15, 20, 30 or 60 (the default). |
+| `schedule.select` | Without a plan (with one, each allocation's `select`): how the schedule picks one of alternatives (`ann\|ben`) for each slot, the first free in this order: `"least-asked"` (the default), the one whose time is least asked for; `"least-booked"` or `"most-booked"`, by the hours booked so far; `"first"`, as written; or `"random"`, by `schedule.seed`. |
+| `schedule.seed` | A whole number, 0 by default: the seed of `select = "random"`, so that the same files give the same plan. |
+| `schedule.as_of` | Without a plan (with one, its `now` and `trackingscenario`): a date, the day the plan is as of. Hours logged with `skein time` before it are bookings, finished work books nothing more, and what is left of unfinished work (its `remaining`, else its estimate less the hours logged) is booked from it on. `skein schedule --as-of DATE` or `--today` sets it. Without it, the log is not read. |
+| `schedule.baseline` | The baseline `skein schedule` reckons earned value against: a scenario of the plan, or a baseline's tag. `--baseline NAME` gives one in its place. |
+| `schedule.start` | Without a plan (with one, its start): a date, where float work that follows nothing and has no parent with a start begins. Without it, such work stays unscheduled. |
 
 ```toml
 [[citations]]
@@ -118,7 +130,9 @@ An empty file is a valid type: hierarchical IDs, no categories, the default stat
 
 ### Work: `[planning]`
 
-A type with a `[planning]` table is work: tasks, epics, milestones. The table says which of the type's attributes holds each planning role, so a project names its attributes as it likes:
+A type with a `[planning]` table is work: tasks, epics, milestones. With a plan (`schedule.file`), the plan's tasks are the items of the type, and the table holds only `done` (below): the plan says the rest, in TaskJuggler's language (see [planning](planning.md)).
+
+Without a plan, as Skein planned before v0.3.0, the table says which of the type's attributes holds each planning role, so a project names its attributes as it likes, until `skein migrate plan` moves it to a plan ([commands](commands.md#skein-migrate-plan---write---single-file)):
 
 ```toml
 # .skein/types/task.toml
@@ -137,14 +151,19 @@ assignees = "owner"
 | Role | Attribute | Meaning |
 | --- | --- | --- |
 | `start`, `finish` | a date | The first and the last day of the work. |
-| `duration` | an integer | Days, from the first to the last; 0 for a milestone. |
-| `estimate`, `remaining` | an integer | The effort expected, and still to do, in days. |
-| `lag` | an integer | Days to wait after the predecessors finish. |
-| `mode` | `"fixed"` or `"float"` | Fixed work keeps the dates written for it; float work is scheduled from its predecessors and its parent. Without it, work with a start is fixed and work without is float. |
+| `duration` | an amount | A span of working days, from the first to the last, whatever its people have free; 0 for a milestone. |
+| `estimate`, `remaining` | an amount | The effort expected, and still to do, in days. Work with an estimate and no duration is finished when its people have put the estimate in. `remaining` is what is left, as of the plan's day (`schedule.as_of`). |
+| `lag` | an amount | Days to wait after the predecessors finish. |
+| `daily`, `weekly` | an amount | The most the work takes of each of its people a day, and a week: `4h` for half of each day. |
+| `mode` | `"fixed"`, `"float"` or `"late"` | Fixed work keeps the dates written for it; float work is scheduled from its predecessors and its parent; late work is placed as late as what follows it allows, in the same order as the rest, once what follows it has dates. Without it, work with a start is fixed and work without is float. |
 | `issue` | a string | The issue on the forge that is this work, `#12`: see below. |
-| `assignees`, `priority`, `milestone` | any | Who does it, how urgent it is, and what it belongs to (for a milestone's charts, the ID of the work item that is the milestone). |
+| `account` | a string | The account its cost is charged to, of the resources file (below); without it, its nearest parent's. |
+| `start_charge`, `finish_charge` | a number | An amount charged to its account on its first day, and on its last: a fee, or a payment at a milestone. A string attribute takes decimals (`1250.50`). |
+| `assignees`, `priority`, `milestone` | any | Who does it, how urgent it is, and what it belongs to (for a milestone's charts, the ID of the work item that is the milestone). The schedule places work of the greater `priority` first: a number from 1 to 1000, or a value of an attribute that declares its `values`, the later the more urgent; 500 without one. |
 
 The role `issue` ties work to an issue of the forge named in `[forge]`: `issue = "issue"` in `[planning]`, and `issue=#12` in the item. The forge holds an issue's assignees, its milestone with the day it is due, and whether it is closed (GitHub; a start, a duration and effort it does not), so they are read through the adapter, not written again: an item without assignees has the issue's, one that writes others is warned of by `skein check`, a closed issue is finished work, and work with nothing else to place it finishes when its milestone is due (`source = "forge"` in the stored schedule). `--offline` uses what the forge last said.
+
+An amount of working time is a whole number of days in an attribute of type `integer` (`effort=5`), or, in one of type `string`, a number with a unit: `30min`, `6h`, `2.5d`, `1w`. A day is the hours of the calendar's working day, and a week its working days. Effort, a duration and a lag count in slots of working time (`schedule.slot`), to the nearest slot, and a fixed item's span in whole days; `skein check` warns of an amount it rounds.
 
 `done = ["done", "closed"]` in `[planning]` names the statuses of finished work, for burndown and burnup charts; without it, the type's last status before its tombstone.
 
@@ -164,9 +183,24 @@ slack = 0             # working days it can slip without moving the end
 critical = true
 ```
 
-Fixed work keeps its dates. Float work starts on the first working day after all its predecessors finish, plus its lag, or, with no predecessors, when its parent starts; a float parent with neither spans its children. `skein schedule` writes `float` into float items that name no mode, where the type has a mode. `skein check` reports a stored schedule that is missing or out of date, a fixed item that starts before its predecessors let it, an item outside its parent's dates, and one that finishes after its milestone (the work item its `milestone` names).
+A plan with several scenarios (TaskJuggler's) has the first's schedule as above, and each other active one's beside it, under `[scenarios.ID.items."t.build"]`; the JSON has them under `"scenarios"`, and the CSV a last column `scenario`.
+
+Where work starts or ends within a working day, not at its beginning or end, `start_time` and `end_time` give the time of day (`start_time = "13:00"`): the schedule places work at times of day, and a working day runs from 9:00 for the calendar's hours.
+
+Work with people who are listed in `.skein/resources.toml` has three more lines: `hours`, what they are booked to it (and `wanted`, when that is less than it asks); `criticalness`, how contended its path is; and `booked`, the hours of each (`booked = { "ann" = 24.0, "bob" = 8.0 }`). Where any of them has a rate, `cost` is those hours at their rates.
+
+**How work is placed.** With a plan, as TaskJuggler places it: see [planning](planning.md). Without one, the schedule books people's time, in slots of an hour (`schedule.slot`), each slot of a person once, so that nobody is planned for more than they can work:
+
+- **Fixed work** keeps its dates, and its people are booked on them first. With a start and an estimate only, it runs from its start until the estimate is put in.
+- **Float work** starts no earlier than the slot after all its predecessors end, plus its lag in working time, so the same day when there is time left in it; with no predecessors, when its parent starts; else on `schedule.start`. A float parent with neither spans its children.
+- **An estimate is effort:** the people assigned are booked slot by slot, each in the slots they have free, until it is put in, so the work of someone at half time takes twice as long, and work waits for people who are busy.
+- **A duration is a span:** so many working days, whatever its people have free; they are booked in it where they can be, up to the estimate when it has one too.
+- **The order:** the greater priority first, then the more contended path (it and what follows it ask the most of the people asked for most), then the order of the plan; late work among the rest, once what follows it has dates. A booking is not taken back for work placed later.
+- Someone who is not listed has no limit, and work nobody is assigned takes its estimate in working days. `skein schedule` writes `float` into float items that name no mode, where the type has a mode. `skein check` reports a stored schedule that is missing or out of date, a fixed item that starts before its predecessors let it, an item outside its parent's dates, and one that finishes after its milestone (the work item its `milestone` names).
 
 ## `.skein/resources.toml`: people and the calendar
+
+Without a plan. With one, the people, the calendar and the accounts are the plan's resources, and `skein migrate plan` moves this file into `.skein/resources.tji`.
 
 ```toml
 [calendar]
@@ -179,9 +213,37 @@ name = "Ann Example"
 share = 0.8                                      # of full-time work; or hours = 32, a week
 absent = [2027-04-02, [2027-03-08, 2027-03-12]]  # days, and first and last days
 workdays = ["mon", "tue", "wed", "thu"]          # her own week, when not the project's
+limits = { day = 6, week = 24, month = 90 }      # hours booked, at most
+efficiency = 1                                   # work done per hour booked; 0 for a room
+rate = 80                                        # an hour; or day_rate = 640, a day
+
+[[people.ann.periods]]                           # another week, from a day to a day
+from = 2027-06-01
+to = 2027-08-31
+share = 0.5                                      # or hours, or workdays
+
+[teams.web]
+members = ["ann", "ben"]                         # a team stands for its members
+
+[cost]
+currency = "EUR"                                 # written after amounts
+rate = 60                                        # an hour, for those who give none
+
+[accounts.dev]
+name = "Development"
+[accounts.web]
+parent = "dev"                                   # accounts form a tree
+[accounts.sales]
+revenue = true                                   # what is charged here is income
+[accounts.tools]
+credits = [{ on = 2027-03-01, text = "March", amount = 200 }]  # booked on its day
 ```
 
-A person is named by a handle the project chooses (here `ann`), which work items give as their assignees. `skein load` shows each person's work week by week beside the hours they can work, and `skein check` warns of a week with more work than hours, and reports an assignee who is not listed.
+A person is named by a handle the project chooses (here `ann`), which work items give as their assignees. `skein load` shows the hours each person is booked week by week beside the hours they can work, and `skein check` warns of work whose people have fewer hours on its dates than it asks of them, and reports an assignee who is not listed. A share of full time limits the hours a day (rounded up to a slot) and a week: four fifths of 8 hours are 7 hours a day at most and 32 a week. `limits` are further ones, each in whole slots. In a period, the share, hours or working days it gives are the person's in place of their own; where periods overlap, the first written that has the day counts. An efficiency of 2 does two hours of work in each hour booked; one of 0 is for a room or a machine, which does no work but must be free: work it is assigned is done only in the hours it has free, and books it for them, and work that only such are assigned cannot be scheduled.
+
+An assignee is a handle, a team, which stands for all its members, or alternatives written `ann|ben` (or `ann|web`), of which the schedule picks one for each slot, the first free in the order `schedule.select` gives; a team picked books each of its members who is free.
+
+**Cost.** A rate is what an hour booked costs (`day_rate` is a day of the calendar's working hours); without one, `[cost] rate`. The cost of work is the hours booked to it at the rates of those booked: in the stored schedule, `skein load`, `skein time`'s report and the table under a Gantt chart. Work is charged to the account its `account` role names, else to its parent's; `skein cost` gives each account with what is charged to it, and to the accounts under it, month by month. An account's `credits` are amounts booked to it on their days, whatever the schedule: a subscription each month, say. A charge to an account of income (`revenue = true`, or under one) is income; the cost of work, and any other charge, is cost. `skein check` reports an account that is not there, a parent that is not there or makes a loop, and a credit without its day or its amount.
 
 ## `.skein/links/<name>.toml`: a link type
 
@@ -203,7 +265,7 @@ expected = true
 | `open` | An issue or pull request a link of this type points to must be open: see [the forge](forge.md). |
 | `counts_as` | A link of this type counts as one of that type, for coverage: a tailoring as good as compliance. |
 | `excuses` | A link of this type excuses its target from the coverage of that type: shown as waived, counted neither way. |
-| `planning.role` | What a link of this type is to the schedule: `"precedes"` (finish to start: the target starts once the item has finished), `"follows"` (the same written on the later work: the item starts once the target has finished), `"parent"` (the item is part of its target), or `"blocks"` (recorded, not scheduled). |
+| `planning.role` | What a link of this type is to the schedule: `"precedes"` (finish to start: the target starts once the item has finished), `"follows"` (the same written on the later work: the item starts once the target has finished), `"start-to-start"`, `"finish-to-finish"` and `"start-to-finish"` (written on the dependent work: it starts no earlier than the target starts, or finishes no earlier than the target finishes or starts), `"parent"` (the item is part of its target), or `"blocks"` (recorded, not scheduled). |
 
 A standard's requirements, imported into a read-only source, are covered by the project's links to them; waivers and deviations are item types of the project's, linked to the requirement they relax:
 

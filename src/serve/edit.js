@@ -9,6 +9,18 @@
   var file = page.replace(/\.html$/, ".md");
   window.skeinEditing = false;
 
+  // from skein serve: the page loads again once the files change, unless a box is open
+  var me = document.currentScript;
+  var stamp = me && me.getAttribute("data-stamp");
+  if (stamp) {
+    setInterval(function () {
+      fetch("/_skein/stamp", { cache: "no-store" })
+        .then(function (r) { return r.text(); })
+        .then(function (t) { if (t !== stamp && !window.skeinEditing) location.reload(); })
+        .catch(function () {});
+    }, 1000);
+  }
+
   function api(path, body) {
     if (window.skeinApi) return window.skeinApi(path, body);
     var init = { cache: "no-store", headers: { "x-skein": "1" } };
@@ -48,7 +60,10 @@
     ".skein-panel .problems{margin:.5rem 0;padding-left:1.2rem;font-size:.9rem}" +
     ".skein-panel .error{color:#b00020}.skein-panel .warning{color:#8a5a00}.skein-panel .ok{color:#1b5e20}" +
     ".skein-panel .actions{display:flex;gap:.5rem;margin-top:.8rem}" +
-    "@media (prefers-color-scheme: dark){.skein-panel{background:#1e1e1e;color:#ddd}.skein-panel .ok{color:#81c784}.skein-panel .error{color:#ef9a9a}.skein-panel .warning{color:#ffcc80}.skein-bar button,.skein-panel button{background:#2a2a2a;color:#ddd}}"
+    ".skein-notice{position:fixed;top:1rem;right:1rem;max-width:min(34rem,calc(100% - 2rem));display:flex;gap:.8rem;align-items:flex-start;padding:.6rem .8rem;border:1px solid #1b5e20;border-radius:4px;background:#e8f5e9;color:#222;z-index:15;box-sizing:border-box}" +
+    ".skein-notice.warning{border-color:#8a5a00;background:#fff3e0}" +
+    ".skein-notice button{font:inherit;padding:0 .4rem;border:1px solid #888;border-radius:4px;background:#fff;color:#222;cursor:pointer}" +
+    "@media (prefers-color-scheme: dark){.skein-panel{background:#1e1e1e;color:#ddd}.skein-panel .ok{color:#81c784}.skein-panel .error{color:#ef9a9a}.skein-panel .warning{color:#ffcc80}.skein-bar button,.skein-panel button,.skein-notice button{background:#2a2a2a;color:#ddd}.skein-notice{background:#1b2e1c;color:#ddd}.skein-notice.warning{background:#3a2a10}}"
   });
   document.head.appendChild(style);
 
@@ -64,6 +79,43 @@
     panel = null;
     window.skeinEditing = false;
   }
+  // what the last save did, until dismissed: kept for the page that loads after it (#443)
+  var noticeKey = "skein-saved";
+  function notice(n) {
+    var old = document.querySelector(".skein-notice");
+    if (old) old.remove();
+    if (!n) return;
+    var box = el("div", { "class": "skein-notice" + (n.warning ? " warning" : ""), role: "status" }, [
+      el("span", { text: n.text }),
+      el("button", { text: "Dismiss", onclick: function () {
+        box.remove();
+        try { sessionStorage.removeItem(noticeKey); } catch (e) {}
+      } })
+    ]);
+    document.body.appendChild(box);
+  }
+  function remember(n) {
+    try { sessionStorage.setItem(noticeKey, JSON.stringify(n)); } catch (e) {}
+    notice(n);
+  }
+  try { notice(JSON.parse(sessionStorage.getItem(noticeKey) || "null")); } catch (e) {}
+
+  // where a save went, from its reply: the branch or change, the commit, and what comes next
+  function whereSaved(r) {
+    var s = r.saved;
+    if (!s) return null;
+    var what = r.record ? "The approval, in " + r.record + "," : "The edit";
+    if (!s.branch) return { text: what + " was written, not committed: the project is not in git." };
+    if (!s.commit) return s.warning ? { text: s.warning, warning: true } : { text: "Nothing changed, so nothing was committed." };
+    var text = what + " was committed as " + s.commit + " on ";
+    if (s.change) {
+      text += "the change " + s.change + " (the branch " + s.branch + "), not yet on " + s.into + ". Next: ";
+      text += s.mode === "branch" ? "Merge into " + s.into + ", at the bottom of the page." : "Propose, at the bottom of the page, for a pull request into " + s.into + ".";
+    } else text += s.branch + ".";
+    if (s.warning) text += " " + s.warning + ".";
+    return { text: text, warning: !!s.warning };
+  }
+
   function saved() {
     close();
     // a static page is not rendered again: what changed is listed (static.js)
@@ -90,7 +142,8 @@
         });
       }
       if (r.error) return showProblems(problems, r);
-      if (r.warning) alert(r.warning);
+      var n = whereSaved(r);
+      if (n) remember(n);
       saved();
     });
   }

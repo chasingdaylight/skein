@@ -36,7 +36,7 @@ export class Projects {
 
   /** Asks the server for the projects again */
   async refresh(): Promise<void> {
-    this.all = (await this.server.request<ProjectInfo[] | null>("skein/projects")) ?? [];
+    this.all = (await this.server.quietly<ProjectInfo[] | null>("skein/projects")) ?? [];
     await vscode.commands.executeCommand("setContext", "skein.projects", this.all.length > 1);
     const kept = this.chosen && this.all.find((p) => p.uri === this.chosen!.uri);
     this.set(this.fromEditor() ?? kept ?? this.all[0]);

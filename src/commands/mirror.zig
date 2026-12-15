@@ -11,24 +11,24 @@ const Workspace = @import("Workspace.zig");
 const cli = @import("../cli.zig");
 const fetch = @import("../forge/mirror_fetch.zig");
 
-pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Mirror) !Workspace.Outcome {
-    var ws = switch (try Workspace.open(io, arena, options.common)) {
+pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Mirror) !Workspace.Outcome {
+    var ws = switch (try Workspace.open(arena, io, options.common)) {
         .ok => |ws| ws,
         .failed => |outcome| return outcome,
     };
     defer ws.close();
-    return mirror(io, arena, &ws, options.common.offline);
+    return mirror(arena, io, &ws, options.common.offline);
 }
 
 /// Mirrors the forge of the open project
-pub fn mirror(io: Io, arena: std.mem.Allocator, ws: *Workspace, offline: bool) !Workspace.Outcome {
+pub fn mirror(arena: std.mem.Allocator, io: Io, ws: *Workspace, offline: bool) !Workspace.Outcome {
     const forge = ws.project.forge orelse return misuse(arena, "the project names no forge: nothing to mirror", .{});
     if (offline) return misuse(arena, "mirroring reads the forge: not with --offline", .{});
-    const data = switch (try fetch.fetch(io, arena, &forge)) {
+    const data = switch (try fetch.fetch(arena, io, &forge)) {
         .data => |d| d,
         .failed => |why| return misuse(arena, "the forge could not be read: {s}", .{why}),
     };
-    try Mirror.save(io, arena, ws.root, data, forge.mirror_committed);
+    try Mirror.save(arena, io, ws.root, data, forge.mirror_committed);
     var issues: usize = 0;
     var pulls: usize = 0;
     for (data.issues) |i| {

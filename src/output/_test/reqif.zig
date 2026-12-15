@@ -47,7 +47,7 @@ test "items, links and documents as ReqIF" {
         \\
     );
     const root = try dir.realPathFileAlloc(testing.io, ".", a);
-    const out = (try export_command.run(testing.io, a, .{ .common = .{ .root = root }, .what = .reqif })).text;
+    const out = (try export_command.run(a, testing.io, .{ .common = .{ .root = root }, .what = .reqif })).text;
 
     var diag: xml.Diagnostic = .{};
     const doc = xml.parse(a, out, &diag) catch |e| {
@@ -55,7 +55,7 @@ test "items, links and documents as ReqIF" {
         return e;
     };
     try testing.expectEqualStrings("REQ-IF", doc.name);
-    try testing.expectEqualStrings(reqif.namespace, doc.attribute("xmlns").?);
+    try testing.expectEqualStrings(reqif.namespace, doc.attribute("xmlns") orelse return error.TestUnexpectedNull);
     const header = try at(doc, &.{ "THE-HEADER", "REQ-IF-HEADER" });
     try testing.expectEqualStrings("Spec & Co", try (try at(header, &.{"TITLE"})).text(a));
     try testing.expectEqualStrings("1.0", try (try at(header, &.{"REQ-IF-VERSION"})).text(a));
@@ -63,21 +63,21 @@ test "items, links and documents as ReqIF" {
 
     const types = try at(content, &.{"SPEC-TYPES"});
     const object_type = try at(types, &.{"SPEC-OBJECT-TYPE"});
-    try testing.expectEqualStrings("type-req", object_type.attribute("IDENTIFIER").?);
+    try testing.expectEqualStrings("type-req", object_type.attribute("IDENTIFIER") orelse return error.TestUnexpectedNull);
     const defs = try (try at(object_type, &.{"SPEC-ATTRIBUTES"})).children(a, "ATTRIBUTE-DEFINITION-STRING");
     try testing.expectEqual(3, defs.len);
-    try testing.expectEqualStrings("owner", defs[2].attribute("LONG-NAME").?);
-    try testing.expectEqualStrings("link-refines", (try at(types, &.{"SPEC-RELATION-TYPE"})).attribute("IDENTIFIER").?);
+    try testing.expectEqualStrings("owner", defs[2].attribute("LONG-NAME") orelse return error.TestUnexpectedNull);
+    try testing.expectEqualStrings("link-refines", (try at(types, &.{"SPEC-RELATION-TYPE"})).attribute("IDENTIFIER") orelse return error.TestUnexpectedNull);
 
     const objects = try (try at(content, &.{"SPEC-OBJECTS"})).children(a, "SPEC-OBJECT");
     try testing.expectEqual(3, objects.len);
-    try testing.expectEqualStrings("item-sys.a", objects[0].attribute("IDENTIFIER").?);
+    try testing.expectEqualStrings("item-sys.a", objects[0].attribute("IDENTIFIER") orelse return error.TestUnexpectedNull);
     // the last commit's time, or a fixed one outside a repository
-    try testing.expect(std.mem.findScalar(u8, objects[0].attribute("LAST-CHANGE").?, 'T') == 10);
+    try testing.expect(std.mem.findScalar(u8, objects[0].attribute("LAST-CHANGE") orelse return error.TestUnexpectedNull, 'T') == 10);
     const values = try (try at(objects[0], &.{"VALUES"})).children(a, "ATTRIBUTE-VALUE-STRING");
-    try testing.expectEqualStrings("sys.a", values[0].attribute("THE-VALUE").?);
-    try testing.expectEqualStrings("draft", values[1].attribute("THE-VALUE").?);
-    try testing.expectEqualStrings("Ann", values[2].attribute("THE-VALUE").?);
+    try testing.expectEqualStrings("sys.a", values[0].attribute("THE-VALUE") orelse return error.TestUnexpectedNull);
+    try testing.expectEqualStrings("draft", values[1].attribute("THE-VALUE") orelse return error.TestUnexpectedNull);
+    try testing.expectEqualStrings("Ann", values[2].attribute("THE-VALUE") orelse return error.TestUnexpectedNull);
     const text = try at(objects[0], &.{ "VALUES", "ATTRIBUTE-VALUE-XHTML", "THE-VALUE", "div" });
     try testing.expectEqualStrings("The system shall <work>.", try text.text(a));
     const second = try (try at(objects[2], &.{ "VALUES", "ATTRIBUTE-VALUE-XHTML", "THE-VALUE", "div" })).children(a, "p");
@@ -89,11 +89,11 @@ test "items, links and documents as ReqIF" {
     try testing.expectEqualStrings("link-refines", try (try at(rel, &.{ "TYPE", "SPEC-RELATION-TYPE-REF" })).text(a));
 
     const spec = try at(content, &.{ "SPECIFICATIONS", "SPECIFICATION" });
-    try testing.expectEqualStrings("spec/sys.md", spec.attribute("LONG-NAME").?);
+    try testing.expectEqualStrings("spec/sys.md", spec.attribute("LONG-NAME") orelse return error.TestUnexpectedNull);
     const top = try (try at(spec, &.{"CHILDREN"})).children(a, "SPEC-HIERARCHY");
     try testing.expectEqual(2, top.len);
     try testing.expectEqualStrings("item-sys.a.one", try (try at(top[0], &.{ "CHILDREN", "SPEC-HIERARCHY", "OBJECT", "SPEC-OBJECT-REF" })).text(a));
 
     // the same files give the same bytes
-    try testing.expectEqualStrings(out, (try export_command.run(testing.io, a, .{ .common = .{ .root = root }, .what = .reqif })).text);
+    try testing.expectEqualStrings(out, (try export_command.run(a, testing.io, .{ .common = .{ .root = root }, .what = .reqif })).text);
 }

@@ -36,7 +36,7 @@ test "every source file is written under its own path" {
 
     const root = try tmp.dir.realPathFileAlloc(testing.io, ".", a);
     const out_dir = try a.print("{s}/out/site", .{root});
-    const outcome = try render.run(testing.io, a, .{ .common = .{ .root = root }, .out = out_dir });
+    const outcome = try render.run(a, testing.io, .{ .common = .{ .root = root }, .out = out_dir });
     try testing.expectEqual(.ok, outcome.status);
     try testing.expectEqualStrings(try a.print("skein: 3 files rendered to {s}\n", .{out_dir}), outcome.text);
 
@@ -72,7 +72,7 @@ test "the controlled documents alone, named by identifier and revision, with the
     try write(tmp.dir, "docs/notes.md", "# Notes, not controlled\n");
     const root = try tmp.dir.realPathFileAlloc(testing.io, ".", a);
     const out_dir = try std.Io.Dir.path.join(a, &.{ root, "out" });
-    const done = try render.run(testing.io, a, .{ .common = .{ .root = root }, .out = out_dir, .format = .document, .controlled = true });
+    const done = try render.run(a, testing.io, .{ .common = .{ .root = root }, .out = out_dir, .format = .document, .controlled = true });
     try testing.expectEqual(.ok, done.status);
     _ = try tmp.dir.readFileAlloc(testing.io, "out/SW-SDP-B.html", a, .limited(1 << 20));
     try testing.expectError(error.FileNotFound, tmp.dir.readFileAlloc(testing.io, "out/docs/notes.html", a, .limited(1 << 20)));

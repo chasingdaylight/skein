@@ -2,6 +2,7 @@
 //! another, in the marker or the front matter of FROM, refusing what
 //! `check` would report.
 
+// implements: DES-010
 const std = @import("std");
 const Io = std.Io;
 
@@ -9,9 +10,10 @@ const Marker = @import("../markdown/Marker.zig");
 const Schema = @import("../schema/Schema.zig");
 const Workspace = @import("Workspace.zig");
 const cli = @import("../cli.zig");
+const link_plan = @import("link_plan.zig");
 
-pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Link) !Workspace.Outcome {
-    var ws = switch (try Workspace.open(io, arena, options.common)) {
+pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Link) !Workspace.Outcome {
+    var ws = switch (try Workspace.open(arena, io, options.common)) {
         .ok => |ws| ws,
         .failed => |outcome| return outcome,
     };
@@ -41,6 +43,11 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Link) !Workspace.Outco
         }
     }
 
+    // a task of the plan alone: its attribute of the link type
+    if (item.inPlan()) switch (try link_plan.add(arena, io, &ws, item, link_type.name, options.to)) {
+        .refused => |why| return misuse(arena, "{s}: {s}", .{ item.id, why }),
+        .file => return .{ .text = try arena.print("skein: {s} {s} {s}\n", .{ item.id, link_type.name, options.to }) },
+    };
     if (ws.project.readOnlySource(item.file)) |s| return misuse(arena, "{s} is in the read-only source '{s}'", .{ item.id, s.path });
     const text = try ws.root.readFileAlloc(io, item.file, arena, .limited(1 << 26));
     const edited = (if (item.in_document)
@@ -111,8 +118,10 @@ fn inFrontMatter(arena: std.mem.Allocator, text: []const u8, key: []const u8, ta
         if (in_front and !added) {
             if (std.mem.startsWith(u8, std.mem.trimStart(u8, bare, " \t"), "id ") or std.mem.startsWith(u8, std.mem.trimStart(u8, bare, " \t"), "id=")) id_line = kept.items.len;
             if (keyOf(bare)) |k| if (std.mem.eql(u8, k, key)) {
-                const value = std.mem.trim(u8, bare[std.mem.findScalar(u8, bare, '=').? + 1 ..], " \t");
-                const prefix = bare[0 .. std.mem.findScalar(u8, bare, '=').? + 1];
+                // zwanzig-disable-next-line optional-unwrap -- keyOf found the key before an '='
+                const eq = std.mem.findScalar(u8, bare, '=').?;
+                const value = std.mem.trim(u8, bare[eq + 1 ..], " \t");
+                const prefix = bare[0 .. eq + 1];
                 if (value.len >= 2 and value[0] == '[' and value[value.len - 1] == ']') {
                     const inner = std.mem.trim(u8, value[1 .. value.len - 1], " \t");
                     const joined = if (inner.len == 0) try arena.print("\"{s}\"", .{target}) else try arena.print("{s}, \"{s}\"", .{ inner, target });

@@ -30,6 +30,7 @@ source .github/workflows/linters.sh
 "$Z" fmt --check build build.zig src templates tools site/gen site/build.zig
 "$Z" build
 "$Z" build test
+"$Z" build codestyle -- src tools build site/gen | tail -1
 ./zig-out/bin/skein check
 npx --no-install "markdownlint-cli2@$MARKDOWNLINT_CLI2_VERSION" "**/*.md" 2>&1 | tail -1
 npx --no-install "cspell@$CSPELL_VERSION" --no-progress "**/*.md" ".github/**" "src/**" "build/**" "templates/**" "tools/**" "site/gen/**" "site/build.zig" "site/assets/editions.js" "site/assets/explorer.js" "site/assets/skein.js" "site/assets/theme.js" "site/layouts/**" "editors/vscode/src/**" "editors/vscode/test/**" 2>&1 | tail -1

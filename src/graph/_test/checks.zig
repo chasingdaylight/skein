@@ -27,7 +27,7 @@ test "items that keep every rule give no problems" {
     const graph = try f.check();
     try f.expectProblems("");
     try testing.expectEqual(5, graph.items.len);
-    try testing.expectEqualStrings("spec/lex.md", graph.find("lex.token").?.file);
+    try testing.expectEqualStrings("spec/lex.md", (graph.find("lex.token") orelse return error.TestUnexpectedNull).file);
     try testing.expectEqual(null, graph.find("no.such"));
 }
 

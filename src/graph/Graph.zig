@@ -1,5 +1,6 @@
 //! A project's items, and how to find one by its ID.
 
+// implements: DES-003
 const std = @import("std");
 const Io = std.Io;
 
@@ -9,7 +10,9 @@ const Report = @import("../Report.zig");
 const Schema = @import("../schema/Schema.zig");
 const documents = @import("documents.zig");
 const files = @import("../files.zig");
+const sources = @import("../sources.zig");
 const item_file = @import("item_file.zig");
+const tasks = @import("tasks.zig");
 pub const Item = @import("Item.zig");
 pub const Mention = documents.Mention;
 pub const checks = @import("checks.zig");
@@ -33,6 +36,15 @@ referrers: std.array_hash_map.String(std.ArrayList([]const u8)) = .empty,
 mentions: []const Mention = &.{},
 /// the other repositories, for targets `name:id`; null when not read
 others: ?*const Network = null,
+/// the plan whose tasks are work items (`[schedule] file`); null when none is read
+plan: ?Plan = null,
+
+pub const Plan = tasks.Plan;
+
+/// The files of the plan, the one named and those it includes; none without one
+pub fn planFiles(self: *const Graph) []const []const u8 {
+    return if (self.plan) |p| p.files else &.{};
+}
 
 /// An item of this graph or, for `name:id`, of another repository, with
 /// the graph and schema it is read by
@@ -125,11 +137,11 @@ pub fn init(arena: std.mem.Allocator, items: []const Item, report: *Report) std.
 
 /// Reads the items of every source of `project` under `root`. Mistakes
 /// go to `report`, and what could be read is still returned.
-pub fn load(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Project, report: *Report) std.mem.Allocator.Error!Graph {
+pub fn load(arena: std.mem.Allocator, io: Io, root: Io.Dir, project: *const Project, report: *Report) std.mem.Allocator.Error!Graph {
     var items: std.ArrayList(Item) = .empty;
     var mentions: std.ArrayList(Mention) = .empty;
-    for (project.sources) |source| {
-        const paths = files.list(io, arena, root, source.path, &.{".md"}) catch |e| switch (e) {
+    for (project.sources, 0..) |source, i| {
+        const paths = sources.filesOf(arena, io, root, project, i) catch |e| switch (e) {
             error.OutOfMemory => return error.OutOfMemory,
             else => {
                 try report.add(Project.config_file, 0, 0, "sources: cannot read the directory '{s}' ({s})", .{ source.path, @errorName(e) });
@@ -137,7 +149,7 @@ pub fn load(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Proj
             },
         };
         for (paths) |file| {
-            const text = if (project.unsavedText(file)) |given| given else root.readFileAlloc(io, file, arena, .limited(1 << 26)) catch |e| switch (e) {
+            const text = sources.read(arena, io, root, project, file, .limited(1 << 26)) catch |e| switch (e) {
                 error.OutOfMemory => return error.OutOfMemory,
                 else => {
                     try report.add(file, 0, 0, "cannot read the file ({s})", .{@errorName(e)});
@@ -156,18 +168,23 @@ pub fn load(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Proj
             }
         }
     }
+    const plan = try tasks.add(arena, io, root, project, report, &items);
     var out = try init(arena, items.items, report);
     out.mentions = mentions.items;
+    out.plan = plan;
     return out;
 }
 
 test {
     _ = @import("_test/read.zig");
     _ = @import("_test/parts.zig");
+    _ = @import("_test/markers.zig");
     _ = @import("_test/checks.zig");
     _ = @import("_test/load.zig");
+    _ = @import("_test/tasks.zig");
     _ = Reviews;
     _ = Citations;
     _ = Approvals;
     _ = files;
+    _ = sources;
 }

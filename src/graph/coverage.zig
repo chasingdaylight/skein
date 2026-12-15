@@ -39,8 +39,17 @@ pub const Category = struct {
 };
 
 /// Whether `item` is in `profile`: it passes every condition the profile
-/// gives
-pub fn inProfile(profile: *const Schema.Profile, item: *const Item, item_type: *const Schema.ItemType) bool {
+/// gives, and so does every item it is a part of. The one rule for a
+/// profile, in every command that takes one (render.profiles, #352)
+pub fn inProfile(profile: *const Schema.Profile, schema: *const Schema, graph: *const Graph, item: *const Item) bool {
+    const item_type = schema.itemType(item.type_name) orelse return false;
+    if (!passes(profile, item, item_type)) return false;
+    const whole = graph.find(item.parent orelse return true) orelse return true;
+    return inProfile(profile, schema, graph, whole);
+}
+
+/// Whether `item` itself passes every condition `profile` gives
+fn passes(profile: *const Schema.Profile, item: *const Item, item_type: *const Schema.ItemType) bool {
     const names = Schema.names;
     if (profile.types.len > 0 and !names.contains(profile.types, item.type_name)) return false;
     if (profile.categories.len > 0 and !names.contains(profile.categories, item.category orelse "")) return false;
@@ -103,9 +112,9 @@ fn count(
     for (graph.items) |*item| {
         if (!std.mem.eql(u8, item.type_name, item_type.name) or item.isTombstone(item_type)) continue;
         if (profile) |p| {
-            if (!inProfile(p, item, item_type)) continue;
+            if (!inProfile(p, schema, graph, item)) continue;
         }
-        if (!expectedOf(of, schema, item, item_type)) continue;
+        if (!expectedOf(of, schema, graph, item, item_type)) continue;
         // waived: neither covered nor not
         if (kind == .link and excusedBy(schema, graph, item.id, name) != null) {
             try waived.append(arena, item.id);
@@ -128,10 +137,10 @@ fn count(
 
 /// Whether the expectation `of` applies to `item`: it is in the profile
 /// `of` names, and its attributes have the values `of` asks for
-pub fn expectedOf(of: Schema.Profile.Expected, schema: *const Schema, item: *const Item, item_type: *const Schema.ItemType) bool {
+pub fn expectedOf(of: Schema.Profile.Expected, schema: *const Schema, graph: *const Graph, item: *const Item, item_type: *const Schema.ItemType) bool {
     if (of.profile) |name| {
         const p = schema.profile(name) orelse return false;
-        if (!inProfile(p, item, item_type)) return false;
+        if (!inProfile(p, schema, graph, item)) return false;
     }
     for (of.where) |condition| {
         // the keys skein reads itself can be conditions too

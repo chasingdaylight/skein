@@ -5,6 +5,7 @@
 //! skills. It says what skein is, how markers and references are written,
 //! the project's item types, link types and citations, and what to run.
 
+// implements: DES-014
 const std = @import("std");
 const Io = std.Io;
 const Allocator = std.mem.Allocator;
@@ -32,7 +33,9 @@ pub fn body(a: Allocator, project: *const Project, todo: []const []const u8) All
             if (i > 0) try out.appendSlice(a, ", ");
             try out.print(a, "`{s}/`", .{s.path});
             if (s.kind == .items) try out.appendSlice(a, " (a file per item)");
-            if (s.read_only) try out.appendSlice(a, " (read-only: an external standard, not to be edited)");
+            if (s.provided_by != null) {
+                try out.appendSlice(a, " (a standard Skein provides: read-only and not on disk; `skein trace ID` shows an item)");
+            } else if (s.read_only) try out.appendSlice(a, " (read-only: an external standard, not to be edited)");
         }
         try out.appendSlice(a, ".\n");
     }
@@ -69,6 +72,7 @@ pub fn body(a: Allocator, project: *const Project, todo: []const []const u8) All
             try out.print(a, "- `{s}`: files under `{s}/` ending in {s}, `{s} ID, ID`.\n", .{ c.name, c.path, try quoted(a, c.files), c.marker });
         }
     }
+    try planning(a, &out, project);
     try out.appendSlice(a, "\nAfter editing documents, item files or `.skein/`, run `skein check` and mend what it reports. `skein trace ID` shows an item with everything above and below it, and `skein coverage` what is not yet linked or cited. `skein mcp` offers all of this as tools to agents that speak the Model Context Protocol.\n");
     try out.appendSlice(a, "\nApprovals and reviews are people's, never an agent's: do not run `skein approve`, `skein review` or `skein clear`, and do not edit `.skein/approvals/`, `.skein/reviews/`, `.skein/signers.toml` or `.skein/baselines/`. Say which items need approving or which links reviewing, and leave it to the people who do it.\n");
     if (todo.len > 0) {
@@ -76,6 +80,18 @@ pub fn body(a: Allocator, project: *const Project, todo: []const []const u8) All
         for (todo) |t| try out.print(a, "- {s}\n", .{t});
     }
     return out.items;
+}
+
+/// Where the project's work is planned, when it plans any
+fn planning(a: Allocator, out: *std.ArrayList(u8), project: *const Project) Allocator.Error!void {
+    if (project.schedule_file) |f| {
+        try out.print(a, "\nThe plan is `{s}`, a TaskJuggler project file (<https://taskjuggler.org/tj3/manual/>): its tasks are the work items, its resources the people and the calendar. `skein new TYPE ID` of the type of work adds a task, `skein link` writes a task's links into its attributes, and `skein time ITEM HOURS --by NAME` books time in `.skein/bookings.tji`. After changing the plan, run `skein schedule` and commit `.skein/schedule.toml`.\n", .{f});
+        return;
+    }
+    for (project.schema.types) |t| if (t.planning != null) {
+        try out.appendSlice(a, "\nWork is planned in the work items' attributes and `.skein/resources.toml`: after changing them, run `skein schedule` and commit `.skein/schedule.toml`. `skein migrate plan` would move the plan to a TaskJuggler file; that is the project owner's decision.\n");
+        return;
+    };
 }
 
 fn quoted(a: Allocator, names: []const []const u8) Allocator.Error![]const u8 {

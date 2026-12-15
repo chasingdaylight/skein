@@ -9,6 +9,7 @@ const std = @import("std");
 const Io = std.Io;
 
 const Report = @import("../Report.zig");
+const fetch = @import("fetch.zig");
 const toml = @import("../toml.zig");
 const write = @import("../toml/write.zig");
 
@@ -40,7 +41,7 @@ pub const Record = struct {
 
 /// The record of `root`; empty when there is none. A record that cannot
 /// be read is reported.
-pub fn read(io: Io, arena: std.mem.Allocator, root: Io.Dir, report: *Report) std.mem.Allocator.Error!Record {
+pub fn read(arena: std.mem.Allocator, io: Io, root: Io.Dir, report: *Report) std.mem.Allocator.Error!Record {
     const source = root.readFileAlloc(io, file, arena, .limited(1 << 24)) catch |e| switch (e) {
         error.OutOfMemory => return error.OutOfMemory,
         error.FileNotFound => return .{},
@@ -61,10 +62,10 @@ pub fn read(io: Io, arena: std.mem.Allocator, root: Io.Dir, report: *Report) std
     if (table.get("repositories")) |repositories| {
         if (repositories != .table) return malformed(report);
         var entries: std.ArrayList(Entry) = .empty;
-        for (repositories.table.keys()) |name| {
-            const t = repositories.table.get(name).?;
+        for (repositories.table.keys(), repositories.table.values()) |name, t| {
             if (t != .table) return malformed(report);
             const commit = string(t.table, "commit") orelse return malformed(report);
+            if (!fetch.isHash(commit)) return notHash(report, commit);
             const fp = string(t.table, "fingerprint") orelse return malformed(report);
             try entries.append(arena, .{ .name = name, .commit = commit, .fingerprint = fp, .id = string(t.table, "id") });
         }
@@ -73,10 +74,10 @@ pub fn read(io: Io, arena: std.mem.Allocator, root: Io.Dir, report: *Report) std
     if (table.get("reached")) |reached| {
         if (reached != .table) return malformed(report);
         var list: std.ArrayList(Reached) = .empty;
-        for (reached.table.keys()) |id| {
-            const t = reached.table.get(id).?;
+        for (reached.table.keys(), reached.table.values()) |id, t| {
             if (t != .table) return malformed(report);
             const commit = string(t.table, "commit") orelse return malformed(report);
+            if (!fetch.isHash(commit)) return notHash(report, commit);
             var through: std.ArrayList([]const u8) = .empty;
             if (t.table.get("through")) |names| {
                 if (names != .array) return malformed(report);
@@ -99,6 +100,11 @@ fn string(table: *const toml.Table, key: []const u8) ?[]const u8 {
 
 fn malformed(report: *Report) std.mem.Allocator.Error!Record {
     try report.add(file, 0, 0, "this is not a record that 'skein pin' writes; write it again with 'skein pin'", .{});
+    return .{};
+}
+
+fn notHash(report: *Report, commit: []const u8) std.mem.Allocator.Error!Record {
+    try report.add(file, 0, 0, "'{s}' is not a whole commit hash; write the record again with 'skein pin'", .{commit});
     return .{};
 }
 
@@ -158,13 +164,13 @@ test "a record reads back as it was written" {
     };
     try tmp.dir.writeFile(std.testing.io, .{ .sub_path = file, .data = try render(a, record) });
     var report: Report = .{ .arena = a };
-    const back = try read(std.testing.io, a, tmp.dir, &report);
+    const back = try read(a, std.testing.io, tmp.dir, &report);
     try std.testing.expect(report.ok());
     try std.testing.expectEqual(2, back.entries.len);
     try std.testing.expectEqualStrings("compiler", back.entries[0].name);
-    try std.testing.expectEqualStrings("example/compiler", find(back.entries, "compiler").?.id.?);
-    try std.testing.expectEqual(null, find(back.entries, "website").?.id);
-    try std.testing.expectEqualStrings("2222222222222222222222222222222222222222222222222222222222222222", find(back.entries, "website").?.fingerprint);
+    try std.testing.expectEqualStrings("example/compiler", (find(back.entries, "compiler") orelse return error.TestUnexpectedNull).id orelse return error.TestUnexpectedNull);
+    try std.testing.expectEqual(null, (find(back.entries, "website") orelse return error.TestUnexpectedNull).id);
+    try std.testing.expectEqualStrings("2222222222222222222222222222222222222222222222222222222222222222", (find(back.entries, "website") orelse return error.TestUnexpectedNull).fingerprint);
     try std.testing.expectEqualStrings("example/grammar", back.reached[0].id);
     try std.testing.expectEqualStrings("website", back.reached[0].through[0]);
 }

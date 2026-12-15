@@ -3,7 +3,7 @@
 // req: vscode.views
 import * as assert from "node:assert/strict";
 import { test } from "node:test";
-import { page, parseLink } from "../../src/page";
+import { nonce, page, parseLink } from "../../src/page";
 
 test("the links of a page: items, places in files, and the web", () => {
   assert.deepEqual(parseLink("skein:item/lex.token"), { kind: "item", id: "lex.token" });
@@ -22,4 +22,10 @@ test("a page: the theme's colors and fonts, a script only by its nonce", () => {
   assert.match(html, /var\(--vscode-editor-font-family\)/);
   assert.match(html, /<title>Trace: &lt;x&gt;<\/title>/);
   assert.match(html, /<h1>x<\/h1>/);
+});
+
+test("a script's nonce: 128 random bits, new for each page (#505)", () => {
+  const one = nonce();
+  assert.match(one, /^[0-9a-f]{32}$/);
+  assert.notEqual(one, nonce());
 });

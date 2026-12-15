@@ -6,6 +6,7 @@
 const std = @import("std");
 const Io = std.Io;
 
+const Graph = @import("Graph.zig");
 const Item = @import("Item.zig");
 const Report = @import("../Report.zig");
 const toml = @import("../toml.zig");
@@ -23,9 +24,30 @@ pub fn fileOf(arena: std.mem.Allocator, dir: []const u8, item: *const Item) std.
     return arena.print("{s}/{s}.toml", .{ dir, subject });
 }
 
+/// `files`, and the file under `dir` each item belongs in now whose records
+/// were read from one of them (`origins`: item ID to file): an item that
+/// moved to another document takes its records along, so writing its old
+/// file again does not drop them
+pub fn withMoved(arena: std.mem.Allocator, dir: []const u8, files: []const []const u8, origins: *const std.array_hash_map.String([]const u8), graph: *const Graph) std.mem.Allocator.Error![]const []const u8 {
+    var out: std.ArrayList([]const u8) = .empty;
+    try out.appendSlice(arena, files);
+    for (origins.keys(), origins.values()) |id, from| {
+        if (!contains(files, from)) continue;
+        const item = graph.find(id) orelse continue;
+        const now = try fileOf(arena, dir, item);
+        if (!std.mem.eql(u8, now, from) and !contains(out.items, now)) try out.append(arena, now);
+    }
+    return out.items;
+}
+
+fn contains(list: []const []const u8, s: []const u8) bool {
+    for (list) |x| if (std.mem.eql(u8, x, s)) return true;
+    return false;
+}
+
 /// Reads every record file under `dir`. Files that cannot be read or are
 /// no TOML are reported and left out.
-pub fn load(io: Io, arena: std.mem.Allocator, root: Io.Dir, dir: []const u8, report: *Report) std.mem.Allocator.Error![]const File {
+pub fn load(arena: std.mem.Allocator, io: Io, root: Io.Dir, dir: []const u8, report: *Report) std.mem.Allocator.Error![]const File {
     var out: std.ArrayList(File) = .empty;
     var d = root.openDir(io, dir, .{ .iterate = true }) catch return out.items;
     defer d.close(io);
@@ -63,9 +85,12 @@ pub fn load(io: Io, arena: std.mem.Allocator, root: Io.Dir, dir: []const u8, rep
 
 /// Writes `file` with `header` (a comment line) and `lines` (each with
 /// its line end), sorted, each once. With no lines the file is deleted.
-pub fn write(io: Io, arena: std.mem.Allocator, root: Io.Dir, file: []const u8, header: []const u8, lines: [][]const u8) !void {
+pub fn write(arena: std.mem.Allocator, io: Io, root: Io.Dir, file: []const u8, header: []const u8, lines: [][]const u8) !void {
     if (lines.len == 0) {
-        root.deleteFile(io, file) catch {};
+        root.deleteFile(io, file) catch |e| switch (e) {
+            error.FileNotFound => {},
+            else => return e,
+        };
         return;
     }
     std.mem.sort([]const u8, lines, {}, struct {

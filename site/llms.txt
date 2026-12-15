@@ -30,6 +30,7 @@ Reference, each feature in full:
 
 - [Writing items](writing-items.md): markers, parts, item files, references, citations
 - [Project files](project-files.md): `.skein/config.toml`, item types, link types, profiles
+- [Planning](planning.md): the plan in TaskJuggler's language (`[schedule] file`), what Skein reads, schedules and checks of it
 - [Commands](commands.md): every command, and the CI job
 - [VS Code](vscode.md): the extension: the Items view, forms, trace, coverage, the plan and the graph, and where to find each
 - [Reviewing and approvals](reviewing.md), [The web interface](web.md) (skein serve, editing in a browser), [The forge](forge.md), [Other repositories](repositories.md), [Test results](results.md)
@@ -38,8 +39,9 @@ Reference, each feature in full:
 
 Skein itself:
 
-- [Design](design.md): how Skein is built, and why
-- [Requirements](requirements/): Skein's own requirements, kept with Skein
+- [Design](swe/design.md): how Skein is built, and why
+- [Requirements](swe/requirements/): Skein's own requirements, kept with Skein
+- [Software documents](swe/software.md): Skein documented as class C software under NPR 7150.2D, with its own template: its plans, requirements, design, traceability, tests and assurance records, a worked example of a project that uses Skein
 
 ## Tools for agents
 

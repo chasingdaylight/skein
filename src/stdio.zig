@@ -37,7 +37,9 @@ pub fn adapt(file: Io.File) Io.File {
 }
 
 // FILE_MODE_INFORMATION's flags (wdm.h)
+// ziglint-ignore: Z006 the name in wdm.h
 const FILE_SYNCHRONOUS_IO_ALERT: windows.ULONG = 0x10;
+// ziglint-ignore: Z006 the name in wdm.h
 const FILE_SYNCHRONOUS_IO_NONALERT: windows.ULONG = 0x20;
 
 /// Whether `handle` was opened for asynchronous (overlapped) I/O. False

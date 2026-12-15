@@ -9,7 +9,7 @@ const stdio = @import("../stdio.zig");
 
 /// Serves until the editor says `exit` or closes the input. The exit
 /// code: 0 after a `shutdown`, 1 otherwise.
-pub fn serve(io: Io, gpa: std.mem.Allocator, version: []const u8) !u8 {
+pub fn serve(gpa: std.mem.Allocator, io: Io, version: []const u8) !u8 {
     var in_buf: [64 * 1024]u8 = undefined;
     var reader = stdio.stdin().readerStreaming(io, &in_buf);
     var out_buf: [64 * 1024]u8 = undefined;

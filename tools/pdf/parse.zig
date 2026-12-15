@@ -182,6 +182,7 @@ pub const Parser = struct {
         var out: std.ArrayList(u8) = .empty;
         var half: ?u8 = null;
         while (self.at < self.src.len and self.src[self.at] != '>') : (self.at += 1) {
+            // zwanzig-disable-next-line swallowed-error -- a character that is no hex digit is skipped, as readers do
             const d = std.fmt.charToDigit(self.src[self.at], 16) catch continue;
             if (half) |h| {
                 try out.append(self.arena, h * 16 + d);
@@ -215,6 +216,7 @@ pub const Parser = struct {
     fn number(self: *Parser) f64 {
         const start = self.at;
         while (self.at < self.src.len and (std.ascii.isDigit(self.src[self.at]) or self.src[self.at] == '.' or self.src[self.at] == '-' or self.src[self.at] == '+')) self.at += 1;
+        // zwanzig-disable-next-line swallowed-error -- a damaged number reads as 0, as readers do
         return std.fmt.parseFloat(f64, self.src[start..self.at]) catch 0;
     }
 };
@@ -239,10 +241,10 @@ test Parser {
     defer arena.deinit();
     var p: Parser = .{ .arena = arena.allocator(), .src = "<< /Type /Page /Kids [3 0 R 4 0 R] /T (a\\(b\\)) /H <48 69> /N -1.5 >> BT" };
     const v = try p.value();
-    try std.testing.expectEqualStrings("Page", v.get("Type").?.name);
-    try std.testing.expectEqual(4, v.get("Kids").?.array[1].ref.num);
-    try std.testing.expectEqualStrings("a(b)", v.get("T").?.string);
-    try std.testing.expectEqualStrings("Hi", v.get("H").?.string);
-    try std.testing.expectEqual(-1.5, v.get("N").?.number);
+    try std.testing.expectEqualStrings("Page", (v.get("Type") orelse return error.TestUnexpectedNull).name);
+    try std.testing.expectEqual(4, (v.get("Kids") orelse return error.TestUnexpectedNull).array[1].ref.num);
+    try std.testing.expectEqualStrings("a(b)", (v.get("T") orelse return error.TestUnexpectedNull).string);
+    try std.testing.expectEqualStrings("Hi", (v.get("H") orelse return error.TestUnexpectedNull).string);
+    try std.testing.expectEqual(-1.5, (v.get("N") orelse return error.TestUnexpectedNull).number);
     try std.testing.expectEqualStrings("BT", (try p.value()).operator);
 }

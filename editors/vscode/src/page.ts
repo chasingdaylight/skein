@@ -2,6 +2,8 @@
 // page styled by VS Code's theme, whose links are sent to the extension.
 // No VS Code here, so that it is tested with Node alone.
 
+import { randomBytes } from "node:crypto";
+
 /** Where a link of a page leads */
 export type Link =
   | { kind: "item"; id: string }
@@ -25,12 +27,9 @@ export function parseLink(href: string): Link | undefined {
   return undefined;
 }
 
-/** A nonce for the page's script */
+/** A nonce for the page's script: 128 bits from a secure source, never Math.random (#505) */
 export function nonce(): string {
-  const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
-  let out = "";
-  for (let i = 0; i < 32; i++) out += chars.charAt(Math.floor(Math.random() * chars.length));
-  return out;
+  return randomBytes(16).toString("hex");
 }
 
 /** The page around `body`, the HTML skein rendered */

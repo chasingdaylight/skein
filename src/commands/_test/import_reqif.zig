@@ -23,7 +23,7 @@ fn expectContains(haystack: []const u8, needle: []const u8) !void {
 }
 
 fn import(a: std.mem.Allocator, root: []const u8, file: []const u8, item_type: []const u8, to: []const u8) ![]const u8 {
-    return (try import_csv.importRows(testing.io, a, .{ .common = .{ .root = root }, .format = .reqif, .paths = &.{file}, .item_type = item_type, .to = to }, "reqif", reqif.rows)).text;
+    return (try import_csv.importRows(a, testing.io, .{ .common = .{ .root = root }, .format = .reqif, .paths = &.{file}, .item_type = item_type, .to = to }, "reqif", reqif.rows)).text;
 }
 
 const doors =
@@ -114,7 +114,7 @@ test "a ReqIF file as DOORS writes one: foreign IDs, XHTML text, an enumeration,
     try expectContains(one, "title = \"Logging\"\n");
     try expectContains(one, "+++\n\nThe system **shall** log:");
     try expectContains(try tmp.dir.readFileAlloc(testing.io, "srs/SRS-002.md", a, .limited(1 << 16)), "refines = [\"SRS-001\"]\n");
-    try expectContains((try check.run(testing.io, a, .{ .root = root })).text, "no problems (2 items");
+    try expectContains((try check.run(a, testing.io, .{ .root = root })).text, "no problems (2 items");
 
     try testing.expect(try reqif.rows(a, "<html/>", "x.reqif") == .failed);
 }
@@ -130,7 +130,7 @@ test "what skein exports comes back the same" {
     try write(tmp.dir, "a/.skein/links/refines.toml", "");
     try write(tmp.dir, "a/spec/sys.md", "%req[sys.a owner=Ann] First & <best>.\n\n%req[sys.b approved refines=sys.a] Second.\n");
     const a_root = try tmp.dir.realPathFileAlloc(testing.io, "a", a);
-    try write(tmp.dir, "b/sys.reqif", (try export_command.run(testing.io, a, .{ .common = .{ .root = a_root }, .what = .reqif })).text);
+    try write(tmp.dir, "b/sys.reqif", (try export_command.run(a, testing.io, .{ .common = .{ .root = a_root }, .what = .reqif })).text);
     try write(tmp.dir, "b/.skein/links/refines.toml", "");
     const b_root = try tmp.dir.realPathFileAlloc(testing.io, "b", a);
     try expectContains(try import(a, b_root, "sys.reqif", "req", "items"), "imported 2 items");

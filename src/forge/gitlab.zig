@@ -9,9 +9,9 @@ const std = @import("std");
 const Io = std.Io;
 
 const Forge = @import("Forge.zig");
-const env = @import("../env.zig");
 const github = @import("github.zig");
 const pulls = @import("pulls.zig");
+const token = @import("token.zig");
 const tool = @import("tool.zig");
 
 /// `group/project` as one path segment: `group%2Fproject`
@@ -20,25 +20,39 @@ fn project(arena: std.mem.Allocator, repository: []const u8) ![]const u8 {
 }
 
 /// What the forge says of issue `r`
-pub fn lookup(io: Io, arena: std.mem.Allocator, forge: *const Forge, r: Forge.Ref) !github.Answer {
-    return switch (try api(io, arena, forge, try arena.print("projects/{s}/issues/{d}", .{ try project(arena, r.repository), r.number }))) {
+pub fn lookup(arena: std.mem.Allocator, io: Io, forge: *const Forge, r: Forge.Ref) !github.Answer {
+    return switch (try api(arena, io, forge, try arena.print("projects/{s}/issues/{d}", .{ try project(arena, r.repository), r.number }))) {
         .body => |json| if (parse(arena, json)) |issue| .{ .found = issue } else .{ .unreachable_ = "the forge gave an answer skein cannot read" },
         .missing => .missing,
         .unreachable_ => |why| .{ .unreachable_ = why },
     };
 }
 
+/// The server `glab` is sent to, always named (`GITLAB_HOST`): else it
+/// goes to its own default host, whichever server it last signed in to
+/// (#403)
+pub fn glabHost(forge: *const Forge) []const u8 {
+    return forge.url orelse "https://gitlab.com";
+}
+
+const token_names: []const []const u8 = &.{"GITLAB_TOKEN"};
+
+/// What `glab` runs with: the server named, and the tokens held back where they may not go
+fn child(forge: *const Forge) tool.Child {
+    return .{ .gitlab_host = glabHost(forge), .withhold = token.heldFromProgram(forge) };
+}
+
 /// GET `path` (`projects/...`) of the forge's REST API: through `glab api`
 /// when it is installed, else over HTTPS
-pub fn api(io: Io, arena: std.mem.Allocator, forge: *const Forge, path: []const u8) !github.Reply {
+pub fn api(arena: std.mem.Allocator, io: Io, forge: *const Forge, path: []const u8) !github.Reply {
     var argv: std.ArrayList([]const u8) = .empty;
     try argv.appendSlice(arena, &.{ "glab", "api", path });
-    if (try tool.cli(io, arena, argv.items, forge.url)) |reply| return reply;
+    if (try tool.cli(arena, io, argv.items, child(forge))) |reply| return reply;
     const base = forge.url orelse try arena.print("https://{s}", .{forge.host()});
     var headers: std.ArrayList(std.http.Header) = .empty;
     try headers.append(arena, .{ .name = "User-Agent", .value = "skein" });
-    if (env.get("GITLAB_TOKEN")) |token| try headers.append(arena, .{ .name = "PRIVATE-TOKEN", .value = token });
-    return tool.https(io, arena, try arena.print("{s}/api/v4/{s}", .{ base, path }), headers.items, forge.host(), "GitLab");
+    if (token.get(forge, token_names)) |t| try headers.append(arena, .{ .name = "PRIVATE-TOKEN", .value = t });
+    return tool.https(arena, io, try arena.print("{s}/api/v4/{s}", .{ base, path }), headers.items, forge.host(), "GitLab");
 }
 
 /// An issue as GitLab's API gives it. `opened` is open; `assignees` are
@@ -49,12 +63,12 @@ pub fn parse(arena: std.mem.Allocator, json: []const u8) ?github.Issue {
     const title = v.object.get("title") orelse return null;
     const state = v.object.get("state") orelse return null;
     if (title != .string or state != .string) return null;
-    var out: github.Issue = .{ .title = title.string, .open = std.mem.eql(u8, state.string, "opened"), .pull = false };
+    var out: github.Issue = .{ .title = title.string, .open = std.mem.eql(u8, state.string, "opened"), .pull = false, .other = github.otherOf(v) };
     if (v.object.get("assignees")) |list| if (list == .array) {
         var logins: std.ArrayList([]const u8) = .empty;
         for (list.array.items) |a| {
             const login = if (a == .object) a.object.get("username") else null;
-            if (login != null and login.? == .string) logins.append(arena, login.?.string) catch return null;
+            if (login) |l| if (l == .string) logins.append(arena, l.string) catch return null;
         }
         out.assignees = logins.items;
     };
@@ -72,7 +86,7 @@ pub fn parse(arena: std.mem.Allocator, json: []const u8) ?github.Issue {
 /// Writes `changes` to issue `r`, through `glab` (which holds the sign-in);
 /// null when it was written, else why not. `body_path` is a file skein may
 /// write the request in.
-pub fn update(io: Io, arena: std.mem.Allocator, forge: *const Forge, r: Forge.Ref, changes: github.Changes, body_path: []const u8) !?[]const u8 {
+pub fn update(arena: std.mem.Allocator, io: Io, forge: *const Forge, r: Forge.Ref, changes: github.Changes, body_path: []const u8) !?[]const u8 {
     const proj = try project(arena, r.repository);
     var body: std.ArrayList(u8) = .empty;
     try body.append(arena, '{');
@@ -80,7 +94,7 @@ pub fn update(io: Io, arena: std.mem.Allocator, forge: *const Forge, r: Forge.Re
     if (changes.assignees) |logins| {
         try body.appendSlice(arena, "\"assignee_ids\":[");
         for (logins, 0..) |l, i| {
-            const id = try userId(io, arena, forge, l) orelse return try arena.print("the forge has no user '{s}'", .{l});
+            const id = try userId(arena, io, forge, l) orelse return try arena.print("the forge has no user '{s}'", .{l});
             try body.print(arena, "{s}{d}", .{ if (i > 0) "," else "", id });
         }
         try body.append(arena, ']');
@@ -92,7 +106,7 @@ pub fn update(io: Io, arena: std.mem.Allocator, forge: *const Forge, r: Forge.Re
         if (title.len == 0) {
             try body.appendSlice(arena, "\"milestone_id\":0");
         } else {
-            const id = try milestoneId(io, arena, forge, proj, title) orelse
+            const id = try milestoneId(arena, io, forge, proj, title) orelse
                 return try arena.print("the forge has no milestone '{s}' in {s}", .{ title, r.repository });
             try body.print(arena, "\"milestone_id\":{d}", .{id});
         }
@@ -102,13 +116,7 @@ pub fn update(io: Io, arena: std.mem.Allocator, forge: *const Forge, r: Forge.Re
         try body.print(arena, "\"state_event\":\"{s}\"", .{if (std.mem.eql(u8, state, "closed")) "close" else "reopen"});
     }
     try body.append(arena, '}');
-    if (Io.Dir.path.dirname(body_path)) |d| Io.Dir.cwd().createDirPath(io, d) catch {};
-    Io.Dir.cwd().writeFile(io, .{ .sub_path = body_path, .data = body.items }) catch return "the request could not be written";
-    defer Io.Dir.cwd().deleteFile(io, body_path) catch {};
-
-    var argv: std.ArrayList([]const u8) = .empty;
-    try argv.appendSlice(arena, &.{ "glab", "api", "--method", "PUT", try arena.print("projects/{s}/issues/{d}", .{ proj, r.number }), "--input", body_path, "-H", "Content-Type: application/json" });
-    const reply = (try tool.cli(io, arena, argv.items, forge.url)) orelse return "glab is not installed: writing to the forge needs it, signed in";
+    const reply = try send(arena, io, forge, "PUT", try arena.print("projects/{s}/issues/{d}", .{ proj, r.number }), body.items, body_path);
     return switch (reply) {
         .body => null,
         .missing => "the forge has no such issue",
@@ -118,36 +126,52 @@ pub fn update(io: Io, arena: std.mem.Allocator, forge: *const Forge, r: Forge.Re
 
 /// Sends the GraphQL request `json` (`{"query": ..., "variables": ...}`):
 /// through `glab` when it is installed, else over HTTPS with `GITLAB_TOKEN`
-pub fn graphql(io: Io, arena: std.mem.Allocator, forge: *const Forge, json: []const u8, body_path: []const u8) anyerror!github.Reply {
-    const reply = try tool.send(io, arena, "glab", null, forge.url, &.{"Content-Type: application/json"}, "POST", "graphql", json, body_path);
-    switch (reply) {
-        .unreachable_ => |why| if (std.mem.startsWith(u8, why, "glab is not installed")) {
-            const base = forge.url orelse try arena.print("https://{s}", .{forge.host()});
-            var headers: std.ArrayList(std.http.Header) = .empty;
-            try headers.append(arena, .{ .name = "User-Agent", .value = "skein" });
-            const token = env.get("GITLAB_TOKEN") orelse return .{ .unreachable_ = "writing to GitLab needs glab, signed in, or a token in GITLAB_TOKEN" };
-            try headers.append(arena, .{ .name = "Authorization", .value = try arena.print("Bearer {s}", .{token}) });
-            return tool.httpsSend(io, arena, .POST, try arena.print("{s}/api/graphql", .{base}), headers.items, json, forge.host(), "GitLab");
-        },
-        else => {},
-    }
-    return reply;
+pub fn graphql(arena: std.mem.Allocator, io: Io, forge: *const Forge, json: []const u8, body_path: []const u8) anyerror!github.Reply {
+    const base = forge.url orelse try arena.print("https://{s}", .{forge.host()});
+    var headers: std.ArrayList(std.http.Header) = .empty;
+    try headers.append(arena, .{ .name = "User-Agent", .value = "skein" });
+    // GraphQL takes the token as a bearer
+    const t = token.get(forge, token_names);
+    if (t) |v| try headers.append(arena, .{ .name = "Authorization", .value = try arena.print("Bearer {s}", .{v}) });
+    return tool.sendOrHttps(arena, io, "glab", null, child(forge), &.{"Content-Type: application/json"}, "POST", "graphql", json, body_path, .{
+        .url = try arena.print("{s}/api/graphql", .{base}),
+        .headers = headers.items,
+        .has_token = t != null,
+        .token_names = "GITLAB_TOKEN",
+        .withheld = try token.withheld(arena, forge, token_names),
+        .host = forge.host(),
+        .name = "GitLab",
+    });
 }
 
-/// Sends `json` to `path` of the forge's REST API, through `glab`
-pub fn send(io: Io, arena: std.mem.Allocator, forge: *const Forge, method: []const u8, path: []const u8, json: []const u8, body_path: []const u8) !github.Reply {
-    return tool.send(io, arena, "glab", null, forge.url, &.{"Content-Type: application/json"}, method, path, json, body_path);
+/// Sends `json` to `path` of the forge's REST API: through `glab` when it is
+/// installed, else over HTTPS with `GITLAB_TOKEN`
+pub fn send(arena: std.mem.Allocator, io: Io, forge: *const Forge, method: []const u8, path: []const u8, json: []const u8, body_path: []const u8) !github.Reply {
+    const base = forge.url orelse try arena.print("https://{s}", .{forge.host()});
+    var headers: std.ArrayList(std.http.Header) = .empty;
+    try headers.append(arena, .{ .name = "User-Agent", .value = "skein" });
+    const t = token.get(forge, token_names);
+    if (t) |v| try headers.append(arena, .{ .name = "PRIVATE-TOKEN", .value = v });
+    return tool.sendOrHttps(arena, io, "glab", null, child(forge), &.{"Content-Type: application/json"}, method, path, json, body_path, .{
+        .url = try arena.print("{s}/api/v4/{s}", .{ base, path }),
+        .headers = headers.items,
+        .has_token = t != null,
+        .token_names = "GITLAB_TOKEN",
+        .withheld = try token.withheld(arena, forge, token_names),
+        .host = forge.host(),
+        .name = "GitLab",
+    });
 }
 
 /// The id of the user `username`
-fn userId(io: Io, arena: std.mem.Allocator, forge: *const Forge, username: []const u8) !?u64 {
-    return firstId(try api(io, arena, forge, try arena.print("users?username={s}", .{username})));
+fn userId(arena: std.mem.Allocator, io: Io, forge: *const Forge, username: []const u8) !?u64 {
+    return firstId(try api(arena, io, forge, try arena.print("users?username={s}", .{username})));
 }
 
 /// The id of the milestone titled `title` of the project `proj`
-fn milestoneId(io: Io, arena: std.mem.Allocator, forge: *const Forge, proj: []const u8, title: []const u8) !?u64 {
+fn milestoneId(arena: std.mem.Allocator, io: Io, forge: *const Forge, proj: []const u8, title: []const u8) !?u64 {
     const encoded = try std.mem.replaceOwned(u8, arena, title, " ", "%20");
-    return firstId(try api(io, arena, forge, try arena.print("projects/{s}/milestones?title={s}", .{ proj, encoded })));
+    return firstId(try api(arena, io, forge, try arena.print("projects/{s}/milestones?title={s}", .{ proj, encoded })));
 }
 
 fn firstId(reply: github.Reply) ?u64 {
@@ -167,25 +191,60 @@ fn firstId(reply: github.Reply) ?u64 {
 
 /// What the forge says of merge request `number` of the project's
 /// repository, with who approved it
-pub fn pull(io: Io, arena: std.mem.Allocator, forge: *const Forge, number: u64) !pulls.Got {
+pub fn pull(arena: std.mem.Allocator, io: Io, forge: *const Forge, number: u64) !pulls.Got {
     const proj = try project(arena, forge.repository);
-    const json = switch (try api(io, arena, forge, try arena.print("projects/{s}/merge_requests/{d}", .{ proj, number }))) {
+    const json = switch (try api(arena, io, forge, try arena.print("projects/{s}/merge_requests/{d}", .{ proj, number }))) {
         .body => |b| b,
         .missing => return .missing,
         .unreachable_ => |why| return .{ .unreachable_ = why },
     };
-    const approvals = switch (try api(io, arena, forge, try arena.print("projects/{s}/merge_requests/{d}/approvals", .{ proj, number }))) {
+    const approvals = switch (try api(arena, io, forge, try arena.print("projects/{s}/merge_requests/{d}/approvals", .{ proj, number }))) {
         .body => |b| b,
         .missing => "{}",
         .unreachable_ => |why| return .{ .unreachable_ = why },
     };
     var got = parsePull(arena, json, approvals) orelse return .{ .unreachable_ = "the forge gave an answer skein cannot read" };
+    // an approver's user says whether it is a bot or a service account (#410)
+    var bots: std.ArrayList([]const u8) = .empty;
+    for (approverIds(arena, approvals)) |a| switch (try api(arena, io, forge, try arena.print("users/{d}", .{a.id}))) {
+        .body => |b| if (isBotUser(arena, b)) try bots.append(arena, a.username),
+        .missing => {},
+        .unreachable_ => |why| return .{ .unreachable_ = why },
+    };
+    got.bots = bots.items;
     // whether the project asks a reviewer to sign in again to approve
-    switch (try api(io, arena, forge, try arena.print("projects/{s}/approvals", .{proj}))) {
+    switch (try api(arena, io, forge, try arena.print("projects/{s}/approvals", .{proj}))) {
         .body => |b| got.reauth = asksReauth(arena, b),
         .missing, .unreachable_ => {},
     }
     return .{ .pull = got };
+}
+
+const Approver = struct { id: u64, username: []const u8 };
+
+/// The approvers of a merge request, with their user ids
+fn approverIds(arena: std.mem.Allocator, approvals_json: []const u8) []const Approver {
+    var out: std.ArrayList(Approver) = .empty;
+    const a = std.json.parseFromSliceLeaky(std.json.Value, arena, approvals_json, .{}) catch return &.{};
+    const list = if (a == .object) a.object.get("approved_by") orelse return &.{} else return &.{};
+    if (list != .array) return &.{};
+    for (list.array.items) |entry| {
+        const user = if (entry == .object) entry.object.get("user") orelse continue else continue;
+        if (user != .object) continue;
+        const id = user.object.get("id") orelse continue;
+        const name = user.object.get("username") orelse continue;
+        if (id != .integer or id.integer <= 0 or name != .string) continue;
+        out.append(arena, .{ .id = @intCast(id.integer), .username = name.string }) catch return &.{};
+    }
+    return out.items;
+}
+
+/// Whether a user, as `GET /users/:id` gives one, is a bot or a service
+/// account: `"bot": true`
+fn isBotUser(arena: std.mem.Allocator, json: []const u8) bool {
+    const v = std.json.parseFromSliceLeaky(std.json.Value, arena, json, .{}) catch return false;
+    const bot = if (v == .object) v.object.get("bot") orelse return false else return false;
+    return bot == .bool and bot.bool;
 }
 
 /// A merge request and its approvals as GitLab's API gives them
@@ -205,8 +264,8 @@ pub fn parsePull(arena: std.mem.Allocator, pull_json: []const u8, approvals_json
     if (a == .object) if (a.object.get("approved_by")) |list| if (list == .array) {
         for (list.array.items) |entry| {
             const user = if (entry == .object) entry.object.get("user") else null;
-            const name = if (user != null and user.? == .object) user.?.object.get("username") else null;
-            if (name != null and name.? == .string) approvers.append(arena, name.?.string) catch return null;
+            const name = if (user) |u| (if (u == .object) u.object.get("username") else null) else null;
+            if (name) |n| if (n == .string) approvers.append(arena, n.string) catch return null;
         }
     };
     std.mem.sort([]const u8, approvers.items, {}, struct {
@@ -250,14 +309,14 @@ test "an issue as GitLab's API gives it" {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
-    const issue = parse(a, "{\"iid\": 4, \"title\": \"Parse\", \"state\": \"opened\", \"assignees\": [{\"username\": \"ann\"}, {\"username\": \"bob\"}], \"milestone\": {\"title\": \"v1\", \"due_date\": \"2027-03-12\"}}").?;
+    const issue = parse(a, "{\"iid\": 4, \"title\": \"Parse\", \"state\": \"opened\", \"assignees\": [{\"username\": \"ann\"}, {\"username\": \"bob\"}], \"milestone\": {\"title\": \"v1\", \"due_date\": \"2027-03-12\"}}") orelse return error.TestUnexpectedNull;
     try std.testing.expectEqualStrings("Parse", issue.title);
     try std.testing.expect(issue.open);
     try std.testing.expect(!issue.pull);
     try std.testing.expectEqualStrings("bob", issue.assignees[1]);
-    try std.testing.expectEqualStrings("v1", issue.milestone.?);
-    try std.testing.expectEqualStrings("2027-03-12", issue.due.?);
-    const closed = parse(a, "{\"title\": \"T\", \"state\": \"closed\", \"milestone\": null}").?;
+    try std.testing.expectEqualStrings("v1", issue.milestone orelse return error.TestUnexpectedNull);
+    try std.testing.expectEqualStrings("2027-03-12", issue.due orelse return error.TestUnexpectedNull);
+    const closed = parse(a, "{\"title\": \"T\", \"state\": \"closed\", \"milestone\": null}") orelse return error.TestUnexpectedNull;
     try std.testing.expect(!closed.open);
     try std.testing.expectEqual(null, closed.milestone);
     try std.testing.expectEqual(null, parse(a, "not json"));
@@ -270,16 +329,38 @@ test "who approved a merge request" {
         \\{"merged_at": "2026-11-21T20:15:00.000Z", "merge_commit_sha": "m1", "diff_refs": {"base_sha": "b1"}}
     ,
         \\{"approved_by": [{"user": {"username": "carol"}}, {"user": {"username": "ann"}}]}
-    ).?;
-    try std.testing.expectEqualStrings("2026-11-21", merged.merged_on.?);
+    ) orelse return error.TestUnexpectedNull;
+    try std.testing.expectEqualStrings("2026-11-21", merged.merged_on orelse return error.TestUnexpectedNull);
     try std.testing.expectEqualStrings("b1", merged.base);
-    try std.testing.expectEqualStrings("m1", merged.merge.?);
+    try std.testing.expectEqualStrings("m1", merged.merge orelse return error.TestUnexpectedNull);
     try std.testing.expectEqualStrings("ann", merged.approvers[0]);
     try std.testing.expectEqualStrings("carol", merged.approvers[1]);
+}
+
+// req: forge.bot-approvals
+test "an approver's id, and whether the user is a bot, as GitLab gives them" {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const ids = approverIds(a,
+        \\{"approved_by": [{"user": {"id": 4481365, "username": "ann"}}, {"user": {"id": 21826781, "username": "GitLabDuo"}}]}
+    );
+    try std.testing.expectEqual(2, ids.len);
+    try std.testing.expectEqual(21826781, ids[1].id);
+    try std.testing.expectEqualStrings("GitLabDuo", ids[1].username);
+    // as `GET /users/21826781` answers for GitLab Duo, and for a person
+    try std.testing.expect(isBotUser(a, "{\"id\":21826781,\"username\":\"GitLabDuo\",\"bot\":true}"));
+    try std.testing.expect(!isBotUser(a, "{\"id\":4481365,\"username\":\"ann\",\"bot\":false}"));
+    try std.testing.expect(!isBotUser(a, "{\"id\":1,\"username\":\"old\"}"));
 }
 
 test "a project path as one segment" {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
     try std.testing.expectEqualStrings("group%2Fsub%2Fproject", try project(arena.allocator(), "group/sub/project"));
+}
+
+test "glab is told the server: gitlab.com, or the forge's own" {
+    try std.testing.expectEqualStrings("https://gitlab.com", glabHost(&.{ .kind = .gitlab, .repository = "g/p" }));
+    try std.testing.expectEqualStrings("https://gitlab.example.com:8443", glabHost(&.{ .kind = .gitlab, .repository = "g/p", .url = "https://gitlab.example.com:8443" }));
 }

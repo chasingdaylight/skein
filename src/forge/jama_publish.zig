@@ -44,7 +44,7 @@ pub const Outcome = union(enum) {
 /// Brings the Jama project of `c` to `wanted`, from the map `entries`; with
 /// `dry_run`, only says what it would do
 pub fn publish(arena: std.mem.Allocator, client: *const jama.Client, c: config.Config, wanted: []const Wanted, entries: []const config.Entry, dry_run: bool) !Outcome {
-    var map: std.StringArrayHashMapUnmanaged(i64) = .empty;
+    var map: std.array_hash_map.String(i64) = .empty;
     for (entries) |e| try map.put(arena, e.id, e.jama);
     var actions: std.ArrayList(Done) = .empty;
     for (wanted) |w| {
@@ -104,7 +104,7 @@ const Triple = struct { from: i64, to: i64, type: i64 };
 
 /// The relationships the links of `wanted` call for, made where Jama has
 /// none, and those Jama has between mapped items that no link calls for
-fn links(arena: std.mem.Allocator, client: *const jama.Client, c: config.Config, wanted: []const Wanted, map: *const std.StringArrayHashMapUnmanaged(i64), dry_run: bool) !union(enum) { done: []const Relationship, failed: []const u8 } {
+fn links(arena: std.mem.Allocator, client: *const jama.Client, c: config.Config, wanted: []const Wanted, map: *const std.array_hash_map.String(i64), dry_run: bool) !union(enum) { done: []const Relationship, failed: []const u8 } {
     var out: std.ArrayList(Relationship) = .empty;
     if (c.links.len == 0 or map.count() == 0) return .{ .done = out.items };
     var have: std.AutoHashMapUnmanaged(Triple, void) = .empty;

@@ -2,6 +2,8 @@ template = ["langspec"]
 
 [project]
 name = "calc"
+# the template's documents (charter, glossary, coverage) are chapters of the specification
+documents = "spec"
 
 # the specification: documents whose paragraphs are rules, terms and examples
 [[sources]]

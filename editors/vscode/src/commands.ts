@@ -28,6 +28,8 @@ export function register(context: vscode.ExtensionContext, server: Server, tree:
   command("skein.copyId", async (node?: { item?: { id: string } }) => {
     if (node?.item) await vscode.env.clipboard.writeText(node.item.id);
   });
+  // from a lens: a place in a file
+  command("skein.openAt", async (uri: string, line: number) => openAt(uri, line));
   command("skein.pickLinked", async (_id: string, linked: { id: string; label: string }[]) => {
     const chosen = await vscode.window.showQuickPick(
       linked.map((l) => ({ label: l.label, id: l.id })),
@@ -45,8 +47,13 @@ export async function openItem(tree: ItemTree, id: string): Promise<void> {
     void vscode.window.showWarningMessage(`skein: there is no item '${id}'`);
     return;
   }
-  const at = new vscode.Position(item.line, 0);
-  await vscode.window.showTextDocument(vscode.Uri.parse(item.uri), { selection: new vscode.Range(at, at), viewColumn: vscode.ViewColumn.One });
+  await openAt(item.uri, item.line);
+}
+
+/** Opens the file `uri` at the start of `line` (counted from 0) */
+export async function openAt(uri: string, line: number): Promise<void> {
+  const at = new vscode.Position(line, 0);
+  await vscode.window.showTextDocument(vscode.Uri.parse(uri), { selection: new vscode.Range(at, at), viewColumn: vscode.ViewColumn.One });
 }
 
 /** The ID of the item under the cursor of the active editor */
@@ -76,7 +83,7 @@ function showVersion(context: vscode.ExtensionContext): void {
     void vscode.window.showWarningMessage(
       configured.trim()
         ? `skein: there is no file '${configured}' (the setting skein.path).`
-        : "skein: this package of the extension carries no skein program for this platform. Install skein and set skein.path, or put it on the PATH.",
+        : "skein: this package of the extension carries no skein program for this platform. Install skein and set skein.path.",
     );
     return;
   }

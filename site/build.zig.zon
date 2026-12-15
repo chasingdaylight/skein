@@ -1,5 +1,5 @@
 // The documentation site, a package of its own: Skein itself fetches
-// nothing (docs/design.md, principle 7), the site's build fetches Zine
+// nothing (docs/swe/design.md, principle 7), the site's build fetches Zine
 // (#322; emanspeaks, 2026-11-27).
 .{
     .name = .skein_site,

@@ -12,16 +12,17 @@ const places_ = @import("../places.zig");
 
 /// The stamp of the files of `places` under `root`, or of all its files
 /// when `places` is null, in hexadecimal
-pub fn of(io: Io, gpa: std.mem.Allocator, root: Io.Dir, places: ?[]const places_.Place) ![16]u8 {
+pub fn of(gpa: std.mem.Allocator, io: Io, root: Io.Dir, places: ?[]const places_.Place) ![16]u8 {
     var hash: std.hash.Wyhash = .init(0);
     if (places) |given| {
         var arena: std.heap.ArenaAllocator = .init(gpa);
         defer arena.deinit();
-        for (try places_.list(io, arena.allocator(), root, given)) |file| {
+        for (try places_.list(arena.allocator(), io, root, given)) |file| {
+            // zwanzig-disable-next-line swallowed-error -- a file gone since it was listed has no stamp
             const st = root.statFile(io, file, .{}) catch continue;
             add(&hash, file, st);
         }
-    } else try all(io, gpa, root, &hash);
+    } else try all(gpa, io, root, &hash);
     var out: [16]u8 = undefined;
     _ = std.mem.print(&out, "{x:0>16}", .{hash.final()}) catch unreachable;
     return out;
@@ -34,7 +35,7 @@ fn add(hash: *std.hash.Wyhash, path: []const u8, st: Io.File.Stat) void {
 }
 
 /// Every file under `root`, as the stamp of a project not read yet
-fn all(io: Io, gpa: std.mem.Allocator, root: Io.Dir, hash: *std.hash.Wyhash) !void {
+fn all(gpa: std.mem.Allocator, io: Io, root: Io.Dir, hash: *std.hash.Wyhash) !void {
     var d = try root.openDir(io, ".", .{ .iterate = true });
     defer d.close(io);
     var walker = try d.walkSelectively(gpa);
@@ -45,6 +46,7 @@ fn all(io: Io, gpa: std.mem.Allocator, root: Io.Dir, hash: *std.hash.Wyhash) !vo
             continue;
         }
         if (entry.kind != .file) continue;
+        // zwanzig-disable-next-line swallowed-error -- a file gone since it was listed has no stamp
         const st = entry.dir.statFile(io, entry.basename, .{}) catch continue;
         // forward slashes, as the places' files are written
         const path = try gpa.dupe(u8, entry.path);

@@ -6,12 +6,12 @@
 //!   `"status"`): what a drag in a view changes, written into the item's
 //!   marker or front matter; then the stored schedule is written again, as
 //!   `skein schedule` writes it. A float item given a start becomes fixed.
+//!   A work item that is a task of the plan is written there (plan_drag.zig).
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const json = std.json;
 
-const Calendar = @import("../planning/Calendar.zig");
 const Item = @import("../graph/Item.zig");
 const Report = @import("../Report.zig");
 const Resources = @import("../planning/Resources.zig");
@@ -22,7 +22,9 @@ const Workspace = @import("../commands/Workspace.zig");
 const attribute = @import("../edit/attribute.zig");
 const day = @import("../planning/day.zig");
 const generated = @import("../render/generated.zig");
+const plan_drag = @import("plan_drag.zig");
 const planning_forge = @import("../planning/forge.zig");
+const tracking = @import("../planning/tracking.zig");
 const protocol = @import("protocol.zig");
 const schedule = @import("../planning/schedule.zig");
 const schedule_command = @import("../commands/schedule.zig");
@@ -40,6 +42,8 @@ const Entry = struct {
     mode: []const u8,
     source: []const u8,
     slack: ?u32 = null,
+    /// its booked hours at its people's rates, with two decimals
+    cost: ?[]const u8 = null,
     critical: bool,
     milestone: bool,
     after: []const []const u8,
@@ -47,10 +51,10 @@ const Entry = struct {
     assignees: []const []const u8,
 };
 
-fn calendarOf(s: *Server, a: Allocator, ws: *const Workspace) Allocator.Error!*const Calendar {
+pub fn resourcesOf(s: *Server, a: Allocator, ws: *const Workspace) Allocator.Error!*const Resources {
     var ignored: Report = .{ .arena = a };
-    const c = try a.create(Calendar);
-    c.* = if (try Resources.of(s.io, a, ws, &ignored)) |r| r.calendar else .every_day;
+    const c = try a.create(Resources);
+    c.* = try Resources.of(a, s.io, ws, &ignored) orelse .none;
     return c;
 }
 
@@ -58,18 +62,19 @@ pub fn scheduleOf(s: *Server, a: Allocator, id: json.Value, params: json.Value) 
     var ws = s.open(a, params) orelse return s.respond(a, id, null);
     defer ws.close();
     if (!ws.items_read) return s.respond(a, id, null);
-    const calendar = try calendarOf(s, a, &ws);
+    const resources = try resourcesOf(s, a, &ws);
+    const calendar = &resources.calendar;
     // what the forge last said, from its cache: no request for each drag
-    const works = (try planning_forge.collect(s.io, a, ws.root, &ws.project, &ws.graph, true)).works;
+    const works = (try planning_forge.collect(a, s.io, ws.root, &ws.project, &ws.graph, true)).works;
     var out: std.ArrayList(Entry) = .empty;
     var statuses: std.ArrayList([]const u8) = .empty;
-    for (try schedule.compute(a, works, calendar)) |*e| {
+    for (try schedule.compute(a, works, resources, try tracking.settings(a, s.io, ws.root, &ws.project))) |*e| {
         // the editor edits this repository's work; other repositories' places it
         if (e.work.repo != null) continue;
         const item = e.work.item;
-        const t = ws.project.schema.itemType(item.type_name).?;
+        const t = ws.project.schema.itemType(item.type_name) orelse continue;
         for (t.statuses) |st| {
-            if (t.tombstone != null and std.mem.eql(u8, st, t.tombstone.?)) continue;
+            if (if (t.tombstone) |had| std.mem.eql(u8, st, had) else false) continue;
             if (!Schema.names.contains(statuses.items, st)) try statuses.append(a, st);
         }
         try out.append(a, .{
@@ -81,12 +86,13 @@ pub fn scheduleOf(s: *Server, a: Allocator, id: json.Value, params: json.Value) 
             .line = if (item.line > 0) item.line - 1 else 0,
             .start = if (e.start) |d| try a.dupe(u8, &day.format(d)) else null,
             .finish = if (e.finish) |d| try a.dupe(u8, &day.format(d)) else null,
-            .duration = e.work.duration,
+            .duration = if (e.work.duration) |d| d.wholeDays(calendar) else null,
             .mode = @tagName(e.mode),
             .source = @tagName(e.source),
             .slack = e.slack,
+            .cost = if (e.cost) |c| try a.print("{d:.2}", .{c}) else null,
             .critical = e.critical(),
-            .milestone = e.work.duration != null and e.work.duration.? == 0,
+            .milestone = e.work.isMilestone(),
             .after = e.work.after,
             .parents = e.work.parents,
             .assignees = e.work.assignees,
@@ -94,7 +100,7 @@ pub fn scheduleOf(s: *Server, a: Allocator, id: json.Value, params: json.Value) 
     }
     var holidays: std.ArrayList([]const u8) = .empty;
     for (calendar.holidays) |h| try holidays.append(a, try a.dupe(u8, &day.format(h)));
-    try s.respond(a, id, .{ .items = out.items, .statuses = statuses.items, .workdays = calendar.workdays, .holidays = holidays.items });
+    try s.respond(a, id, .{ .items = out.items, .statuses = statuses.items, .workdays = calendar.workdays, .holidays = holidays.items, .currency = resources.currency });
 }
 
 fn firstLine(text: []const u8) []const u8 {
@@ -102,7 +108,7 @@ fn firstLine(text: []const u8) []const u8 {
     return p[0 .. std.mem.findScalar(u8, p, '\n') orelse p.len];
 }
 
-const PlanParams = struct {
+pub const PlanParams = struct {
     id: []const u8,
     start: ?[]const u8 = null,
     finish: ?[]const u8 = null,
@@ -115,15 +121,18 @@ pub fn plan(s: *Server, a: Allocator, id: json.Value, params: json.Value) Server
     defer ws.close();
     if (!ws.items_read) return s.respondError(a, id, protocol.error_codes.invalid_params, "skein: the project has problems that stop it being read");
     const item = ws.graph.find(p.id) orelse return s.respondError(a, id, protocol.error_codes.invalid_params, try a.print("skein: there is no item '{s}'", .{p.id}));
-    const t = ws.project.schema.itemType(item.type_name).?;
+    const t = ws.project.schema.itemType(item.type_name) orelse return s.respondError(a, id, protocol.error_codes.invalid_params, try a.print("skein: there is no type '{s}'", .{item.type_name}));
     const roles = t.planning orelse return s.respondError(a, id, protocol.error_codes.invalid_params, try a.print("skein: {s} is no work item", .{item.id}));
+    if (item.task != null and ws.graph.plan != null) return plan_drag.drag(s, a, id, &ws, item, t, p);
     if (ws.project.readOnlySource(item.file)) |src| return s.respondError(a, id, protocol.error_codes.invalid_params, try a.print("skein: {s} is in the read-only source '{s}'", .{ item.id, src.path }));
     if (s.docs.get(try s.uriOf(a, &ws, item.file))) |shown| {
+        // zwanzig-disable-next-line swallowed-error -- a file not on disk is empty there
         const on_disk = ws.root.readFileAlloc(s.io, item.file, a, .limited(1 << 26)) catch "";
         if (!std.mem.eql(u8, on_disk, shown)) return s.respondError(a, id, protocol.error_codes.invalid_params, try a.print("skein: save {s} first: the change is made in the file", .{item.file}));
     }
-    const calendar = try calendarOf(s, a, &ws);
-    const works = (try planning_forge.collect(s.io, a, ws.root, &ws.project, &ws.graph, true)).works;
+    const resources = try resourcesOf(s, a, &ws);
+    const calendar = &resources.calendar;
+    const works = (try planning_forge.collect(a, s.io, ws.root, &ws.project, &ws.graph, true)).works;
     const w = Work.find(works, item.id) orelse return s.respondError(a, id, protocol.error_codes.invalid_params, try a.print("skein: {s} is removed", .{item.id}));
     var edit: Edit = .{ .s = s, .a = a, .ws = &ws, .item = item };
 
@@ -134,12 +143,12 @@ pub fn plan(s: *Server, a: Allocator, id: json.Value, params: json.Value) Server
         // a float item placed by hand is fixed from then on
         if (roles.attribute(.mode)) |m| if (w.mode() != .fixed) try edit.set(m, "fixed", .string);
         // a finish written with the duration moves with the start
-        if (w.finish != null and w.duration != null) if (roles.attribute(.finish)) |f| try edit.set(f, &day.format(calendar.finishOf(start, w.duration.?)), .date);
+        if (w.finish != null) if (w.duration) |span| if (roles.attribute(.finish)) |f| try edit.set(f, &day.format(calendar.finishOf(start, span.wholeDays(calendar))), .date);
     }
     if (p.finish) |text| {
         const finish = day.parse(text) orelse return s.respondError(a, id, protocol.error_codes.invalid_params, try a.print("skein: '{s}' is no date", .{text}));
         const start = (if (p.start) |st| day.parse(st) else null) orelse w.start orelse
-            (try currentStart(a, works, calendar, item.id)) orelse return s.respondError(a, id, protocol.error_codes.invalid_params, try a.print("skein: {s} has no start", .{item.id}));
+            (try currentStart(a, works, resources, try tracking.settings(a, s.io, ws.root, &ws.project), item.id)) orelse return s.respondError(a, id, protocol.error_codes.invalid_params, try a.print("skein: {s} has no start", .{item.id}));
         if (finish < start) return s.respondError(a, id, protocol.error_codes.invalid_params, "skein: the finish is before the start");
         if (roles.attribute(.duration)) |d| try edit.set(d, try a.print("{d}", .{calendar.workingDays(start, finish)}), .integer);
         if (roles.attribute(.finish)) |f| if (w.finish != null or roles.attribute(.duration) == null) try edit.set(f, text, .date);
@@ -149,25 +158,43 @@ pub fn plan(s: *Server, a: Allocator, id: json.Value, params: json.Value) Server
         try edit.status(status);
     }
     if (edit.failed) |message| return s.respondError(a, id, protocol.error_codes.invalid_params, message);
-    // the stored schedule follows the change
-    _ = schedule_command.run(s.io, a, .{ .common = .{ .root = ws.root_path } }) catch |e| switch (e) {
+    try done(s, a, id, &ws, edit.changed);
+}
+
+/// After a drag's changes: the stored schedule written again, the answer, the problems
+pub fn done(s: *Server, a: Allocator, id: json.Value, ws: *const Workspace, changed: usize) Server.Error!void {
+    _ = schedule_command.run(a, s.io, .{ .common = .{ .root = ws.root_path } }) catch |e| switch (e) {
         error.OutOfMemory => return error.OutOfMemory,
         else => {},
     };
-    try s.respond(a, id, .{ .changed = edit.changed });
+    try s.respond(a, id, .{ .changed = changed });
     try s.publishAll(a);
 }
 
+/// The days the schedule gives an item now
+pub const Dates = struct { start: ?day.Day, finish: ?day.Day };
+
+/// The days the schedule gives the item `item_id` now; null when it is not scheduled
+pub fn datesOf(s: *Server, a: Allocator, ws: *Workspace, item_id: []const u8) Server.Error!?Dates {
+    if (!ws.items_read) return null;
+    const resources = try resourcesOf(s, a, ws);
+    const works = (try planning_forge.collect(a, s.io, ws.root, &ws.project, &ws.graph, true)).works;
+    for (try schedule.compute(a, works, resources, try tracking.settings(a, s.io, ws.root, &ws.project))) |e| {
+        if (std.mem.eql(u8, e.work.item.id, item_id)) return .{ .start = e.start, .finish = e.finish };
+    }
+    return null;
+}
+
 /// The start the schedule gives an item now
-fn currentStart(a: Allocator, works: []Work, calendar: *const Calendar, item_id: []const u8) Allocator.Error!?day.Day {
-    for (try schedule.compute(a, works, calendar)) |e| {
+fn currentStart(a: Allocator, works: []Work, resources: *const Resources, settings: schedule.Settings, item_id: []const u8) Allocator.Error!?day.Day {
+    for (try schedule.compute(a, works, resources, settings)) |e| {
         if (std.mem.eql(u8, e.work.item.id, item_id)) return e.start;
     }
     return null;
 }
 
 /// The changes to one item's file, made one after another
-const Edit = struct {
+pub const Edit = struct {
     s: *Server,
     a: Allocator,
     ws: *const Workspace,
@@ -185,7 +212,7 @@ const Edit = struct {
         try self.write(edited, key);
     }
 
-    fn status(self: *Edit, value: []const u8) Allocator.Error!void {
+    pub fn status(self: *Edit, value: []const u8) Allocator.Error!void {
         if (self.failed != null) return;
         const text = self.read() orelse return;
         const edited = if (self.item.in_document) try attribute.markerWord(self.a, text, self.item.line, self.item.status, value) else try attribute.frontMatter(self.a, text, "status", try self.a.print("\"{s}\"", .{value}));

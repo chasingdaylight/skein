@@ -66,8 +66,8 @@ pub const Data = struct {
 
 /// Writes `data` as the mirror under `root`, replacing what was mirrored; the
 /// directory ignores itself in git unless `committed`
-pub fn save(io: Io, arena: std.mem.Allocator, root: Io.Dir, data: Data, committed: bool) !void {
-    root.deleteTree(io, dir) catch {};
+pub fn save(arena: std.mem.Allocator, io: Io, root: Io.Dir, data: Data, committed: bool) !void {
+    try root.deleteTree(io, dir);
     try root.createDirPath(io, dir ++ "/issues");
     try root.createDirPath(io, dir ++ "/pulls");
     try root.createDirPath(io, dir ++ "/milestones");
@@ -109,13 +109,13 @@ fn milestoneText(arena: std.mem.Allocator, m: Milestone) ![]const u8 {
 }
 
 /// The mirror under `root`; null when there is none
-pub fn load(io: Io, arena: std.mem.Allocator, root: Io.Dir) !?Data {
-    const head = (try table(io, arena, root, dir ++ "/mirror.toml")) orelse return null;
+pub fn load(arena: std.mem.Allocator, io: Io, root: Io.Dir) !?Data {
+    const head = (try table(arena, io, root, dir ++ "/mirror.toml")) orelse return null;
     const kind = std.meta.stringToEnum(Forge.Kind, str(head, "kind") orelse return null) orelse return null;
     var issues: std.ArrayList(Issue) = .empty;
     for ([_][]const u8{ "issues", "pulls" }) |sub| {
-        for (try names(io, arena, root, try arena.print("{s}/{s}", .{ dir, sub }))) |name| {
-            const t = (try table(io, arena, root, try arena.print("{s}/{s}/{s}", .{ dir, sub, name }))) orelse continue;
+        for (try names(arena, io, root, try arena.print("{s}/{s}", .{ dir, sub }))) |name| {
+            const t = (try table(arena, io, root, try arena.print("{s}/{s}/{s}", .{ dir, sub, name }))) orelse continue;
             try issues.append(arena, try issueOf(arena, t, std.mem.eql(u8, sub, "pulls")));
         }
     }
@@ -125,12 +125,12 @@ pub fn load(io: Io, arena: std.mem.Allocator, root: Io.Dir) !?Data {
         }
     }.lt);
     var milestones: std.ArrayList(Milestone) = .empty;
-    for (try names(io, arena, root, dir ++ "/milestones")) |name| {
-        const t = (try table(io, arena, root, try arena.print("{s}/milestones/{s}", .{ dir, name }))) orelse continue;
+    for (try names(arena, io, root, dir ++ "/milestones")) |name| {
+        const t = (try table(arena, io, root, try arena.print("{s}/milestones/{s}", .{ dir, name }))) orelse continue;
         try milestones.append(arena, .{ .number = num(t, "number"), .title = str(t, "title") orelse "", .description = str(t, "description") orelse "", .open = !std.mem.eql(u8, str(t, "state") orelse "open", "closed"), .due = str(t, "due") });
     }
     var labels: std.ArrayList(Label) = .empty;
-    if (try table(io, arena, root, dir ++ "/labels.toml")) |t| if (t.get("labels")) |ls| if (ls == .array) {
+    if (try table(arena, io, root, dir ++ "/labels.toml")) |t| if (t.get("labels")) |ls| if (ls == .array) {
         for (ls.array.values()) |l| if (l == .table) try labels.append(arena, .{ .name = str(l.table, "name") orelse "", .color = str(l.table, "color") orelse "", .description = str(l.table, "description") orelse "" });
     };
     return .{ .kind = kind, .repository = str(head, "repository") orelse return null, .url = str(head, "url"), .issues = issues.items, .milestones = milestones.items, .labels = labels.items };
@@ -159,7 +159,7 @@ fn issueOf(arena: std.mem.Allocator, t: *const toml.Table, pull: bool) !Issue {
     };
 }
 
-fn table(io: Io, arena: std.mem.Allocator, root: Io.Dir, path: []const u8) !?*toml.Table {
+fn table(arena: std.mem.Allocator, io: Io, root: Io.Dir, path: []const u8) !?*toml.Table {
     const text = root.readFileAlloc(io, path, arena, .limited(1 << 24)) catch return null;
     var diag: toml.Diagnostic = .{};
     return toml.parse(arena, text, &diag) catch |e| switch (e) {
@@ -169,7 +169,7 @@ fn table(io: Io, arena: std.mem.Allocator, root: Io.Dir, path: []const u8) !?*to
 }
 
 /// The names of the files in `path`, in order
-fn names(io: Io, arena: std.mem.Allocator, root: Io.Dir, path: []const u8) ![]const []const u8 {
+fn names(arena: std.mem.Allocator, io: Io, root: Io.Dir, path: []const u8) ![]const []const u8 {
     var out: std.ArrayList([]const u8) = .empty;
     var d = root.openDir(io, path, .{ .iterate = true }) catch return out.items;
     defer d.close(io);
@@ -209,22 +209,28 @@ fn list(arena: std.mem.Allocator, t: *const toml.Table, key: []const u8) ![]cons
 
 /// What the mirror says of issue `r` of the project's own repository; null
 /// when there is no mirror or it does not have the issue
-pub fn answer(io: Io, arena: std.mem.Allocator, root: Io.Dir, r: Forge.Ref) !?github.Answer {
-    const head = (try table(io, arena, root, dir ++ "/mirror.toml")) orelse return null;
+pub fn answer(arena: std.mem.Allocator, io: Io, root: Io.Dir, r: Forge.Ref) !?github.Answer {
+    const i = try issue(arena, io, root, r) orelse return null;
+    var due: ?[]const u8 = null;
+    if (i.milestone) |m| due = try milestoneDue(arena, io, root, m);
+    return .{ .found = .{ .title = i.title, .open = i.open, .pull = i.pull, .assignees = i.assignees, .milestone = i.milestone, .due = due } };
+}
+
+/// Issue or pull request `r` of the project's own repository, with its
+/// comments, as mirrored; null when there is no mirror or it does not have it
+pub fn issue(arena: std.mem.Allocator, io: Io, root: Io.Dir, r: Forge.Ref) std.mem.Allocator.Error!?Issue {
+    const head = (try table(arena, io, root, dir ++ "/mirror.toml")) orelse return null;
     if (!std.mem.eql(u8, str(head, "repository") orelse "", r.repository)) return null;
     for ([_][]const u8{ "issues", "pulls" }) |sub| {
-        const t = (try table(io, arena, root, try arena.print("{s}/{s}/{d}.toml", .{ dir, sub, r.number }))) orelse continue;
-        const i = try issueOf(arena, t, std.mem.eql(u8, sub, "pulls"));
-        var due: ?[]const u8 = null;
-        if (i.milestone) |m| due = try milestoneDue(io, arena, root, m);
-        return .{ .found = .{ .title = i.title, .open = i.open, .pull = i.pull, .assignees = i.assignees, .milestone = i.milestone, .due = due } };
+        const t = (try table(arena, io, root, try arena.print("{s}/{s}/{d}.toml", .{ dir, sub, r.number }))) orelse continue;
+        return try issueOf(arena, t, std.mem.eql(u8, sub, "pulls"));
     }
     return null;
 }
 
-fn milestoneDue(io: Io, arena: std.mem.Allocator, root: Io.Dir, title: []const u8) !?[]const u8 {
-    for (try names(io, arena, root, dir ++ "/milestones")) |name| {
-        const t = (try table(io, arena, root, try arena.print("{s}/milestones/{s}", .{ dir, name }))) orelse continue;
+fn milestoneDue(arena: std.mem.Allocator, io: Io, root: Io.Dir, title: []const u8) !?[]const u8 {
+    for (try names(arena, io, root, dir ++ "/milestones")) |name| {
+        const t = (try table(arena, io, root, try arena.print("{s}/milestones/{s}", .{ dir, name }))) orelse continue;
         if (std.mem.eql(u8, str(t, "title") orelse "", title)) return str(t, "due");
     }
     return null;

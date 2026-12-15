@@ -8,6 +8,7 @@
 //! the forge's API (forge.js, #283).
 
 const std = @import("std");
+const file_reads = @import("../files.zig");
 const Io = std.Io;
 
 const Workspace = @import("../commands/Workspace.zig");
@@ -26,21 +27,29 @@ pub const Carried = struct { count: usize, bytes: usize };
 
 pub const Outcome = union(enum) { ok: Carried, failed: []const u8 };
 
-/// Writes the edit mode into the site at `out`, whose pages are `pages`
-/// (paths in the site); what of the project's files it carries
-pub fn write(io: Io, arena: std.mem.Allocator, ws: *const Workspace, out: Io.Dir, wasm_path: []const u8, pages: []const []const u8) !Outcome {
+/// skein for WebAssembly, read from `wasm_path`; or why it cannot be used.
+/// `render` reads it before it writes anything, so a refusal does nothing.
+pub fn read(arena: std.mem.Allocator, io: Io, wasm_path: []const u8) !union(enum) { ok: []const u8, failed: []const u8 } {
     const wasm = Io.Dir.cwd().readFileAlloc(io, wasm_path, arena, .limited(64 << 20)) catch |e| return .{ .failed = try arena.print("--wasm: cannot read '{s}' ({t}); build it with zig build wasm, or take skein-vVERSION-wasm32-wasi.wasm from a release", .{ wasm_path, e }) };
     if (wasm.len < 8 or !std.mem.eql(u8, wasm[0..4], "\x00asm")) return .{ .failed = try arena.print("--wasm: '{s}' is not a WebAssembly module", .{wasm_path}) };
+    return .{ .ok = wasm };
+}
+
+/// Writes the edit mode, with the module `wasm` (from `read`), into the site
+/// at `out`, whose pages are `pages` (paths in the site); what of the
+/// project's files it carries
+pub fn write(arena: std.mem.Allocator, io: Io, ws: *Workspace, out: Io.Dir, wasm: []const u8, pages: []const []const u8) !Outcome {
     try out.createDirPath(io, dir);
     try out.writeFile(io, .{ .sub_path = dir ++ "/skein.wasm", .data = wasm });
     try out.writeFile(io, .{ .sub_path = dir ++ "/wasi.js", .data = @embedFile("../serve/wasi.js") });
     try out.writeFile(io, .{ .sub_path = dir ++ "/static.js", .data = @embedFile("../serve/static.js") });
     try out.writeFile(io, .{ .sub_path = dir ++ "/edit.js", .data = @embedFile("../serve/edit.js") });
     try out.writeFile(io, .{ .sub_path = dir ++ "/forge.js", .data = @embedFile("../serve/forge.js") });
-    if (ws.project.forge) |forge| try out.writeFile(io, .{ .sub_path = dir ++ "/forge.json", .data = try forgeConfig(io, arena, ws, forge) });
-    const carried = try projectFiles(io, arena, ws);
+    if (ws.project.forge) |forge| try out.writeFile(io, .{ .sub_path = dir ++ "/forge.json", .data = try forgeConfig(arena, io, ws, forge) });
+    const carried = try projectFiles(arena, io, ws);
     try out.writeFile(io, .{ .sub_path = dir ++ "/files.json", .data = carried.json });
     for (pages) |page| {
+        // zwanzig-disable-next-line swallowed-error -- a page that cannot be read gets no edit mode
         const html = out.readFileAlloc(io, page, arena, .limited(1 << 28)) catch continue;
         try out.writeFile(io, .{ .sub_path = page, .data = try withScripts(arena, page, html) });
     }
@@ -61,7 +70,7 @@ pub fn withScripts(arena: std.mem.Allocator, page: []const u8, html: []const u8)
 /// repository, its web and API addresses, the branch changes go to (null:
 /// the repository's default), the project's directory in the repository,
 /// and the way the project saves (`[serve] save`)
-fn forgeConfig(io: Io, arena: std.mem.Allocator, ws: *const Workspace, forge: Forge) ![]const u8 {
+fn forgeConfig(arena: std.mem.Allocator, io: Io, ws: *const Workspace, forge: Forge) ![]const u8 {
     const web = std.mem.trimEnd(u8, forge.url orelse switch (forge.kind) {
         .github => "https://github.com",
         .gitlab => "https://gitlab.com",
@@ -72,9 +81,9 @@ fn forgeConfig(io: Io, arena: std.mem.Allocator, ws: *const Workspace, forge: Fo
         .gitlab => try arena.print("{s}/api/v4", .{web}),
         .forgejo => try arena.print("{s}/api/v1", .{web}),
     };
-    const start = try changes.current(io, arena, ws.root);
+    const start = try changes.current(arena, io, ws.root);
     const branch = ws.project.workflow.branch orelse if (start != null and changes.changeOf(start) == null) start else null;
-    const prefix_out = if (try changes.ignored(io, arena, ws.root)) "" else try git.output(io, arena, ws.root, &.{ "rev-parse", "--show-prefix" }) orelse "";
+    const prefix_out = if (try changes.ignored(arena, io, ws.root)) "" else try git.output(arena, io, ws.root, &.{ "rev-parse", "--show-prefix" }) orelse "";
     const prefix = std.mem.trim(u8, prefix_out, " \r\n");
     return arena.print("{f}", .{std.json.fmt(.{
         .kind = @tagName(forge.kind),
@@ -91,13 +100,13 @@ fn forgeConfig(io: Io, arena: std.mem.Allocator, ws: *const Workspace, forge: Fo
 /// JSON object of path and text: the configuration and schema, the
 /// sources' Markdown, the files the citation sets read, the results; text
 /// only, and not the rest of the repository (#304)
-fn projectFiles(io: Io, arena: std.mem.Allocator, ws: *const Workspace) !struct { json: []const u8, count: usize } {
+fn projectFiles(arena: std.mem.Allocator, io: Io, ws: *Workspace) !struct { json: []const u8, count: usize } {
     var out: std.Io.Writer.Allocating = .init(arena);
     const w = &out.writer;
     try w.writeAll("{");
     var count: usize = 0;
-    for (try places.list(io, arena, ws.root, try places.of(arena, &ws.project, .check))) |file| {
-        const text = ws.root.readFileAlloc(io, file, arena, .limited(largest)) catch continue;
+    for (try places.list(arena, io, ws.root, try places.of(arena, &ws.project, ws.graph.planFiles(), .check))) |file| {
+        const text = try file_reads.readOrWarn(arena, io, ws.root, file, .limited(largest), &ws.report, "the pages do not edit it") orelse continue;
         if (!std.unicode.utf8ValidateSlice(text)) continue;
         if (count > 0) try w.writeAll(",");
         try w.print("{f}:{f}", .{ std.json.fmt(file, .{}), std.json.fmt(text, .{}) });

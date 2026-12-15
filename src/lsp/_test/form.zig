@@ -61,7 +61,7 @@ const Session = struct {
     fn request(self: *Session, method: []const u8, params: []const u8) !json.Value {
         self.next_id += 1;
         for (try self.send("{{\"jsonrpc\":\"2.0\",\"id\":{d},\"method\":\"{s}\",\"params\":{s}}}", .{ self.next_id, method, params })) |m| {
-            if (m.object.get("id") != null) return m.object.get("result") orelse m.object.get("error").?;
+            if (m.object.get("id") != null) return m.object.get("result") orelse (m.object.get("error") orelse return error.TestUnexpectedNull);
         }
         return error.TestUnexpectedResult;
     }
@@ -71,8 +71,8 @@ const Session = struct {
     }
 };
 
-fn get(v: json.Value, name: []const u8) json.Value {
-    return v.object.get(name).?;
+fn get(v: json.Value, name: []const u8) !json.Value {
+    return v.object.get(name) orelse return error.TestUnexpectedNull;
 }
 
 test "skein/form: the item and what its type allows" {
@@ -80,23 +80,29 @@ test "skein/form: the item and what its type allows" {
     try s.init();
     defer s.deinit();
     const f = try s.request("skein/form", "{\"id\":\"lex.token\"}");
-    try testing.expectEqualStrings("syntax", get(get(f, "item"), "category").string);
-    try testing.expectEqualStrings("s0", get(get(get(f, "item"), "attributes"), "stage").string);
-    const t = get(f, "type");
-    try testing.expectEqual(2, get(t, "categories").array.items.len);
-    try testing.expectEqualStrings("stage", get(get(t, "attributes").array.items[0], "name").string);
-    const link = get(t, "links").array.items[0];
-    try testing.expectEqualStrings("refines", get(link, "name").string);
-    try testing.expectEqualStrings("REQ-001", get(link, "targets").array.items[0].string);
-    try testing.expectEqualStrings("spec/lex.md", get(f, "documents").array.items[0].string);
+    try testing.expectEqualStrings("syntax", (try get(try get(f, "item"), "category")).string);
+    try testing.expectEqualStrings("s0", (try get(try get(try get(f, "item"), "attributes"), "stage")).string);
+    const t = try get(f, "type");
+    try testing.expectEqual(2, (try get(t, "categories")).array.items.len);
+    try testing.expectEqualStrings("stage", (try get((try get(t, "attributes")).array.items[0], "name")).string);
+    const link = (try get(t, "links")).array.items[0];
+    try testing.expectEqualStrings("refines", (try get(link, "name")).string);
+    try testing.expectEqualStrings("REQ-001", (try get(link, "targets")).array.items[0].string);
+    try testing.expectEqualStrings("spec/lex.md", (try get(f, "documents")).array.items[0].string);
     // a new req goes into a file of its own
-    try testing.expect(get(try s.request("skein/form", "{\"type\":\"req\"}"), "itemFiles").bool);
+    try testing.expect((try get(try s.request("skein/form", "{\"type\":\"req\"}"), "itemFiles")).bool);
 }
 
 test "skein/saveItem: a marker, front matter, and new items" {
     var s: Session = undefined;
     try s.init();
     defer s.deinit();
+    // an editor holding the document with changes that are not saved stops it
+    const uri = try uri_paths.fromPath(s.arena.allocator(), try s.tmp.dir.realPathFileAlloc(testing.io, "spec/lex.md", s.arena.allocator()), s.server.style);
+    _ = try s.send("{{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/didOpen\",\"params\":{{\"textDocument\":{{\"uri\":\"{s}\",\"text\":\"changed\"}}}}}}", .{uri});
+    try testing.expectEqualStrings("skein: save spec/lex.md first: the change is made in the file", (try get(try s.request("skein/saveItem", "{\"id\":\"lex.token\",\"type\":\"rule\",\"category\":\"legality\"}"), "message")).string);
+    try testing.expectEqualStrings("skein: save spec/lex.md first: the change is made in the file", (try get(try s.request("skein/saveItem", "{\"new\":true,\"id\":\"lex.space\",\"type\":\"rule\",\"document\":\"spec/lex.md\",\"text\":\"x\"}"), "message")).string);
+    _ = try s.send("{{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/didClose\",\"params\":{{\"textDocument\":{{\"uri\":\"{s}\"}}}}}}", .{uri});
     // the marker: another category, a status, a value taken out, a link added
     _ = try s.request("skein/saveItem", "{\"id\":\"lex.token\",\"type\":\"rule\",\"category\":\"legality\",\"status\":\"approved\",\"attributes\":{\"stage\":\"\"},\"links\":{\"refines\":[\"REQ-001\"]}}");
     try testing.expectEqualStrings("# Lexical\n\n%rule[lex.token legality approved refines=REQ-001] A token.\n", try s.read("spec/lex.md"));
@@ -105,13 +111,15 @@ test "skein/saveItem: a marker, front matter, and new items" {
     try testing.expectEqualStrings("+++\nid = \"REQ-001\"\npriority = 2\nstatus = \"approved\"\n+++\n\nThe first.\n", try s.read("needs/REQ-001.md"));
     // a new req: the next number, in a file of its own, with its text
     const made = try s.request("skein/saveItem", "{\"new\":true,\"type\":\"req\",\"text\":\"The second.\",\"attributes\":{\"priority\":\"1\"}}");
-    try testing.expectEqualStrings("REQ-002", get(made, "id").string);
+    try testing.expectEqualStrings("REQ-002", (try get(made, "id")).string);
     const second = try s.read("needs/REQ-002.md");
     try testing.expect(std.mem.find(u8, second, "priority = 1") != null);
     try testing.expect(std.mem.endsWith(u8, second, "The second.\n"));
     // a new rule, at the end of the document chosen
     _ = try s.request("skein/saveItem", "{\"new\":true,\"id\":\"lex.space\",\"type\":\"rule\",\"category\":\"syntax\",\"document\":\"spec/lex.md\",\"text\":\"White space.\"}");
     try testing.expect(std.mem.endsWith(u8, try s.read("spec/lex.md"), "\n\n%rule[lex.space syntax] White space.\n"));
+    // a document out of the sources is refused, and nothing written (#498)
+    try testing.expectEqualStrings("skein: ../outside.md is not a document of the project's sources", (try get(try s.request("skein/saveItem", "{\"new\":true,\"id\":\"lex.out\",\"type\":\"rule\",\"category\":\"syntax\",\"document\":\"../outside.md\",\"text\":\"Out.\"}"), "message")).string);
     // what check would refuse is refused
-    try testing.expectEqualStrings("skein: 'odd' is not a category of a 'rule'", get(try s.request("skein/saveItem", "{\"id\":\"lex.token\",\"type\":\"rule\",\"category\":\"odd\"}"), "message").string);
+    try testing.expectEqualStrings("skein: 'odd' is not a category of a 'rule'", (try get(try s.request("skein/saveItem", "{\"id\":\"lex.token\",\"type\":\"rule\",\"category\":\"odd\"}"), "message")).string);
 }

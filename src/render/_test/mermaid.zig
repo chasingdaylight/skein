@@ -32,7 +32,7 @@ test "a mermaid block is a diagram, and mermaid.js comes only with one" {
     const root = try tmp.dir.realPathFileAlloc(testing.io, ".", a);
 
     const site = try std.Io.Dir.path.join(a, &.{ root, "site" });
-    try testing.expectEqual(.ok, (try render_command.run(testing.io, a, .{ .common = .{ .root = root }, .out = site, .format = .html })).status);
+    try testing.expectEqual(.ok, (try render_command.run(a, testing.io, .{ .common = .{ .root = root }, .out = site, .format = .html })).status);
     const states = try tmp.dir.readFileAlloc(testing.io, "site/spec/flow/states.html", a, .limited(1 << 20));
     try expectContains(states, "<pre class=\"mermaid\">graph TD\n  A --&gt; B\n</pre>");
     try expectContains(states, "<script src=\"../../mermaid.min.js\"></script>");
@@ -44,7 +44,7 @@ test "a mermaid block is a diagram, and mermaid.js comes only with one" {
 
     // a document stands alone: mermaid.js inside it
     const docs = try std.Io.Dir.path.join(a, &.{ root, "docs" });
-    try testing.expectEqual(.ok, (try render_command.run(testing.io, a, .{ .common = .{ .root = root }, .out = docs, .format = .document })).status);
+    try testing.expectEqual(.ok, (try render_command.run(a, testing.io, .{ .common = .{ .root = root }, .out = docs, .format = .document })).status);
     const alone = try tmp.dir.readFileAlloc(testing.io, "docs/spec/flow/states.html", a, .limited(1 << 26));
     try testing.expect(alone.len > vendor.mermaid.len);
     try testing.expect(std.mem.find(u8, alone, "<script src=") == null);
