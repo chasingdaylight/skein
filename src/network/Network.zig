@@ -179,7 +179,7 @@ fn read(io: Io, arena: std.mem.Allocator, root: Io.Dir, root_path: []const u8, g
         m.graph = try Graph.load(io, arena, o.dir, &m.project, &ignored);
         if (m.graph.plan) |*plan| plan.settle(&m.project);
         m.recorded = try record.read(io, arena, o.dir, &ignored);
-        m.resources = o.dir.readFileAlloc(io, resources_file, arena, .limited(1 << 22)) catch null;
+        m.resources = try resourcesOf(io, arena, o.dir, m);
         return;
     }
     const gitlink = if (o.fetched) null else try submoduleCommit(io, arena, root, m.repository.path.?);
@@ -224,7 +224,20 @@ fn read(io: Io, arena: std.mem.Allocator, root: Io.Dir, root_path: []const u8, g
     m.project = snap.project;
     m.graph = snap.graph;
     m.recorded = try record.read(io, arena, snap.dir, &ignored);
-    m.resources = snap.dir.readFileAlloc(io, resources_file, arena, .limited(1 << 22)) catch null;
+    m.resources = try resourcesOf(io, arena, snap.dir, m);
+}
+
+/// The member's file of people and the calendar; null when it has none, or
+/// when it cannot be read, which makes the member unavailable (#451)
+fn resourcesOf(io: Io, arena: std.mem.Allocator, dir: Io.Dir, m: *Member) std.mem.Allocator.Error!?[]const u8 {
+    return dir.readFileAlloc(io, resources_file, arena, .limited(1 << 22)) catch |e| switch (e) {
+        error.OutOfMemory => return error.OutOfMemory,
+        error.FileNotFound => null,
+        else => {
+            m.unavailable = try arena.print("its {s} cannot be read ({t})", .{ resources_file, e });
+            return null;
+        },
+    };
 }
 
 /// The file of people and the calendar, in a repository

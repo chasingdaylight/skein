@@ -8,6 +8,7 @@
 //! the forge's API (forge.js, #283).
 
 const std = @import("std");
+const file_reads = @import("../files.zig");
 const Io = std.Io;
 
 const Workspace = @import("../commands/Workspace.zig");
@@ -37,7 +38,7 @@ pub fn read(io: Io, arena: std.mem.Allocator, wasm_path: []const u8) !union(enum
 /// Writes the edit mode, with the module `wasm` (from `read`), into the site
 /// at `out`, whose pages are `pages` (paths in the site); what of the
 /// project's files it carries
-pub fn write(io: Io, arena: std.mem.Allocator, ws: *const Workspace, out: Io.Dir, wasm: []const u8, pages: []const []const u8) !Outcome {
+pub fn write(io: Io, arena: std.mem.Allocator, ws: *Workspace, out: Io.Dir, wasm: []const u8, pages: []const []const u8) !Outcome {
     try out.createDirPath(io, dir);
     try out.writeFile(io, .{ .sub_path = dir ++ "/skein.wasm", .data = wasm });
     try out.writeFile(io, .{ .sub_path = dir ++ "/wasi.js", .data = @embedFile("../serve/wasi.js") });
@@ -98,13 +99,13 @@ fn forgeConfig(io: Io, arena: std.mem.Allocator, ws: *const Workspace, forge: Fo
 /// JSON object of path and text: the configuration and schema, the
 /// sources' Markdown, the files the citation sets read, the results; text
 /// only, and not the rest of the repository (#304)
-fn projectFiles(io: Io, arena: std.mem.Allocator, ws: *const Workspace) !struct { json: []const u8, count: usize } {
+fn projectFiles(io: Io, arena: std.mem.Allocator, ws: *Workspace) !struct { json: []const u8, count: usize } {
     var out: std.Io.Writer.Allocating = .init(arena);
     const w = &out.writer;
     try w.writeAll("{");
     var count: usize = 0;
     for (try places.list(io, arena, ws.root, try places.of(arena, &ws.project, ws.graph.planFiles(), .check))) |file| {
-        const text = ws.root.readFileAlloc(io, file, arena, .limited(largest)) catch continue;
+        const text = try file_reads.readOrWarn(io, arena, ws.root, file, .limited(largest), &ws.report, "the pages do not edit it") orelse continue;
         if (!std.unicode.utf8ValidateSlice(text)) continue;
         if (count > 0) try w.writeAll(",");
         try w.print("{f}:{f}", .{ std.json.fmt(file, .{}), std.json.fmt(text, .{}) });

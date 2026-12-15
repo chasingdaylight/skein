@@ -5,6 +5,8 @@
 //! at its end; an item file, when it last changed.
 
 const std = @import("std");
+const file_reads = @import("../files.zig");
+const Report = @import("../Report.zig");
 const Io = std.Io;
 
 const Forge = @import("../forge/Forge.zig");
@@ -51,7 +53,7 @@ pub const Document = struct {
 
 /// What git knows of `files` (documents and item files, from the root);
 /// empty when the project is not in a git repository
-pub fn load(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Project, files: []const []const u8) !Control {
+pub fn load(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Project, files: []const []const u8, report: *Report) !Control {
     var out: Control = .{ .forge = project.forge };
     // one walk of the log: the first time a file is named is its last change
     var args: std.ArrayList([]const u8) = .empty;
@@ -76,7 +78,7 @@ pub fn load(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Proj
     // the controlled documents
     var docs: std.ArrayList(Document) = .empty;
     for (files) |file| {
-        const text = root.readFileAlloc(io, file, arena, .limited(1 << 26)) catch continue;
+        const text = try file_reads.readOrWarn(io, arena, root, file, .limited(1 << 26), report, "its control is not shown") orelse continue;
         if (try documentOf(arena, file, text)) |d| try docs.append(arena, d);
     }
     out.documents = docs.items;

@@ -13,6 +13,7 @@ const cli = @import("../cli.zig");
 const Workspace = @import("Workspace.zig");
 const context = @import("../render/context.zig");
 const files = @import("../files.zig");
+const Report = @import("../Report.zig");
 const sources = @import("../sources.zig");
 const history = @import("../history.zig");
 const markdown = @import("../render/markdown.zig");
@@ -46,7 +47,18 @@ fn renderInto(io: Io, arena: std.mem.Allocator, ws: *Workspace, options: cli.Ren
         .ok => |c| c,
         .failed => |outcome| return outcome,
     };
+    // the files left out, each said after what was rendered (#451)
+    const warned = ws.report.warnings.items.len;
+    var outcome = try renderWith(io, arena, ws, ctx, options, out_path, wasm_module);
+    if (ws.report.warnings.items.len > warned) {
+        var left_out: Report = .{ .arena = arena };
+        try left_out.warnings.appendSlice(arena, ws.report.warnings.items[warned..]);
+        outcome.text = try std.mem.concat(arena, u8, &.{ outcome.text, try left_out.render(arena) });
+    }
+    return outcome;
+}
 
+fn renderWith(io: Io, arena: std.mem.Allocator, ws: *Workspace, ctx: markdown.Context, options: cli.Render, out_path: []const u8, wasm_module: ?[]const u8) !Workspace.Outcome {
     var out = Io.Dir.cwd().createDirPathOpen(io, out_path, .{}) catch |e| return .{
         .text = try arena.print("skein: cannot make the directory '{s}' ({s})\n", .{ out_path, @errorName(e) }),
         .status = .misuse,
@@ -75,7 +87,7 @@ fn renderInto(io: Io, arena: std.mem.Allocator, ws: *Workspace, options: cli.Ren
         const paths = if (source.order_by) |attribute| try order.sortFiles(arena, &ws.graph, listed, attribute) else listed;
         for (paths) |file| {
             if (source.kind == .items and !markdown.fileIncluded(ctx, file)) continue;
-            const text = ws.root.readFileAlloc(io, file, arena, .limited(1 << 26)) catch continue;
+            const text = try files.readOrWarn(io, arena, ws.root, file, .limited(1 << 26), &ws.report, "it is not rendered") orelse continue;
             const rendered = switch (source.kind) {
                 .documents => try markdown.document(ctx, file, text),
                 .items => try markdown.itemFile(ctx, file, text),

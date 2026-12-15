@@ -5,6 +5,7 @@
 //! scheduled and stored beside its first (#481).
 
 const std = @import("std");
+const file_reads = @import("../files.zig");
 const Io = std.Io;
 
 const Project = @import("../Project.zig");
@@ -39,7 +40,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Schedule) !Workspace.O
         const date = if (options.as_of) |text| approve.parseDate(text) orelse return .{ .text = try arena.print("skein: '{s}' is no date; write it like 2027-03-01\n", .{text}), .status = .misuse } else approve.today(io);
         const text = try arena.print("{d:0>4}-{d:0>2}-{d:0>2}", .{ date.year, date.month, date.day });
         // a date in the configuration, so that the same files give the same schedule
-        const config = ws.root.readFileAlloc(io, Project.config_file, arena, .limited(1 << 24)) catch "";
+        const config = try file_reads.readOrEmpty(io, arena, ws.root, Project.config_file, .limited(1 << 24));
         try ws.root.writeFile(io, .{ .sub_path = Project.config_file, .data = try config_key.set(arena, config, "schedule", "as_of", text) });
         ws.project.schedule_as_of = day.fromCivil(date.year, date.month, date.day);
         set_day = text;

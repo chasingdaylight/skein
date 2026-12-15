@@ -8,6 +8,7 @@
 //! baseline (`volatility`, under), as the handbook's review checklists ask.
 
 const std = @import("std");
+const file_reads = @import("../files.zig");
 const Io = std.Io;
 
 const Control = @import("../render/control.zig");
@@ -97,7 +98,7 @@ fn documents(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Pro
     for (project.sources, 0..) |_, i| {
         const found = sources.filesOf(io, arena, root, project, i) catch continue;
         for (found) |file| {
-            const text = root.readFileAlloc(io, file, arena, .limited(1 << 26)) catch continue;
+            const text = try file_reads.readOrWarn(io, arena, root, file, .limited(1 << 26), report, "its maturity is not checked") orelse continue;
             const doc = try Control.documentOf(arena, file, text) orelse continue;
             if (doc.item.len == 0) continue;
             const item = graph.find(doc.item) orelse {

@@ -109,7 +109,10 @@ fn formOf(arena: Allocator, s: *Site, ws: *Workspace, id: ?[]const u8, type_name
         .refused => |why| return refuse(arena, why),
         .ok => |f| {
             const item = if (id) |i| ws.graph.find(i) else null;
-            const text = if (item) |it| ws.root.readFileAlloc(s.io, it.file, arena, .limited(1 << 26)) catch "" else "";
+            const text = if (item) |it| ws.root.readFileAlloc(s.io, it.file, arena, .limited(1 << 26)) catch |e| switch (e) {
+                error.OutOfMemory => return error.OutOfMemory,
+                else => return refuse(arena, try arena.print("skein serve: {s} cannot be read ({t})", .{ it.file, e })),
+            } else "";
             return reply(arena, .{ .form = f, .hash = &hashOf(text) });
         },
     }
@@ -227,7 +230,12 @@ fn isSource(ws: *Workspace, file: []const u8) bool {
 
 /// Why a save must not go ahead: `file` changed since it was read as `hash`
 fn changed(arena: Allocator, s: *Site, ws: *Workspace, file: []const u8, hash: []const u8) !?[]const u8 {
-    const now = ws.root.readFileAlloc(s.io, file, arena, .limited(1 << 26)) catch return null;
+    const now = ws.root.readFileAlloc(s.io, file, arena, .limited(1 << 26)) catch |e| switch (e) {
+        error.OutOfMemory => return error.OutOfMemory,
+        // a new file
+        error.FileNotFound => return null,
+        else => return try arena.print("skein serve: {s} cannot be read ({t}); nothing was saved", .{ file, e }),
+    };
     if (eql(&hashOf(now), hash)) return null;
     return try arena.print("skein serve: {s} changed since this page read it (in an editor, or by a pull); nothing was saved. Copy your change, close this, and the page loads the file as it is now", .{file});
 }

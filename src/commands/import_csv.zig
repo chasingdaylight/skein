@@ -14,6 +14,7 @@
 
 // implements: DES-019
 const std = @import("std");
+const file_reads = @import("../files.zig");
 const Io = std.Io;
 
 const cli = @import("../cli.zig");
@@ -169,7 +170,7 @@ pub fn importFrom(io: Io, arena: std.mem.Allocator, options: cli.Import, format:
 /// sources unless it is one
 pub fn addSource(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Project, to: []const u8, type_name: []const u8) !void {
     for (project.sources) |source| if (std.mem.eql(u8, source.path, to)) return;
-    const before = root.readFileAlloc(io, Project.config_file, arena, .limited(1 << 24)) catch "";
+    const before = try file_reads.readOrEmpty(io, arena, root, Project.config_file, .limited(1 << 24));
     const gap: []const u8 = if (before.len == 0 or std.mem.endsWith(u8, before, "\n\n")) "" else if (std.mem.endsWith(u8, before, "\n")) "\n" else "\n\n";
     try root.createDirPath(io, Project.dir_name);
     try root.writeFile(io, .{
