@@ -10,6 +10,7 @@ const Results = @import("../results/Results.zig");
 const Reviews = @import("../graph/Reviews.zig");
 const Workspace = @import("Workspace.zig");
 const forge_checks = @import("../forge/checks.zig");
+const bugs = @import("../forge/bugs.zig");
 const maturity = @import("../graph/maturity.zig");
 const template_documents = @import("../template/documents.zig");
 const workflow_checks = @import("../serve/workflow_checks.zig");
@@ -71,6 +72,7 @@ pub fn all(arena: std.mem.Allocator, io: Io, ws: *Workspace) !void {
     try ws.citations.check(&ws.project, &ws.graph, &ws.report);
     try network_checks.run(arena, &ws.project, &ws.graph, &ws.citations, &ws.network, &ws.report);
     try forge_checks.run(arena, io, ws.root, &ws.project, &ws.graph, ws.common.offline, &ws.report);
+    try bugs.check(arena, io, ws.root, ws.project.forge, &ws.graph, ws.common.offline, &ws.report);
     const reviews = try Reviews.load(arena, io, ws.root, &ws.report);
     const approvals = try Graph.Approvals.load(arena, io, ws.root, &ws.report);
     try approvals.check(arena, &ws.project.schema, &ws.graph, &ws.report);

@@ -36,3 +36,8 @@ files = [".zig", ".ts"]
 marker = "// implements:"
 to = ["design"]
 expected = true
+
+# the forge: references to issues are checked, and the bugs (issues labeled
+# bug) are traced to the requirements their Requirements line names (#507)
+[forge]
+repository = "chasingdaylight/skein"

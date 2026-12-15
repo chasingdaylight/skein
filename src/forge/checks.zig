@@ -160,4 +160,5 @@ test {
     _ = @import("_test/write.zig");
     _ = @import("token.zig");
     _ = @import("_test/token.zig");
+    _ = @import("bugs.zig");
 }

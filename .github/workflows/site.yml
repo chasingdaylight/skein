@@ -48,7 +48,10 @@ jobs:
         working-directory: site
         run: zig build test --cache-dir ../.zig-cache --pkg-dir ../zig-pkg
 
+      # the bugs on skein's traceability page are read from its issues
       - name: Build the site
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: bash tools/site.sh .site/public
 
       # the site is served under more than one domain: no page may name one

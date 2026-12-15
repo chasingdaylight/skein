@@ -10,6 +10,7 @@ const Marker = @import("../markdown/Marker.zig");
 const Network = @import("../network/Network.zig");
 const Forge = @import("../forge/Forge.zig");
 const forge = @import("../forge/checks.zig");
+const bugs = @import("../forge/bugs.zig");
 const Control = @import("Control.zig");
 const Project = @import("../Project.zig");
 const Schema = @import("../schema/Schema.zig");
@@ -49,6 +50,8 @@ pub const Context = struct {
     history: ?*measures.History = null,
     /// issues and their comments as the mirror holds them, for the journal
     mirror: ?generated.IssueOf = null,
+    /// the bugs of the forge; null without a forge or a bug label
+    bugs: ?*const bugs.Bugs = null,
 };
 
 /// The document `file`, whose text is `source`, rendered.
@@ -188,6 +191,7 @@ const Page = struct {
                 .planning = self.ctx.planning,
                 .history = self.ctx.history,
                 .mirror = self.ctx.mirror,
+                .bugs = self.ctx.bugs,
             }, request);
             try self.generated.put(self.ctx.arena, b.first_line, .{ .last_line = b.last_line, .text = std.mem.trimEnd(u8, text, "\n") });
         }
@@ -286,6 +290,14 @@ const Page = struct {
         const b = if (bold) "**" else "";
         try out.print(a, "<a id=\"{s}\"></a>{s}[{s}](#{s}){s}", .{ item.id, b, item.id, item.id, b });
         if (try describe(self.ctx, item)) |words| try out.print(a, " *({s})*", .{words});
+        const known = self.ctx.bugs orelse return;
+        var open: usize = 0;
+        for (try known.against(a, self.ctx.graph, item.id)) |t| {
+            if (!t.bug.open) continue;
+            try out.print(a, "{s}[#{d}]({s})", .{ if (open == 0) " *(open bug " else ", ", t.bug.number, t.url });
+            open += 1;
+        }
+        if (open > 0) try out.appendSlice(a, ")*");
     }
 
     const Resolved = union(enum) {

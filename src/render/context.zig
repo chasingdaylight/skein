@@ -15,6 +15,7 @@ const Results = @import("../results/Results.zig");
 const measures = @import("measures.zig");
 const Schema = @import("../schema/Schema.zig");
 const Workspace = @import("../commands/Workspace.zig");
+const bugs = @import("../forge/bugs.zig");
 const files = @import("../files.zig");
 const forge = @import("../forge/checks.zig");
 const generated = @import("generated.zig");
@@ -70,6 +71,11 @@ pub fn build(arena: std.mem.Allocator, io: Io, ws: *Workspace, options: Options)
         .profile = options.profile,
         .results = if (results.all.len > 0) .{ .results = results, .index = idx } else null,
         .issues = issues,
+        .bugs = if (try bugs.read(arena, io, ws.root, ws.project.forge, options.offline)) |b| blk: {
+            const p = try arena.create(bugs.Bugs);
+            p.* = b;
+            break :blk p;
+        } else null,
         .control = control,
         .planning = try plan.load(arena, io, ws, options.offline),
         .history = blk: {

@@ -102,7 +102,7 @@ pub fn fetch(arena: std.mem.Allocator, io: Io, forge: *const Forge) !Fetched {
 }
 
 /// All the elements of a paged list `path` of the API; `failed` says why when it could not be read
-fn pages(arena: std.mem.Allocator, io: Io, forge: *const Forge, path: []const u8, failed: *[]const u8) ![]const Json {
+pub fn pages(arena: std.mem.Allocator, io: Io, forge: *const Forge, path: []const u8, failed: *[]const u8) ![]const Json {
     var out: std.ArrayList(Json) = .empty;
     const joiner: []const u8 = if (std.mem.findScalar(u8, path, '?') != null) "&" else "?";
     var page: usize = 1;
@@ -133,7 +133,7 @@ fn pages(arena: std.mem.Allocator, io: Io, forge: *const Forge, path: []const u8
     return out.items;
 }
 
-fn issueOf(arena: std.mem.Allocator, v: Json, pull: bool, lab: bool) !Mirror.Issue {
+pub fn issueOf(arena: std.mem.Allocator, v: Json, pull: bool, lab: bool) !Mirror.Issue {
     const o = if (v == .object) v.object else return .{ .number = 0, .title = "", .open = true };
     const state = strOf(o.get("state"));
     var labels: std.ArrayList([]const u8) = .empty;

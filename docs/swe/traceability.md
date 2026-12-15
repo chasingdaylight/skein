@@ -39,4 +39,8 @@ coverage profile=implemented
 
 ## Software requirements to non-conformances
 
-Non-conformances are GitHub issues ([problem reports](problem-reports.md)). The pull request that mends one changes or adds the test that cites the requirement it is against, so the requirement's trace leads to the fix; the issue itself is not an item of Skein's project, and this trace is not counted by `skein coverage`.
+Non-conformances are GitHub issues ([problem reports](problem-reports.md)), each naming the requirements it is against. Skein reads them from the forge: `skein trace ID` lists the bugs against a requirement, `skein coverage` counts the requirements with open ones, and the pull request that mends one changes or adds the test that cites the requirement, so the trace leads on to the fix.
+
+```skein
+bugs
+```

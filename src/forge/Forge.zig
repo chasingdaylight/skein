@@ -24,6 +24,9 @@ moved: []const Moved = &.{},
 /// whether approvals given in review by bots and service accounts are taken
 /// (`bot_approvals`); by default they are not (#410)
 bot_approvals: bool = false,
+/// the labels of the issues that are bugs, traced to the requirements they
+/// are against (`bug_labels`); `bug` by default, none when empty (#507)
+bug_labels: []const []const u8 = &.{"bug"},
 
 pub const Kind = enum { github, gitlab, forgejo };
 
@@ -33,7 +36,7 @@ pub const Moved = struct { from: []const u8, to: []const u8 };
 /// The `[forge]` table of the configuration `r`; null when it has none
 pub fn read(r: Schema.Reader) Schema.Reader.Error!?Forge {
     const f = try r.child("forge") orelse return null;
-    try f.known(&.{ "kind", "repository", "url", "mirror", "formerly", "bot_approvals" });
+    try f.known(&.{ "kind", "repository", "url", "mirror", "formerly", "bot_approvals", "bug_labels" });
     const kind_name = try f.string("kind") orelse "github";
     const kind = std.meta.stringToEnum(Kind, kind_name) orelse {
         try f.complain("kind", "expected \"github\", \"gitlab\" or \"forgejo\"", .{});
@@ -66,6 +69,7 @@ pub fn read(r: Schema.Reader) Schema.Reader.Error!?Forge {
         .mirror_committed = std.mem.eql(u8, mirror, "committed"),
         .formerly = formerly,
         .bot_approvals = try f.boolean("bot_approvals", false),
+        .bug_labels = if (f.table.get("bug_labels") != null) try f.strings("bug_labels") else &.{"bug"},
     };
 }
 
