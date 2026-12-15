@@ -35,7 +35,7 @@ pub fn rows(arena: std.mem.Allocator, client: *const jama.Client, project: i64, 
     try columns.appendSlice(arena, &.{ "id", "text", "title", "jama", "jama-type" });
     var records: std.ArrayList(Map) = .empty;
     // the row of each item by its Jama id, and its ID
-    var index: std.AutoArrayHashMapUnmanaged(i64, usize) = .empty;
+    var index: std.array_hash_map.Auto(i64, usize) = .empty;
     var keys: std.AutoHashMapUnmanaged(i64, []const u8) = .empty;
     for (try all(client, try arena.print("items?project={d}", .{project}), &why) orelse return .{ .failed = why }) |item| {
         const id = jama.integer(jama.field(item, &.{"id"})) orelse continue;

@@ -216,7 +216,7 @@ fn prepare(self: *Scanner, file: []const u8, text: []const u8) Error![]const u8 
         while (i < t.len) {
             const len = std.unicode.utf8ByteSequenceLength(t[i]) catch break;
             if (i + len > t.len) break;
-            _ = std.unicode.utf8Decode(t[i .. i + len]) catch break;
+            if (!std.unicode.utf8ValidateSlice(t[i .. i + len])) break;
             if (t[i] == '\n') line += 1;
             i += len;
         }

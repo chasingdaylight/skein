@@ -75,10 +75,10 @@ pub fn place(arena: std.mem.Allocator, groups: []const Group, pages: []Page) err
         const prefix = editionPrefix(page.*);
         // its path under its group's folder: its place on the site
         var source = try indexed(arena, within);
-        page.site = try std.fmt.allocPrint(arena, "{s}{s}", .{ prefix, source });
+        page.site = try arena.print("{s}{s}", .{ prefix, source });
         if (find(groups, within)) |found| {
             source = try indexed(arena, found.entry.path);
-            page.site = try std.fmt.allocPrint(arena, "{s}{s}/{s}", .{ prefix, found.group.dir, source });
+            page.site = try arena.print("{s}{s}/{s}", .{ prefix, found.group.dir, source });
             page.nav_title = found.entry.title;
             page.sortorder = orders.get(try key(arena, found.group, found.entry)) orelse 0;
         } else if (!std.mem.eql(u8, within, "index")) {
@@ -86,7 +86,7 @@ pub fn place(arena: std.mem.Allocator, groups: []const Group, pages: []Page) err
         }
         // where Jekyll put the page before (#309), for links from before: a redirect (#331)
         if (page.edition() == null and !std.mem.eql(u8, source, "index")) {
-            page.former = try std.fmt.allocPrint(arena, "{s}.html", .{source});
+            page.former = try arena.print("{s}.html", .{source});
         }
         try all.append(arena, page.*);
     }
@@ -111,7 +111,7 @@ fn find(groups: []const Group, path: []const u8) ?Found {
 
 // an entry's key in the order: two groups may list the same path
 fn key(arena: std.mem.Allocator, group: Group, entry: Entry) error{OutOfMemory}![]const u8 {
-    return std.fmt.allocPrint(arena, "{s}/{s}", .{ group.dir, entry.path });
+    return arena.print("{s}/{s}", .{ group.dir, entry.path });
 }
 
 // `requirements/readme` as `requirements/index`: a directory's front page
@@ -119,7 +119,7 @@ fn indexed(arena: std.mem.Allocator, path: []const u8) error{OutOfMemory}![]cons
     const slash = std.mem.findScalarLast(u8, path, '/');
     const name = if (slash) |s| path[s + 1 ..] else path;
     if (!content.isIndexName(name) or std.mem.eql(u8, name, "index")) return path;
-    if (slash) |s| return std.fmt.allocPrint(arena, "{s}/index", .{path[0..s]});
+    if (slash) |s| return arena.print("{s}/index", .{path[0..s]});
     return "index";
 }
 
@@ -155,7 +155,7 @@ fn addFronts(arena: std.mem.Allocator, groups: []const Group, all: *std.ArrayLis
                 try body.append(arena, '\n');
             }
             if (body.items.len == 0) continue;
-            const slug = try std.fmt.allocPrint(arena, "{s}{s}/index", .{ prefix, group.dir });
+            const slug = try arena.print("{s}{s}/index", .{ prefix, group.dir });
             try all.append(arena, .{
                 .slug = slug,
                 .title = group.title,

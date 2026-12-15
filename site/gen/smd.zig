@@ -233,7 +233,7 @@ pub fn skeinAnchors(arena: std.mem.Allocator, line: []const u8) Error![]const u8
         try out.appendSlice(arena, line[i..at]);
         i = id_end + close.len;
         const bold = std.mem.startsWith(u8, line[i..], "**");
-        const label = try std.fmt.allocPrint(arena, "[{s}](#{s})", .{ id, id });
+        const label = try arena.print("[{s}](#{s})", .{ id, id });
         const after = i + @as(usize, if (bold) 2 else 0);
         if (std.mem.startsWith(u8, line[after..], label)) {
             try out.appendSlice(arena, line[i..after]);
@@ -277,7 +277,7 @@ fn uniqueId(arena: std.mem.Allocator, ids: *std.StringHashMapUnmanaged(void), wo
     var n: usize = 0;
     while (ids.contains(id)) {
         n += 1;
-        id = try std.fmt.allocPrint(arena, "{s}-{d}", .{ buffer.written(), n });
+        id = try arena.print("{s}-{d}", .{ buffer.written(), n });
     }
     try ids.put(arena, id, {});
     return id;

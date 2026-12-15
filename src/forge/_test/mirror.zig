@@ -130,7 +130,7 @@ var sent: std.ArrayList([]const u8) = .empty;
 var created: u64 = 0;
 
 fn fakeSend(arena: std.mem.Allocator, _: std.Io, _: *const Forge, method: []const u8, path: []const u8, json: []const u8, _: []const u8) anyerror!github.Reply {
-    try sent.append(testing.allocator, try std.fmt.allocPrint(testing.allocator, "{s} {s} {s}", .{ method, path, json }));
+    try sent.append(testing.allocator, try testing.allocator.print("{s} {s} {s}", .{ method, path, json }));
     if (std.mem.endsWith(u8, path, "/milestones")) return .{ .body = "{\"id\": 7, \"iid\": 1, \"number\": 1}" };
     if (std.mem.endsWith(u8, path, "/labels")) return .{ .body = "{\"id\": 11}" };
     if (std.mem.endsWith(u8, path, "/issues")) {
