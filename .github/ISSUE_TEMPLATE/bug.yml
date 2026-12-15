@@ -1,0 +1,40 @@
+name: Bug
+description: Skein does something wrong. Its requirements say what it should do.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what Skein did, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: how
+    attributes:
+      label: How to see it
+      description: The smallest project, command or steps that show it.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The output of `skein version`, or the commit.
+    validations:
+      required: true
+  - type: input
+    id: requirements
+    attributes:
+      label: Requirements
+      description: The IDs of the requirements it breaks (docs/swe/requirements/), separated by commas, such as `forge.check, forge.offline`; `none` when no requirement covers it. Skein traces the bug to them.
+    validations:
+      required: true
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Severity
+      description: As docs/swe/problem-reports.md defines them; the label `severity: N` is set from it when the issue is triaged.
+      options:
+        - "3: a wrong result a user can see and work around, a command that fails, a wrong result a user cannot see, or a security weakness"
+        - "4: anything else: wording, layout, a message that could be clearer"
+    validations:
+      required: true

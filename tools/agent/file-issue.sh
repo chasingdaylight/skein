@@ -2,7 +2,8 @@
 # file-issue.sh [--bug LEVEL] TITLE BODY_FILE MILESTONE AFTER_NUMBER [BLOCKER...]
 # Files a skein issue as the app, with the labels feature and agent (with
 # --bug, bug and its severity, "severity: 3" or "severity: 4", from
-# docs/swe/problem-reports.md, instead of feature), puts it
+# docs/swe/problem-reports.md, instead of feature; the body must name the
+# requirements the bug is against, "Requirements: ID, ..." or "none"), puts it
 # in the Roadmap after the row of AFTER_NUMBER with "Next action: agent",
 # and records its blockers. Prints the number.
 set -euo pipefail
@@ -13,6 +14,10 @@ if [ "${1:-}" = --bug ]; then
   shift 2
 fi
 title=$1 body=$2 milestone=$3 after=$4
+if [ "${kind[1]}" = bug ] && ! grep -qiE '^[[:space:]>*-]*\**requirements?\**:' "$body"; then
+  echo "file-issue.sh: a bug names the requirements it is against: a line 'Requirements: ID, ...' (or 'none')" >&2
+  exit 2
+fi
 shift 4
 export GH_TOKEN="${GH_TOKEN:-$(bash /c/scratch/github-apps/app-token.sh chasingdaylight)}"
 R=chasingdaylight/skein

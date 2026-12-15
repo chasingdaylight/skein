@@ -213,6 +213,8 @@ jobs:
 
       # skein checks itself: its own requirements, and the tests that cite them
       - name: skein check, on skein
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           ./zig-out/bin/skein check
           ./zig-out/bin/skein coverage --profile implemented

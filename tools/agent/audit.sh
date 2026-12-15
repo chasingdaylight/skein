@@ -36,6 +36,10 @@ fca() {
     --jq '[.[] | select([.labels[].name | startswith("severity: ")] | any | not) | "#\(.number)"] | join(", ")')
   [ -z "$out" ] && ok=0 || ok=1
   item $ok "Every bug of the milestone has its severity label (docs/swe/problem-reports.md): ${out:-all have}"
+  out=$(gh issue list --repo $repo --label bug --state all --milestone "v$version" --limit 500 --json number,body \
+    --jq '[.[] | select(.body | test("(?im)^[\\s>*-]*\\**requirements?\\**:|^#+\\s*requirements?\\s*$") | not) | "#\(.number)"] | join(", ")')
+  [ -z "$out" ] && ok=0 || ok=1
+  item $ok "Every bug of the milestone names the requirements it is against, or none (\`skein trace\`): ${out:-all do}"
   out=$("$skein" diff "$prev" HEAD 2>&1 | sed -nE 's/^(Added|Changed|Removed) \(([0-9]+)\):$/\1 \2/p' | paste -sd ',' | sed 's/,/, /g')
   item 0 "Items changed since $prev (\`skein diff $prev\`, each by a pull request of the release): ${out:-none}"
 }
