@@ -2,7 +2,8 @@
 //! (`skein cost`). The cost of work is its booked hours at the rates of
 //! those booked (schedule.zig), charged to its account on the days they
 //! are booked; a charge of a fixed amount (`start_charge`,
-//! `finish_charge`) is charged on the day the work starts or finishes. A
+//! `finish_charge`) is charged on the day the work starts or finishes, and
+//! an account's credits on their days. A
 //! charge to a revenue account is income; all else is cost. Work that
 //! names no account takes its parent's.
 
@@ -74,6 +75,9 @@ pub fn compute(arena: std.mem.Allocator, works: []const Work, plan: schedule.Pla
             try charges.append(arena, .{ .account = key, .on = on, .amount = amount, .revenue = revenue });
         };
     }
+    for (resources.accounts) |*a| for (a.credits) |c| {
+        try charges.append(arena, .{ .account = a.key, .on = c.on, .amount = c.amount, .revenue = accounts.isRevenue(resources.accounts, a) });
+    };
 
     var out: std.ArrayList(Row) = .empty;
     var placed: std.ArrayList(*const Account) = .empty;

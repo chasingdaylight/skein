@@ -387,8 +387,20 @@ pub const Reader = struct {
     }
 
     fn account(self: *Reader, p: *const Property) Error!void {
-        try self.accounts.append(self.arena, .{ .id = p.id, .name = p.name, .parent = if (p.parent) |i| self.plan.get(i).id else null });
-        for (try self.own(p)) |n| try self.skip(n.token, try self.arena.print("account {s}", .{n.keyword.word}));
+        var credits: std.ArrayList(Model.Credit) = .empty;
+        for (try self.own(p)) |n| {
+            if (!eql(n.keyword.word, "credits")) {
+                try self.skip(n.token, try self.arena.print("account {s}", .{n.keyword.word}));
+                continue;
+            }
+            // `credits DATE "TEXT" AMOUNT, ...`
+            for (n.values[0].list) |item| {
+                const g = item.group;
+                const on = values.dateOf(g[0]) orelse continue;
+                try credits.append(self.arena, .{ .on = on.day, .text = g[1].token.text, .amount = values.number(g[2]) orelse continue });
+            }
+        }
+        try self.accounts.append(self.arena, .{ .id = p.id, .name = p.name, .parent = if (p.parent) |i| self.plan.get(i).id else null, .credits = credits.items });
     }
 
     /// Where `limits` go: hours, for a resource; amounts as Skein writes

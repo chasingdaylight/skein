@@ -13,13 +13,18 @@
 //!     parent = "dev"
 //!     [accounts.sales]
 //!     revenue = true               # what is charged here is income
+//!     [accounts.tools]
+//!     credits = [{ on = 2027-03-01, text = "March", amount = 200 }]
 //!
 //! Accounts form a tree by their parents; an account under a revenue
-//! account is one too.
+//! account is one too. An account's credits are amounts booked to it on
+//! their days, whatever the schedule: TaskJuggler's `credits`.
 
 const std = @import("std");
 
 const Reader = @import("../schema/Reader.zig");
+const Resources = @import("Resources.zig");
+const day = @import("day.zig");
 
 pub const Account = struct {
     /// its key, which work names as its account
@@ -27,6 +32,14 @@ pub const Account = struct {
     name: []const u8 = "",
     parent: ?[]const u8 = null,
     revenue: bool = false,
+    credits: []const Credit = &.{},
+};
+
+/// An amount booked to an account on a day
+pub const Credit = struct {
+    on: day.Day,
+    text: []const u8 = "",
+    amount: f64,
 };
 
 /// The `[accounts]` of the resources file, in the order written; problems
@@ -36,8 +49,8 @@ pub fn read(r: Reader) Reader.Error![]const Account {
     var out: std.ArrayList(Account) = .empty;
     for (list.table.keys()) |key| {
         const a = try list.child(key) orelse continue;
-        try a.known(&.{ "name", "parent", "revenue" });
-        try out.append(r.arena, .{ .key = key, .name = try a.string("name") orelse "", .parent = try a.string("parent"), .revenue = try a.boolean("revenue", false) });
+        try a.known(&.{ "name", "parent", "revenue", "credits" });
+        try out.append(r.arena, .{ .key = key, .name = try a.string("name") orelse "", .parent = try a.string("parent"), .revenue = try a.boolean("revenue", false), .credits = try credits(a) });
     }
     for (out.items) |*a| {
         const parent = a.parent orelse continue;
@@ -49,6 +62,24 @@ pub fn read(r: Reader) Reader.Error![]const Account {
             try a_reader.complain("parent", "the account '{s}' is among its own parents", .{a.key});
             a.parent = null;
         }
+    }
+    return out.items;
+}
+
+/// `credits = [{ on = 2027-03-01, text = "March", amount = 200 }]`
+fn credits(a: Reader) Reader.Error![]const Credit {
+    var out: std.ArrayList(Credit) = .empty;
+    for (try a.children("credits")) |one| {
+        try one.known(&.{ "on", "text", "amount" });
+        const on = (if (one.table.get("on")) |v| Resources.dateOf(v) else null) orelse {
+            try one.complain("on", "a credit needs its day: on = 2027-03-01", .{});
+            continue;
+        };
+        const amount = try Resources.number(one, "amount") orelse {
+            try one.complain("amount", "a credit needs its amount: amount = 200", .{});
+            continue;
+        };
+        try out.append(a.arena, .{ .on = on, .text = try one.string("text") orelse "", .amount = amount });
     }
     return out.items;
 }

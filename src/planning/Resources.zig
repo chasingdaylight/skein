@@ -297,7 +297,7 @@ fn atLeastZero(r: Reader, key: []const u8) Reader.Error!?f64 {
 }
 
 /// A number, integer or not; null when absent
-fn number(r: Reader, key: []const u8) Reader.Error!?f64 {
+pub fn number(r: Reader, key: []const u8) Reader.Error!?f64 {
     const v = r.table.get(key) orelse return null;
     return switch (v) {
         .integer => |i| @floatFromInt(i),
@@ -316,7 +316,8 @@ fn ordered(first: ?day.Day, last: ?day.Day) ?[2]day.Day {
     return if (l < f) null else .{ f, l };
 }
 
-fn dateOf(v: toml.Value) ?day.Day {
+/// The day of a TOML date without a time
+pub fn dateOf(v: toml.Value) ?day.Day {
     if (v != .datetime or v.datetime.time != null) return null;
     const d = v.datetime.date orelse return null;
     return day.fromCivil(d.year, d.month, d.day);
