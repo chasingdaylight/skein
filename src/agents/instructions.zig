@@ -33,7 +33,9 @@ pub fn body(a: Allocator, project: *const Project, todo: []const []const u8) All
             if (i > 0) try out.appendSlice(a, ", ");
             try out.print(a, "`{s}/`", .{s.path});
             if (s.kind == .items) try out.appendSlice(a, " (a file per item)");
-            if (s.read_only) try out.appendSlice(a, " (read-only: an external standard, not to be edited)");
+            if (s.provided_by != null) {
+                try out.appendSlice(a, " (a standard Skein provides: read-only and not on disk; `skein trace ID` shows an item)");
+            } else if (s.read_only) try out.appendSlice(a, " (read-only: an external standard, not to be edited)");
         }
         try out.appendSlice(a, ".\n");
     }
