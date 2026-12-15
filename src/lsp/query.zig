@@ -58,18 +58,18 @@ const testing = std.testing;
 
 test wordAt {
     const line = "See %[lex.token the token], and lex.other.";
-    try testing.expectEqualStrings("lex.token", wordAt(line, 6).?);
-    try testing.expectEqualStrings("lex.token", wordAt(line, 14).?);
-    try testing.expectEqualStrings("lex.token", wordAt(line, 15).?);
-    try testing.expectEqualStrings("the", wordAt(line, 17).?);
-    try testing.expectEqualStrings("lex.other", wordAt(line, 41).?);
-    try testing.expectEqualStrings("lex.other", wordAt(line, 99).?);
+    try testing.expectEqualStrings("lex.token", wordAt(line, 6) orelse return error.TestUnexpectedNull);
+    try testing.expectEqualStrings("lex.token", wordAt(line, 14) orelse return error.TestUnexpectedNull);
+    try testing.expectEqualStrings("lex.token", wordAt(line, 15) orelse return error.TestUnexpectedNull);
+    try testing.expectEqualStrings("the", wordAt(line, 17) orelse return error.TestUnexpectedNull);
+    try testing.expectEqualStrings("lex.other", wordAt(line, 41) orelse return error.TestUnexpectedNull);
+    try testing.expectEqualStrings("lex.other", wordAt(line, 99) orelse return error.TestUnexpectedNull);
     try testing.expectEqual(null, wordAt("a  b", 2));
     try testing.expectEqual(null, wordAt("", 0));
 }
 
 test lineOf {
-    try testing.expectEqualStrings("two", lineOf("one\r\ntwo\r\nthree", 1).?);
-    try testing.expectEqualStrings("", lineOf("one\n", 1).?);
+    try testing.expectEqualStrings("two", lineOf("one\r\ntwo\r\nthree", 1) orelse return error.TestUnexpectedNull);
+    try testing.expectEqualStrings("", lineOf("one\n", 1) orelse return error.TestUnexpectedNull);
     try testing.expectEqual(null, lineOf("one", 3));
 }

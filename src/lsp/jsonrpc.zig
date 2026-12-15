@@ -51,10 +51,10 @@ const testing = std.testing;
 test readMessage {
     const a = testing.allocator;
     var r: Io.Reader = .fixed("Content-Length: 2\r\nContent-Type: x\r\n\r\n{}content-length:3\r\n\r\n[1]");
-    const m1 = (try readMessage(a, &r)).?;
+    const m1 = (try readMessage(a, &r)) orelse return error.TestUnexpectedNull;
     defer a.free(m1);
     try testing.expectEqualStrings("{}", m1);
-    const m2 = (try readMessage(a, &r)).?;
+    const m2 = (try readMessage(a, &r)) orelse return error.TestUnexpectedNull;
     defer a.free(m2);
     try testing.expectEqualStrings("[1]", m2);
     try testing.expect((try readMessage(a, &r)) == null);

@@ -247,7 +247,7 @@ test "a person's slots: by the day and by the week, each booked once" {
         },
     };
     var book = try Book.init(a, &resources, 60);
-    const monday = day.parse("2027-03-01").?;
+    const monday = day.parse("2027-03-01") orelse return error.TestUnexpectedNull;
     try testing.expectEqual(8, book.daySlots());
     // four fifths of 8 hours: 7 slots a day at most, 32 a week
     try testing.expectEqual(7, try book.free(0, monday));
