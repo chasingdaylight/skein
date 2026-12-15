@@ -38,7 +38,7 @@ pub fn build(arena: std.mem.Allocator, io: Io, ws: *Workspace, options: Options)
         if (source.kind == .items) try item_sources.append(arena, source.path);
     }
     const results = try arena.create(Results);
-    results.* = try Results.load(io, arena, ws.root, &ws.project, &ws.graph, options.results, &ws.report);
+    results.* = try Results.load(arena, io, ws.root, &ws.project, &ws.graph, options.results, &ws.report);
     const idx = try arena.create(Results.Index);
     idx.* = try results.index(arena, &ws.graph, &ws.citations);
     const known = try forge.learn(arena, io, ws.root, &ws.project, &ws.graph, options.offline);

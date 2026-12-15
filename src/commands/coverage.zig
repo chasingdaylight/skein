@@ -30,7 +30,7 @@ pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Coverage) !Workspace.O
     const expectations = try coverage.compute(arena, &ws.project, &ws.graph, &ws.citations, profile);
     // results that cannot be read are the command's to report
     const before = ws.report.problems.items.len;
-    const results = try Results.load(io, arena, ws.root, &ws.project, &ws.graph, options.results, &ws.report);
+    const results = try Results.load(arena, io, ws.root, &ws.project, &ws.graph, options.results, &ws.report);
     if (ws.report.problems.items.len > before) return ws.problems();
     const idx = try results.index(arena, &ws.graph, &ws.citations);
     const summaries = try summary.compute(arena, &results, &idx, &ws.project, &ws.graph, profile);
