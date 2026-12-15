@@ -39,7 +39,10 @@ pub fn build(b: *std.Build) void {
     const install_wasm = b.addInstallArtifact(wasm, .{ .dest_dir = .{ .override = .{ .custom = "web" } } });
     b.step("wasm", "Build skein for WebAssembly, for render --edit: zig-out/web/skein.wasm").dependOn(&install_wasm.step);
 
-    const tests = b.addTest(.{ .root_module = mod });
+    // code coverage (#466): kcov runs the installed test binary, built by LLVM
+    const kcov = b.option(bool, "kcov", "Install the tests as zig-out/bin/skein-test, for kcov") orelse false;
+    const tests = b.addTest(.{ .name = "skein-test", .root_module = mod, .use_llvm = if (kcov) true else null });
+    if (kcov) b.installArtifact(tests);
     const test_step = b.step("test", "Run skein's unit tests");
     const run_tests = b.addRunArtifact(tests);
     // some of the tests read the repository itself (its requirements, `.skein/`,
