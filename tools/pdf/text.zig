@@ -263,7 +263,7 @@ fn readWidths(doc: *const Document, f: Value, out: *Font) Error!void {
 fn fontOf(doc: *const Document, f: Value) Error!Font {
     var out: Font = .{};
     const subtype = f.get("Subtype");
-    if (subtype != null and subtype.? == .name and eq(subtype.?.name, "Type0")) out.width = 2;
+    if (if (subtype) |had| had == .name and eq(had.name, "Type0") else false) out.width = 2;
     try readWidths(doc, f, &out);
     if (doc.resolve(f.get("ToUnicode"))) |cmap| if (cmap == .stream) {
         try readCmap(doc.arena, doc.decode(cmap) catch "", &out);

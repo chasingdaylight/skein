@@ -147,7 +147,7 @@ fn addFronts(arena: std.mem.Allocator, groups: []const Group, all: *std.ArrayLis
             for (group.pages) |entry| {
                 order += 1;
                 const slash = std.mem.findScalar(u8, entry.path, '/');
-                if (slash != null and !content.isIndexName(entry.path[slash.? + 1 ..])) continue;
+                if (if (slash) |had| !content.isIndexName(entry.path[had + 1 ..]) else false) continue;
                 const page = pageAt(all.items[0..listed], prefix, group, entry) orelse continue;
                 try body.print(arena, "- [{s}](../{s}.md)", .{ entry.title, page.withinEdition() });
                 const words = try describe(arena, page);

@@ -58,8 +58,7 @@ pub fn chapter(arena: std.mem.Allocator, blocks: []const html.Block, matrix: []c
                 try gap(arena, &out, &last, .block);
                 try out.appendSlice(arena, item);
                 in_swe = true;
-            } else if (in_swe and letterPart(b.text) != null) {
-                const p = letterPart(b.text).?;
+            } else if (if (in_swe) letterPart(b.text) else null) |p| {
                 try gap(arena, &out, &last, .entry);
                 try out.print(arena, "- %swe[.{c}] {s}", .{ p.letter, try escape(arena, p.text) });
             } else if (in_swe and last == .entry and std.mem.startsWith(u8, b.text, "(")) {

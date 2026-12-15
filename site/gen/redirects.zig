@@ -23,10 +23,10 @@ pub fn relative(arena: std.mem.Allocator, from: []const u8, page: content.Page) 
     return out.items;
 }
 
-/// The redirect page at `page.former`; the fragment of the address is kept
-/// where scripts run
-pub fn render(arena: std.mem.Allocator, page: content.Page) error{OutOfMemory}![]const u8 {
-    const to = try relative(arena, page.former.?, page);
+/// The redirect page at `former`, the page's old address; the fragment of
+/// the address is kept where scripts run
+pub fn render(arena: std.mem.Allocator, former: []const u8, page: content.Page) error{OutOfMemory}![]const u8 {
+    const to = try relative(arena, former, page);
     var title: std.Io.Writer.Allocating = .init(arena);
     escape(&title.writer, page.title) catch return error.OutOfMemory;
     return std.fmt.allocPrint(arena,

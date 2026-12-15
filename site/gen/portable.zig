@@ -101,7 +101,7 @@ fn note(report: *Report, target: Page) error{OutOfMemory}!void {
     for (list.items) |known| {
         if (std.mem.eql(u8, known, slug)) return;
     }
-    try list.append(report.arena.?, slug);
+    try list.append(report.arena orelse return, slug);
 }
 
 // A link to a file that is not a page, `[site](examples/rover/index.html)`:
