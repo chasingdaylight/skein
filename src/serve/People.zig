@@ -99,7 +99,7 @@ pub fn signIn(p: *People, io: Io, user: User, now: i64) Error![]const u8 {
 pub fn session(p: *People, token: []const u8, now: i64) ?User {
     const s = p.sessions.getPtr(token) orelse return null;
     if (p.ended(s.*, now)) {
-        const kv = p.sessions.fetchRemove(token).?;
+        const kv = p.sessions.fetchRemove(token) orelse return null;
         p.freeSession(kv.key, kv.value);
         return null;
     }
@@ -124,7 +124,7 @@ pub fn begin(p: *People, io: Io, page: []const u8, again: bool, now: i64) Error!
             at = e.value_ptr.begun;
             oldest = e.key_ptr.*;
         };
-        const kv = p.pending.fetchRemove(oldest.?).?;
+        const kv = p.pending.fetchRemove(oldest orelse break) orelse break;
         p.freePending(kv.key, kv.value);
     }
     const state = try newToken(p.gpa, io);
@@ -151,7 +151,7 @@ pub fn prune(p: *People, now: i64) void {
         const gone = while (it.next()) |e| {
             if (p.ended(e.value_ptr.*, now)) break e.key_ptr.*;
         } else break;
-        const kv = p.sessions.fetchRemove(gone).?;
+        const kv = p.sessions.fetchRemove(gone) orelse break;
         p.freeSession(kv.key, kv.value);
     }
     while (true) {
@@ -159,7 +159,7 @@ pub fn prune(p: *People, now: i64) void {
         const gone = while (it.next()) |e| {
             if (now - e.value_ptr.begun > p.limits.pending) break e.key_ptr.*;
         } else break;
-        const kv = p.pending.fetchRemove(gone).?;
+        const kv = p.pending.fetchRemove(gone) orelse break;
         p.freePending(kv.key, kv.value);
     }
 }
@@ -202,7 +202,7 @@ pub fn closeChange(p: *People, name: []const u8) void {
         const login = while (it.next()) |e| {
             if (std.mem.eql(u8, e.value_ptr.*, name)) break e.key_ptr.*;
         } else return;
-        const kv = p.open.fetchRemove(login).?;
+        const kv = p.open.fetchRemove(login) orelse return;
         p.gpa.free(kv.key);
         p.gpa.free(kv.value);
     }

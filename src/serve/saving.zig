@@ -43,7 +43,7 @@ pub fn state(arena: Allocator, c: *Context, ws: *const Workspace) !State {
         .target = target,
         .branch = branch,
         .change = c.people.changeOf(c.login()),
-        .changes = if (target != null and branch != null) try changes.list(arena, io, c.main.root, target.?) else &.{},
+        .changes = if (branch == null) &.{} else if (target) |t| try changes.list(arena, io, c.main.root, t) else &.{},
         .forge = ws.project.forge != null,
         .user = if (c.user) |u| u.login else null,
     };
@@ -100,7 +100,7 @@ pub fn after(arena: Allocator, c: *Context, st: State, files: []const []const u8
             return saved;
         },
     }
-    if (st.mode == .commit) if (try worktrees.push(arena, c.main.io, c.main.root, st.target.?)) |why| {
+    if (st.mode == .commit) if (st.target) |t| if (try worktrees.push(arena, c.main.io, c.main.root, t)) |why| {
         saved.warning = try arena.print("committed, and not pushed: {s}", .{why});
     };
     return saved;

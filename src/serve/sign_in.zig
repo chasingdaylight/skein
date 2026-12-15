@@ -91,10 +91,12 @@ pub fn gate(arena: std.mem.Allocator, io: Io, setup: Setup, people: *People, see
             const back = try query.param(arena, seen.query, "back") orelse "/";
             const again = std.mem.eql(u8, try query.param(arena, seen.query, "again") orelse "", "1");
             const state = try people.begin(io, if (ownPage(back)) back else "/", again, seen.now);
+            // zwanzig-disable-next-line optional-unwrap -- serve sets the provider and the app for these modes
+            const provider, const app = .{ setup.provider.?, setup.app.? };
             return .{
                 .status = .found,
                 .body = "",
-                .location = try oauth.authorizeUrl(arena, setup.provider.?, setup.app.?, try backUrl(arena, setup), state, again),
+                .location = try oauth.authorizeUrl(arena, provider, app, try backUrl(arena, setup), state, again),
                 .set_cookie = try arena.print("{s}={s}; Path={s}; Max-Age={d}; HttpOnly; SameSite=Lax{s}", .{ state_cookie, state, back_path, people.limits.pending, secure(setup) }),
             };
         }
@@ -112,7 +114,9 @@ pub fn gate(arena: std.mem.Allocator, io: Io, setup: Setup, people: *People, see
 /// and the page they began on
 fn comeBack(arena: std.mem.Allocator, io: Io, setup: Setup, people: *People, seen: Seen) !answer.Answer {
     const state = try query.param(arena, seen.query, "state") orelse "";
-    const provider = setup.provider.?.name;
+    // zwanzig-disable-next-line optional-unwrap -- serve sets the provider and the app for these modes
+    const provider_setup, const app = .{ setup.provider.?, setup.app.? };
+    const provider = provider_setup.name;
     const pending = try people.finish(arena, state, seen.now) orelse return failed(arena, provider, "state", "this sign-in was not begun here, was used already, or was begun more than ten minutes ago; sign in again");
     // a link that brings someone else's sign-in to this browser (login CSRF)
     const begun_here = cookieNamed(seen.cookie orelse "", state_cookie) orelse "";
@@ -127,7 +131,7 @@ fn comeBack(arena: std.mem.Allocator, io: Io, setup: Setup, people: *People, see
         return failed(arena, provider, "authorization", if (said.len > 0) try arena.print("the provider gave no code ({s})", .{said}) else "the provider gave no code (was access refused?)");
     };
     const now = seen.now;
-    return switch (try oauth.exchange(arena, io, setup.provider.?, setup.app.?, try backUrl(arena, setup), code, now, pending.again)) {
+    return switch (try oauth.exchange(arena, io, provider_setup, app, try backUrl(arena, setup), code, now, pending.again)) {
         .failed => |f| failed(arena, provider, f.step, f.why),
         .user => |signed| blk: {
             var u = signed;
