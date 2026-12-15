@@ -68,7 +68,7 @@ pub fn parse(arena: std.mem.Allocator, json: []const u8) ?github.Issue {
         var logins: std.ArrayList([]const u8) = .empty;
         for (list.array.items) |a| {
             const login = if (a == .object) a.object.get("username") else null;
-            if (login != null and login.? == .string) logins.append(arena, login.?.string) catch return null;
+            if (login) |l| if (l == .string) logins.append(arena, l.string) catch return null;
         }
         out.assignees = logins.items;
     };
@@ -264,8 +264,8 @@ pub fn parsePull(arena: std.mem.Allocator, pull_json: []const u8, approvals_json
     if (a == .object) if (a.object.get("approved_by")) |list| if (list == .array) {
         for (list.array.items) |entry| {
             const user = if (entry == .object) entry.object.get("user") else null;
-            const name = if (user != null and user.? == .object) user.?.object.get("username") else null;
-            if (name != null and name.? == .string) approvers.append(arena, name.?.string) catch return null;
+            const name = if (user) |u| (if (u == .object) u.object.get("username") else null) else null;
+            if (name) |n| if (n == .string) approvers.append(arena, n.string) catch return null;
         }
     };
     std.mem.sort([]const u8, approvers.items, {}, struct {

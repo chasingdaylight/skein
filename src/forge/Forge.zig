@@ -96,8 +96,8 @@ pub fn isRef(target: []const u8) bool {
 /// forge's number when the project declares one (`formerly`) whose map has it,
 /// and `kind:owner/repo#24` always names an issue of that former forge.
 pub fn ref(self: *const Forge, target: []const u8) ?Ref {
+    const hash = std.mem.findScalar(u8, target, '#') orelse return null;
     if (!isRef(target)) return null;
-    const hash = std.mem.findScalar(u8, target, '#').?;
     const number = std.fmt.parseInt(u64, target[hash + 1 ..], 10) catch return null;
     if (hash == 0) {
         for (self.formerly) |former| {

@@ -96,7 +96,7 @@ pub fn parse(arena: std.mem.Allocator, pull_json: []const u8, reviews_json: []co
         if (isBot(user) and !names.contains(bots.items, login.string)) bots.append(arena, login.string) catch return null;
         // Forgejo's: `REQUEST_CHANGES`, and `dismissed` on the review
         const dismissed = review.object.get("dismissed");
-        if (dismissed != null and dismissed.? == .bool and dismissed.?.bool) {
+        if (if (dismissed) |had| had == .bool and had.bool else false) {
             last.put(arena, login.string, false) catch return null;
         } else if (std.mem.eql(u8, state.string, "APPROVED")) {
             last.put(arena, login.string, true) catch return null;

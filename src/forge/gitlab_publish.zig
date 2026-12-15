@@ -123,16 +123,17 @@ pub fn publish(arena: std.mem.Allocator, io: Io, forge: *const Forge, wanted: []
         }
         if (closing) continue;
         // asked in a dry run too, which fails as the run would (#405)
-        if (type_id == null) type_id = switch (try ctx.requirementType()) {
+        const requirement_type = type_id orelse switch (try ctx.requirementType()) {
             .found => |id| id,
             .missing => return .{ .failed = "the project has no work item type 'Requirement' (GitLab Ultimate, with requirements)" },
             .failed => |why| return .{ .failed = why },
         };
+        type_id = requirement_type;
         if (dry_run) {
             try actions.append(arena, .{ .id = w.id, .kind = .created, .iid = 0 });
             continue;
         }
-        const iid = switch (try ctx.create(type_id.?, title, text)) {
+        const iid = switch (try ctx.create(requirement_type, title, text)) {
             .found => |n| n,
             .missing => unreachable,
             .failed => |why| return .{ .failed = try arena.print("{s}: {s}", .{ w.id, why }) },
@@ -190,7 +191,8 @@ const Ctx = struct {
         if (v.object.get("errors")) |errors| if (errors == .array and errors.array.items.len > 0) {
             const first = errors.array.items[0];
             const message = if (first == .object) first.object.get("message") else null;
-            return .{ .failed = if (message != null and message.? == .string) message.?.string else "GitLab refused the request" };
+            const said = if (message) |m| (if (m == .string) m.string else null) else null;
+            return .{ .failed = said orelse "GitLab refused the request" };
         };
         return .{ .found = v.object.get("data") orelse return .{ .failed = "GitLab gave no data" } };
     }
@@ -200,7 +202,7 @@ const Ctx = struct {
     /// (#405); null when it is there
     fn unseen(self: *Ctx, data: std.json.Value) !?[]const u8 {
         const ns = path(data, &.{"namespace"});
-        if (ns != null and ns.? == .object) return null;
+        if (if (ns) |had| had == .object else false) return null;
         return try self.arena.print("GitLab shows no project {s} here: it does not exist, or it is private and needs glab signed in to {s} or a token in GITLAB_TOKEN", .{ self.forge.repository, self.forge.host() });
     }
 
@@ -235,7 +237,7 @@ const Ctx = struct {
         if (try self.unseen(data)) |why| return .{ .failed = why };
         const by_number = workItemOf(path(data, &.{ "namespace", "workItem" }));
         if (numberOf(path(data, &.{ "project", "requirement", "workItemIid" }))) |w| {
-            const of_req = if (by_number != null and by_number.?.iid == w) by_number else switch (try self.workItem(w)) {
+            const of_req = if (if (by_number) |had| had.iid == w else false) by_number else switch (try self.workItem(w)) {
                 .found => |f| f,
                 .missing => null,
                 .failed => |why| return .{ .failed = why },
@@ -310,7 +312,7 @@ fn workItemOf(value: ?std.json.Value) ?WorkItem {
         .title = title.string,
         .description = description,
         .open = std.mem.eql(u8, state.string, "OPEN"),
-        .requirement = type_name != null and type_name.? == .string and std.ascii.eqlIgnoreCase(type_name.?.string, "Requirement"),
+        .requirement = if (type_name) |t| t == .string and std.ascii.eqlIgnoreCase(t.string, "Requirement") else false,
         .legacy_iid = legacy,
     };
 }

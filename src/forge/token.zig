@@ -51,7 +51,7 @@ pub fn withheld(arena: std.mem.Allocator, forge: *const Forge, names: []const []
     const name = for (names) |n| {
         if (env.get(n) != null) break n;
     } else return null;
-    const url = forge.url.?;
+    const url = forge.url orelse return null;
     if (!std.ascii.startsWithIgnoreCase(url, "https://")) return try arena.print("{s} is not sent to {s}: a token goes over https only", .{ name, url });
     return try arena.print("{s} is not sent to {s}, which only the repository's configuration names: set {s}={s} to send it there", .{ name, forge.host(), hostVariable(forge.kind), forge.host() });
 }

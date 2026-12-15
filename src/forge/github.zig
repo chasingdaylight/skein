@@ -191,12 +191,12 @@ pub fn parse(arena: std.mem.Allocator, json: []const u8) ?Issue {
     // Forgejo gives `"pull_request": null` for an issue
     const pull_request = v.object.get("pull_request");
     // the cache writes `issue_type` of a GitLab work item that is no issue
-    var out: Issue = .{ .title = title.string, .open = std.mem.eql(u8, state.string, "open"), .pull = pull_request != null and pull_request.? != .null, .other = otherOf(v) };
+    var out: Issue = .{ .title = title.string, .open = std.mem.eql(u8, state.string, "open"), .pull = if (pull_request) |p| p != .null else false, .other = otherOf(v) };
     if (v.object.get("assignees")) |list| if (list == .array) {
         var logins: std.ArrayList([]const u8) = .empty;
         for (list.array.items) |a| {
             const login = if (a == .object) a.object.get("login") else null;
-            if (login != null and login.? == .string) logins.append(arena, login.?.string) catch return null;
+            if (login) |l| if (l == .string) logins.append(arena, l.string) catch return null;
         }
         out.assignees = logins.items;
     };
