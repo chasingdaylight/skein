@@ -80,7 +80,7 @@ const Session = struct {
     fn request(self: *Session, method: []const u8, params: []const u8) !json.Value {
         self.next_id += 1;
         const answer = try self.send("{{\"jsonrpc\":\"2.0\",\"id\":{d},\"method\":\"{s}\",\"params\":{s}}}", .{ self.next_id, method, params });
-        for (answer) |m| if (m.object.get("id") != null) return m.object.get("result") orelse m.object.get("error").?;
+        for (answer) |m| if (m.object.get("id") != null) return m.object.get("result") orelse (m.object.get("error") orelse return error.TestUnexpectedNull);
         return error.TestUnexpectedResult;
     }
 
@@ -89,12 +89,12 @@ const Session = struct {
     }
 };
 
-fn get(v: json.Value, name: []const u8) json.Value {
-    return v.object.get(name).?;
+fn get(v: json.Value, name: []const u8) !json.Value {
+    return v.object.get(name) orelse return error.TestUnexpectedNull;
 }
 
 fn entry(result: json.Value, id: []const u8) !json.Value {
-    for (get(result, "items").array.items) |e| if (std.mem.eql(u8, get(e, "id").string, id)) return e;
+    for ((try get(result, "items")).array.items) |e| if (std.mem.eql(u8, (try get(e, "id")).string, id)) return e;
     return error.TestUnexpectedResult;
 }
 
@@ -104,14 +104,14 @@ test "skein/schedule: the work items with their dates, links, statuses and the c
     defer s.deinit();
     const result = try s.request("skein/schedule", "{}");
     const build = try entry(result, "t.build");
-    try testing.expectEqualStrings("2027-03-08", get(build, "start").string);
-    try testing.expectEqualStrings("2027-03-10", get(build, "finish").string);
-    try testing.expectEqualStrings("float", get(build, "mode").string);
-    try testing.expectEqualStrings("doing", get(build, "status").string);
-    try testing.expectEqualStrings("t.design", get(build, "after").array.items[0].string);
-    try testing.expect(get(build, "critical").bool);
-    try testing.expectEqual(3, get(result, "statuses").array.items.len);
-    try testing.expect(!get(result, "workdays").array.items[5].bool);
+    try testing.expectEqualStrings("2027-03-08", (try get(build, "start")).string);
+    try testing.expectEqualStrings("2027-03-10", (try get(build, "finish")).string);
+    try testing.expectEqualStrings("float", (try get(build, "mode")).string);
+    try testing.expectEqualStrings("doing", (try get(build, "status")).string);
+    try testing.expectEqualStrings("t.design", (try get(build, "after")).array.items[0].string);
+    try testing.expect((try get(build, "critical")).bool);
+    try testing.expectEqual(3, (try get(result, "statuses")).array.items.len);
+    try testing.expect(!(try get(result, "workdays")).array.items[5].bool);
 }
 
 test "skein/plan: a bar moved or resized, and a card moved, are written into the files" {
@@ -130,7 +130,7 @@ test "skein/plan: a bar moved or resized, and a card moved, are written into the
     // and the stored schedule follows
     try testing.expect(std.mem.find(u8, try s.read(".skein/schedule.toml"), "[items.\"t.build\"]\nstart = 2027-03-10\n") != null);
     // what cannot be is refused with the reason
-    try testing.expectEqualStrings("skein: 'later' is not a status of a 'task'", get(try s.request("skein/plan", "{\"id\":\"t.docs\",\"status\":\"later\"}"), "message").string);
+    try testing.expectEqualStrings("skein: 'later' is not a status of a 'task'", (try get(try s.request("skein/plan", "{\"id\":\"t.docs\",\"status\":\"later\"}"), "message")).string);
 }
 
 // req: lsp.taskjuggler
@@ -168,8 +168,8 @@ test "skein/plan and skein/saveItem write a task of the plan in the plan's files
     const saved = try std.mem.replaceOwned(u8, s.arena.allocator(), dragged, "    start 2027-03-08\n", "    start 2027-03-08\n    Status \"doing\"\n");
     try testing.expectEqualStrings(saved, try s.read("work.tjp"));
     // what a task does not keep, and what a drag does not change, are refused
-    try testing.expectEqualStrings("skein: t.w is a task of the plan, which has no attribute 'days'; change the task in work.tjp:7", get(try s.request("skein/saveItem", "{\"id\":\"t.w\",\"type\":\"task\",\"status\":\"doing\",\"attributes\":{\"days\":\"3\"}}"), "message").string);
-    try testing.expectEqualStrings("skein: t.m is a milestone, which takes no time", get(try s.request("skein/plan", "{\"id\":\"t.m\",\"start\":\"2027-03-08\",\"finish\":\"2027-03-12\"}"), "message").string);
-    try testing.expectEqualStrings("skein: work is a task of the plan: add it with skein new task, or in work.tjp", get(try s.request("skein/saveItem", "{\"new\":true,\"type\":\"task\",\"id\":\"t.x\",\"text\":\"X\"}"), "message").string);
+    try testing.expectEqualStrings("skein: t.w is a task of the plan, which has no attribute 'days'; change the task in work.tjp:7", (try get(try s.request("skein/saveItem", "{\"id\":\"t.w\",\"type\":\"task\",\"status\":\"doing\",\"attributes\":{\"days\":\"3\"}}"), "message")).string);
+    try testing.expectEqualStrings("skein: t.m is a milestone, which takes no time", (try get(try s.request("skein/plan", "{\"id\":\"t.m\",\"start\":\"2027-03-08\",\"finish\":\"2027-03-12\"}"), "message")).string);
+    try testing.expectEqualStrings("skein: work is a task of the plan: add it with skein new task, or in work.tjp", (try get(try s.request("skein/saveItem", "{\"new\":true,\"type\":\"task\",\"id\":\"t.x\",\"text\":\"X\"}"), "message")).string);
     try testing.expectEqualStrings(saved, try s.read("work.tjp"));
 }

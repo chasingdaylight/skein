@@ -68,8 +68,8 @@ test "projects are found in a folder and below it, not in caches or too deep" {
 
     // a file's project is the nearest above it
     const file = try dir.realPathFileAlloc(testing.io, "top/x/y/two/spec/a.md", a);
-    try testing.expect(std.mem.endsWith(u8, discovery.rootOf(a, testing.io, file).?, "two"));
-    try testing.expectEqualStrings(found.items[0], discovery.rootOf(a, testing.io, try dir.realPathFileAlloc(testing.io, "top/notes.md", a)).?);
+    try testing.expect(std.mem.endsWith(u8, discovery.rootOf(a, testing.io, file) orelse return error.TestUnexpectedNull, "two"));
+    try testing.expectEqualStrings(found.items[0], discovery.rootOf(a, testing.io, try dir.realPathFileAlloc(testing.io, "top/notes.md", a)) orelse return error.TestUnexpectedNull);
 }
 
 /// Sends a message to the server and returns what it sent, parsed
@@ -114,36 +114,36 @@ test "the server serves every project of the editor's folders" {
     try testing.expectEqual(2, published.len);
     const inner_doc = try uri(a, dir, "first/inner/spec/a.md", style);
     const second_doc = try uri(a, dir, "second/spec/a.md", style);
-    try testing.expectEqualStrings(inner_doc, published[0].object.get("params").?.object.get("uri").?.string);
-    try testing.expectEqualStrings(second_doc, published[1].object.get("params").?.object.get("uri").?.string);
+    try testing.expectEqualStrings(inner_doc, ((published[0].object.get("params") orelse return error.TestUnexpectedNull).object.get("uri") orelse return error.TestUnexpectedNull).string);
+    try testing.expectEqualStrings(second_doc, ((published[1].object.get("params") orelse return error.TestUnexpectedNull).object.get("uri") orelse return error.TestUnexpectedNull).string);
 
     const listed = try send(a, &server, &out, "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"skein/projects\"}");
-    const list = listed[0].object.get("result").?.array.items;
+    const list = (listed[0].object.get("result") orelse return error.TestUnexpectedNull).array.items;
     try testing.expectEqual(3, list.len);
-    try testing.expectEqualStrings("outer", list[0].object.get("name").?.string);
-    try testing.expectEqualStrings("inner", list[1].object.get("name").?.string);
-    try testing.expectEqualStrings("second", list[2].object.get("name").?.string);
+    try testing.expectEqualStrings("outer", (list[0].object.get("name") orelse return error.TestUnexpectedNull).string);
+    try testing.expectEqualStrings("inner", (list[1].object.get("name") orelse return error.TestUnexpectedNull).string);
+    try testing.expectEqualStrings("second", (list[2].object.get("name") orelse return error.TestUnexpectedNull).string);
 
     // a document's request is about its own project
     const rendered = try send(a, &server, &out, try a.print("{{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"skein/render\",\"params\":{{\"uri\":\"{s}\"}}}}", .{second_doc}));
-    try testing.expect(std.mem.find(u8, rendered[0].object.get("result").?.object.get("rendered").?.string, "second.one") != null);
+    try testing.expect(std.mem.find(u8, ((rendered[0].object.get("result") orelse return error.TestUnexpectedNull).object.get("rendered") orelse return error.TestUnexpectedNull).string, "second.one") != null);
     // one that names none: the first project, or the one it names
     const items = try send(a, &server, &out, "{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"skein/items\"}");
-    try testing.expectEqualStrings("outer", items[0].object.get("result").?.object.get("project").?.string);
+    try testing.expectEqualStrings("outer", ((items[0].object.get("result") orelse return error.TestUnexpectedNull).object.get("project") orelse return error.TestUnexpectedNull).string);
     const named = try send(a, &server, &out, try a.print("{{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"skein/items\",\"params\":{{\"project\":\"{s}\"}}}}", .{second}));
-    try testing.expectEqualStrings("second", named[0].object.get("result").?.object.get("project").?.string);
+    try testing.expectEqualStrings("second", ((named[0].object.get("result") orelse return error.TestUnexpectedNull).object.get("project") orelse return error.TestUnexpectedNull).string);
 
     // a document of a project outside the folders: its project too, from then on
     const other_doc = try uri(a, dir, "elsewhere/spec/a.md", style);
     const opened = try send(a, &server, &out, try a.print("{{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/didOpen\",\"params\":{{\"textDocument\":{{\"uri\":\"{s}\",\"text\":\"\"}}}}}}", .{other_doc}));
     try testing.expectEqual(3, opened.len);
-    try testing.expectEqualStrings(other_doc, opened[2].object.get("params").?.object.get("uri").?.string);
+    try testing.expectEqualStrings(other_doc, ((opened[2].object.get("params") orelse return error.TestUnexpectedNull).object.get("uri") orelse return error.TestUnexpectedNull).string);
 
     // a folder closed: its projects go, and their problems are cleared
     const closed = try send(a, &server, &out, try a.print("{{\"jsonrpc\":\"2.0\",\"method\":\"workspace/didChangeWorkspaceFolders\",\"params\":{{\"event\":{{\"added\":[],\"removed\":[{{\"uri\":\"{s}\",\"name\":\"first\"}}]}}}}}}", .{first}));
     try testing.expectEqual(3, closed.len);
-    try testing.expectEqualStrings(inner_doc, closed[0].object.get("params").?.object.get("uri").?.string);
-    try testing.expectEqual(0, closed[0].object.get("params").?.object.get("diagnostics").?.array.items.len);
+    try testing.expectEqualStrings(inner_doc, ((closed[0].object.get("params") orelse return error.TestUnexpectedNull).object.get("uri") orelse return error.TestUnexpectedNull).string);
+    try testing.expectEqual(0, ((closed[0].object.get("params") orelse return error.TestUnexpectedNull).object.get("diagnostics") orelse return error.TestUnexpectedNull).array.items.len);
     const after = try send(a, &server, &out, "{\"jsonrpc\":\"2.0\",\"id\":6,\"method\":\"skein/projects\"}");
-    try testing.expectEqual(2, after[0].object.get("result").?.array.items.len);
+    try testing.expectEqual(2, (after[0].object.get("result") orelse return error.TestUnexpectedNull).array.items.len);
 }

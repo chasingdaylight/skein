@@ -85,7 +85,7 @@ const Session = struct {
     fn start(self: *Session) !void {
         const answer = try self.send("{{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{{\"rootUri\":\"{s}\"}}}}", .{try self.uri("")});
         try testing.expectEqual(1, answer.len);
-        try testing.expect(answer[0].object.get("result").?.object.get("capabilities").?.object.get("definitionProvider").?.bool);
+        try testing.expect((((answer[0].object.get("result") orelse return error.TestUnexpectedNull).object.get("capabilities") orelse return error.TestUnexpectedNull).object.get("definitionProvider") orelse return error.TestUnexpectedNull).bool);
     }
 
     /// The result of a request at a place in the specification
@@ -96,12 +96,12 @@ const Session = struct {
             .{ self.next_id, method, try self.uri("spec/lex.md"), line, character },
         );
         try testing.expectEqual(1, answer.len);
-        return answer[0].object.get("result").?;
+        return answer[0].object.get("result") orelse return error.TestUnexpectedNull;
     }
 };
 
-fn rangeLine(location: json.Value) i64 {
-    return location.object.get("range").?.object.get("start").?.object.get("line").?.integer;
+fn rangeLine(location: json.Value) !i64 {
+    return (((location.object.get("range") orelse return error.TestUnexpectedNull).object.get("start") orelse return error.TestUnexpectedNull).object.get("line") orelse return error.TestUnexpectedNull).integer;
 }
 
 test "the problems of the project are published, and cleared when they are gone" {
@@ -112,21 +112,21 @@ test "the problems of the project are published, and cleared when they are gone"
 
     const published = try s.send("{{\"jsonrpc\":\"2.0\",\"method\":\"initialized\",\"params\":{{}}}}", .{});
     try testing.expectEqual(1, published.len);
-    try testing.expectEqualStrings("textDocument/publishDiagnostics", published[0].object.get("method").?.string);
-    const params = published[0].object.get("params").?.object;
-    try testing.expectEqualStrings(try s.uri("spec/lex.md"), params.get("uri").?.string);
-    const diagnostics = params.get("diagnostics").?.array.items;
+    try testing.expectEqualStrings("textDocument/publishDiagnostics", (published[0].object.get("method") orelse return error.TestUnexpectedNull).string);
+    const params = (published[0].object.get("params") orelse return error.TestUnexpectedNull).object;
+    try testing.expectEqualStrings(try s.uri("spec/lex.md"), (params.get("uri") orelse return error.TestUnexpectedNull).string);
+    const diagnostics = (params.get("diagnostics") orelse return error.TestUnexpectedNull).array.items;
     try testing.expectEqual(1, diagnostics.len);
-    try testing.expectEqualStrings("lex.keywords.as: the text refers to 'lex.gone', and there is no such item", diagnostics[0].object.get("message").?.string);
-    try testing.expectEqual(8, rangeLine(diagnostics[0]));
-    try testing.expectEqualStrings("skein", diagnostics[0].object.get("source").?.string);
+    try testing.expectEqualStrings("lex.keywords.as: the text refers to 'lex.gone', and there is no such item", (diagnostics[0].object.get("message") orelse return error.TestUnexpectedNull).string);
+    try testing.expectEqual(8, try rangeLine(diagnostics[0]));
+    try testing.expectEqualStrings("skein", (diagnostics[0].object.get("source") orelse return error.TestUnexpectedNull).string);
 
     // the file is mended and saved: its problems are taken back
     const mended = try std.mem.replaceOwned(u8, s.arena.allocator(), lex, ", see %[lex.gone]", "");
     try write(s.tmp.dir, "spec/lex.md", mended);
     const cleared = try s.send("{{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/didSave\",\"params\":{{\"textDocument\":{{\"uri\":\"{s}\"}}}}}}", .{try s.uri("spec/lex.md")});
     try testing.expectEqual(1, cleared.len);
-    try testing.expectEqual(0, cleared[0].object.get("params").?.object.get("diagnostics").?.array.items.len);
+    try testing.expectEqual(0, ((cleared[0].object.get("params") orelse return error.TestUnexpectedNull).object.get("diagnostics") orelse return error.TestUnexpectedNull).array.items.len);
     // and nothing more is said while nothing is wrong
     try testing.expectEqual(0, (try s.send("{{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/didSave\",\"params\":{{\"textDocument\":{{\"uri\":\"{s}\"}}}}}}", .{try s.uri("spec/lex.md")})).len);
 }
@@ -139,12 +139,12 @@ test "go to definition, from a reference, a link and a marker with a dot" {
 
     // on %[lex.token the token] in the narrative
     const from_reference = try s.at("definition", 2, 20);
-    try testing.expectEqualStrings(try s.uri("spec/lex.md"), from_reference.object.get("uri").?.string);
-    try testing.expectEqual(4, rangeLine(from_reference));
+    try testing.expectEqualStrings(try s.uri("spec/lex.md"), (from_reference.object.get("uri") orelse return error.TestUnexpectedNull).string);
+    try testing.expectEqual(4, try rangeLine(from_reference));
     // on verifies=lex.token
-    try testing.expectEqual(4, rangeLine(try s.at("definition", 10, 22)));
+    try testing.expectEqual(4, try rangeLine(try s.at("definition", 10, 22)));
     // on %rule[.as ...]: the part that the marker declares
-    try testing.expectEqual(8, rangeLine(try s.at("definition", 8, 9)));
+    try testing.expectEqual(8, try rangeLine(try s.at("definition", 8, 9)));
     // on a word that is no ID
     try testing.expect((try s.at("definition", 0, 4)) == .null);
 }
@@ -158,11 +158,11 @@ test "find references: in items, in narrative, in links and in citations" {
     const found = (try s.at("references", 4, 8)).array.items;
     // the marker, the reference in the keywords, the link of the case, the narrative, the citation
     try testing.expectEqual(5, found.len);
-    try testing.expectEqual(4, rangeLine(found[0]));
-    try testing.expectEqual(6, rangeLine(found[1]));
-    try testing.expectEqual(10, rangeLine(found[2]));
-    try testing.expectEqual(2, rangeLine(found[3]));
-    try testing.expectEqualStrings(try s.uri("tests/a.zig"), found[4].object.get("uri").?.string);
+    try testing.expectEqual(4, try rangeLine(found[0]));
+    try testing.expectEqual(6, try rangeLine(found[1]));
+    try testing.expectEqual(10, try rangeLine(found[2]));
+    try testing.expectEqual(2, try rangeLine(found[3]));
+    try testing.expectEqualStrings(try s.uri("tests/a.zig"), (found[4].object.get("uri") orelse return error.TestUnexpectedNull).string);
 }
 
 test "hover shows the item, and what the editor has not saved is used" {
@@ -171,7 +171,7 @@ test "hover shows the item, and what the editor has not saved is used" {
     defer s.deinit();
     try s.start();
 
-    const shown = (try s.at("hover", 6, 10)).object.get("contents").?.object.get("value").?.string;
+    const shown = (((try s.at("hover", 6, 10)).object.get("contents") orelse return error.TestUnexpectedNull).object.get("value") orelse return error.TestUnexpectedNull).string;
     try testing.expectEqualStrings("**lex.keywords** (rule, syntax, draft)\n\nThe keywords are %[lex.token tokens]:\n\nParts: `lex.keywords.as`", shown);
 
     // the editor's text has a line more at the top than the file
@@ -179,7 +179,7 @@ test "hover shows the item, and what the editor has not saved is used" {
         "{{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/didOpen\",\"params\":{{\"textDocument\":{{\"uri\":\"{s}\",\"text\":\"See lex.token here.\\n\"}}}}}}",
         .{try s.uri("spec/lex.md")},
     );
-    const unsaved = (try s.at("hover", 0, 6)).object.get("contents").?.object.get("value").?.string;
+    const unsaved = (((try s.at("hover", 0, 6)).object.get("contents") orelse return error.TestUnexpectedNull).object.get("value") orelse return error.TestUnexpectedNull).string;
     try testing.expect(std.mem.startsWith(u8, unsaved, "**lex.token** (rule, syntax, draft)"));
 }
 
@@ -189,10 +189,10 @@ test "the lifecycle: nothing before initialize, and a clean end" {
     defer s.deinit();
 
     const early = try s.send("{{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"textDocument/hover\",\"params\":{{}}}}", .{});
-    try testing.expectEqual(-32002, early[0].object.get("error").?.object.get("code").?.integer);
+    try testing.expectEqual(-32002, ((early[0].object.get("error") orelse return error.TestUnexpectedNull).object.get("code") orelse return error.TestUnexpectedNull).integer);
     try s.start();
     const unknown = try s.send("{{\"jsonrpc\":\"2.0\",\"id\":8,\"method\":\"textDocument/formatting\",\"params\":{{}}}}", .{});
-    try testing.expectEqual(-32601, unknown[0].object.get("error").?.object.get("code").?.integer);
+    try testing.expectEqual(-32601, ((unknown[0].object.get("error") orelse return error.TestUnexpectedNull).object.get("code") orelse return error.TestUnexpectedNull).integer);
     try testing.expectEqual(1, (try s.send("not json", .{})).len);
 
     try testing.expectEqual(1, s.server.exitCode());
@@ -216,9 +216,9 @@ fn labels(s: *Session, file: []const u8, text: []const u8) ![]const []const u8 {
         .{ s.next_id, try s.uri(file), text.len },
     );
     var out: std.ArrayList([]const u8) = .empty;
-    const result = answer[0].object.get("result").?;
+    const result = answer[0].object.get("result") orelse return error.TestUnexpectedNull;
     if (result != .array) return out.items;
-    for (result.array.items) |item| try out.append(a, item.object.get("label").?.string);
+    for (result.array.items) |item| try out.append(a, (item.object.get("label") orelse return error.TestUnexpectedNull).string);
     return out.items;
 }
 
@@ -273,13 +273,13 @@ test "a completion replaces the word being written" {
     try s.start();
     _ = try s.send("{{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/didChange\",\"params\":{{\"textDocument\":{{\"uri\":\"{s}\"}},\"contentChanges\":[{{\"text\":\"See %[lex.to\"}}]}}}}", .{try s.uri("spec/lex.md")});
     const answer = try s.send("{{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"textDocument/completion\",\"params\":{{\"textDocument\":{{\"uri\":\"{s}\"}},\"position\":{{\"line\":0,\"character\":12}}}}}}", .{try s.uri("spec/lex.md")});
-    const first = answer[0].object.get("result").?.array.items[0].object;
-    try testing.expectEqualStrings("rule, syntax", first.get("detail").?.string);
-    const edit = first.get("textEdit").?.object;
-    try testing.expectEqualStrings("lex.token", edit.get("newText").?.string);
-    const range = edit.get("range").?.object;
-    try testing.expectEqual(6, range.get("start").?.object.get("character").?.integer);
-    try testing.expectEqual(12, range.get("end").?.object.get("character").?.integer);
+    const first = (answer[0].object.get("result") orelse return error.TestUnexpectedNull).array.items[0].object;
+    try testing.expectEqualStrings("rule, syntax", (first.get("detail") orelse return error.TestUnexpectedNull).string);
+    const edit = (first.get("textEdit") orelse return error.TestUnexpectedNull).object;
+    try testing.expectEqualStrings("lex.token", (edit.get("newText") orelse return error.TestUnexpectedNull).string);
+    const range = (edit.get("range") orelse return error.TestUnexpectedNull).object;
+    try testing.expectEqual(6, ((range.get("start") orelse return error.TestUnexpectedNull).object.get("character") orelse return error.TestUnexpectedNull).integer);
+    try testing.expectEqual(12, ((range.get("end") orelse return error.TestUnexpectedNull).object.get("character") orelse return error.TestUnexpectedNull).integer);
 }
 
 fn renameAt(s: *Session, line: usize, character: usize, new_name: []const u8) !json.Value {
@@ -291,8 +291,8 @@ fn renameAt(s: *Session, line: usize, character: usize, new_name: []const u8) !j
     return answer[0];
 }
 
-fn errorMessage(answer: json.Value) []const u8 {
-    return answer.object.get("error").?.object.get("message").?.string;
+fn errorMessage(answer: json.Value) ![]const u8 {
+    return ((answer.object.get("error") orelse return error.TestUnexpectedNull).object.get("message") orelse return error.TestUnexpectedNull).string;
 }
 
 test "rename from the editor: the item is moved everywhere, once the files are saved" {
@@ -304,11 +304,11 @@ test "rename from the editor: the item is moved everywhere, once the files are s
 
     // on %[lex.token the token] in the narrative
     const prepared = try s.at("prepareRename", 2, 20);
-    try testing.expectEqualStrings("lex.token", prepared.object.get("placeholder").?.string);
+    try testing.expectEqualStrings("lex.token", (prepared.object.get("placeholder") orelse return error.TestUnexpectedNull).string);
 
     // an unsaved document stops it
     _ = try s.send("{{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/didOpen\",\"params\":{{\"textDocument\":{{\"uri\":\"{s}\",\"text\":\"changed\"}}}}}}", .{try s.uri("spec/lex.md")});
-    try testing.expectEqualStrings("skein: save spec/lex.md first: the rename is made in the files", errorMessage(try renameAt(&s, 2, 20, "lex.lexeme")));
+    try testing.expectEqualStrings("skein: save spec/lex.md first: the rename is made in the files", try errorMessage(try renameAt(&s, 2, 20, "lex.lexeme")));
 
     // saved: the rename is made
     _ = try s.send("{{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/didClose\",\"params\":{{\"textDocument\":{{\"uri\":\"{s}\"}}}}}}", .{try s.uri("spec/lex.md")});
@@ -320,5 +320,5 @@ test "rename from the editor: the item is moved everywhere, once the files are s
     try testing.expectEqualStrings("// spec: lex.lexeme\n", try s.tmp.dir.readFileAlloc(testing.io, "tests/a.zig", a, .limited(1 << 20)));
 
     // a name that cannot be is refused with the reason skein gives
-    try testing.expectEqualStrings("skein: the ID 'lex.keywords' is taken", errorMessage(try renameAt(&s, 4, 8, "lex.keywords")));
+    try testing.expectEqualStrings("skein: the ID 'lex.keywords' is taken", try errorMessage(try renameAt(&s, 4, 8, "lex.keywords")));
 }

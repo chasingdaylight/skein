@@ -82,16 +82,16 @@ test "hover: what is written for a task, and a macro's body" {
     var s: Session = undefined;
     try s.init(&files);
     defer s.deinit();
-    const task = get(get(try s.at("hover", "plan.tjp", 11, 14), "contents"), "value").string;
+    const task = (try get(try get(try s.at("hover", "plan.tjp", 11, 14), "contents"), "value")).string;
     try testing.expect(std.mem.startsWith(u8, task, "**task** `t.sensors` Sensors"));
     try testing.expect(std.mem.find(u8, task, "allocate ann") != null);
-    const radio = get(get(try s.at("hover", "plan.tjp", 10, 9), "contents"), "value").string;
+    const radio = (try get(try get(try s.at("hover", "plan.tjp", 10, 9), "contents"), "value")).string;
     try testing.expect(std.mem.find(u8, radio, "depends !sensors") != null);
-    const macro = get(get(try s.at("hover", "plan.tjp", 7, 7), "contents"), "value").string;
+    const macro = (try get(try get(try s.at("hover", "plan.tjp", 7, 7), "contents"), "value")).string;
     try testing.expect(std.mem.startsWith(u8, macro, "**macro** `size`"));
     try testing.expect(std.mem.find(u8, macro, "effort 5d") != null);
     // tj3's own macros say so
     try write(s.tmp.dir, "plan.tjp", plan ++ "task fin \"End\" { start ${projectend} }\n");
-    const own = get(get(try s.at("hover", "plan.tjp", 16, 28), "contents"), "value").string;
+    const own = (try get(try get(try s.at("hover", "plan.tjp", 16, 28), "contents"), "value")).string;
     try testing.expect(std.mem.find(u8, own, "tj3's own") != null);
 }

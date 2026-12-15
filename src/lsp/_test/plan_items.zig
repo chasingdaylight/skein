@@ -27,7 +27,7 @@ const files = [_]plan_session.File{ .{ .path = "plan.tjp", .data = plan }, .{ .p
 /// The lens of `file` that runs `command`
 fn lens(s: *Session, file: []const u8, command: []const u8) !?json.Value {
     for ((try s.result("codeLens", file, "")).array.items) |l| {
-        if (std.mem.eql(u8, get(get(l, "command"), "command").string, command)) return l;
+        if (std.mem.eql(u8, (try get(try get(l, "command"), "command")).string, command)) return l;
     }
     return null;
 }
@@ -36,22 +36,22 @@ test "a lens from the work item to its task, and one back" {
     var s: Session = undefined;
     try s.init(&files);
     defer s.deinit();
-    const to_task = get((try lens(&s, "docs/work.md", "skein.openAt")).?, "command");
-    try testing.expectEqualStrings("task t.radio", get(to_task, "title").string);
-    const args = get(to_task, "arguments").array.items;
+    const to_task = try get((try lens(&s, "docs/work.md", "skein.openAt")) orelse return error.TestUnexpectedNull, "command");
+    try testing.expectEqualStrings("task t.radio", (try get(to_task, "title")).string);
+    const args = (try get(to_task, "arguments")).array.items;
     try testing.expectEqualStrings(try s.uri("plan.tjp"), args[0].string);
     try testing.expectEqual(3, args[1].integer);
 
-    const back = (try lens(&s, "plan.tjp", "skein.openItem")).?;
-    try testing.expectEqualStrings("work item t.radio", get(get(back, "command"), "title").string);
-    try testing.expectEqual(3, get(get(get(back, "range"), "start"), "line").integer);
+    const back = (try lens(&s, "plan.tjp", "skein.openItem")) orelse return error.TestUnexpectedNull;
+    try testing.expectEqualStrings("work item t.radio", (try get(try get(back, "command"), "title")).string);
+    try testing.expectEqual(3, (try get(try get(try get(back, "range"), "start"), "line")).integer);
 }
 
 test "the hover on a task names its work item and the days it is scheduled" {
     var s: Session = undefined;
     try s.init(&files);
     defer s.deinit();
-    const text = get(get(try s.at("hover", "plan.tjp", 3, 8), "contents"), "value").string;
+    const text = (try get(try get(try s.at("hover", "plan.tjp", 3, 8), "contents"), "value")).string;
     try testing.expect(std.mem.find(u8, text, "Work item `t.radio` in docs/work.md (task, ") != null);
     try testing.expect(std.mem.find(u8, text, "Scheduled 2027-03-01") != null);
 }
