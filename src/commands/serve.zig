@@ -92,7 +92,7 @@ pub fn serve(gpa: std.mem.Allocator, io: Io, options: cli.Serve) !u8 {
 
 /// How people sign in, from the options, the project's forge and the
 /// environment; or why it cannot be set up
-fn setUp(a: std.mem.Allocator, io: Io, options: cli.Serve) !union(enum) { ok: sign_in.Setup, failed: []const u8 } {
+pub fn setUp(a: std.mem.Allocator, io: Io, options: cli.Serve) !union(enum) { ok: sign_in.Setup, failed: []const u8 } {
     var setup: sign_in.Setup = .{ .mode = options.sign_in, .url = options.url orelse "", .user_header = options.user_header, .email_header = options.email_header };
     switch (options.sign_in) {
         .none => {},

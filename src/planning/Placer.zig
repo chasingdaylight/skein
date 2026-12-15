@@ -65,12 +65,6 @@ pub fn todo(self: *const Placer, i: usize) f64 {
     return @max(0, all - self.loggedSlots(i));
 }
 
-/// `d`, or the plan's day when that is later
-pub fn notBefore(self: *const Placer, d: day.Day) day.Day {
-    const a = self.as_of orelse return d;
-    return @max(d, self.calendar.atOrAfter(a));
-}
-
 /// `m`, or the start of the plan's day, or its `now`, when that is later
 pub fn notBeforeAt(self: *const Placer, m: Clock.Moment) Clock.Moment {
     const a = self.as_of orelse return m;

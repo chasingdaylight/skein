@@ -33,10 +33,6 @@ pub const Logs = struct {
     hours: []f64,
     first: []?day.Day,
     last: []?day.Day,
-
-    pub fn begun(self: *const Logs, i: usize) bool {
-        return self.first[i] != null;
-    }
 };
 
 /// Books the hours `logged` before `as_of` to the work items of this

@@ -104,8 +104,9 @@ fn lineNumbers(arena: Allocator, e: *const xml.Element, out: *std.ArrayList(u32)
 
 /// What of the Zig file `source` the report leaves out: each function with
 /// no reported line, or the whole file when `reported` is null and it has
-/// such a function. Functions that return `type` run at compile time and are
-/// left alone, so a file of types and tables alone is never reported.
+/// such a function. Functions that return `type`, and functions of
+/// compile-time parameters alone, run at compile time and are left alone, so
+/// a file of types and tables alone is never reported.
 pub fn gaps(a: Allocator, source: [:0]const u8, reported: ?[]const u32) Allocator.Error![]Gap {
     const found = try functionGaps(a, source, reported orelse &.{});
     if (reported != null or found.len == 0) return found;
@@ -125,6 +126,7 @@ fn functionGaps(a: Allocator, source: [:0]const u8, have: []const u32) Allocator
         var buf: [1]Ast.Node.Index = undefined;
         const proto = tree.fullFnProto(&buf, node) orelse continue;
         if (proto.ast.return_type.unwrap()) |rt| if (std.mem.eql(u8, tree.getNodeSource(rt), "type")) continue;
+        if (atCompileTime(&tree, proto)) continue;
         const body = tree.nodeData(node).node_and_node[1];
         const first = lineOf(&tree, tree.firstToken(node));
         const last = lineOf(&tree, tree.lastToken(body));
@@ -138,6 +140,20 @@ fn functionGaps(a: Allocator, source: [:0]const u8, have: []const u32) Allocator
         }
     }.lt);
     return out.items;
+}
+
+/// Whether `proto` has parameters, all `comptime`; such a function the
+/// tests compile is evaluated at compile time or instantiated with no run-time
+/// argument, and then it has lines in the report
+fn atCompileTime(tree: *const Ast, proto: Ast.full.FnProto) bool {
+    var any = false;
+    var it = proto.iterate(tree);
+    while (it.next()) |param| {
+        const c = param.comptime_noalias orelse return false;
+        if (tree.tokenTag(c) != .keyword_comptime) return false;
+        any = true;
+    }
+    return any;
 }
 
 fn lineOf(tree: *const Ast, token: Ast.TokenIndex) usize {

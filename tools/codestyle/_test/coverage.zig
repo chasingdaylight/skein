@@ -56,7 +56,18 @@ test "a function with no reported line, and a file with none" {
         \\fn List(comptime T: type) type {
         \\    return []T;
         \\}
+        \\inline fn quoted(comptime s: []const u8) []const u8 {
+        \\    return "\"" ++ s ++ "\"";
+        \\}
+        \\fn hours(comptime h: f64) f64 {
+        \\    return h * 3600;
+        \\}
         \\
     ;
     try std.testing.expectEqual(0, (try coverage.gaps(a, types, null)).len);
+    // a function that takes a value at run time runs then, inline or not
+    try std.testing.expectEqual(1, (try coverage.gaps(a, "inline fn twice(x: u8) u8 {\n    return x * 2;\n}\n", &.{})).len);
+    try std.testing.expectEqual(1, (try coverage.gaps(a, "fn twice(comptime T: type, x: T) T {\n    return x * 2;\n}\n", &.{})).len);
+    // and one of no parameters is never evaluated at compile time alone
+    try std.testing.expectEqual(1, (try coverage.gaps(a, "fn one() u8 {\n    return 1;\n}\n", &.{})).len);
 }
