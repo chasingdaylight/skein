@@ -211,6 +211,19 @@ jobs:
       - name: The binary runs
         run: ./zig-out/bin/skein version
 
+      # what no unit test compiles, as only main reaches it: the usage, and the
+      # servers of the editor and of agents, on their standard input (#467)
+      - name: skein's usage, skein lsp and skein mcp
+        shell: bash
+        run: |
+          grep -q "^Usage: skein" <<< "$(./zig-out/bin/skein --help)"
+          body='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"rootUri":null,"capabilities":{}}}'
+          bye='{"jsonrpc":"2.0","method":"exit"}'
+          out=$({ printf 'Content-Length: %d\r\n\r\n%s' "${#body}" "$body"; printf 'Content-Length: %d\r\n\r\n%s' "${#bye}" "$bye"; } | ./zig-out/bin/skein lsp)
+          grep -q '"capabilities"' <<< "$out" || { echo "skein lsp: $out"; exit 1; }
+          out=$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"0"}}}' | ./zig-out/bin/skein mcp)
+          grep -q '"protocolVersion"' <<< "$out" || { echo "skein mcp: $out"; exit 1; }
+
       # skein checks itself: its own requirements, and the tests that cite them
       - name: skein check, on skein
         env:
