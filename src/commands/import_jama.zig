@@ -15,7 +15,7 @@ const import_csv = @import("import_csv.zig");
 const jama = @import("../forge/jama.zig");
 const rows = @import("../import/jama.zig").rows;
 
-pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Import) !Workspace.Outcome {
+pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Import) !Workspace.Outcome {
     if (try import_csv.needs(arena, options, "jama")) |problem| return problem;
     const jama_type = options.jama_type orelse return misuse(arena, "import jama: name the Jama item type to take with --jama-type KEY (REQ, say): a Skein type takes one", .{});
     const project = std.fmt.parseInt(i64, options.paths[0], 10) catch return misuse(arena, "import jama: '{s}' is not a project's id: a number, as in Jama's URL of the project", .{options.paths[0]});

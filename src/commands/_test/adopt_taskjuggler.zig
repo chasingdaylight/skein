@@ -38,7 +38,7 @@ test "a TaskJuggler project in the project becomes its plan, with Skein IDs wher
         \\
     );
     const root = try tmp.dir.realPathFileAlloc(testing.io, ".", a);
-    const said = try import_command.run(testing.io, a, .{ .common = .{ .root = root }, .format = .taskjuggler, .paths = &.{"plan/main.tjp"} });
+    const said = try import_command.run(a, testing.io, .{ .common = .{ .root = root }, .format = .taskjuggler, .paths = &.{"plan/main.tjp"} });
     try testing.expectEqualStrings(
         \\skein: plan/main.tjp is the plan ([schedule] file), with 3 tasks
         \\       made the type of work task
@@ -69,7 +69,7 @@ test "a TaskJuggler project in the project becomes its plan, with Skein IDs wher
     try testing.expect(std.mem.find(u8, try read(a, tmp.dir, ".skein/schedule.toml"), "release.design") != null);
 
     // taken again, nothing changes
-    _ = try import_command.run(testing.io, a, .{ .common = .{ .root = root }, .format = .taskjuggler, .paths = &.{"plan/main.tjp"} });
+    _ = try import_command.run(a, testing.io, .{ .common = .{ .root = root }, .format = .taskjuggler, .paths = &.{"plan/main.tjp"} });
     try testing.expect(std.mem.find(u8, try read(a, tmp.dir, "plan/main.tjp"), "Skein \"release.design\" Skein") == null);
 }
 
@@ -83,9 +83,9 @@ test "a file outside the project, or a second plan, is refused" {
     try write(tmp.dir, "p/b.tjp", "project p \"P\" 2027-03-01 - 2027-06-30\ntask t \"T\"\n");
     try write(tmp.dir, "outside.tjp", "project p \"P\" 2027-03-01 - 2027-06-30\ntask t \"T\"\n");
     const root = try tmp.dir.realPathFileAlloc(testing.io, "p", a);
-    const outside = try import_command.run(testing.io, a, .{ .common = .{ .root = root }, .format = .taskjuggler, .paths = &.{"../outside.tjp"} });
+    const outside = try import_command.run(a, testing.io, .{ .common = .{ .root = root }, .format = .taskjuggler, .paths = &.{"../outside.tjp"} });
     try testing.expectEqual(.misuse, outside.status);
     try testing.expect(std.mem.find(u8, outside.text, "is not in the project") != null);
-    const second = try import_command.run(testing.io, a, .{ .common = .{ .root = root }, .format = .taskjuggler, .paths = &.{"b.tjp"} });
+    const second = try import_command.run(a, testing.io, .{ .common = .{ .root = root }, .format = .taskjuggler, .paths = &.{"b.tjp"} });
     try testing.expectEqualStrings("skein: the plan is a.tjp already ([schedule] file; --replace names b.tjp instead)\n", second.text);
 }

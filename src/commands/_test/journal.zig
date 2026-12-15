@@ -77,7 +77,7 @@ fn fakeSend(arena: std.mem.Allocator, _: std.Io, _: *const Forge, method: []cons
 fn journal(r: *Run, direction: cli.Journal.Direction, dry_run: bool) !struct { text: []const u8, ok: bool } {
     const a = r.arena.allocator();
     const root = try r.tmp.dir.realPathFileAlloc(testing.io, ".", a);
-    const o = try journal_command.run(testing.io, a, .{ .common = .{ .root = root }, .direction = direction, .dry_run = dry_run });
+    const o = try journal_command.run(a, testing.io, .{ .common = .{ .root = root }, .direction = direction, .dry_run = dry_run });
     return .{ .text = o.text, .ok = o.status == .ok };
 }
 
@@ -165,9 +165,9 @@ test "naming a task the plan does not have, and a plan with no forge" {
     const root = try r.tmp.dir.realPathFileAlloc(testing.io, ".", a);
     try expectContains((try journal(&r, .take, false)).text, "skein: the project names no forge");
     try r.tmp.dir.writeFile(testing.io, .{ .sub_path = ".skein/config.toml", .data = "[schedule]\nfile = \"plan.tjp\"\n\n[forge]\nrepository = \"example/plan\"\n\n[[sources]]\npath = \"docs\"\n" });
-    const o = try journal_command.run(testing.io, a, .{ .common = .{ .root = root }, .direction = .take, .tasks = &.{"nothing"} });
+    const o = try journal_command.run(a, testing.io, .{ .common = .{ .root = root }, .direction = .take, .tasks = &.{"nothing"} });
     try testing.expectEqual(.misuse, o.status);
     try testing.expectEqualStrings("skein: the plan has no task 'nothing'\n", o.text);
     // a task with no issue: nothing to take, and no mirror needed
-    try expectContains((try journal_command.run(testing.io, a, .{ .common = .{ .root = root }, .direction = .take, .tasks = &.{"build"} })).text, "skein: 0 comments taken");
+    try expectContains((try journal_command.run(a, testing.io, .{ .common = .{ .root = root }, .direction = .take, .tasks = &.{"build"} })).text, "skein: 0 comments taken");
 }

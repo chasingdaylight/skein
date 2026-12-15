@@ -70,7 +70,7 @@ const new_type =
     \\
 ;
 
-pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Import) !Workspace.Outcome {
+pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Import) !Workspace.Outcome {
     // with no directory for items, the file is the plan
     if (options.to == null) return adopt.run(arena, io, options);
     const type_name = options.item_type orelse return fail(arena, "import taskjuggler: name the item type with --type", .{});
@@ -116,9 +116,9 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Import) !Workspace.Out
         };
         if (t.parent != null) needs_parent = true;
     }
-    const follows = try linkType(io, arena, root, &project, &.{ .follows, .precedes }, "follows", "follows", needs_follows, &made);
-    const parent_link = try linkType(io, arena, root, &project, &.{.parent}, "part_of", "parent", needs_parent, &made);
-    const ss_link = try linkType(io, arena, root, &project, &.{.start_to_start}, "starts_with", "start-to-start", needs_ss, &made);
+    const follows = try linkType(arena, io, root, &project, &.{ .follows, .precedes }, "follows", "follows", needs_follows, &made);
+    const parent_link = try linkType(arena, io, root, &project, &.{.parent}, "part_of", "parent", needs_parent, &made);
+    const ss_link = try linkType(arena, io, root, &project, &.{.start_to_start}, "starts_with", "start-to-start", needs_ss, &made);
     for ([_]struct { bool, ?Link, []const u8 }{ .{ needs_follows, follows, "follows" }, .{ needs_parent, parent_link, "part_of" }, .{ needs_ss, ss_link, "starts_with" } }) |l| {
         if (l[0] and l[1] == null) return fail(arena, "the link type '{s}' is there, with another planning role", .{l[2]});
     }
@@ -248,7 +248,7 @@ const Link = struct { name: []const u8, role: Planning.LinkRole };
 /// The project's link type of one of `roles`; when it has none and the
 /// link is `wanted`, one named `name` is made. Null when that name is
 /// another's, or when none is wanted.
-fn linkType(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *Project, roles: []const Planning.LinkRole, name: []const u8, role_text: []const u8, wanted: bool, made: *std.ArrayList([]const u8)) !?Link {
+fn linkType(arena: std.mem.Allocator, io: Io, root: Io.Dir, project: *Project, roles: []const Planning.LinkRole, name: []const u8, role_text: []const u8, wanted: bool, made: *std.ArrayList([]const u8)) !?Link {
     for (roles) |want| for (project.schema.links) |l| if (l.planning == want) return .{ .name = l.name, .role = want };
     if (!wanted or project.schema.linkType(name) != null) return null;
     try root.createDirPath(io, Project.dir_name ++ "/links");

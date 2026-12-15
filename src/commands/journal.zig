@@ -40,7 +40,7 @@ pub const Run = struct {
     dry_run: bool,
 };
 
-pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Journal) !Workspace.Outcome {
+pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Journal) !Workspace.Outcome {
     var ws = switch (try Workspace.open(io, arena, options.common)) {
         .ok => |ws| ws,
         .failed => |outcome| return outcome,

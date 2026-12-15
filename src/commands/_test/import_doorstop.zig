@@ -63,7 +63,7 @@ fn doorstop(dir: std.Io.Dir) !void {
 
 fn run(a: std.mem.Allocator, dir: std.Io.Dir, paths: []const []const u8) ![]const u8 {
     const root = try dir.realPathFileAlloc(testing.io, ".", a);
-    return (try import_doorstop.run(testing.io, a, .{ .common = .{ .root = root }, .paths = paths })).text;
+    return (try import_doorstop.run(a, testing.io, .{ .common = .{ .root = root }, .paths = paths })).text;
 }
 
 fn read(a: std.mem.Allocator, dir: std.Io.Dir, path: []const u8) ![]const u8 {
@@ -210,7 +210,7 @@ test "headings as text, and statuses and verification methods from attributes" {
     try write(dir, "docs/srs/SRS-004.md", "---\nactive: true\nnormative: false\ncategory: functional\nlinks: []\n---\n\n# Interfaces\n");
     try write(dir, "docs/srs/SRS-005.md", "---\nactive: false\ncategory: functional\nstatus: Approved\nlinks: []\n---\n\nGone.\n");
     const root = try dir.realPathFileAlloc(testing.io, ".", a);
-    const out = try import_doorstop.run(testing.io, a, .{
+    const out = try import_doorstop.run(a, testing.io, .{
         .common = .{ .root = root },
         .paths = &.{"docs/srs"},
         .headings_as_text = true,

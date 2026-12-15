@@ -86,7 +86,7 @@ test "skein init writes AGENTS.md" {
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     const root = try tmp.dir.realPathFileAlloc(testing.io, ".", a);
-    const said = (try init_command.run(testing.io, a, .{ .root = root, .templates = &.{"langspec"} })).text;
+    const said = (try init_command.run(a, testing.io, .{ .root = root, .templates = &.{"langspec"} })).text;
     try expectContains(said, "; AGENTS.md tells coding agents about Skein\n");
     try expectContains(try tmp.dir.readFileAlloc(testing.io, "AGENTS.md", a, .limited(1 << 16)), instructions.begin);
 }
@@ -99,7 +99,7 @@ test "what is still to do, as init says it and agents writes it, and gone once d
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     const root = try tmp.dir.realPathFileAlloc(testing.io, ".", a);
-    const said = (try init_command.run(testing.io, a, .{ .root = root, .templates = &.{"npr7150.2d"} })).text;
+    const said = (try init_command.run(a, testing.io, .{ .root = root, .templates = &.{"npr7150.2d"} })).text;
     try expectContains(said, "Still to do:\n- Give the template's option in `.skein/config.toml`: template: the template 'npr7150.2d' needs the option 'class'");
     try expectContains(said, "- Add a CI job that runs `skein check`");
 

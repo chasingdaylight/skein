@@ -64,14 +64,14 @@ test "export for GitLab's import, map from its export, report from the results" 
         \\
     );
     const csv_path = try std.Io.Dir.path.join(a, &.{ root, "requirements.csv" });
-    const imported = (try import_gitlab.run(testing.io, a, .{ .common = .{ .root = root }, .format = .@"gitlab-requirements", .paths = &.{csv_path} })).text;
+    const imported = (try import_gitlab.run(a, testing.io, .{ .common = .{ .root = root }, .format = .@"gitlab-requirements", .paths = &.{csv_path} })).text;
     try testing.expectEqualStrings("skein: recorded the GitLab requirements of 3 items in .skein/gitlab-requirements.toml\n1 requirement names no item:\n  A requirement made in GitLab\n", imported);
     try expectContains(try dir.readFileAlloc(testing.io, ".skein/gitlab-requirements.toml", a, .limited(1 << 16)), "\"io.read\" = 1\n\"io.write\" = 2\n\"io.none\" = 3\n");
     // run in a directory inside the project, it finds the project above it (import.place)
     try dir.deleteFile(testing.io, ".skein/gitlab-requirements.toml");
     try dir.createDirPath(testing.io, "sub");
     const sub = try std.Io.Dir.path.join(a, &.{ root, "sub" });
-    _ = try import_gitlab.run(testing.io, a, .{ .common = .{ .root = sub }, .format = .@"gitlab-requirements", .paths = &.{csv_path} });
+    _ = try import_gitlab.run(a, testing.io, .{ .common = .{ .root = sub }, .format = .@"gitlab-requirements", .paths = &.{csv_path} });
     try dir.access(testing.io, ".skein/gitlab-requirements.toml", .{});
     try testing.expectError(error.FileNotFound, dir.access(testing.io, "sub/.skein", .{}));
 
@@ -86,6 +86,6 @@ test "export for GitLab's import, map from its export, report from the results" 
     const refused = try coverage_command.run(a, testing.io, .{ .common = .{ .root = root }, .gitlab_requirements = report_path });
     try testing.expectEqual(.misuse, refused.status);
     try expectContains(refused.text, "run skein import gitlab-requirements first");
-    const not_gitlab = try import_gitlab.run(testing.io, a, .{ .common = .{ .root = root }, .format = .@"gitlab-requirements", .paths = &.{try std.Io.Dir.path.join(a, &.{ root, "run.toml" })} });
+    const not_gitlab = try import_gitlab.run(a, testing.io, .{ .common = .{ .root = root }, .format = .@"gitlab-requirements", .paths = &.{try std.Io.Dir.path.join(a, &.{ root, "run.toml" })} });
     try testing.expectEqual(.misuse, not_gitlab.status);
 }

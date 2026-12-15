@@ -28,7 +28,7 @@ fn expectContains(haystack: []const u8, needle: []const u8) !void {
 
 fn importInto(a: std.mem.Allocator, dir: std.Io.Dir, file: []const u8) ![]const u8 {
     const root = try dir.realPathFileAlloc(testing.io, ".", a);
-    const said = try import_command.run(testing.io, a, .{ .common = .{ .root = root }, .format = .taskjuggler, .paths = &.{file}, .item_type = "task", .to = "plan" });
+    const said = try import_command.run(a, testing.io, .{ .common = .{ .root = root }, .format = .taskjuggler, .paths = &.{file}, .item_type = "task", .to = "plan" });
     try testing.expectEqual(.ok, said.status);
     return said.text;
 }
@@ -189,7 +189,7 @@ test "import taskjuggler: a file tj3 refuses is not imported, and its errors are
     defer tmp.cleanup();
     try write(tmp.dir, "bad.tjp", "project p \"P\" 2027-03-01 - 2027-04-01\ntask a \"A\" { priority 2000 }\ntask b \"B\" { allocate nobody }\n");
     const root = try tmp.dir.realPathFileAlloc(testing.io, ".", a);
-    const said = try import_command.run(testing.io, a, .{ .common = .{ .root = root }, .format = .taskjuggler, .paths = &.{"bad.tjp"}, .item_type = "task", .to = "plan" });
+    const said = try import_command.run(a, testing.io, .{ .common = .{ .root = root }, .format = .taskjuggler, .paths = &.{"bad.tjp"}, .item_type = "task", .to = "plan" });
     try testing.expectEqual(.misuse, said.status);
     // every error, where tj3 stops at the first
     try expectContains(said.text, "bad.tjp:2: error: 'priority' is from 0 to 1000 (task_priority)\n");

@@ -12,7 +12,7 @@ const git = @import("../git.zig");
 const Repo = @import("_test/Repo.zig");
 
 /// The workflow's path when it was written; null when it was not
-pub fn write(io: Io, arena: std.mem.Allocator, root: Io.Dir, version: []const u8) !?[]const u8 {
+pub fn write(arena: std.mem.Allocator, io: Io, root: Io.Dir, version: []const u8) !?[]const u8 {
     const origin = try git.output(arena, io, root, &.{ "remote", "get-url", "origin" }) orelse return null;
     if (std.mem.find(u8, origin, "github.com") == null) return null;
     // a project in a directory git ignores is not the repository's
@@ -78,11 +78,11 @@ test "the workflow goes at the repository's top, and not for a project in an ign
 
     var ignored = try repo.tmp.dir.openDir(io, "cache/p", .{});
     defer ignored.close(io);
-    try std.testing.expectEqual(null, try write(io, a, ignored, "0.2.0"));
+    try std.testing.expectEqual(null, try write(a, io, ignored, "0.2.0"));
 
     var sub = try repo.tmp.dir.openDir(io, "sub", .{});
     defer sub.close(io);
-    try std.testing.expectEqualStrings(".github/workflows/skein.yml", (try write(io, a, sub, "0.2.0")).?);
+    try std.testing.expectEqualStrings(".github/workflows/skein.yml", (try write(a, io, sub, "0.2.0")).?);
     const written = try repo.tmp.dir.readFileAlloc(io, ".github/workflows/skein.yml", a, .limited(1 << 16));
     try std.testing.expect(std.mem.find(u8, written, "root: sub\n") != null);
 }
