@@ -30,3 +30,5 @@ As the [test plan](stp.md) says: the developer's machine before a change lands, 
 %procedure[TST-007 acceptance] **The release.** The pull request from `dev` to `main`: its CI run passes every job of TST-001 to TST-005 and builds every package, which the check "CI" that `main` requires sums up; emanspeaks reviews it and merges it. Pass: merged; CI then runs again on `main` and publishes the release.
 
 %procedure[TST-008 unit] **Fuzzing.** `bash .github/workflows/fuzz.sh` from the repository's root, on Linux: 50K inputs of the fuzzer's for each fuzz test. Pass: the script exits with 0, the fuzzer having found no input on which a fuzz test panics, leaks or fails. Run by CI's job "Fuzz"; each fuzz test's corpus also runs in TST-001.
+
+%procedure[TST-009 system] **Performance.** `bash tools/bench/large-project.sh DIR`, then `zig build bench -- SKEIN DIR` with the released Linux program as SKEIN: it times `skein check` and `skein coverage --results results.toml` in the project. Pass: each finishes within the 3 seconds of %[check.performance], and the command exits with 0. Run by CI's job "Compile", on every full run.
