@@ -48,7 +48,7 @@ pub fn setValue(arena: std.mem.Allocator, texts: *const Texts, n: *const Tree.No
         if (place.lastToken(v)) |t| last = t;
     }
     const a = first orelse return insertAfter(arena, texts, n, text);
-    const b = last.?;
+    const b = last orelse a;
     if (a.call) |c| return fromMacro(arena, texts, c, a, b, text, force);
     if (b.call) |c| return fromMacro(arena, texts, c, a, b, text, force);
     const file_text = texts.get(a.at.file) orelse return .{ .refused = .{ .unread = a.at.file } };

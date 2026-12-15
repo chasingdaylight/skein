@@ -45,7 +45,7 @@ pub const Attr = struct {
 pub fn value(self: *const Property, name: []const u8, scenario: ?u32) ?Attr {
     for (self.attrs.items) |a| {
         if (!std.mem.eql(u8, a.keyword.name(), name)) continue;
-        if (a.scenario == null or scenario == null or a.scenario.? == scenario.?) return a;
+        if (if (a.scenario) |had| (if (scenario) |want| had == want else true) else true) return a;
     }
     return null;
 }

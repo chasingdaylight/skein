@@ -27,6 +27,7 @@ pub fn part(p: *Parser, x: Part) Error!?Tree.Value {
             while (true) {
                 const item = try group(p, parts) orelse return null;
                 if (x == .set and items.items.len > 0 and same(items.items[0], item)) {
+                    // zwanzig-disable-next-line optional-unwrap -- a parsed group holds a token
                     const t = firstToken(item).?;
                     try p.scanner.report(.@"error", "duplicate_in_list", t.at, t.call, "the list has its first item again", .{});
                 }

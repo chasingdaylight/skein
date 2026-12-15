@@ -19,6 +19,9 @@ const values = @import("values.zig");
 
 const Error = std.mem.Allocator.Error;
 
+/// The project's start when nothing is scheduled
+const default_start = day.parse("2027-01-01") orelse @compileError("not a date");
+
 pub const Input = struct {
     name: []const u8,
     works: []const Work,
@@ -104,7 +107,7 @@ const Writer = struct {
     }
 
     fn fullId(self: *Writer, works: []const Work, local: []const []const u8, w: *const Work, depth: usize) Error![]const u8 {
-        const i = indexOf(works, w.id).?;
+        const i = indexOf(works, w.id) orelse return w.id;
         const p = parentOf(w) orelse return local[i];
         const parent = Work.find(works, p) orelse return local[i];
         if (depth > works.len) return local[i];
@@ -122,7 +125,7 @@ const Writer = struct {
             if (e.start) |s| first = if (first) |f| @min(f, s) else s;
             if (e.finish) |f| last = if (last) |l| @max(l, f) else f;
         }
-        const start = first orelse day.parse("2027-01-01").?;
+        const start = first orelse default_start;
         const end = @max(last orelse start, start) + 180;
         try self.out.print(a, "project skein {s} {s} - {s} {{\n", .{ try quoted(a, if (self.in.name.len > 0) self.in.name else "Skein"), &day.format(start), &day.format(end) });
         if (r.currency.len > 0) try self.out.print(a, "  currency {s}\n", .{try quoted(a, r.currency)});
@@ -145,7 +148,7 @@ const Writer = struct {
         for (r.people) |*p| try self.person(p);
         if (r.teams.len > 0) try self.note("teams, which are written as their members", .{});
         self.marks[1] = self.out.items.len;
-        for (self.in.works, 0..) |*w, i| if (parentOf(w) == null or Work.find(self.in.works, parentOf(w).?) == null) try self.task(i, "");
+        for (self.in.works, 0..) |*w, i| if (if (parentOf(w)) |p| Work.find(self.in.works, p) == null else true) try self.task(i, "");
         self.marks[2] = self.out.items.len;
         try self.out.appendSlice(a, "\ntaskreport plan \"plan\" {\n  formats html\n  columns bsi, name, start, end, effort, resources, chart\n}\n");
     }
@@ -226,7 +229,7 @@ const Writer = struct {
         const mode = w.mode() orelse .float;
         if (mode == .fixed) {
             if (w.start) |s| try self.out.print(a, "{s}start {s}\n", .{ in, &day.format(s) });
-            if (w.finish != null and w.duration == null and w.estimate == null) try self.out.print(a, "{s}end {s}\n", .{ in, &day.format(w.finish.? + 1) });
+            if (w.finish) |fin| if (w.duration == null and w.estimate == null) try self.out.print(a, "{s}end {s}\n", .{ in, &day.format(fin + 1) });
         }
         if (mode == .late) try self.out.print(a, "{s}scheduling alap\n", .{in});
         if (w.priority != Work.default_priority) try self.out.print(a, "{s}priority {d}\n", .{ in, w.priority });

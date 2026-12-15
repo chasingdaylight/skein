@@ -28,7 +28,7 @@ pub fn inherit(b: *Builder, i: u32, from: *const Property, how: enum { parent, g
             for (0..b.plan.scenarios.items.len) |s| try p.attrs.append(b.arena, .{ .keyword = target.keyword, .scenario = @intCast(s), .nodes = a.nodes, .inherited = true });
             continue;
         }
-        if (!target.scenario and a.scenario != null and a.scenario.? != 0) continue;
+        if (!target.scenario and (if (a.scenario) |s| s != 0 else false)) continue;
         try p.attrs.append(b.arena, .{ .keyword = target.keyword, .scenario = if (target.scenario) a.scenario else null, .nodes = a.nodes, .inherited = true });
     }
 }
@@ -86,7 +86,7 @@ pub fn purge(b: *Builder, p: *Property, n: *const Tree.Node) Error!void {
     var k: usize = 0;
     while (k < p.attrs.items.len) {
         const a = p.attrs.items[k];
-        const hit = a.keyword == at.keyword and (scenario == null or b.plan.derives(a.scenario.?, scenario.?));
+        const hit = a.keyword == at.keyword and (if (scenario) |had| (if (a.scenario) |s| b.plan.derives(s, had) else true) else true);
         if (hit) _ = p.attrs.orderedRemove(k) else k += 1;
     }
 }

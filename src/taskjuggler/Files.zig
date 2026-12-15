@@ -62,6 +62,7 @@ pub fn open(self: *Files, arena: std.mem.Allocator, path: []const u8) Parser.Err
 const Recorder = struct { files: *Files, texts: edit.Texts = .empty };
 
 fn recorded(ctx: ?*anyopaque, arena: std.mem.Allocator, from: []const u8, path: []const u8) std.mem.Allocator.Error!?Parser.Loader.Loaded {
+    // zwanzig-disable-next-line optional-unwrap -- the loader is always given its context
     const rec: *Recorder = @ptrCast(@alignCast(ctx.?));
     const got = try read(rec.files, arena, from, path) orelse return null;
     try rec.texts.put(arena, got.path, got.text);
@@ -77,6 +78,7 @@ fn text(self: *Files, arena: std.mem.Allocator, path: []const u8) std.mem.Alloca
 }
 
 fn read(ctx: ?*anyopaque, arena: std.mem.Allocator, from: []const u8, path: []const u8) std.mem.Allocator.Error!?Parser.Loader.Loaded {
+    // zwanzig-disable-next-line optional-unwrap -- the loader is always given its context
     const self: *Files = @ptrCast(@alignCast(ctx.?));
     const full = if (Io.Dir.path.dirnamePosix(from)) |d| try arena.print("{s}/{s}", .{ d, path }) else path;
     const found = try self.text(arena, full) orelse return null;

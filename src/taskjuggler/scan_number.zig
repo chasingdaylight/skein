@@ -161,6 +161,7 @@ fn checkDate(s: *Scanner, t: Token, p: Parts) Error!Token.Date {
 
 /// A time's seconds from midnight; `24:00` is the end of the day
 fn checkTime(s: *Scanner, t: Token) Error!u32 {
+    // zwanzig-disable-next-line optional-unwrap -- a time token holds a colon
     const colon = std.mem.findScalar(u8, t.text, ':').?;
     const h = std.fmt.parseInt(u32, t.text[0..colon], 10) catch unreachable;
     const m = std.fmt.parseInt(u32, t.text[colon + 1 ..], 10) catch unreachable;

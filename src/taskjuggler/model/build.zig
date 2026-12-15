@@ -169,8 +169,8 @@ fn property(b: *Builder, kind: Property.Kind, context: Context.Name, n: *const T
         try b.arena.print("report{d}", .{b.counts[k]})
     else
         try b.arena.print("_{s}_{d}", .{ capitalized(kind), b.counts[k] });
-    const nested = parent != null and (kind == .task or kind == .report);
-    const full_id = if (nested) try b.arena.print("{s}.{s}", .{ b.plan.get(parent.?).full_id, id }) else id;
+    const nested = if (kind == .task or kind == .report) parent else null;
+    const full_id = if (nested) |up| try b.arena.print("{s}.{s}", .{ b.plan.get(up).full_id, id }) else id;
     if (b.plan.find(kind, full_id) != null) {
         // tj3 does not check a report's made-up ID against those given
         if (written == null and kind == .report) {
