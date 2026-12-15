@@ -43,13 +43,13 @@ pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Pin) !Workspace.Outcom
         else => return misuse(arena, "pinning needs the project to be in a git repository", .{}),
     };
 
-    const old = (try record.read(io, arena, ws.root, &ws.report)).entries;
+    const old = (try record.read(arena, io, ws.root, &ws.report)).entries;
     var entries: std.ArrayList(record.Entry) = .empty;
     var sources: std.ArrayList(identity.Source) = .empty;
     var out: std.ArrayList(u8) = .empty;
     for (repositories) |repository| {
         const named = if (options.name) |name| std.mem.eql(u8, name, repository.name) else true;
-        if (repository.path) |path| if (try Network.submoduleCommit(io, arena, ws.root, path)) |c| {
+        if (repository.path) |path| if (try Network.submoduleCommit(arena, io, ws.root, path)) |c| {
             // git records it; what it says of its network still counts
             if (named) try out.print(arena, "{s}: a submodule, recorded by git at {s}\n", .{ repository.name, c[0..@min(c.len, 12)] });
             if (ws.network.member(repository.name)) |m| try sources.append(arena, .{ .name = m.repository.name, .id = m.project.id, .record = m.recorded });
@@ -87,7 +87,7 @@ fn pinOne(
 ) !?Pinned {
     const name = repository.name;
     const where_from = repository.path orelse repository.url.?;
-    var o = switch (try Network.origin(io, arena, ws.root_path, git_dir, repository)) {
+    var o = switch (try Network.origin(arena, io, ws.root_path, git_dir, repository)) {
         .ok => |o| o,
         .failed => |why| {
             try ws.report.add(Project.config_file, 0, 0, "repositories: {s}: {s}", .{ name, why });
@@ -100,7 +100,7 @@ fn pinOne(
         // what to read is fetched first: a commit by its hash, else a branch or tag
         const url = repository.url.?;
         const given = revision orelse repository.ref;
-        const ok = if (given != null and fetch.isHash(given.?)) try fetch.commit(io, arena, dir, url, given.?, offline) else try fetch.tip(io, arena, dir, url, given, offline) != null;
+        const ok = if (given != null and fetch.isHash(given.?)) try fetch.commit(arena, io, dir, url, given.?, offline) else try fetch.tip(arena, io, dir, url, given, offline) != null;
         if (!ok) {
             try ws.report.add(Project.config_file, 0, 0, "repositories: {s}: {s}", .{ name, try Network.notFetched(arena, repository, offline, if (given != null and fetch.isHash(given.?)) given else null) });
             return null;
@@ -128,7 +128,7 @@ fn pinOne(
     var ignored: Report = .{ .arena = arena };
     const entry: Pinned = .{
         .entry = .{ .name = name, .commit = snap.commit, .fingerprint = try Network.ofProject(arena, &snap.graph, &snap.project.schema), .id = snap.project.id },
-        .source = .{ .name = name, .id = snap.project.id, .record = try record.read(io, arena, snap.dir, &ignored) },
+        .source = .{ .name = name, .id = snap.project.id, .record = try record.read(arena, io, snap.dir, &ignored) },
     };
     const short = snap.commit[0..12];
 
@@ -140,7 +140,7 @@ fn pinOne(
         try out.print(arena, "{s}: still at {s}\n", .{ name, short });
         return entry;
     }
-    if (o.fetched) _ = try fetch.commit(io, arena, dir, repository.url.?, was.commit, offline);
+    if (o.fetched) _ = try fetch.commit(arena, io, dir, repository.url.?, was.commit, offline);
     var prior = history.snapshotIn(arena, io, dir, was.commit, where) catch {
         try out.print(arena, "{s}: {s} to {s}; the commit pinned before is not in its checkout, so what changed is not known\n", .{ name, was.commit[0..@min(was.commit.len, 12)], short });
         return entry;

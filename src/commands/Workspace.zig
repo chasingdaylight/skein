@@ -84,7 +84,7 @@ pub fn open(arena: std.mem.Allocator, io: Io, common: cli.Common) !Opened {
         self.graph = try Graph.load(arena, io, self.root, &self.project, &self.report);
         if (self.graph.plan) |*plan| plan.settle(&self.project);
         self.citations = try Graph.Citations.load(arena, io, self.root, &self.project, &self.report);
-        self.network = try Network.load(io, arena, self.root, root_path, &self.project, .{ .state = common.state, .offline = common.offline }, &self.report);
+        self.network = try Network.load(arena, io, self.root, root_path, &self.project, .{ .state = common.state, .offline = common.offline }, &self.report);
         // the workspace is returned by value: the graph points at a copy that stays put
         const others = try arena.create(Network);
         others.* = self.network;
