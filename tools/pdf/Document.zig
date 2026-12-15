@@ -24,6 +24,7 @@ pub fn read(arena: std.mem.Allocator, src: []const u8) Error!Document {
         at = hit + 4;
         const head = objectHead(src, hit) orelse continue;
         var p: parse.Parser = .{ .arena = arena, .src = src, .at = hit + 4 };
+        // zwanzig-disable-next-line swallowed-error -- a damaged object is skipped
         var v = p.value() catch continue;
         p.skipSpace();
         if (v == .dict and std.mem.startsWith(u8, src[p.at..], "stream")) {
@@ -41,6 +42,7 @@ pub fn read(arena: std.mem.Allocator, src: []const u8) Error!Document {
         const t = e.value_ptr.get("Type") orelse continue;
         if (t == .name and std.mem.eql(u8, t.name, "ObjStm")) try streams.append(arena, e.value_ptr.*);
     }
+    // zwanzig-disable-next-line swallowed-error -- a damaged stream is skipped
     for (streams.items) |s| doc.expand(s) catch continue;
     return doc;
 }
@@ -87,6 +89,7 @@ fn expand(self: *Document, s: Value) Error!void {
         const at = first + @as(usize, @intFromFloat(offset.number));
         if (at >= data.len) continue;
         var p: parse.Parser = .{ .arena = self.arena, .src = data, .at = at };
+        // zwanzig-disable-next-line swallowed-error -- a damaged object is skipped
         const v = p.value() catch continue;
         const key: u32 = @intFromFloat(num.number);
         if (!self.objects.contains(key)) try self.objects.put(self.arena, key, v);

@@ -182,6 +182,7 @@ pub const Parser = struct {
         var out: std.ArrayList(u8) = .empty;
         var half: ?u8 = null;
         while (self.at < self.src.len and self.src[self.at] != '>') : (self.at += 1) {
+            // zwanzig-disable-next-line swallowed-error -- a character that is no hex digit is skipped, as readers do
             const d = std.fmt.charToDigit(self.src[self.at], 16) catch continue;
             if (half) |h| {
                 try out.append(self.arena, h * 16 + d);
@@ -215,6 +216,7 @@ pub const Parser = struct {
     fn number(self: *Parser) f64 {
         const start = self.at;
         while (self.at < self.src.len and (std.ascii.isDigit(self.src[self.at]) or self.src[self.at] == '.' or self.src[self.at] == '-' or self.src[self.at] == '+')) self.at += 1;
+        // zwanzig-disable-next-line swallowed-error -- a damaged number reads as 0, as readers do
         return std.fmt.parseFloat(f64, self.src[start..self.at]) catch 0;
     }
 };

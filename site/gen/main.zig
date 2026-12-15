@@ -87,6 +87,7 @@ pub fn main(init: std.process.Init) !void {
     try write(arena, io, assets, "site-index.json", try site_json.render(arena, entries.items));
     // the releases for the edition selector, as tools/site.sh wrote them
     const editions_path = try arena.print("{s}/skein-editions.json", .{content_dir});
+    // zwanzig-disable-next-line swallowed-error -- with no list of releases, the selector has none
     const editions: []const u8 = cwd.readFileAlloc(io, editions_path, arena, .limited(1 << 16)) catch
         "{\"releases\":[]}\n";
     try write(arena, io, assets, "editions.json", editions);
