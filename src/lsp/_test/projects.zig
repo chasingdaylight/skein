@@ -73,7 +73,7 @@ test "projects are found in a folder and below it, not in caches or too deep" {
 }
 
 /// Sends a message to the server and returns what it sent, parsed
-fn send(server: *Server, out: *Io.Writer.Allocating, a: std.mem.Allocator, body: []const u8) ![]const json.Value {
+fn send(a: std.mem.Allocator, server: *Server, out: *Io.Writer.Allocating, body: []const u8) ![]const json.Value {
     out.clearRetainingCapacity();
     try server.handle(a, body);
     var reader: Io.Reader = .fixed(out.written());
@@ -108,8 +108,8 @@ test "the server serves every project of the editor's folders" {
     const first = try uri(a, dir, "first", style);
     const second = try uri(a, dir, "second", style);
 
-    _ = try send(&server, &out, a, try a.print("{{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{{\"rootUri\":\"{s}\",\"workspaceFolders\":[{{\"uri\":\"{s}\",\"name\":\"first\"}},{{\"uri\":\"{s}\",\"name\":\"second\"}}]}}}}", .{ first, first, second }));
-    const published = try send(&server, &out, a, "{\"jsonrpc\":\"2.0\",\"method\":\"initialized\",\"params\":{}}");
+    _ = try send(a, &server, &out, try a.print("{{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{{\"rootUri\":\"{s}\",\"workspaceFolders\":[{{\"uri\":\"{s}\",\"name\":\"first\"}},{{\"uri\":\"{s}\",\"name\":\"second\"}}]}}}}", .{ first, first, second }));
+    const published = try send(a, &server, &out, "{\"jsonrpc\":\"2.0\",\"method\":\"initialized\",\"params\":{}}");
     // a problem in each project (the outer one has none)
     try testing.expectEqual(2, published.len);
     const inner_doc = try uri(a, dir, "first/inner/spec/a.md", style);
@@ -117,7 +117,7 @@ test "the server serves every project of the editor's folders" {
     try testing.expectEqualStrings(inner_doc, published[0].object.get("params").?.object.get("uri").?.string);
     try testing.expectEqualStrings(second_doc, published[1].object.get("params").?.object.get("uri").?.string);
 
-    const listed = try send(&server, &out, a, "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"skein/projects\"}");
+    const listed = try send(a, &server, &out, "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"skein/projects\"}");
     const list = listed[0].object.get("result").?.array.items;
     try testing.expectEqual(3, list.len);
     try testing.expectEqualStrings("outer", list[0].object.get("name").?.string);
@@ -125,25 +125,25 @@ test "the server serves every project of the editor's folders" {
     try testing.expectEqualStrings("second", list[2].object.get("name").?.string);
 
     // a document's request is about its own project
-    const rendered = try send(&server, &out, a, try a.print("{{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"skein/render\",\"params\":{{\"uri\":\"{s}\"}}}}", .{second_doc}));
+    const rendered = try send(a, &server, &out, try a.print("{{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"skein/render\",\"params\":{{\"uri\":\"{s}\"}}}}", .{second_doc}));
     try testing.expect(std.mem.find(u8, rendered[0].object.get("result").?.object.get("rendered").?.string, "second.one") != null);
     // one that names none: the first project, or the one it names
-    const items = try send(&server, &out, a, "{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"skein/items\"}");
+    const items = try send(a, &server, &out, "{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"skein/items\"}");
     try testing.expectEqualStrings("outer", items[0].object.get("result").?.object.get("project").?.string);
-    const named = try send(&server, &out, a, try a.print("{{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"skein/items\",\"params\":{{\"project\":\"{s}\"}}}}", .{second}));
+    const named = try send(a, &server, &out, try a.print("{{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"skein/items\",\"params\":{{\"project\":\"{s}\"}}}}", .{second}));
     try testing.expectEqualStrings("second", named[0].object.get("result").?.object.get("project").?.string);
 
     // a document of a project outside the folders: its project too, from then on
     const other_doc = try uri(a, dir, "elsewhere/spec/a.md", style);
-    const opened = try send(&server, &out, a, try a.print("{{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/didOpen\",\"params\":{{\"textDocument\":{{\"uri\":\"{s}\",\"text\":\"\"}}}}}}", .{other_doc}));
+    const opened = try send(a, &server, &out, try a.print("{{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/didOpen\",\"params\":{{\"textDocument\":{{\"uri\":\"{s}\",\"text\":\"\"}}}}}}", .{other_doc}));
     try testing.expectEqual(3, opened.len);
     try testing.expectEqualStrings(other_doc, opened[2].object.get("params").?.object.get("uri").?.string);
 
     // a folder closed: its projects go, and their problems are cleared
-    const closed = try send(&server, &out, a, try a.print("{{\"jsonrpc\":\"2.0\",\"method\":\"workspace/didChangeWorkspaceFolders\",\"params\":{{\"event\":{{\"added\":[],\"removed\":[{{\"uri\":\"{s}\",\"name\":\"first\"}}]}}}}}}", .{first}));
+    const closed = try send(a, &server, &out, try a.print("{{\"jsonrpc\":\"2.0\",\"method\":\"workspace/didChangeWorkspaceFolders\",\"params\":{{\"event\":{{\"added\":[],\"removed\":[{{\"uri\":\"{s}\",\"name\":\"first\"}}]}}}}}}", .{first}));
     try testing.expectEqual(3, closed.len);
     try testing.expectEqualStrings(inner_doc, closed[0].object.get("params").?.object.get("uri").?.string);
     try testing.expectEqual(0, closed[0].object.get("params").?.object.get("diagnostics").?.array.items.len);
-    const after = try send(&server, &out, a, "{\"jsonrpc\":\"2.0\",\"id\":6,\"method\":\"skein/projects\"}");
+    const after = try send(a, &server, &out, "{\"jsonrpc\":\"2.0\",\"id\":6,\"method\":\"skein/projects\"}");
     try testing.expectEqual(2, after[0].object.get("result").?.array.items.len);
 }

@@ -143,7 +143,7 @@ const plan =
 ;
 
 /// The lines of the item `id` in a stored schedule, to its `mode`
-fn datesOf(stored: []const u8, a: std.mem.Allocator, id: []const u8) ![]const u8 {
+fn datesOf(a: std.mem.Allocator, stored: []const u8, id: []const u8) ![]const u8 {
     const header = try std.fmt.allocPrint(a, "[items.\"{s}\"]\n", .{id});
     const at = std.mem.find(u8, stored, header) orelse return error.TestNoItem;
     const end = std.mem.findPos(u8, stored, at, "mode = ") orelse stored.len;
@@ -177,7 +177,7 @@ test "a plan exported to TaskJuggler and imported again has the same work" {
     try write(second.dir, "plan.tjp", tjp.text);
     _ = try importInto(a, second.dir, "plan.tjp");
     const after = try schedule(a, second.dir);
-    for ([_][]const u8{ "t.all", "t.a", "t.b", "t.c", "t.d" }) |id| try testing.expectEqualStrings(try datesOf(before, a, id), try datesOf(after, a, id));
+    for ([_][]const u8{ "t.all", "t.a", "t.b", "t.c", "t.d" }) |id| try testing.expectEqualStrings(try datesOf(a, before, id), try datesOf(a, after, id));
     try expectContains(after, "booked = { \"ben\" = 8.0 }\n");
 }
 
