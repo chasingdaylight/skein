@@ -54,12 +54,12 @@ test "a bare word is the category or the status" {
     );
     try f.expectProblems("");
     const items = f.items.items;
-    try testing.expectEqualStrings("syntax", items[0].category.?);
-    try testing.expectEqualStrings("approved", items[0].status.?);
-    try testing.expectEqualStrings("legality", items[1].category.?);
-    try testing.expectEqualStrings("deprecated", items[1].status.?);
-    try testing.expectEqualStrings("removed", items[2].status.?);
-    try testing.expectEqualStrings("retired", items[3].status.?);
+    try testing.expectEqualStrings("syntax", items[0].category orelse return error.TestUnexpectedNull);
+    try testing.expectEqualStrings("approved", items[0].status orelse return error.TestUnexpectedNull);
+    try testing.expectEqualStrings("legality", items[1].category orelse return error.TestUnexpectedNull);
+    try testing.expectEqualStrings("deprecated", items[1].status orelse return error.TestUnexpectedNull);
+    try testing.expectEqualStrings("removed", items[2].status orelse return error.TestUnexpectedNull);
+    try testing.expectEqualStrings("retired", items[3].status orelse return error.TestUnexpectedNull);
 }
 
 test "entries of a list are items" {
@@ -122,19 +122,19 @@ test "the marked entries of an item's list are its parts" {
     try testing.expectEqualStrings("The keywords are:\n\n- and no others", keywords.text);
 
     try testing.expectEqualStrings("lex.keywords.as", items[1].id);
-    try testing.expectEqualStrings("lex.keywords", items[1].parent.?);
+    try testing.expectEqualStrings("lex.keywords", items[1].parent orelse return error.TestUnexpectedNull);
     try testing.expectEqualStrings("`as`, which converts.", items[1].text);
     try testing.expectEqual(3, items[1].line);
 
     const function = items[2];
     try testing.expectEqualStrings("lex.keywords.fn", function.id);
-    try testing.expectEqualStrings("approved", function.status.?);
+    try testing.expectEqualStrings("approved", function.status orelse return error.TestUnexpectedNull);
     try testing.expectEqualStrings("`fn`, of which there are:", function.text);
     try testing.expectEqual(2, function.parts.len);
     try testing.expectEqualStrings("lex.keywords.fn.plain", function.parts[0]);
     // a name without the dot is the ID as written
     try testing.expectEqualStrings("lex.other", function.parts[1]);
-    try testing.expectEqualStrings("lex.keywords.fn", items[4].parent.?);
+    try testing.expectEqualStrings("lex.keywords.fn", items[4].parent orelse return error.TestUnexpectedNull);
     try testing.expectEqual(6, items[4].line);
 
     try testing.expectEqualStrings("lex.after", items[5].id);

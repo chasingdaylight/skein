@@ -64,10 +64,10 @@ test "the words after the ID: status= and category= alone, links and attributes,
     );
     try f.expectProblems("");
     const one = f.items.items[0];
-    try testing.expectEqualStrings("legality", one.category.?);
-    try testing.expectEqualStrings("s1", one.attribute("stage").?);
+    try testing.expectEqualStrings("legality", one.category orelse return error.TestUnexpectedNull);
+    try testing.expectEqualStrings("s1", one.attribute("stage") orelse return error.TestUnexpectedNull);
     try testing.expectEqual(2, one.links.len);
-    try testing.expectEqualStrings("retired", f.items.items[1].status.?);
+    try testing.expectEqualStrings("retired", f.items.items[1].status orelse return error.TestUnexpectedNull);
     // a quoted value is one value
     try testing.expectEqual(1, f.items.items[2].links.len);
     try testing.expectEqualStrings("a.three", f.items.items[2].links[0].target);

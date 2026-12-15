@@ -112,11 +112,11 @@ test "records are kept by document and by directory of item files, sorted" {
 
     const by_document = try run.read(".skein/reviews/spec/tests.md.toml");
     var lines = std.mem.splitScalar(u8, by_document, '\n');
-    try testing.expectEqualStrings("# Review records, written by skein. Do not edit: use 'skein review'.", lines.next().?);
-    try testing.expect(std.mem.startsWith(u8, lines.next().?, "\"t.comment\".verifies.\"lex.comment\" = \""));
-    try testing.expect(std.mem.startsWith(u8, lines.next().?, "\"t.comment\".verifies.\"lex.token\" = \""));
-    try testing.expect(std.mem.startsWith(u8, lines.next().?, "\"t.token\".verifies.\"lex.token\" = \""));
-    try testing.expectEqualStrings("", lines.next().?);
+    try testing.expectEqualStrings("# Review records, written by skein. Do not edit: use 'skein review'.", lines.next() orelse return error.TestUnexpectedNull);
+    try testing.expect(std.mem.startsWith(u8, lines.next() orelse return error.TestUnexpectedNull, "\"t.comment\".verifies.\"lex.comment\" = \""));
+    try testing.expect(std.mem.startsWith(u8, lines.next() orelse return error.TestUnexpectedNull, "\"t.comment\".verifies.\"lex.token\" = \""));
+    try testing.expect(std.mem.startsWith(u8, lines.next() orelse return error.TestUnexpectedNull, "\"t.token\".verifies.\"lex.token\" = \""));
+    try testing.expectEqualStrings("", lines.next() orelse return error.TestUnexpectedNull);
     try testing.expectEqual(null, lines.next());
 
     const by_directory = try run.read(".skein/reviews/requirements.toml");

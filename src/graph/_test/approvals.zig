@@ -94,11 +94,11 @@ test "approvals are kept by document and by directory, one line per item and app
 
     const by_directory = try run.read(".skein/approvals/requirements.toml");
     var lines = std.mem.splitScalar(u8, by_directory, '\n');
-    try testing.expectEqualStrings("# Approvals, written by skein. Do not edit: use 'skein approve'.", lines.next().?);
-    try testing.expect(std.mem.startsWith(u8, lines.next().?, "\"SRS-001\".\"A. Reviewer\" = { on = 2027-03-05, fingerprint = \""));
-    try testing.expect(std.mem.startsWith(u8, lines.next().?, "\"SRS-001\".\"B. \\\"Quoted\\\" Name\" = { on = 2027-03-02, fingerprint = \""));
-    try testing.expect(std.mem.startsWith(u8, lines.next().?, "\"SRS-002\".\"B. \\\"Quoted\\\" Name\" = { on = 2027-03-02, fingerprint = \""));
-    try testing.expectEqualStrings("", lines.next().?);
+    try testing.expectEqualStrings("# Approvals, written by skein. Do not edit: use 'skein approve'.", lines.next() orelse return error.TestUnexpectedNull);
+    try testing.expect(std.mem.startsWith(u8, lines.next() orelse return error.TestUnexpectedNull, "\"SRS-001\".\"A. Reviewer\" = { on = 2027-03-05, fingerprint = \""));
+    try testing.expect(std.mem.startsWith(u8, lines.next() orelse return error.TestUnexpectedNull, "\"SRS-001\".\"B. \\\"Quoted\\\" Name\" = { on = 2027-03-02, fingerprint = \""));
+    try testing.expect(std.mem.startsWith(u8, lines.next() orelse return error.TestUnexpectedNull, "\"SRS-002\".\"B. \\\"Quoted\\\" Name\" = { on = 2027-03-02, fingerprint = \""));
+    try testing.expectEqualStrings("", lines.next() orelse return error.TestUnexpectedNull);
     try testing.expectEqual(null, lines.next());
     try testing.expect(std.mem.find(u8, try run.read(".skein/approvals/spec/a.md.toml"), "\"a.rule\".") != null);
     // what was written reads back
