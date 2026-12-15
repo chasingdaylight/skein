@@ -11,7 +11,7 @@ const smd = @import("../smd.zig");
 fn renderOne(a: std.mem.Allocator, all: []const content.Page, index: usize) ![]const u8 {
     var report: portable.Report = .{ .arena = a };
     const rendered = try smd.render(a, all, all[index], "2026-11-27T00:00:00", "Skein 0.2.1", &report);
-    const body = rendered.text[std.mem.find(u8, rendered.text[3..], "---\n").? + 7 ..];
+    const body = rendered.text[(std.mem.find(u8, rendered.text[3..], "---\n") orelse return error.TestUnexpectedNull) + 7 ..];
     // the last line end of the page, and the one the split adds
     return std.mem.trimEnd(u8, body, "\n");
 }
