@@ -232,7 +232,7 @@ fn findProjects(s: *Server, a: Allocator) Allocator.Error!void {
     for (s.projects.items) |r| s.gpa.free(r);
     s.projects.clearRetainingCapacity();
     const folders: []const []const u8 = @ptrCast(s.folders.items);
-    try discovery.discover(s.io, s.gpa, folders, &s.projects);
+    try discovery.discover(s.gpa, s.io, folders, &s.projects);
     var docs = s.docs.keyIterator();
     while (docs.next()) |uri| try s.adopt(a, uri.*);
 }
@@ -241,7 +241,7 @@ fn findProjects(s: *Server, a: Allocator) Allocator.Error!void {
 /// that its problems are published
 fn adopt(s: *Server, a: Allocator, uri: []const u8) Allocator.Error!void {
     const path = try uri_paths.toPath(a, uri, s.style) orelse return;
-    const root = discovery.rootOf(s.io, a, path) orelse return;
+    const root = discovery.rootOf(a, s.io, path) orelse return;
     try discovery.add(s.gpa, &s.projects, root);
 }
 

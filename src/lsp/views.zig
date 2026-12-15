@@ -106,7 +106,7 @@ pub fn trace(s: *Server, a: Allocator, id: json.Value, params: json.Value) Serve
     const item = ws.graph.find(want.string) orelse ws.graph.formerly(want.string) orelse
         return s.respondError(a, id, protocol.error_codes.invalid_params, try a.print("skein: there is no item '{s}'", .{want.string}));
     const results = try loadResults(s, a, &ws);
-    const md = try trace_page.markdown(s.io, a, &ws, item, &results);
+    const md = try trace_page.markdown(a, s.io, &ws, item, &results);
     try s.respond(a, id, .{ .id = item.id, .html = try toHtml(a, md) });
 }
 

@@ -18,14 +18,14 @@ const max_dirs = 20_000;
 /// The roots of the projects of `folders`, without repeats, appended to
 /// `out` (each owned by `gpa`): a folder's own project first, then those
 /// inside it in order
-pub fn discover(io: Io, gpa: Allocator, folders: []const []const u8, out: *std.ArrayList([]u8)) Allocator.Error!void {
+pub fn discover(gpa: Allocator, io: Io, folders: []const []const u8, out: *std.ArrayList([]u8)) Allocator.Error!void {
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
     for (folders) |folder| {
         if (Project.findRoot(arena, io, folder) catch null) |root| try add(gpa, out, root);
         var inside: std.ArrayList([]const u8) = .empty;
-        nested(io, arena, folder, &inside) catch |e| switch (e) {
+        nested(arena, io, folder, &inside) catch |e| switch (e) {
             error.OutOfMemory => return error.OutOfMemory,
             // a folder that cannot be read has no projects to offer
             else => {},
@@ -48,7 +48,7 @@ pub fn add(gpa: Allocator, out: *std.ArrayList([]u8), root: []const u8) Allocato
 }
 
 /// The directories below `folder` that hold a `.skein/` directory
-fn nested(io: Io, arena: Allocator, folder: []const u8, out: *std.ArrayList([]const u8)) !void {
+fn nested(arena: Allocator, io: Io, folder: []const u8, out: *std.ArrayList([]const u8)) !void {
     var dir = try Io.Dir.cwd().openDir(io, folder, .{ .iterate = true });
     defer dir.close(io);
     var walker = try dir.walkSelectively(arena);
@@ -74,7 +74,7 @@ fn nested(io: Io, arena: Allocator, folder: []const u8, out: *std.ArrayList([]co
 
 /// The root of the project the file or directory `path` is in, the nearest
 /// `.skein/` above it; null when there is none
-pub fn rootOf(io: Io, arena: Allocator, path: []const u8) ?[]const u8 {
+pub fn rootOf(arena: Allocator, io: Io, path: []const u8) ?[]const u8 {
     return Project.findRoot(arena, io, path) catch null;
 }
 

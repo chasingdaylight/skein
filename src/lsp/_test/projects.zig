@@ -54,7 +54,7 @@ test "projects are found in a folder and below it, not in caches or too deep" {
 
     var found: std.ArrayList([]u8) = .empty;
     defer freeAll(&found);
-    try discovery.discover(testing.io, testing.allocator, &.{top}, &found);
+    try discovery.discover(testing.allocator, testing.io, &.{top}, &found);
     // the project the folder is in, then those inside it
     try testing.expectEqual(3, found.items.len);
     try testing.expectEqualStrings(try dir.realPathFileAlloc(testing.io, ".", a), found.items[0]);
@@ -63,13 +63,13 @@ test "projects are found in a folder and below it, not in caches or too deep" {
 
     // a folder inside a project: that project, once
     const inner = try dir.realPathFileAlloc(testing.io, "top/one/spec", a);
-    try discovery.discover(testing.io, testing.allocator, &.{ inner, top }, &found);
+    try discovery.discover(testing.allocator, testing.io, &.{ inner, top }, &found);
     try testing.expectEqual(3, found.items.len);
 
     // a file's project is the nearest above it
     const file = try dir.realPathFileAlloc(testing.io, "top/x/y/two/spec/a.md", a);
-    try testing.expect(std.mem.endsWith(u8, discovery.rootOf(testing.io, a, file).?, "two"));
-    try testing.expectEqualStrings(found.items[0], discovery.rootOf(testing.io, a, try dir.realPathFileAlloc(testing.io, "top/notes.md", a)).?);
+    try testing.expect(std.mem.endsWith(u8, discovery.rootOf(a, testing.io, file).?, "two"));
+    try testing.expectEqualStrings(found.items[0], discovery.rootOf(a, testing.io, try dir.realPathFileAlloc(testing.io, "top/notes.md", a)).?);
 }
 
 /// Sends a message to the server and returns what it sent, parsed
