@@ -35,10 +35,10 @@ test "move, link and new refuse to change a read-only source; check reads it as 
 
     try testing.expectEqualStrings("skein: example: no problems (3 items of 2 types, 2 link types, 0 profiles, 0 citations)\n", (try check_command.run(a, testing.io, common)).text);
     // a rename of an item that the standard refers to would change the standard
-    try testing.expectEqualStrings("skein: the rename would change standard/STD-001.md, which is in the read-only source 'standard'\n", (try move_command.run(testing.io, a, .{ .common = common, .old = "STD-002", .new = "STD-020" })).text);
+    try testing.expectEqualStrings("skein: the rename would change standard/STD-001.md, which is in the read-only source 'standard'\n", (try move_command.run(a, testing.io, .{ .common = common, .old = "STD-002", .new = "STD-020" })).text);
     try testing.expectEqualStrings("skein: STD-001 is in the read-only source 'standard'\n", (try link_command.run(a, testing.io, .{ .common = common, .from = "STD-001", .type_name = "see", .to = "STD-002" })).text);
-    try testing.expectEqualStrings("skein: 'standard' is a read-only source\n", (try new_command.run(testing.io, a, .{ .common = common, .type_name = "std" })).text);
+    try testing.expectEqualStrings("skein: 'standard' is a read-only source\n", (try new_command.run(a, testing.io, .{ .common = common, .type_name = "std" })).text);
     // the project's own items are still edited, and their links to the standard
-    try testing.expectEqualStrings("skein: lex.a is now lex.b: 1 place in 1 file\n", (try move_command.run(testing.io, a, .{ .common = common, .old = "lex.a", .new = "lex.b" })).text);
+    try testing.expectEqualStrings("skein: lex.a is now lex.b: 1 place in 1 file\n", (try move_command.run(a, testing.io, .{ .common = common, .old = "lex.a", .new = "lex.b" })).text);
     try testing.expectEqualStrings("skein: lex.b complies-with STD-002\n", (try link_command.run(a, testing.io, .{ .common = common, .from = "lex.b", .type_name = "complies-with", .to = "STD-002" })).text);
 }

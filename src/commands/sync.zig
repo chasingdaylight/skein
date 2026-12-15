@@ -14,7 +14,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Sync) !Workspace.Outco
     const written = try apply.run(arena, io, .{ .common = options.common, .dry_run = options.dry_run, .force = options.force });
     if (written.status == .misuse) return written;
     if (options.dry_run) return written;
-    const refreshed = try mirror.run(io, arena, .{ .common = options.common });
+    const refreshed = try mirror.run(arena, io, .{ .common = options.common });
     const text = try arena.print("{s}{s}", .{ written.text, refreshed.text });
     // what the overlay could not write stays a problem, though the mirror is fresh
     const status: Workspace.Outcome.Status = if (refreshed.status != .ok) refreshed.status else written.status;

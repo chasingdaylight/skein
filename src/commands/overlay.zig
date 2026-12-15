@@ -12,7 +12,7 @@ const checks = @import("../forge/checks.zig");
 const cli = @import("../cli.zig");
 const Project = @import("../Project.zig");
 
-pub fn run(io: Io, arena: std.mem.Allocator, options: cli.OverlayCommand) !Workspace.Outcome {
+pub fn run(arena: std.mem.Allocator, io: Io, options: cli.OverlayCommand) !Workspace.Outcome {
     var ws = switch (try Workspace.open(io, arena, options.common)) {
         .ok => |ws| ws,
         .failed => |outcome| return outcome,

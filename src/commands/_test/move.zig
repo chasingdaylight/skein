@@ -81,7 +81,7 @@ const Run = struct {
     }
 
     fn move(self: *Run, old: []const u8, new: []const u8) ![]const u8 {
-        return (try move_command.run(testing.io, self.arena.allocator(), .{ .common = .{ .root = self.root }, .old = old, .new = new })).text;
+        return (try move_command.run(self.arena.allocator(), testing.io, .{ .common = .{ .root = self.root }, .old = old, .new = new })).text;
     }
 
     /// Reviews every link and approves the rule that needs it, so that `check` is clean
@@ -211,7 +211,7 @@ test "what cannot be done is refused, and nothing is changed" {
 }
 
 fn moveAlias(run: *Run, old: []const u8, new: []const u8, keep: ?bool) ![]const u8 {
-    return (try move_command.run(testing.io, run.arena.allocator(), .{ .common = .{ .root = run.root }, .old = old, .new = new, .alias = keep })).text;
+    return (try move_command.run(run.arena.allocator(), testing.io, .{ .common = .{ .root = run.root }, .old = old, .new = new, .alias = keep })).text;
 }
 
 // req: move.aliases, items.aliases, check.aliases

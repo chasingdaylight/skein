@@ -91,7 +91,7 @@ test "the mirror holds all of the forge's data, and stands in for it offline" {
     fetch.call = fake;
     pulls.call = fake;
 
-    const said = (try mirror_command.run(testing.io, a, .{ .common = .{ .root = root } })).text;
+    const said = (try mirror_command.run(a, testing.io, .{ .common = .{ .root = root } })).text;
     try expectContains(said, "mirrored 2 issues, 1 pull or merge request, 1 milestone and 1 label of example/spec into .skein/mirror/ (ignored by git)");
     try testing.expectEqualStrings("*\n", try tmp.dir.readFileAlloc(testing.io, ".skein/mirror/.gitignore", a, .limited(100)));
     const issue = try tmp.dir.readFileAlloc(testing.io, ".skein/mirror/issues/1.toml", a, .limited(1 << 16));
@@ -123,7 +123,7 @@ test "the mirror holds all of the forge's data, and stands in for it offline" {
     try testing.expect(std.mem.find(u8, dry, "mirrored") == null);
 
     // not offline, and a mirror needs a forge
-    try testing.expectEqual(.misuse, (try mirror_command.run(testing.io, a, .{ .common = .{ .root = root, .offline = true } })).status);
+    try testing.expectEqual(.misuse, (try mirror_command.run(a, testing.io, .{ .common = .{ .root = root, .offline = true } })).status);
 }
 
 var sent: std.ArrayList([]const u8) = .empty;
@@ -162,14 +162,14 @@ test "publishing the mirror to another forge: what is created, and the map of re
     pulls.call = fake;
     publisher.send = fakeSend;
     created = 0;
-    _ = try mirror_command.run(testing.io, a, .{ .common = .{ .root = root } });
+    _ = try mirror_command.run(a, testing.io, .{ .common = .{ .root = root } });
 
     // a dry run creates nothing
-    const dry = (try publish_command.run(testing.io, a, .{ .common = .{ .root = root }, .to = "gitlab:group/new", .dry_run = true })).text;
+    const dry = (try publish_command.run(a, testing.io, .{ .common = .{ .root = root }, .to = "gitlab:group/new", .dry_run = true })).text;
     try expectContains(dry, "would create 1 label, 1 milestone, 2 issues and 1 comment on gitlab:group/new; 1 pull or merge request left out");
     try testing.expectEqual(0, sent.items.len);
 
-    const out = (try publish_command.run(testing.io, a, .{ .common = .{ .root = root }, .to = "gitlab:group/new" })).text;
+    const out = (try publish_command.run(a, testing.io, .{ .common = .{ .root = root }, .to = "gitlab:group/new" })).text;
     try expectContains(out, "created 1 label, 1 milestone, 2 issues and 1 comment on gitlab:group/new; 1 pull or merge request left out");
     try expectContains(sent.items[0], "POST projects/group%2Fnew/labels {\"name\":\"bug\",\"color\":\"#d73a4a\"");
     try expectContains(sent.items[1], "POST projects/group%2Fnew/milestones {\"title\":\"v1\",\"description\":\"First\",\"due_date\":\"2027-03-12\"}");
@@ -187,7 +187,7 @@ test "publishing the mirror to another forge: what is created, and the map of re
     defer publisher.pause = saved_pause;
     publisher.pause = .zero;
     const first = sent.items.len;
-    const hub = (try publish_command.run(testing.io, a, .{ .common = .{ .root = root }, .to = "github:example/moved" })).text;
+    const hub = (try publish_command.run(a, testing.io, .{ .common = .{ .root = root }, .to = "github:example/moved" })).text;
     try expectContains(hub, "created 1 label, 1 milestone, 2 issues and 1 comment on github:example/moved");
     try expectContains(sent.items[first], "POST repos/example/moved/labels {\"name\":\"bug\",\"color\":\"d73a4a\"");
     try expectContains(sent.items[first + 1], "\"due_on\":\"2027-03-12T12:00:00Z\"}");
@@ -197,7 +197,7 @@ test "publishing the mirror to another forge: what is created, and the map of re
 
     // to Forgejo: GitHub's paths, its labels and milestone by the ids it gave them
     const third = sent.items.len;
-    const jo = (try publish_command.run(testing.io, a, .{ .common = .{ .root = root }, .to = "forgejo:example/moved", .url = "https://codeberg.org" })).text;
+    const jo = (try publish_command.run(a, testing.io, .{ .common = .{ .root = root }, .to = "forgejo:example/moved", .url = "https://codeberg.org" })).text;
     try expectContains(jo, "created 1 label, 1 milestone, 2 issues and 1 comment on forgejo:example/moved");
     try expectContains(sent.items[third], "POST repos/example/moved/labels {\"name\":\"bug\",\"color\":\"#d73a4a\"");
     try expectContains(sent.items[third + 1], "\"due_on\":\"2027-03-12T12:00:00Z\"}");
@@ -206,7 +206,7 @@ test "publishing the mirror to another forge: what is created, and the map of re
     try expectContains(sent.items[third + 5], "PATCH repos/example/moved/issues/6 {\"state\":\"closed\"}");
 
     // a forge that cannot be named, and no mirror
-    try testing.expectEqual(.misuse, (try publish_command.run(testing.io, a, .{ .common = .{ .root = root }, .to = "nowhere" })).status);
+    try testing.expectEqual(.misuse, (try publish_command.run(a, testing.io, .{ .common = .{ .root = root }, .to = "nowhere" })).status);
 }
 
 /// group/project on GitLab, whose issues API gives its requirements too
@@ -236,7 +236,7 @@ test "GitLab's requirements and test cases are not mirrored as issues" {
     defer fetch.call = saved;
     fetch.call = fakeLab;
 
-    const said = (try mirror_command.run(testing.io, a, .{ .common = .{ .root = root } })).text;
+    const said = (try mirror_command.run(a, testing.io, .{ .common = .{ .root = root } })).text;
     try expectContains(said, "mirrored 2 issues, 0 pull or merge requests");
     const data = (try Mirror.load(a, testing.io, tmp.dir)).?;
     try testing.expectEqual(2, data.issues.len);

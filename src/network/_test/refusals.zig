@@ -50,7 +50,7 @@ const Repos = struct {
     }
 
     fn pin(self: *Repos, repo: []const u8, name: ?[]const u8, revision: ?[]const u8) !Workspace.Outcome {
-        return pin_command.run(testing.io, self.arena.allocator(), .{ .common = .{ .root = try self.rootOf(repo) }, .name = name, .revision = revision });
+        return pin_command.run(self.arena.allocator(), testing.io, .{ .common = .{ .root = try self.rootOf(repo) }, .name = name, .revision = revision });
     }
 
     /// `other`, a project known as example/other, at two commits

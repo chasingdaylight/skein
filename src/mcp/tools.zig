@@ -56,14 +56,14 @@ pub fn call(io: Io, a: Allocator, root: []const u8, name: []const u8, args: json
         const revisions: []const []const u8 = if (text(args, "revision")) |r| try a.dupe([]const u8, &.{r}) else &.{};
         return outcome(a, try diff.run(a, io, .{ .common = common, .revisions = revisions, .impact = true, .json = true }), true);
     }
-    if (std.mem.eql(u8, name, "new")) return outcome(a, try new.run(io, a, .{ .common = common, .type_name = text(args, "type") orelse return missing(a, "type"), .id = text(args, "id"), .to = text(args, "to") }), false);
+    if (std.mem.eql(u8, name, "new")) return outcome(a, try new.run(a, io, .{ .common = common, .type_name = text(args, "type") orelse return missing(a, "type"), .id = text(args, "id"), .to = text(args, "to") }), false);
     if (std.mem.eql(u8, name, "link")) return outcome(a, try link.run(a, io, .{
         .common = common,
         .from = text(args, "from") orelse return missing(a, "from"),
         .type_name = text(args, "type") orelse return missing(a, "type"),
         .to = text(args, "to") orelse return missing(a, "to"),
     }), false);
-    if (std.mem.eql(u8, name, "move")) return outcome(a, try move.run(io, a, .{
+    if (std.mem.eql(u8, name, "move")) return outcome(a, try move.run(a, io, .{
         .common = common,
         .old = text(args, "old") orelse return missing(a, "old"),
         .new = text(args, "new") orelse return missing(a, "new"),

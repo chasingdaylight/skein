@@ -24,7 +24,7 @@ pub const Task = union(enum) {
 };
 
 /// The task of the new item `id` of `item_type` in the plan; nothing written
-pub fn task(io: Io, arena: std.mem.Allocator, ws: *Workspace, item_type: *const Schema.ItemType, id: []const u8) !Task {
+pub fn task(arena: std.mem.Allocator, io: Io, ws: *Workspace, item_type: *const Schema.ItemType, id: []const u8) !Task {
     const graph_plan = &(ws.graph.plan orelse return .none);
     if (item_type.planning == null) return .none;
     var files: Files = .{ .io = io, .root = ws.root, .project = &ws.project };

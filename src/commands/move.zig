@@ -24,7 +24,7 @@ const alias = @import("../edit/alias.zig");
 const move_plan = @import("move_plan.zig");
 const rename = @import("../edit/rename.zig");
 
-pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Move) !Workspace.Outcome {
+pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Move) !Workspace.Outcome {
     var ws = switch (try Workspace.open(io, arena, options.common)) {
         .ok => |ws| ws,
         .failed => |outcome| return outcome,
@@ -85,16 +85,16 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Move) !Workspace.Outco
         if (ws.project.readOnlySource(c.file)) |s| return misuse(arena, "the rename would change {s}, which is in the read-only source '{s}'", .{ c.file, s.path });
     }
     // tasks of the plan given their Skein ID: refused before anything is written
-    const added = switch (try move_plan.toAdd(io, arena, &ws, &renames)) {
+    const added = switch (try move_plan.toAdd(arena, io, &ws, &renames)) {
         .refused => |why| return misuse(arena, "{s}", .{why}),
         .tasks => |t| t,
     };
     // nothing is written before everything is known to be writable
     for (changed.items) |c| try ws.root.writeFile(io, .{ .sub_path = c.file, .data = c.text });
-    if (try move_plan.add(io, arena, &ws, added)) |why| return misuse(arena, "{s}", .{why});
+    if (try move_plan.add(arena, io, &ws, added)) |why| return misuse(arena, "{s}", .{why});
     places += added.len;
-    try renameItemFiles(io, arena, &ws, &renames);
-    try kept.write(io, arena, options.common, &ws, &reviews, &approvals, &renames);
+    try renameItemFiles(arena, io, &ws, &renames);
+    try kept.write(arena, io, options.common, &ws, &reviews, &approvals, &renames);
 
     var out: std.ArrayList(u8) = .empty;
     try out.print(arena, "skein: {s} is now {s}", .{ options.old, options.new });
@@ -224,7 +224,7 @@ fn relativeMarker(arena: std.mem.Allocator, line: []const u8, item: *const Item,
 }
 
 /// An item file named after its ID is named after the new one
-fn renameItemFiles(io: Io, arena: std.mem.Allocator, ws: *Workspace, renames: *const rename.Renames) !void {
+fn renameItemFiles(arena: std.mem.Allocator, io: Io, ws: *Workspace, renames: *const rename.Renames) !void {
     for (ws.graph.items) |*item| {
         if (item.in_document) continue;
         const new_id = renames.get(item.id) orelse continue;
@@ -266,8 +266,8 @@ const Kept = struct {
     /// it is after the renaming
     fn write(
         self: *const Kept,
-        io: Io,
         arena: std.mem.Allocator,
+        io: Io,
         common: cli.Common,
         old: *const Workspace,
         reviews: *const Reviews,

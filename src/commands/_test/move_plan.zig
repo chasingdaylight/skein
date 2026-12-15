@@ -46,8 +46,8 @@ test "a task's Skein ID is renamed where written, or added; links to it follow" 
     try write(tmp.dir, "plan.tjp", plan_text);
     const root = try tmp.dir.realPathFileAlloc(testing.io, ".", a);
 
-    _ = try move_command.run(testing.io, a, .{ .common = .{ .root = root }, .old = "t.radio", .new = "t.wireless" });
-    const moved = try move_command.run(testing.io, a, .{ .common = .{ .root = root }, .old = "t.fence", .new = "t.wall" });
+    _ = try move_command.run(a, testing.io, .{ .common = .{ .root = root }, .old = "t.radio", .new = "t.wireless" });
+    const moved = try move_command.run(a, testing.io, .{ .common = .{ .root = root }, .old = "t.fence", .new = "t.wall" });
     try testing.expectEqualStrings("skein: t.fence is now t.wall: 2 places in 1 file\n", moved.text);
     var want = try std.mem.replaceOwned(u8, a, plan_text, "Skein \"t.radio\"", "Skein \"t.wireless\"");
     want = try std.mem.replaceOwned(u8, a, want, "Follows \"t.radio, t.fence\"", "Follows \"t.wireless, t.wall\"");
@@ -57,7 +57,7 @@ test "a task's Skein ID is renamed where written, or added; links to it follow" 
     // a plan that does not declare Skein is refused, and nothing written
     const bare = "project p \"P\" 2027-03-01 - 2027-06-30 {}\ntask t \"The farm\" {\n  task fence \"Fence\" { length 1d }\n}\n";
     try write(tmp.dir, "plan.tjp", bare);
-    const refused = try move_command.run(testing.io, a, .{ .common = .{ .root = root }, .old = "t.fence", .new = "t.wall" });
+    const refused = try move_command.run(a, testing.io, .{ .common = .{ .root = root }, .old = "t.fence", .new = "t.wall" });
     try testing.expect(std.mem.find(u8, refused.text, "extend task { text Skein \"Skein ID\" }") != null);
     try testing.expectEqualStrings(bare, try tmp.dir.readFileAlloc(testing.io, "plan.tjp", a, .limited(1 << 20)));
 }

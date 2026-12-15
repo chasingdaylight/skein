@@ -37,7 +37,7 @@ test "markers in bold are read, linked, moved and rendered bold once" {
     try expectContains(checked.text, "no problems (4 items");
 
     try testing.expectEqual(.ok, (try link_command.run(a, testing.io, .{ .common = .{ .root = root }, .from = "lex.a", .type_name = "see", .to = "lex.b" })).status);
-    try testing.expectEqual(.ok, (try move_command.run(testing.io, a, .{ .common = .{ .root = root }, .old = "lex.b", .new = "lex.bee", .alias = false })).status);
+    try testing.expectEqual(.ok, (try move_command.run(a, testing.io, .{ .common = .{ .root = root }, .old = "lex.b", .new = "lex.bee", .alias = false })).status);
     const doc = try tmp.dir.readFileAlloc(testing.io, "spec/lex.md", a, .limited(1 << 16));
     try expectContains(doc, "**%rule[lex.a syntax see=lex.bee]** The *first* rule.\n");
     try expectContains(doc, "- **%rule[lex.bee syntax]** The second.\n");

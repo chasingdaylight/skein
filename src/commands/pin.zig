@@ -23,7 +23,7 @@ const Report = @import("../Report.zig");
 /// What pinning one repository gives: its entry, and what it says of its own network
 const Pinned = struct { entry: record.Entry, source: identity.Source };
 
-pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Pin) !Workspace.Outcome {
+pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Pin) !Workspace.Outcome {
     var ws = switch (try Workspace.open(io, arena, options.common)) {
         .ok => |ws| ws,
         .failed => |outcome| return outcome,
@@ -60,7 +60,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Pin) !Workspace.Outcom
             if (ws.network.member(repository.name)) |m| if (m.unavailable == null) try sources.append(arena, .{ .name = m.repository.name, .id = m.project.id, .record = m.recorded });
             continue;
         }
-        const pinned = try pinOne(io, arena, &ws, repository, options.revision, git_dir, options.common.offline, record.find(old, repository.name), &out) orelse continue;
+        const pinned = try pinOne(arena, io, &ws, repository, options.revision, git_dir, options.common.offline, record.find(old, repository.name), &out) orelse continue;
         try entries.append(arena, pinned.entry);
         try sources.append(arena, pinned.source);
     }
@@ -75,8 +75,8 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Pin) !Workspace.Outcom
 /// The new entry of `repository`, after saying what changed since `before`;
 /// null, with the reason reported, when it cannot be pinned
 fn pinOne(
-    io: Io,
     arena: std.mem.Allocator,
+    io: Io,
     ws: *Workspace,
     repository: Project.Repository,
     revision: ?[]const u8,

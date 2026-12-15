@@ -110,14 +110,14 @@ test "a what-if plan: deviations recorded, applied in views, checked, and writte
     assignees = &.{"ann"};
 
     // a deviation: bob does it, in the plan
-    const said = (try overlay_command.run(testing.io, a, .{ .common = common, .issue = "#1", .field = "assignees", .value = "bob" })).text;
+    const said = (try overlay_command.run(a, testing.io, .{ .common = common, .issue = "#1", .field = "assignees", .value = "bob" })).text;
     try expectContains(said, "the plan changes assignees of example/plan#1 from 'ann' to 'bob'");
-    try expectContains((try overlay_command.run(testing.io, a, .{ .common = common })).text, "example/plan#1  assignees: 'ann' -> 'bob'");
+    try expectContains((try overlay_command.run(a, testing.io, .{ .common = common })).text, "example/plan#1  assignees: 'ann' -> 'bob'");
     const file = try dir.readFileAlloc(testing.io, ".skein/overlay.toml", a, .limited(1 << 16));
     try expectContains(file, "\"example/plan#1\".assignees = { base = \"ann\", value = \"bob\" }\n");
     // what it refuses
-    try expectContains((try overlay_command.run(testing.io, a, .{ .common = common, .issue = "#1", .field = "state", .value = "later" })).text, "a state is open or closed");
-    try expectContains((try overlay_command.run(testing.io, a, .{ .common = common, .issue = "#9", .field = "state", .value = "closed" })).text, "the forge has no issue example/plan#9");
+    try expectContains((try overlay_command.run(a, testing.io, .{ .common = common, .issue = "#1", .field = "state", .value = "later" })).text, "a state is open or closed");
+    try expectContains((try overlay_command.run(a, testing.io, .{ .common = common, .issue = "#9", .field = "state", .value = "closed" })).text, "the forge has no issue example/plan#9");
 
     // views see the plan: bob's, not ann's (the load of the week of a start would show it)
     const works = (try forge.collect(a, testing.io, dir, &(try loadProject(a, dir)), &(try loadGraph(a, dir)), false)).works;
@@ -150,9 +150,9 @@ test "a what-if plan: deviations recorded, applied in views, checked, and writte
     try testing.expectError(error.FileNotFound, dir.access(testing.io, ".skein/overlay.toml", .{}));
 
     // taking a deviation out; one the forge already says is no deviation
-    _ = try overlay_command.run(testing.io, a, .{ .common = common, .issue = "#1", .field = "state", .value = "closed" });
-    try expectContains((try overlay_command.run(testing.io, a, .{ .common = common, .issue = "example/plan#1", .field = "state", .remove = true })).text, "state is the forge's again");
-    try expectContains((try overlay_command.run(testing.io, a, .{ .common = common, .issue = "#1", .field = "state", .value = "open" })).text, "the forge says that already");
+    _ = try overlay_command.run(a, testing.io, .{ .common = common, .issue = "#1", .field = "state", .value = "closed" });
+    try expectContains((try overlay_command.run(a, testing.io, .{ .common = common, .issue = "example/plan#1", .field = "state", .remove = true })).text, "state is the forge's again");
+    try expectContains((try overlay_command.run(a, testing.io, .{ .common = common, .issue = "#1", .field = "state", .value = "open" })).text, "the forge says that already");
 }
 
 fn loadProject(a: std.mem.Allocator, dir: std.Io.Dir) !Project {

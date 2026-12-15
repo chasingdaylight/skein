@@ -14,7 +14,7 @@ const cli = @import("../cli.zig");
 const history = @import("../history.zig");
 const publisher = @import("../forge/mirror_publish.zig");
 
-pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Publish) !Workspace.Outcome {
+pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Publish) !Workspace.Outcome {
     var ws = switch (try Workspace.open(io, arena, options.common)) {
         .ok => |ws| ws,
         .failed => |outcome| return outcome,

@@ -96,7 +96,7 @@ const Fixture = struct {
     }
 
     fn pin(self: *Fixture, name: ?[]const u8, revision: ?[]const u8) !Workspace.Outcome {
-        return pin_command.run(testing.io, self.arena.allocator(), .{ .common = .{ .root = self.site }, .name = name, .revision = revision });
+        return pin_command.run(self.arena.allocator(), testing.io, .{ .common = .{ .root = self.site }, .name = name, .revision = revision });
     }
 
     /// Declares `other` by its address instead of its path
@@ -249,7 +249,7 @@ fn nested(f: *Fixture) !void {
     try f.write("mid/notes/a.md", "%note[a.one] About %[spec:lex.token].\n");
     const a = f.arena.allocator();
     const mid = try f.tmp.dir.realPathFileAlloc(testing.io, "mid", a);
-    const pinned = try pin_command.run(testing.io, a, .{ .common = .{ .root = mid } });
+    const pinned = try pin_command.run(a, testing.io, .{ .common = .{ .root = mid } });
     try testing.expectEqual(.ok, pinned.status);
     try f.commit("mid");
 }
