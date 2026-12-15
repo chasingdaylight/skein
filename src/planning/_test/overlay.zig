@@ -145,7 +145,7 @@ test "a what-if plan: deviations recorded, applied in views, checked, and writte
     fail_write = false;
     const done = (try apply_command.run(a, testing.io, .{ .common = common, .force = true })).text;
     try expectContains(done, "skein: 1 deviation written to the forge, 0 left in the overlay");
-    try testing.expectEqualStrings("bob", written.?.assignees.?[0]);
+    try testing.expectEqualStrings("bob", ((written orelse return error.TestUnexpectedNull).assignees orelse return error.TestUnexpectedNull)[0]);
     // the overlay is empty, and its file gone
     try testing.expectError(error.FileNotFound, dir.access(testing.io, ".skein/overlay.toml", .{}));
 

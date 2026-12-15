@@ -48,5 +48,5 @@ test "fail and warn: each true one reported under tj3's ID, the false ones not" 
         \\plan.tjp:17:1: warning: b: its warn check is true: isfeatureof(a, plan) (task_warn_check)
         \\plan.tjp:18:1: warning: c: its warn check is true: isdependencyof(a, plan, 2) (task_warn_check)
         \\
-    , said[0..std.mem.findLast(u8, said, "skein:").?]);
+    , said[0..(std.mem.findLast(u8, said, "skein:") orelse return error.TestUnexpectedNull)]);
 }

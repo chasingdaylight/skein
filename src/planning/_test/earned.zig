@@ -19,7 +19,7 @@ const earned_curve = @import("../earned_curve.zig");
 const earned_report = @import("../earned_report.zig");
 
 const week: [7]bool = .{ true, true, true, true, true, false, false };
-const monday = day.parse("2027-03-01").?;
+const monday = day.parse("2027-03-01") orelse @compileError("not a date");
 const item: Item = .{ .id = "t", .type_name = "task", .file = "plan.md", .line = 1 };
 
 const resources: Resources = .{
@@ -96,11 +96,11 @@ test "earned value: planned, earned and actual, per task, milestone, account and
     try testing.expectApproxEqAbs(4000, p.pv, 1e-9);
     try testing.expectApproxEqAbs(4000, p.ev, 1e-9);
     try testing.expectEqual(2600, p.ac);
-    try testing.expectApproxEqAbs(1, p.spi().?, 1e-9);
-    try testing.expectApproxEqAbs(4000.0 / 2600.0, p.cpi().?, 1e-9);
-    try testing.expectApproxEqAbs(7200 * 2600.0 / 4000.0, p.eac().?, 1e-9);
-    try testing.expectApproxEqAbs(4680 - 2600, p.etc().?, 1e-9);
-    try testing.expectApproxEqAbs(7200 - 4680, p.vac().?, 1e-9);
+    try testing.expectApproxEqAbs(1, p.spi() orelse return error.TestUnexpectedNull, 1e-9);
+    try testing.expectApproxEqAbs(4000.0 / 2600.0, p.cpi() orelse return error.TestUnexpectedNull, 1e-9);
+    try testing.expectApproxEqAbs(7200 * 2600.0 / 4000.0, p.eac() orelse return error.TestUnexpectedNull, 1e-9);
+    try testing.expectApproxEqAbs(4680 - 2600, p.etc() orelse return error.TestUnexpectedNull, 1e-9);
+    try testing.expectApproxEqAbs(7200 - 4680, p.vac() orelse return error.TestUnexpectedNull, 1e-9);
 }
 
 test "earned value: in hours where the baseline has no costs; nothing spent, no cost index" {
@@ -171,9 +171,9 @@ test "earned value: a stored schedule's tasks, with their hours and cost" {
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const text = "[items.\"a\"]\nstart = 2027-03-01\nfinish = 2027-03-02\nhours = 16.0\ncost = 1600.00\n\n[items.\"b\"]\nstart = 2027-03-03\nfinish = 2027-03-03\n\n[items.\"u\"]\nsource = \"unscheduled\"\n";
-    const got = (try baseline_schedule.ofStored(arena.allocator(), text)).?;
+    const got = (try baseline_schedule.ofStored(arena.allocator(), text)) orelse return error.TestUnexpectedNull;
     try testing.expectEqual(2, got.len);
-    try testing.expectEqual(1600, got[0].cost.?);
+    try testing.expectEqual(1600, got[0].cost orelse return error.TestUnexpectedNull);
     try testing.expectEqual(16, got[0].hours);
     try testing.expect(got[1].cost == null);
     try testing.expect(try baseline_schedule.ofStored(arena.allocator(), "not toml [") == null);

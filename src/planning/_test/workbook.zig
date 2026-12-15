@@ -18,7 +18,7 @@ const unzip = @import("../../output/_test/unzip.zig");
 const workbook = @import("../workbook.zig");
 const xlsx = @import("../../output/xlsx.zig");
 
-const monday = day.parse("2027-03-01").?;
+const monday = day.parse("2027-03-01") orelse @compileError("not a date");
 const item: Item = .{ .id = "t", .type_name = "task", .file = "plan.md", .line = 1, .text = "Build the frame\nmore" };
 
 const calendar: Calendar = .{

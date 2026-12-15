@@ -88,9 +88,9 @@ fn atRandom(seed: []const u8) ![]const u8 {
     _ = try scheduled(&r, "", "", "task t \"T\" { effort 3d allocate ann { alternative ben, cy select random } }\n");
     try write(r.tmp.dir, ".skein/config.toml", try std.mem.concat(r.arena.allocator(), u8, &.{ "[schedule]\nfile = \"plan.tjp\"\nseed = ", seed, "\n\n[[sources]]\npath = \"docs\"\n" }));
     const out = try r.schedule();
-    const at = std.mem.find(u8, out, "[items.\"t\"]").?;
-    const from = std.mem.findPos(u8, out, at, "booked = ").?;
-    const to = std.mem.findScalarPos(u8, out, from, '\n').?;
+    const at = std.mem.find(u8, out, "[items.\"t\"]") orelse return error.TestUnexpectedNull;
+    const from = std.mem.findPos(u8, out, at, "booked = ") orelse return error.TestUnexpectedNull;
+    const to = std.mem.findScalarPos(u8, out, from, '\n') orelse return error.TestUnexpectedNull;
     return testing.allocator.dupe(u8, out[from..to]);
 }
 

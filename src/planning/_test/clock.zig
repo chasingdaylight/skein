@@ -9,7 +9,7 @@ const Clock = @import("../Clock.zig");
 const day = @import("../day.zig");
 
 const week: Calendar = .{ .workdays = .{ true, true, true, true, true, false, false } };
-const monday = day.parse("2027-03-01").?;
+const monday = day.parse("2027-03-01") orelse @compileError("not a date");
 
 fn hm(d: day.Day, h: u32, m: u32) Clock.Moment {
     return Clock.at(d, h * 60 + m);
