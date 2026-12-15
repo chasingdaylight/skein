@@ -28,3 +28,6 @@ Skein shall build from its own repository alone, into one program with no depend
 
 %req[principle.no-silent-mistakes]
 Anything Skein cannot read as intended shall be reported, not ignored: an unknown key in a file of `.skein/`, an option that does not belong to a command, a reference to an item that does not exist.
+
+%req[principle.any-input]
+Skein is run on repositories it does not control: in CI on pull requests, in editors, and behind `skein serve`. Whatever a file of the repository, a message of an editor or a request to `skein serve` holds, Skein shall read it without stopping or leaking memory: what it cannot read is an error it reports (%[principle.no-silent-mistakes]). Its readers of documents and item files, TOML, TaskJuggler's language, the importers' formats and test results, the language server's messages and `skein serve`'s requests are fuzzed (#494, emanspeaks 2026-12-11; NIST SP 800-218 PW.8).
