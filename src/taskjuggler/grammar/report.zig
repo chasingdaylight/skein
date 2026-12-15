@@ -92,7 +92,7 @@ pub const title = strings("title");
 pub const width: Keyword = .{ .word = "width", .parts = &.{.{ .integer = "INTEGER" }} };
 
 // in a column
-fn colored(comptime w: []const u8, last: P.Part) Keyword {
+fn colored(comptime w: []const u8, comptime last: P.Part) Keyword {
     // zwanzig-disable-next-line stack-escape-engine -- called only at compile time: the list is static
     return .{ .word = w, .id = w ++ ".column", .list = true, .parts = &.{ .expression, last } };
 }

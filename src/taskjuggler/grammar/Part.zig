@@ -56,11 +56,11 @@ pub const Part = union(enum) {
 /// The units of a duration, as most keywords take them
 pub const units: []const []const u8 = &.{ "min", "h", "d", "w", "m", "y" };
 
-pub fn id(name: []const u8) Part {
+pub fn id(comptime name: []const u8) Part {
     return .{ .id = name };
 }
 
-pub fn string(name: []const u8) Part {
+pub fn string(comptime name: []const u8) Part {
     return .{ .string = name };
 }
 
@@ -80,11 +80,11 @@ pub fn set(comptime parts: []const Part) Part {
     return .{ .set = parts };
 }
 
-pub fn block(context: Context) Part {
+pub fn block(comptime context: Context) Part {
     return .{ .block = .{ .context = context } };
 }
 
-pub fn required(context: Context) Part {
+pub fn required(comptime context: Context) Part {
     return .{ .block = .{ .context = context, .optional = false } };
 }
 

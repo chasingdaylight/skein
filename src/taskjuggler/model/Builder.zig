@@ -48,11 +48,6 @@ pub fn prefixed(b: *Builder, kind: Property.Kind, id: []const u8) Error![]const 
     return b.arena.print("{s}.{s}", .{ b.plan.get(prefix).full_id, id });
 }
 
-/// The property of `kind` a reference `id` names, in the file being read
-pub fn find(b: *Builder, kind: Property.Kind, id: []const u8) Error!?u32 {
-    return b.plan.find(kind, try b.prefixed(kind, id));
-}
-
 /// The property of `kind` the reference `t` names, recorded as a use of it;
 /// read under a prefix, recorded as such
 pub fn ref(b: *Builder, kind: Property.Kind, t: Token) Error!?u32 {
@@ -73,11 +68,6 @@ pub fn underPrefix(b: *Builder, kind: Property.Kind, t: Token) Error![]const u8 
 /// Records that `t` names the property `i`
 pub fn use(b: *Builder, t: Token, i: u32) Error!void {
     try b.plan.uses.append(b.arena, .{ .token = t, .property = i });
-}
-
-/// The task an absolute ID names, under the task prefix of the file it is written in
-pub fn task(b: *Builder, id: []const u8) Error!?u32 {
-    return b.find(.task, id);
 }
 
 /// Why a reference of `kind` in the file being read finds nothing, where
