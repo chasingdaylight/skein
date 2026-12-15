@@ -115,7 +115,7 @@ matrix complies profile=class columns=section,title from.columns=category,eviden
 
 %compliance[rmm.swe-061 FC complies=SWE-061 evidence="Coding standard; zig fmt"] The [coding standard](coding-standard.md): the rules of Skein's Zig, TypeScript, scripts and workflows, each with the check that holds it; `CLAUDE.md` carries them in short for the coding agents.
 
-%compliance[rmm.swe-135 PC complies=SWE-135 evidence="Coding standard, the analyzers; CI; SAP" rationale="The code is analyzed in CI, but no code coverage is measured (TLR-004)." risk="Low: the compilers and the tests catch most defects such tools find; a project needing more accredits Skein as a tool."] Static analysis is the compilers' and the analyzers of the [coding standard](coding-standard.md), in CI; code coverage is TLR-004's.
+%compliance[rmm.swe-135 FC complies=SWE-135 evidence="Coding standard, the analyzers; STP, coverage; CI; SAP"] Static analysis is the compilers' and the analyzers of the [coding standard](coding-standard.md), and code coverage kcov's ([test plan](stp.md)), in CI.
 
 %compliance[rmm.swe-062 FC complies=SWE-062 evidence="STP; TST-001"] The code is unit tested by `zig build test` and the extension's tests.
 
@@ -139,9 +139,9 @@ matrix complies profile=class columns=section,title from.columns=category,eviden
 
 %compliance[rmm.swe-073 FC complies=SWE-073 evidence="STP, environment"] The tests run on every platform Skein is released for.
 
-%compliance[rmm.swe-189 NC complies=SWE-189 evidence="STP, acceptance criteria and coverage" rationale="The coverage of the requirements by tests is measured; the coverage of the code is not (TLR-004)." risk="Low: every behavior has a requirement and a test."] Code coverage is not measured.
+%compliance[rmm.swe-189 PC complies=SWE-189 evidence="STP, acceptance criteria and coverage; CI, the Coverage job; peer reviews, measurements" rationale="The line coverage of the Zig code is measured and reported on every CI run and recorded at each release, with no target yet (TLR-004)." risk="Low: every behavior has a requirement and a test, and the code no test reaches is classified at each release."] Line coverage of the Zig code by kcov, selected and reported as the [test plan](stp.md) says, recorded at each release review ([peer reviews](peer-reviews.md)).
 
-%compliance[rmm.swe-190 NC complies=SWE-190 evidence="STP" rationale="As for SWE-189 (TLR-004)." risk="Low."] Code coverage is not verified.
+%compliance[rmm.swe-190 PC complies=SWE-190 evidence="STP; peer reviews, checklist" rationale="As for SWE-189: the results are analyzed with no target to verify against (TLR-004)." risk="Low."] At each release review the code no test reaches is analyzed and classified, an issue filed for each ([peer reviews](peer-reviews.md)).
 
 %compliance[rmm.swe-191 FC complies=SWE-191 evidence="STP; TST-001"] Every change and every release runs every test.
 
@@ -209,7 +209,7 @@ Deviations, each an item of the type `tailoring` linked by `tailors` to the requ
 
 %tailoring[TLR-003 deviation withdrawn tailors=SWE-135,SWE-185 risk="None: withdrawn." mitigation="The coding standard and its analyzers, in CI."] **No static analysis tool.** Withdrawn (#456): the code is held to Skein's [coding standard](coding-standard.md) by codestyle, ziglint and zwanzig, which fail CI on a finding, with zlint advisory.
 
-%tailoring[TLR-004 deviation submitted tailors=SWE-189,SWE-190,SWE-135 risk="Low: code that no requirement needs may go untested." mitigation="Every behavior has a requirement, and every implemented requirement a test that cites it."] **No code coverage.** The coverage of the requirements by tests is measured; the coverage of the code is not.
+%tailoring[TLR-004 deviation submitted tailors=SWE-189,SWE-190 risk="Low: code that no requirement needs may go untested." mitigation="Every behavior has a requirement, and every implemented requirement a test that cites it; the code coverage is measured on every CI run, and the code no test reaches is classified at each release."] **No code coverage target yet.** The line coverage of the Zig code is measured and reported since #466 ([test plan](stp.md)), but has no target until a few releases have given data (#448).
 
 %tailoring[TLR-005 deviation approved tailors=SWE-087 risk="Low: a change is seen by a second person only with the rest of its release." mitigation="Each change passes every check before it lands; its pull request lists the choices made without guidance for the reviewer; the release is reviewed as a whole, to a checklist, with its measurements recorded."] **Peer review by the release.** Changes land on `dev` reviewed by their author's checks; the review by another person is the release's, to the checklist of the [peer reviews](peer-reviews.md), which records its measurements.
 

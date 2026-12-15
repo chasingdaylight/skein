@@ -344,6 +344,76 @@ jobs:
           name: static-analysis
           path: .static-analysis/
 
+  # Code coverage of the Zig code (#466; docs/swe/stp.md): kcov on the tests,
+  # validated first on a file of known coverage (coverage.sh). Measured and
+  # reported, with no target until a few releases give data (#448); the code
+  # no test reaches is classified at the release review (peer-reviews.md).
+  # cspell:ignore libdw libiberty DCMAKE
+  coverage:
+    name: Coverage
+    needs: changes
+    if: needs.changes.outputs.ci == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      code-quality: write
+    env:
+      KCOV_VERSION: v44
+      KCOV_COMMIT: d58aaa2e4d1e7448a138fb86504f21001d9294f6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: randyos-org/setup-zig@bd9719185e5350e25dfaed832f37f7e869f47469  # node24: v2.2.1 on Node.js 24, until upstream releases it
+        with:
+          version: ${{ env.ZIG_VERSION }}
+
+      # Ubuntu 24.04 has no kcov package; it runs with the libraries it builds with
+      - name: kcov's libraries
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q cmake g++ libdw-dev libcurl4-openssl-dev zlib1g-dev binutils-dev libiberty-dev
+
+      - name: kcov, from the cache
+        id: kcov
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/kcov
+          key: kcov-${{ env.KCOV_VERSION }}-${{ env.KCOV_COMMIT }}-ubuntu-24.04
+
+      - name: Build kcov from its pinned commit
+        if: steps.kcov.outputs.cache-hit != 'true'
+        run: |
+          src="$RUNNER_TEMP/kcov-src"
+          git init -q "$src"
+          # the tag, which kcov's version comes from, must still name the commit
+          git -C "$src" fetch -q --depth 1 https://github.com/SimonKagstrom/kcov.git "refs/tags/$KCOV_VERSION:refs/tags/$KCOV_VERSION"
+          [ "$(git -C "$src" rev-parse "$KCOV_VERSION^{commit}")" = "$KCOV_COMMIT" ] || { echo "::error::kcov's $KCOV_VERSION is no longer $KCOV_COMMIT"; exit 1; }
+          git -C "$src" checkout -q "$KCOV_VERSION"
+          cmake -S "$src" -B "$src/build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$HOME/kcov"
+          cmake --build "$src/build" -j "$(nproc)"
+          cmake --install "$src/build"
+
+      - name: Coverage
+        run: |
+          export PATH="$HOME/kcov/bin:$PATH"
+          [ "$(kcov --version)" = "kcov $KCOV_VERSION" ] || { echo "::error::$(kcov --version), not $KCOV_VERSION"; exit 1; }
+          bash .github/workflows/coverage.sh
+
+      - name: GitHub's code coverage
+        if: ${{ !cancelled() && hashFiles('.coverage/cobertura.xml') != '' }}
+        continue-on-error: true
+        uses: actions/upload-code-coverage@2b21a77928be8d5168c2b9581a67f2adbebacc52 # v1
+        with:
+          file: .coverage/cobertura.xml
+          language: Zig
+          label: code-coverage/kcov
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: coverage
+          path: .coverage/
+
   # Skein's own action (action.yml, #266) on a project from a template: the
   # controlled documents printed to PDF and zipped, with the skein just built
   engineering-docs:
@@ -934,7 +1004,7 @@ jobs:
     # the one check main's ruleset requires: passes when every job passed or
     # was skipped for a change that needs none
     if: always()
-    needs: [changes, version, test, lint, analysis, engineering-docs, mermaid, extension, compile, sign-windows, sign-macos, pkg-macos, package]
+    needs: [changes, version, test, lint, analysis, coverage, engineering-docs, mermaid, extension, compile, sign-windows, sign-macos, pkg-macos, package]
     runs-on: ubuntu-24.04
     steps:
       - name: Check the jobs
