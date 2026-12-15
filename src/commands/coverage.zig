@@ -14,6 +14,7 @@ const summary = @import("../results/summary.zig");
 const gitlab_requirements = @import("../forge/gitlab_requirements.zig");
 const maturity = @import("../graph/maturity.zig");
 const Project = @import("../Project.zig");
+const bugs = @import("../forge/bugs.zig");
 
 pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Coverage) !Workspace.Outcome {
     var ws = switch (try Workspace.open(arena, io, options.common)) {
@@ -37,6 +38,14 @@ pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Coverage) !Workspace.O
     const methods = try summary.byMethod(arena, &results, &idx, &ws.project, &ws.graph, profile);
     // the gate of the milestone the project is at, when it has one
     const measured = try maturity.measure(arena, io, ws.root, &ws.project, &ws.graph);
+    // the items of the profile with open bugs; null without a forge or a bug label
+    const known = try bugs.read(arena, io, ws.root, ws.project.forge, options.common.offline);
+    var open: std.ArrayList(bugs.Open) = .empty;
+    if (known) |*k| for (try bugs.openByItem(k, arena, &ws.graph)) |o| {
+        const item = ws.graph.find(o.id) orelse continue;
+        if (profile) |p| if (!coverage.inProfile(p, &ws.project.schema, &ws.graph, item)) continue;
+        try open.append(arena, o);
+    };
     if (options.gitlab_requirements) |path| {
         const map = try gitlab_requirements.loadMap(arena, io, ws.root);
         if (map.len == 0) return .{ .text = try arena.print("skein: {s} maps no item to a GitLab requirement: run skein import gitlab-requirements first\n", .{gitlab_requirements.map_file}), .status = .misuse };
@@ -136,6 +145,21 @@ pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Coverage) !Workspace.O
             try j.integer(@intCast(g.baseline_items));
             try j.endObject();
         } else try j.optional(null);
+        try j.key("open_bugs");
+        if (if (known) |k| k.known else false) {
+            try j.beginArray();
+            for (open.items) |o| {
+                try j.beginObject();
+                try j.key("item");
+                try j.string(o.id);
+                try j.key("bugs");
+                try j.beginArray();
+                for (o.numbers) |n| try j.integer(@intCast(n));
+                try j.endArray();
+                try j.endObject();
+            }
+            try j.endArray();
+        } else try j.optional(null);
         try j.endObject();
         return .{ .text = try j.finish() };
     }
@@ -151,6 +175,11 @@ pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Coverage) !Workspace.O
             if (s.failed.len == 0) continue;
             try md.print(arena, "\n<details>\n<summary>{d} failed in {s}</summary>\n\n", .{ s.failed.len, s.label });
             for (s.failed) |id| try md.print(arena, "- `{s}`\n", .{id});
+            try md.appendSlice(arena, "\n</details>\n");
+        }
+        if (open.items.len > 0) {
+            try md.print(arena, "\n<details>\n<summary>{d} item{s} with open bugs</summary>\n\n", .{ open.items.len, if (open.items.len == 1) "" else "s" });
+            for (open.items) |o| try md.print(arena, "- `{s}`: {s}\n", .{ o.id, try numbers(arena, o.numbers) });
             try md.appendSlice(arena, "\n</details>\n");
         }
         if (measured) |g| try md.print(arena, "\n{s}", .{try gateText(arena, g, &ws.project)});
@@ -204,8 +233,23 @@ pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Coverage) !Workspace.O
         const r = results.all[i];
         try out.print(arena, "  {s}  ({s}, result {d})\n", .{ r.label(), r.source, r.index });
     }
+    if (known) |k| {
+        if (!k.known) {
+            try out.print(arena, "\nopen bugs: not known ({s})\n", .{k.why orelse ""});
+        } else {
+            try out.print(arena, "\nitems with open bugs: {d}\n", .{open.items.len});
+            for (open.items) |o| try out.print(arena, "    {s}  {s}\n", .{ o.id, try numbers(arena, o.numbers) });
+        }
+    }
     if (measured) |g| try out.print(arena, "\n{s}", .{try gateText(arena, g, &ws.project)});
     return .{ .text = out.items };
+}
+
+/// "#3, #9"
+fn numbers(arena: std.mem.Allocator, list: []const u64) ![]const u8 {
+    var out: std.ArrayList(u8) = .empty;
+    for (list, 0..) |n, i| try out.print(arena, "{s}#{d}", .{ if (i > 0) ", " else "", n });
+    return out.items;
 }
 
 /// The numbers of the milestone's gate, a line each

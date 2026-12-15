@@ -19,6 +19,7 @@
 //! - `board [...]`, `roadmap [...]`, `time [...]`: boards, the roadmap and
 //!   time spent against estimates (boards.zig)
 //! - `journal [task=ID] [resource=ID]`: the plan's journal (journal.zig)
+//! - `bugs`: the bugs of the forge and what each is against (bugs_page.zig)
 
 const std = @import("std");
 
@@ -33,6 +34,8 @@ const summary = @import("../results/summary.zig");
 const matrix_columns = @import("matrix_columns.zig");
 const Control = @import("Control.zig");
 const boards = @import("boards.zig");
+const bugs = @import("../forge/bugs.zig");
+const bugs_page = @import("bugs_page.zig");
 const burnchart = @import("burnchart.zig");
 const gantt = @import("gantt.zig");
 const journal = @import("journal.zig");
@@ -67,6 +70,8 @@ pub const Context = struct {
     history: ?*measures.History = null,
     /// issues and their comments as the mirror holds them, for the journal
     mirror: ?IssueOf = null,
+    /// the bugs of the forge; null without a forge or a bug label
+    bugs: ?*const bugs.Bugs = null,
 };
 
 /// Test results, and which items they belong to
@@ -90,7 +95,7 @@ pub fn render(ctx: Context, text: []const u8) Error![]const u8 {
     var words: std.ArrayList([]const u8) = .empty;
     var it = std.mem.tokenizeAny(u8, text, " \t\r\n");
     while (it.next()) |w| try words.append(a, w);
-    if (words.items.len == 0) return problem(a, "the request is empty: list, matrix, coverage, documents, gantt, burndown, burnup, board, roadmap, time, history or journal", .{});
+    if (words.items.len == 0) return problem(a, "the request is empty: list, matrix, coverage, documents, gantt, burndown, burnup, board, roadmap, time, history, journal or bugs", .{});
     const what = words.items[0];
     const args = words.items[1..];
     if (std.mem.eql(u8, what, "list")) return list(ctx, args);
@@ -106,7 +111,8 @@ pub fn render(ctx: Context, text: []const u8) Error![]const u8 {
     if (std.mem.eql(u8, what, "history")) return measures.render(ctx, args);
     if (std.mem.eql(u8, what, "journal")) return journal.render(ctx, args);
     if (std.mem.eql(u8, what, "earned-value")) return earned_view.render(ctx, args);
-    return problem(a, "'{s}' is no request skein knows: list, matrix, coverage, documents, gantt, burndown, burnup, board, roadmap, time, history or journal", .{what});
+    if (std.mem.eql(u8, what, "bugs")) return bugs_page.render(ctx, args);
+    return problem(a, "'{s}' is no request skein knows: list, matrix, coverage, documents, gantt, burndown, burnup, board, roadmap, time, history, journal or bugs", .{what});
 }
 
 fn problem(a: std.mem.Allocator, comptime fmt: []const u8, args: anytype) Error![]const u8 {

@@ -86,6 +86,29 @@ pub const Bugs = struct {
     }
 };
 
+/// An item with open bugs, and their numbers
+pub const Open = struct { id: []const u8, numbers: []const u64 };
+
+/// The items with open bugs against them, in the graph's order
+pub fn openByItem(self: *const Bugs, arena: std.mem.Allocator, graph: *const Graph) std.mem.Allocator.Error![]const Open {
+    var by: std.StringHashMapUnmanaged(std.ArrayList(u64)) = .empty;
+    for (self.all) |t| {
+        if (!t.bug.open) continue;
+        for (t.trace.ids) |named| {
+            const item = graph.find(named) orelse graph.formerly(named) orelse continue;
+            const entry = try by.getOrPut(arena, item.id);
+            if (!entry.found_existing) entry.value_ptr.* = .empty;
+            const list = entry.value_ptr;
+            if (list.items.len == 0 or list.items[list.items.len - 1] != t.bug.number) try list.append(arena, t.bug.number);
+        }
+    }
+    var out: std.ArrayList(Open) = .empty;
+    for (graph.items) |*item| {
+        if (by.get(item.id)) |list| try out.append(arena, .{ .id = item.id, .numbers = list.items });
+    }
+    return out.items;
+}
+
 /// Whether `id`, which a bug names, is an item of the project or of a repository it names
 pub fn resolves(graph: *const Graph, id: []const u8) bool {
     if (graph.find(id) != null or graph.formerly(id) != null) return true;
