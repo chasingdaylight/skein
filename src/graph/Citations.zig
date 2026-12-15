@@ -148,7 +148,7 @@ pub fn check(self: *const Citations, project: *const Project, graph: *const Grap
             try report.add(c.file, c.line, c.column, "the citation names '{s}', and there is no such item", .{c.target});
             continue;
         };
-        const set = project.citationSet(c.set).?;
+        const set = project.citationSet(c.set) orelse continue;
         if (set.to.len > 0 and !Schema.names.contains(set.to, target.type_name)) {
             try report.add(c.file, c.line, c.column, "the citation names '{s}', a '{s}', which '{s}' citations do not cite", .{ c.target, target.type_name, set.name });
         }

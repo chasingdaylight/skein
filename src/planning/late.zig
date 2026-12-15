@@ -66,7 +66,7 @@ pub fn planEnd(placer: *const Placer, last: ?day.Day) ?Moment {
     var out: ?Moment = null;
     for (placer.entries) |*other| {
         const f = other.endMoment() orelse continue;
-        if (out == null or f > out.?) out = f;
+        if (if (out) |had| f > had else true) out = f;
     }
     return out;
 }
@@ -117,7 +117,7 @@ pub fn place(placer: *Placer, i: usize, by: Moment) Error!void {
         return;
     }
     const by_effort = w.byEffort();
-    if (by_effort and !w.estimate.?.isZero()) {
+    if (by_effort and w.estimated()) {
         if (!try backward(placer, i, last, floor)) {
             e.source = .unscheduled;
             e.stuck = true;
@@ -151,7 +151,7 @@ fn backward(placer: *Placer, i: usize, last: Moment, floor: ?Moment) Error!bool 
     placer.wanted[i] = logged + all;
     placer.got[i] = logged;
     if (all <= 1e-9) {
-        if (placer.logs.first[i]) |f| e.setDays(f, placer.logs.last[i].?) else e.setMoments(last, last);
+        if (placer.logs.first[i]) |f| e.setDays(f, placer.logs.last[i]) else e.setMoments(last, last);
         return true;
     }
     var offer = try placer.offerOf(i);
@@ -172,14 +172,17 @@ fn backward(placer: *Placer, i: usize, last: Moment, floor: ?Moment) Error!bool 
         if (hi <= lo) continue;
         const worked = try placer.workIn(&offer, d, lo, hi, &left, .backward);
         if (worked.done == 0) continue;
-        if (latest == null) latest = Clock.at(d, (worked.last.? + 1) * c.slot);
-        first = Clock.at(d, worked.first.? * c.slot);
+        const first_slot = worked.first orelse continue;
+        const last_slot = worked.last orelse continue;
+        if (latest == null) latest = Clock.at(d, (last_slot + 1) * c.slot);
+        first = Clock.at(d, first_slot * c.slot);
     }
     if (left > 1e-9) {
         placer.book.undo(mark);
         return false;
     }
     placer.got[i] = logged + all;
+    // zwanzig-disable-next-line optional-unwrap -- some work was left, and none is: a slot was worked
     e.setMoments(first.?, latest.?);
     if (placer.logs.first[i]) |f| {
         e.start = f;

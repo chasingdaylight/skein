@@ -44,7 +44,7 @@ pub fn open(a: Allocator, io: Io, ws: *const Workspace, item: *const Item) Alloc
 /// null where it has none of its own
 pub fn own(task: *const Property, name: []const u8) ?*const Tree.Node {
     for (task.attrs.items) |at| {
-        if (std.mem.eql(u8, at.keyword.word, name) and !at.inherited and (at.scenario == null or at.scenario.? == 0)) return at.nodes[at.nodes.len - 1];
+        if (std.mem.eql(u8, at.keyword.word, name) and !at.inherited and (if (at.scenario) |had| had == 0 else true)) return at.nodes[at.nodes.len - 1];
     }
     return null;
 }
@@ -76,6 +76,7 @@ pub fn edits(a: Allocator, ws: *const Workspace, o: Opened, values: []const Valu
         const result = if (own(o.task, v.name)) |n|
             try edit.setValue(a, &o.files.texts, n, v.text, false)
         else
+            // zwanzig-disable-next-line optional-unwrap -- a task is declared by a node: only the top level has none
             try edit.addAttribute(a, &o.files.texts, o.task.node.?, try a.print("{s} {s}", .{ v.name, v.text }));
         switch (result) {
             .change => |c| try changes.append(a, c),
@@ -97,6 +98,7 @@ pub fn applied(a: Allocator, ws: *const Workspace, texts: *const edit.Texts, cha
     }
     var out: std.ArrayList(File) = .empty;
     for (by_file.keys(), by_file.values()) |path, list| {
+        // zwanzig-disable-next-line optional-unwrap -- an edit changes one of the texts it was given
         try out.append(a, .{ .path = path, .text = try edit.apply(a, texts.get(path).?, try merged(a, list.items)) });
     }
     return .{ .ok = out.items };

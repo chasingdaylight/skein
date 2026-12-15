@@ -67,7 +67,7 @@ test "bookings at times taken, off duty, on leave or on late work are reported" 
         \\plan.tjp:14:1: warning: c: 8.0 hours are booked to it, beyond its effort of 4.0 (overbooked_effort)
         \\plan.tjp:14:1: error: c: ann is booked on 2027-03-02 at a time off duty: give the booking overtime 1, or sloppy 1 to leave such times out (booking_no_duty)
         \\
-    , said[0..std.mem.findLast(u8, said, "skein:").?]);
+    , said[0..(std.mem.findLast(u8, said, "skein:") orelse return error.TestUnexpectedNull)]);
 }
 
 test "work begun goes on from now; all work does with a tracking scenario" {
@@ -120,5 +120,5 @@ test "effortdone and effortleft need a start and an effort, and no bookings" {
         \\plan.tjp:3:1: error: a: 'effortdone' needs a start and an effort
         \\plan.tjp:4:1: error: b: 'effortleft' does not go with bookings: they say what is done
         \\
-    , said[0..std.mem.findLast(u8, said, "skein:").?]);
+    , said[0..(std.mem.findLast(u8, said, "skein:") orelse return error.TestUnexpectedNull)]);
 }

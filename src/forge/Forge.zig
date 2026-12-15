@@ -96,8 +96,8 @@ pub fn isRef(target: []const u8) bool {
 /// forge's number when the project declares one (`formerly`) whose map has it,
 /// and `kind:owner/repo#24` always names an issue of that former forge.
 pub fn ref(self: *const Forge, target: []const u8) ?Ref {
+    const hash = std.mem.findScalar(u8, target, '#') orelse return null;
     if (!isRef(target)) return null;
-    const hash = std.mem.findScalar(u8, target, '#').?;
     const number = std.fmt.parseInt(u64, target[hash + 1 ..], 10) catch return null;
     if (hash == 0) {
         for (self.formerly) |former| {
@@ -168,17 +168,17 @@ test "references to issues and pull requests" {
     try std.testing.expect(!isRef("lex.comment"));
     try std.testing.expect(!isRef("#"));
     try std.testing.expect(!isRef("#a1"));
-    const own = f.ref("#97").?;
+    const own = f.ref("#97") orelse return error.TestUnexpectedNull;
     try std.testing.expectEqualStrings("chasingdaylight/skein", own.repository);
     try std.testing.expectEqual(97, own.number);
-    try std.testing.expectEqualStrings("other/repo", f.ref("other/repo#12").?.repository);
+    try std.testing.expectEqualStrings("other/repo", (f.ref("other/repo#12") orelse return error.TestUnexpectedNull).repository);
     try std.testing.expectEqualStrings("github.com", f.host());
     const enterprise: Forge = .{ .repository = "team/project", .url = "https://github.example.com" };
     try std.testing.expectEqualStrings("github.example.com", enterprise.host());
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
-    try std.testing.expectEqualStrings("https://github.example.com/team/project/issues/3", try enterprise.page(arena.allocator(), enterprise.ref("#3").?));
+    try std.testing.expectEqualStrings("https://github.example.com/team/project/issues/3", try enterprise.page(arena.allocator(), enterprise.ref("#3") orelse return error.TestUnexpectedNull));
     const lab: Forge = .{ .kind = .gitlab, .repository = "group/sub/project" };
     try std.testing.expectEqualStrings("gitlab.com", lab.host());
-    try std.testing.expectEqualStrings("https://gitlab.com/group/sub/project/-/issues/3", try lab.page(arena.allocator(), lab.ref("#3").?));
+    try std.testing.expectEqualStrings("https://gitlab.com/group/sub/project/-/issues/3", try lab.page(arena.allocator(), lab.ref("#3") orelse return error.TestUnexpectedNull));
 }

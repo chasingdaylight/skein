@@ -62,8 +62,7 @@ pub fn read(arena: std.mem.Allocator, io: Io, root: Io.Dir, report: *Report) std
     if (table.get("repositories")) |repositories| {
         if (repositories != .table) return malformed(report);
         var entries: std.ArrayList(Entry) = .empty;
-        for (repositories.table.keys()) |name| {
-            const t = repositories.table.get(name).?;
+        for (repositories.table.keys(), repositories.table.values()) |name, t| {
             if (t != .table) return malformed(report);
             const commit = string(t.table, "commit") orelse return malformed(report);
             if (!fetch.isHash(commit)) return notHash(report, commit);
@@ -75,8 +74,7 @@ pub fn read(arena: std.mem.Allocator, io: Io, root: Io.Dir, report: *Report) std
     if (table.get("reached")) |reached| {
         if (reached != .table) return malformed(report);
         var list: std.ArrayList(Reached) = .empty;
-        for (reached.table.keys()) |id| {
-            const t = reached.table.get(id).?;
+        for (reached.table.keys(), reached.table.values()) |id, t| {
             if (t != .table) return malformed(report);
             const commit = string(t.table, "commit") orelse return malformed(report);
             if (!fetch.isHash(commit)) return notHash(report, commit);
@@ -170,9 +168,9 @@ test "a record reads back as it was written" {
     try std.testing.expect(report.ok());
     try std.testing.expectEqual(2, back.entries.len);
     try std.testing.expectEqualStrings("compiler", back.entries[0].name);
-    try std.testing.expectEqualStrings("example/compiler", find(back.entries, "compiler").?.id.?);
-    try std.testing.expectEqual(null, find(back.entries, "website").?.id);
-    try std.testing.expectEqualStrings("2222222222222222222222222222222222222222222222222222222222222222", find(back.entries, "website").?.fingerprint);
+    try std.testing.expectEqualStrings("example/compiler", (find(back.entries, "compiler") orelse return error.TestUnexpectedNull).id orelse return error.TestUnexpectedNull);
+    try std.testing.expectEqual(null, (find(back.entries, "website") orelse return error.TestUnexpectedNull).id);
+    try std.testing.expectEqualStrings("2222222222222222222222222222222222222222222222222222222222222222", (find(back.entries, "website") orelse return error.TestUnexpectedNull).fingerprint);
     try std.testing.expectEqualStrings("example/grammar", back.reached[0].id);
     try std.testing.expectEqualStrings("website", back.reached[0].through[0]);
 }

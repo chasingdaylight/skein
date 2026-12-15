@@ -35,6 +35,7 @@ pub fn report(r: *Reader, p: *const Property, out: *std.ArrayList(Report), index
         try attribute(r, &rep, a, last);
     };
     if ((rep.formats.len > 0 or kind == .ical or kind == .@"export") and report_model.fileName(rep.name) == null) {
+        // zwanzig-disable-next-line optional-unwrap -- a report is declared by a node
         try r.note(p.node.?, "skein_report_name", "the report '{s}' is not written: '{s}' is no file name under the output's reports/", .{ rep.id, rep.name });
     }
     index[at] = @intCast(out.items.len);

@@ -191,12 +191,12 @@ pub fn parse(arena: std.mem.Allocator, json: []const u8) ?Issue {
     // Forgejo gives `"pull_request": null` for an issue
     const pull_request = v.object.get("pull_request");
     // the cache writes `issue_type` of a GitLab work item that is no issue
-    var out: Issue = .{ .title = title.string, .open = std.mem.eql(u8, state.string, "open"), .pull = pull_request != null and pull_request.? != .null, .other = otherOf(v) };
+    var out: Issue = .{ .title = title.string, .open = std.mem.eql(u8, state.string, "open"), .pull = if (pull_request) |p| p != .null else false, .other = otherOf(v) };
     if (v.object.get("assignees")) |list| if (list == .array) {
         var logins: std.ArrayList([]const u8) = .empty;
         for (list.array.items) |a| {
             const login = if (a == .object) a.object.get("login") else null;
-            if (login != null and login.? == .string) logins.append(arena, login.?.string) catch return null;
+            if (login) |l| if (l == .string) logins.append(arena, l.string) catch return null;
         }
         out.assignees = logins.items;
     };
@@ -215,7 +215,7 @@ pub fn parse(arena: std.mem.Allocator, json: []const u8) ?Issue {
 test "an issue as GitHub's API gives it" {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
-    const issue = parse(arena.allocator(), "{\"number\": 97, \"title\": \"Proposal 0000\", \"state\": \"closed\", \"pull_request\": {\"url\": \"x\"}}").?;
+    const issue = parse(arena.allocator(), "{\"number\": 97, \"title\": \"Proposal 0000\", \"state\": \"closed\", \"pull_request\": {\"url\": \"x\"}}") orelse return error.TestUnexpectedNull;
     try std.testing.expectEqualStrings("Proposal 0000", issue.title);
     try std.testing.expect(!issue.open);
     try std.testing.expect(issue.pull);
@@ -225,12 +225,12 @@ test "an issue as GitHub's API gives it" {
 test "the planning fields of an issue: assignees, milestone and its due day" {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
-    const issue = parse(arena.allocator(), "{\"title\": \"T\", \"state\": \"open\", \"assignees\": [{\"login\": \"ann\"}, {\"login\": \"bob\"}], \"milestone\": {\"title\": \"v1\", \"due_on\": \"2027-03-12T07:00:00Z\"}}").?;
+    const issue = parse(arena.allocator(), "{\"title\": \"T\", \"state\": \"open\", \"assignees\": [{\"login\": \"ann\"}, {\"login\": \"bob\"}], \"milestone\": {\"title\": \"v1\", \"due_on\": \"2027-03-12T07:00:00Z\"}}") orelse return error.TestUnexpectedNull;
     try std.testing.expectEqual(2, issue.assignees.len);
     try std.testing.expectEqualStrings("bob", issue.assignees[1]);
-    try std.testing.expectEqualStrings("v1", issue.milestone.?);
-    try std.testing.expectEqualStrings("2027-03-12", issue.due.?);
-    const bare = parse(arena.allocator(), "{\"title\": \"T\", \"state\": \"open\", \"milestone\": null}").?;
+    try std.testing.expectEqualStrings("v1", issue.milestone orelse return error.TestUnexpectedNull);
+    try std.testing.expectEqualStrings("2027-03-12", issue.due orelse return error.TestUnexpectedNull);
+    const bare = parse(arena.allocator(), "{\"title\": \"T\", \"state\": \"open\", \"milestone\": null}") orelse return error.TestUnexpectedNull;
     try std.testing.expectEqual(0, bare.assignees.len);
     try std.testing.expectEqual(null, bare.milestone);
 }

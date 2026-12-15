@@ -61,7 +61,9 @@ pub fn fill(arena: std.mem.Allocator, w: *Work, model: *const Model, t: *const M
 pub fn scopes(arena: std.mem.Allocator, works: []Work, model: *const Model) Error!void {
     const of_task = try arena.alloc(?*Work, model.tasks.len);
     @memset(of_task, null);
-    for (works) |*w| of_task[w.item.task.?] = w;
+    for (works) |*w| if (w.item.task) |t| {
+        of_task[t] = w;
+    };
     var index: std.StringHashMapUnmanaged(usize) = .empty;
     for (model.tasks, 0..) |t, i| try index.put(arena, t.id, i);
     const seen = try arena.alloc(bool, model.tasks.len);

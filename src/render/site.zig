@@ -148,13 +148,13 @@ fn embedImages(arena: std.mem.Allocator, io: Io, root: Io.Dir, file: []const u8,
         const src = rest[start..end];
         try out.appendSlice(arena, rest[0..start]);
         const kind = mimeOf(src);
-        const embedded = if (kind == null or std.mem.findScalar(u8, src, ':') != null or std.mem.startsWith(u8, src, "/")) null else blk: {
+        const embedded = if (std.mem.findScalar(u8, src, ':') != null or std.mem.startsWith(u8, src, "/")) null else if (kind) |k| blk: {
             const path = try fromRoot(arena, Io.Dir.path.dirnamePosix(file) orelse ".", src) orelse break :blk null;
             if (!try files.staysInside(arena, io, root, path)) break :blk null;
             const data = root.readFileAlloc(io, path, arena, .limited(1 << 26)) catch break :blk null;
             const encoded = try arena.alloc(u8, std.base64.standard.Encoder.calcSize(data.len));
-            break :blk try arena.print("data:{s};base64,{s}", .{ kind.?, std.base64.standard.Encoder.encode(encoded, data) });
-        };
+            break :blk try arena.print("data:{s};base64,{s}", .{ k, std.base64.standard.Encoder.encode(encoded, data) });
+        } else null;
         try out.appendSlice(arena, embedded orelse src);
         rest = rest[end..];
     }
@@ -184,9 +184,9 @@ test fromRoot {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
-    try std.testing.expectEqualStrings("spec/logo.svg", (try fromRoot(a, "spec", "logo.svg")).?);
-    try std.testing.expectEqualStrings("assets/logo.svg", (try fromRoot(a, "docs/spec", "../../assets/./logo.svg")).?);
-    try std.testing.expectEqualStrings("logo.svg", (try fromRoot(a, ".", "logo.svg")).?);
+    try std.testing.expectEqualStrings("spec/logo.svg", (try fromRoot(a, "spec", "logo.svg")) orelse return error.TestUnexpectedNull);
+    try std.testing.expectEqualStrings("assets/logo.svg", (try fromRoot(a, "docs/spec", "../../assets/./logo.svg")) orelse return error.TestUnexpectedNull);
+    try std.testing.expectEqualStrings("logo.svg", (try fromRoot(a, ".", "logo.svg")) orelse return error.TestUnexpectedNull);
     try std.testing.expect(try fromRoot(a, "spec", "../../secret.png") == null);
     try std.testing.expect(try fromRoot(a, ".", "..\\secret.png") == null);
 }

@@ -188,7 +188,7 @@ test "an item is covered when each of its parts is" {
     );
     try write(tmp.dir, "tests/a.zig", "// spec: all.a, all.b.x, some.a, itself\n");
     const text = try run(arena.allocator(), tmp.dir, null, false);
-    const citations = text[std.mem.find(u8, text, "test citations").?..];
+    const citations = text[(std.mem.find(u8, text, "test citations") orelse return error.TestUnexpectedNull)..];
     try testing.expectEqualStrings(
         \\test citations of rule items: 6 of 10 (60%)
         \\  syntax: 6 of 10 (60%)

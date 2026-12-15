@@ -42,7 +42,7 @@ pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Apply) !Workspace.Outc
     var written: usize = 0;
     var left: usize = 0;
     for (issues.items) |key| {
-        const r = forge.ref(key).?;
+        const r = forge.ref(key) orelse continue;
         const answer = checks.lookup(arena, io, &forge, r) catch |e| github.Answer{ .unreachable_ = try arena.print("{t}", .{e}) };
         const issue = switch (answer) {
             .found => |i| i,

@@ -41,7 +41,7 @@ pub fn read(r: Reader) Reader.Error![]const Account {
     }
     for (out.items) |*a| {
         const parent = a.parent orelse continue;
-        const a_reader = (try list.child(a.key)).?;
+        const a_reader = try list.child(a.key) orelse continue;
         if (find(out.items, parent) == null) {
             try a_reader.complain("parent", "there is no account '{s}'", .{parent});
             a.parent = null;

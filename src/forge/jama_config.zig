@@ -69,8 +69,7 @@ pub fn parse(arena: std.mem.Allocator, text: []const u8) !Loaded {
     var types: std.ArrayList(Type) = .empty;
     if (t.get("types")) |v| {
         if (v != .table) return wrong(arena, "types", "a table of item types and ids");
-        for (v.table.keys()) |k| {
-            const id = v.table.get(k).?;
+        for (v.table.keys(), v.table.values()) |k, id| {
             if (id != .integer) return wrong(arena, try arena.print("types.{s}", .{k}), "a number");
             try types.append(arena, .{ .name = k, .id = id.integer });
         }
@@ -79,8 +78,7 @@ pub fn parse(arena: std.mem.Allocator, text: []const u8) !Loaded {
     var links: std.ArrayList(Link) = .empty;
     if (t.get("links")) |v| {
         if (v != .table) return wrong(arena, "links", "a table of link types and relationship types");
-        for (v.table.keys()) |k| {
-            const l = v.table.get(k).?;
+        for (v.table.keys(), v.table.values()) |k, l| {
             switch (l) {
                 .integer => |n| try links.append(arena, .{ .name = k, .type = n }),
                 .table => |lt| {
@@ -144,9 +142,9 @@ test "the configuration, and its mistakes" {
     const a = arena.allocator();
     const c = (try parse(a, "url = \"https://x.jamacloud.com\"\nproject = 42\nparent = 7\n[types]\nrequirement = 89\n[links]\nderives = 4\nverifies = { type = 5, reverse = true }\n")).ok;
     try std.testing.expectEqual(42, c.project);
-    try std.testing.expectEqual(89, c.typeId("requirement").?);
-    try std.testing.expect(c.link("verifies").?.reverse);
-    try std.testing.expect(!c.link("derives").?.reverse);
+    try std.testing.expectEqual(89, c.typeId("requirement") orelse return error.TestUnexpectedNull);
+    try std.testing.expect((c.link("verifies") orelse return error.TestUnexpectedNull).reverse);
+    try std.testing.expect(!(c.link("derives") orelse return error.TestUnexpectedNull).reverse);
     try std.testing.expectEqualStrings(".skein/jama.toml: give the Jama project's id, project = 42", (try parse(a, "url = \"x\"\n")).failed);
     try std.testing.expectEqualStrings(".skein/jama.toml: 'projet' is not a key skein knows (url, project, parent, types, links)", (try parse(a, "projet = 1\n")).failed);
     try std.testing.expectEqualStrings(".skein/jama.toml: types.requirement is to be a number", (try parse(a, "project = 1\n[types]\nrequirement = \"REQ\"\n")).failed);

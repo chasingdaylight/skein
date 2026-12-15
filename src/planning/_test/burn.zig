@@ -63,10 +63,10 @@ test "a milestone's scope and work done, from each day's commit and from today's
     var ignored: Report = .{ .arena = a };
     const project = try Project.load(a, testing.io, dir, &ignored);
     const graph = try Graph.load(a, testing.io, dir, &project, &ignored);
-    const first = day.parse("2027-02-28").?;
-    const today = day.parse("2027-03-05").?;
+    const first = day.parse("2027-02-28") orelse return error.TestUnexpectedNull;
+    const today = day.parse("2027-03-05") orelse return error.TestUnexpectedNull;
     const works = try Work.collect(a, &project.schema, &graph);
-    const points = try burn.compute(a, testing.io, dir, .{ .works = works }, "v1", first, day.parse("2027-03-12").?, today, .items);
+    const points = try burn.compute(a, testing.io, dir, .{ .works = works }, "v1", first, day.parse("2027-03-12") orelse return error.TestUnexpectedNull, today, .items);
     // the day before the first commit, then each day to today
     try testing.expectEqual(6, points.len);
     const want = [_][2]f64{ .{ 0, 0 }, .{ 3, 0 }, .{ 3, 0 }, .{ 4, 1 }, .{ 4, 1 }, .{ 4, 2 } };

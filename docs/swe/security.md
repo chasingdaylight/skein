@@ -44,7 +44,7 @@ The CWE Top 25 of 2025, in its order, then the others found. "Mitigation" is wha
 | 10 | CWE-94 Code injection | 7 | No `${{ }}` inside a workflow's `run:`, all through `env:`; triggers are `pull_request`, never `pull_request_target`; tokens are read-only except in the release jobs; every action is pinned to a commit. | | |
 | 11 | CWE-120 Buffer copy without checking size | all | As CWE-787. | | |
 | 12 | CWE-434 Unrestricted upload | 3 | Nothing is uploaded; saves and new items are text into the project's own sources. | %[serve.edit], %[lsp.forms] | |
-| 13 | CWE-476 Null dereference | all | Zig's optionals must be handled; a forced unwrap stops a safe build. | | #453 |
+| 13 | CWE-476 Null dereference | all | Zig's optionals must be handled; a forced unwrap stops a safe build. Each one left is one the code proves present, with the reason beside it for zwanzig; the tests fail on an unexpected null rather than stop. | zwanzig's optional-unwrap rule (#456) | #453 |
 | 14 | CWE-121 Stack overflow | 1, 2, 3 | Safe builds; every recursive reader stops at a depth of 256: XML, TOML, Doorstop YAML, the items in Markdown lists, and Markdown rendered as HTML. | %[project.toml.diagnostics], %[items.list-entries], %[html.blocks], %[html.inline] | |
 | 15 | CWE-502 Deserialization of untrusted data | 1 | Files are read into fixed types; nothing is built from a name the file gives. | | |
 | 16 | CWE-122 Heap overflow | all | As CWE-787. | | |

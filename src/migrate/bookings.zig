@@ -40,7 +40,7 @@ pub fn of(arena: std.mem.Allocator, works: []const Work, tj: []const []const u8,
     var later: usize = 0;
     for (logged) |e| {
         const d = day.parse(e.on) orelse continue;
-        if (as_of == null or d >= as_of.?) {
+        if (if (as_of) |had| d >= had else true) {
             later += 1;
             try kept.put(arena, e.file, {});
             continue;

@@ -118,8 +118,10 @@ fn inFrontMatter(arena: std.mem.Allocator, text: []const u8, key: []const u8, ta
         if (in_front and !added) {
             if (std.mem.startsWith(u8, std.mem.trimStart(u8, bare, " \t"), "id ") or std.mem.startsWith(u8, std.mem.trimStart(u8, bare, " \t"), "id=")) id_line = kept.items.len;
             if (keyOf(bare)) |k| if (std.mem.eql(u8, k, key)) {
-                const value = std.mem.trim(u8, bare[std.mem.findScalar(u8, bare, '=').? + 1 ..], " \t");
-                const prefix = bare[0 .. std.mem.findScalar(u8, bare, '=').? + 1];
+                // zwanzig-disable-next-line optional-unwrap -- keyOf found the key before an '='
+                const eq = std.mem.findScalar(u8, bare, '=').?;
+                const value = std.mem.trim(u8, bare[eq + 1 ..], " \t");
+                const prefix = bare[0 .. eq + 1];
                 if (value.len >= 2 and value[0] == '[' and value[value.len - 1] == ']') {
                     const inner = std.mem.trim(u8, value[1 .. value.len - 1], " \t");
                     const joined = if (inner.len == 0) try arena.print("\"{s}\"", .{target}) else try arena.print("{s}, \"{s}\"", .{ inner, target });

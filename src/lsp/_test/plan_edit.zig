@@ -55,7 +55,7 @@ fn labels(s: *Session, text: []const u8, line: usize) ![]const []const u8 {
     } else unreachable;
     const a = s.arena.allocator();
     var out: std.ArrayList([]const u8) = .empty;
-    for ((try s.at("completion", "plan.tjp", line, at)).array.items) |c| try out.append(a, get(c, "label").string);
+    for ((try s.at("completion", "plan.tjp", line, at)).array.items) |c| try out.append(a, (try get(c, "label")).string);
     return out.items;
 }
 
@@ -98,17 +98,17 @@ test "rename: the ID in every file, the part of a longer ID, the Skein ID kept" 
     // on the `t` of `t.radio` in the other file: the task t
     const a = s.arena.allocator();
     const prepared = try s.result("prepareRename", "more.tji", ",\"position\":{\"line\":1,\"character\":10}");
-    try testing.expectEqualStrings("t", get(prepared, "placeholder").string);
-    try testing.expectEqual(11, get(get(get(prepared, "range"), "end"), "character").integer);
+    try testing.expectEqualStrings("t", (try get(prepared, "placeholder")).string);
+    try testing.expectEqual(11, (try get(try get(try get(prepared, "range"), "end"), "character")).integer);
 
-    const edits = get(try rename(&s, "plan.tjp", 14, 9, "wireless"), "result");
+    const edits = try get(try rename(&s, "plan.tjp", 14, 9, "wireless"), "result");
     var want = try std.mem.replaceOwned(u8, a, plan, "task radio", "task wireless");
     want = try std.mem.replaceOwned(u8, a, want, "    effort 2d\n", "    effort 2d\n    Skein \"t.radio\"\n");
     try testing.expectEqualStrings(want, try s.applied(edits, "plan.tjp", plan));
     try testing.expectEqualStrings(try std.mem.replaceOwned(u8, a, more, "t.radio", "t.wireless"), try s.applied(edits, "more.tji", more));
 
     // the parent: each part that names it, `!sensors` untouched
-    const parent = get(try rename(&s, "more.tji", 1, 10, "station"), "result");
+    const parent = try get(try rename(&s, "more.tji", 1, 10, "station"), "result");
     const moved = try s.applied(parent, "more.tji", more);
     try testing.expectEqualStrings("task manual \"Manual\" {\n  depends station.radio, station.sensors\n  length 2d\n}\n", moved);
     const plan_moved = try s.applied(parent, "plan.tjp", plan);
@@ -121,9 +121,9 @@ test "rename refused: no ID, one taken, one a macro writes" {
     var s: Session = undefined;
     try s.init(&files);
     defer s.deinit();
-    try testing.expect(get(try rename(&s, "plan.tjp", 14, 9, "9lives"), "error") == .object);
-    try testing.expect(get(try rename(&s, "plan.tjp", 14, 9, "sensors"), "error") == .object);
+    try testing.expect(try get(try rename(&s, "plan.tjp", 14, 9, "9lives"), "error") == .object);
+    try testing.expect(try get(try rename(&s, "plan.tjp", 14, 9, "sensors"), "error") == .object);
     try plan_session.write(s.tmp.dir, "more.tji", "macro dep [ depends t.radio ]\ntask manual \"Manual\" {\n  ${dep}\n  length 2d\n}\n");
-    const refused = get(get(try rename(&s, "plan.tjp", 14, 9, "wireless"), "error"), "message").string;
+    const refused = (try get(try get(try rename(&s, "plan.tjp", 14, 9, "wireless"), "error"), "message")).string;
     try testing.expect(std.mem.find(u8, refused, "macro dep") != null);
 }

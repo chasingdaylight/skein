@@ -101,7 +101,8 @@ pub fn put(self: *Approvals, arena: std.mem.Allocator, graph: *const Graph, sche
     while (i < self.all.items.len) {
         const a = self.all.items[i];
         const theirs = std.mem.eql(u8, a.item, item.id) and std.mem.eql(u8, a.by, by);
-        if (theirs and (as == null or a.as == null or std.mem.eql(u8, a.as.?, as.?))) {
+        const same_role = if (as) |want| (if (a.as) |was| std.mem.eql(u8, was, want) else true) else true;
+        if (theirs and same_role) {
             _ = self.all.orderedRemove(i);
         } else i += 1;
     }
@@ -164,7 +165,7 @@ pub fn missingRoles(self: *const Approvals, arena: std.mem.Allocator, graph: *co
     const approvals = try self.of(arena, item.id);
     for (item_type.approval_roles) |role| {
         const has = for (approvals) |a| {
-            if (a.as != null and std.mem.eql(u8, a.as.?, role) and counts(item_type, a) and try isCurrent(arena, graph, schema, a, item)) break true;
+            if (isAs(a, role) and counts(item_type, a) and try isCurrent(arena, graph, schema, a, item)) break true;
         } else false;
         if (!has) try out.append(arena, role);
     }
@@ -179,16 +180,16 @@ pub fn outOfOrder(self: *const Approvals, arena: std.mem.Allocator, graph: *cons
     for (item_type.approval_roles) |role| {
         var first: ?toml.Date = null;
         for (approvals) |a| {
-            if (a.as == null or !std.mem.eql(u8, a.as.?, role) or !counts(item_type, a) or !try isCurrent(arena, graph, schema, a, item)) continue;
-            if (first == null or before(a.on, first.?)) first = a.on;
+            if (!isAs(a, role) or !counts(item_type, a) or !try isCurrent(arena, graph, schema, a, item)) continue;
+            if (if (first) |f| before(a.on, f) else true) first = a.on;
         }
         try earliest.append(arena, first);
     }
     for (item_type.approval_roles, earliest.items, 0..) |role, on, i| {
         const this = on orelse continue;
         for (item_type.approval_roles[0..i], earliest.items[0..i]) |prior, prior_on| {
-            if (prior_on == null) return try arena.print("approved as {s} before it was as {s}, whose approval comes first", .{ role, prior });
-            if (before(this, prior_on.?)) return try arena.print("approved as {s} on {d:0>4}-{d:0>2}-{d:0>2}, before it was as {s}, whose approval comes first", .{ role, this.year, this.month, this.day, prior });
+            const prior_this = prior_on orelse return try arena.print("approved as {s} before it was as {s}, whose approval comes first", .{ role, prior });
+            if (before(this, prior_this)) return try arena.print("approved as {s} on {d:0>4}-{d:0>2}-{d:0>2}, before it was as {s}, whose approval comes first", .{ role, this.year, this.month, this.day, prior });
         }
     }
     return null;
@@ -217,13 +218,17 @@ pub fn load(arena: std.mem.Allocator, io: Io, root: Io.Dir, report: *Report) std
     return out;
 }
 
+/// Whether `a` was given as `role`
+fn isAs(a: Approval, role: []const u8) bool {
+    const as = a.as orelse return false;
+    return std.mem.eql(u8, as, role);
+}
+
 fn read(self: *Approvals, arena: std.mem.Allocator, table: *const toml.Table, path: []const u8) !void {
-    for (table.keys()) |item| {
-        const by_approver = table.get(item).?;
+    for (table.keys(), table.values()) |item, by_approver| {
         if (by_approver != .table) return error.NotRecords;
         try self.origins.put(arena, item, path);
-        for (by_approver.table.keys()) |by| {
-            const record = by_approver.table.get(by).?;
+        for (by_approver.table.keys(), by_approver.table.values()) |by, record| {
             if (record != .table) return error.NotRecords;
             // one record, or one for each role they approved in
             if (record.table.get("on")) |on| if (on == .datetime) {
@@ -231,8 +236,7 @@ fn read(self: *Approvals, arena: std.mem.Allocator, table: *const toml.Table, pa
                 continue;
             };
             if (record.table.keys().len == 0) return error.NotRecords;
-            for (record.table.keys()) |role| {
-                const in_role = record.table.get(role).?;
+            for (record.table.keys(), record.table.values()) |role, in_role| {
                 if (in_role != .table) return error.NotRecords;
                 try self.readRecord(arena, item, by, role, in_role.table);
             }
@@ -244,13 +248,14 @@ fn read(self: *Approvals, arena: std.mem.Allocator, table: *const toml.Table, pa
 fn readRecord(self: *Approvals, arena: std.mem.Allocator, item: []const u8, by: []const u8, role: ?[]const u8, record: *const toml.Table) !void {
     const on = record.get("on") orelse return error.NotRecords;
     const fp = record.get("fingerprint") orelse return error.NotRecords;
-    if (on != .datetime or on.datetime.date == null or fp != .string) return error.NotRecords;
+    if (on != .datetime or fp != .string) return error.NotRecords;
+    const date = on.datetime.date orelse return error.NotRecords;
     var as = role;
     if (record.get("as")) |v| {
         if (v != .string or role != null) return error.NotRecords;
         as = v.string;
     }
-    try self.all.append(arena, .{ .item = item, .by = by, .on = on.datetime.date.?, .fingerprint = fp.string, .as = as, .evidence = try evidenceOf(record) });
+    try self.all.append(arena, .{ .item = item, .by = by, .on = date, .fingerprint = fp.string, .as = as, .evidence = try evidenceOf(record) });
 }
 
 /// Reports the items whose status needs an approval (their type's

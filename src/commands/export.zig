@@ -109,7 +109,7 @@ fn tjp(arena: std.mem.Allocator, io: Io, ws: *const Workspace, offline: bool) ![
 /// The plan as a workbook with formulas, written to `--out`, with earned
 /// value where there is a baseline (planning/workbook.zig)
 fn xlsx(arena: std.mem.Allocator, io: Io, ws: *Workspace, options: cli.Export) !Workspace.Outcome {
-    const out = options.out.?;
+    const out = options.out orelse return .{ .text = "skein: export xlsx: give the file with --out FILE\n", .status = .misuse };
     const p = try planned(arena, io, ws, options.common.offline);
     if (p.works.len == 0) return .{ .text = "skein: there are no work items: no item type has [planning]\n", .status = .misuse };
     var ev: ?workbook.Input.Earned = null;

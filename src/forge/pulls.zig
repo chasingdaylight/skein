@@ -96,7 +96,7 @@ pub fn parse(arena: std.mem.Allocator, pull_json: []const u8, reviews_json: []co
         if (isBot(user) and !names.contains(bots.items, login.string)) bots.append(arena, login.string) catch return null;
         // Forgejo's: `REQUEST_CHANGES`, and `dismissed` on the review
         const dismissed = review.object.get("dismissed");
-        if (dismissed != null and dismissed.? == .bool and dismissed.?.bool) {
+        if (if (dismissed) |had| had == .bool and had.bool else false) {
             last.put(arena, login.string, false) catch return null;
         } else if (std.mem.eql(u8, state.string, "APPROVED")) {
             last.put(arena, login.string, true) catch return null;
@@ -138,7 +138,7 @@ test "who approved a pull request on Forgejo, whose reviews say it otherwise" {
         \\ {"user": {"login": "dave"}, "state": "APPROVED", "dismissed": true},
         \\ {"user": {"login": "ann"}, "state": "APPROVED"},
         \\ {"user": {"login": "ann"}, "state": "REQUEST_CHANGES"}]
-    ).?;
+    ) orelse return error.TestUnexpectedNull;
     try std.testing.expectEqual(1, pull.approvers.len);
     try std.testing.expectEqualStrings("carol", pull.approvers[0]);
 }
@@ -156,10 +156,10 @@ test "who approved a pull request, by their last review" {
         \\ {"user": {"login": "ann"}, "state": "CHANGES_REQUESTED"},
         \\ {"user": {"login": "ann"}, "state": "APPROVED"},
         \\ {"user": {"login": "ann"}, "state": "COMMENTED"}]
-    ).?;
-    try std.testing.expectEqualStrings("2026-11-21", pull.merged_on.?);
+    ) orelse return error.TestUnexpectedNull;
+    try std.testing.expectEqualStrings("2026-11-21", pull.merged_on orelse return error.TestUnexpectedNull);
     try std.testing.expectEqualStrings("b1", pull.base);
-    try std.testing.expectEqualStrings("m1", pull.merge.?);
+    try std.testing.expectEqualStrings("m1", pull.merge orelse return error.TestUnexpectedNull);
     try std.testing.expectEqual(2, pull.approvers.len);
     try std.testing.expectEqualStrings("ann", pull.approvers[0]);
     try std.testing.expectEqualStrings("carol", pull.approvers[1]);

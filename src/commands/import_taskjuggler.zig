@@ -70,11 +70,17 @@ const new_type =
     \\
 ;
 
+/// The item ID of the task `tj_id`
+fn idOf(ids: *const std.StringHashMapUnmanaged([]const u8), tj_id: []const u8) []const u8 {
+    // zwanzig-disable-next-line optional-unwrap -- run takes an ID for every task before it writes anything
+    return ids.get(tj_id).?;
+}
+
 pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Import) !Workspace.Outcome {
     // with no directory for items, the file is the plan
-    if (options.to == null) return adopt.run(arena, io, options);
+    const given_to = options.to orelse return adopt.run(arena, io, options);
     const type_name = options.item_type orelse return fail(arena, "import taskjuggler: name the item type with --type", .{});
-    const to = std.mem.trimEnd(u8, options.to.?, "/");
+    const to = std.mem.trimEnd(u8, given_to, "/");
     if (!Schema.names.valid(type_name)) return fail(arena, "'{s}' cannot be an item type: {s}", .{ type_name, Schema.names.rule });
     const root_path = Io.Dir.cwd().realPathFileAlloc(io, options.common.root, arena) catch return fail(arena, "cannot find the directory '{s}'", .{options.common.root});
     var root = try Io.Dir.cwd().openDir(io, root_path, .{});
@@ -135,7 +141,7 @@ pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Import) !Workspace.Out
     var dir = root.createDirPathOpen(io, to, .{}) catch return fail(arena, "cannot make the directory '{s}'", .{to});
     defer dir.close(io);
     if (!options.replace) for (m.tasks) |t| {
-        const name = try arena.print("{s}.md", .{ids.get(t.id).?});
+        const name = try arena.print("{s}.md", .{idOf(&ids, t.id)});
         if (dir.access(io, name, .{})) |_| return fail(arena, "{s}/{s} is there already (--replace writes over it)", .{ to, name }) else |_| {}
     };
 
@@ -143,7 +149,7 @@ pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Import) !Workspace.Out
     var unwritten: std.array_hash_map.String(void) = .empty;
     for (m.tasks) |*t| {
         var w: Item = .{ .arena = arena, .roles = &roles, .unwritten = &unwritten };
-        try w.out.print(arena, "+++\nid = {s}\n", .{try write.string(arena, ids.get(t.id).?)});
+        try w.out.print(arena, "+++\nid = {s}\n", .{try write.string(arena, idOf(&ids, t.id))});
         if (t.start) |s| try w.raw(.start, &day.format(s));
         if (t.last) |l| try w.raw(.finish, &day.format(l));
         if (t.milestone) try w.text(.duration, "0d") else if (t.length) |l| try w.text(.duration, l) else if (t.duration) |minutes| {
@@ -180,21 +186,22 @@ pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Import) !Workspace.Out
                 if (ss_link) |_| try with.append(arena, target);
             } else try after.append(arena, target);
         }
-        if (gap orelse 0 != 0) try w.raw(.lag, try arena.print("{d}", .{gap.?}));
-        if (after.items.len > 0 and follows.?.role == .follows) try w.out.print(arena, "{s} = {s}\n", .{ follows.?.name, try write.strings(arena, after.items) });
-        if (with.items.len > 0) try w.out.print(arena, "{s} = {s}\n", .{ ss_link.?.name, try write.strings(arena, with.items) });
-        if (t.parent) |p| try w.out.print(arena, "{s} = {s}\n", .{ parent_link.?.name, try write.strings(arena, &.{ids.get(p).?}) });
+        // a link type needed is there: refused above if not
+        if (gap) |g| if (g != 0) try w.raw(.lag, try arena.print("{d}", .{g}));
+        if (follows) |f| if (after.items.len > 0 and f.role == .follows) try w.out.print(arena, "{s} = {s}\n", .{ f.name, try write.strings(arena, after.items) });
+        if (ss_link) |l| if (with.items.len > 0) try w.out.print(arena, "{s} = {s}\n", .{ l.name, try write.strings(arena, with.items) });
+        if (t.parent) |p| if (parent_link) |l| try w.out.print(arena, "{s} = {s}\n", .{ l.name, try write.strings(arena, &.{idOf(&ids, p)}) });
         // `precedes` is written on the earlier task
-        if (follows != null and follows.?.role == .precedes) {
+        if (follows) |f| if (f.role == .precedes) {
             var before: std.ArrayList([]const u8) = .empty;
             for (m.tasks) |*other| for (other.depends) |d| if (!d.on_start and std.mem.eql(u8, d.target, t.id)) {
-                try before.append(arena, ids.get(other.id).?);
+                try before.append(arena, idOf(&ids, other.id));
             };
-            if (before.items.len > 0) try w.out.print(arena, "{s} = {s}\n", .{ follows.?.name, try write.strings(arena, before.items) });
-        }
+            if (before.items.len > 0) try w.out.print(arena, "{s} = {s}\n", .{ f.name, try write.strings(arena, before.items) });
+        };
         try w.out.print(arena, "+++\n\n{s}\n", .{if (t.name.len > 0) t.name else t.id});
         if (t.note.len > 0) try w.out.print(arena, "\n{s}\n", .{t.note});
-        try dir.writeFile(io, .{ .sub_path = try arena.print("{s}.md", .{ids.get(t.id).?}), .data = w.out.items });
+        try dir.writeFile(io, .{ .sub_path = try arena.print("{s}.md", .{idOf(&ids, t.id)}), .data = w.out.items });
     }
     try import_csv.addSource(arena, io, root, &project, to, type_name);
 

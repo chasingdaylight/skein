@@ -17,6 +17,7 @@ pub fn quoted(s: *Scanner) Error!Token {
     const src = &s.source;
     const at = src.here();
     const call = src.current();
+    // zwanzig-disable-next-line optional-unwrap -- called on a quote
     const q = src.next().?;
     var out: std.ArrayList(u8) = .empty;
     var line_start: usize = 0;
@@ -69,7 +70,7 @@ pub fn cut(s: *Scanner) Error!Token {
     var n: usize = 0;
     while (isBlank(src.peekAt(n))) n += 1;
     const indent = try s.arena.alloc(u8, n);
-    for (indent, 0..) |*b, i| b.* = src.peekAt(i).?;
+    for (indent, 0..) |*b, i| b.* = src.peekAt(i) orelse ' ';
     var out: std.ArrayList(u8) = .empty;
     lines: while (true) {
         var k: usize = 0;

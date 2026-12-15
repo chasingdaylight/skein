@@ -40,7 +40,7 @@ pub fn fetch(arena: std.mem.Allocator, io: Io, forge: *const Forge) !Fetched {
         if (lab and github.otherOf(v) != null) continue;
         // Forgejo gives `"pull_request": null` for an issue, as github.parse knows
         const pull = if (v == .object) v.object.get("pull_request") else null;
-        if (!lab and pull != null and pull.? != .null) {
+        if (!lab and (if (pull) |p| p != .null else false)) {
             try issues.append(arena, try issueOf(arena, v, true, false));
         } else try issues.append(arena, try issueOf(arena, v, false, lab));
     }

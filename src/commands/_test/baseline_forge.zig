@@ -88,7 +88,7 @@ test "a baseline freezes the forge's values its plan uses, and an edition reads 
     const then = (try planning_forge.collect(a, testing.io, old.root, &old.project, &old.graph, true)).works;
     for (then) |w| {
         if (std.mem.eql(u8, w.id, "t.parser")) {
-            try testing.expectEqualStrings("v1", w.milestone.?);
+            try testing.expectEqualStrings("v1", w.milestone orelse return error.TestUnexpectedNull);
             try testing.expectEqualStrings("ann", w.assignees[0]);
         }
         if (std.mem.eql(u8, w.id, "t.checker")) try testing.expect(w.done);
@@ -100,6 +100,6 @@ test "a baseline freezes the forge's values its plan uses, and an edition reads 
     };
     defer now.close();
     for ((try planning_forge.collect(a, testing.io, now.root, &now.project, &now.graph, false)).works) |w| {
-        if (std.mem.eql(u8, w.id, "t.parser")) try testing.expectEqualStrings("v2", w.milestone.?);
+        if (std.mem.eql(u8, w.id, "t.parser")) try testing.expectEqualStrings("v2", w.milestone orelse return error.TestUnexpectedNull);
     }
 }

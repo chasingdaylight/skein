@@ -68,7 +68,7 @@ pub fn parse(arena: std.mem.Allocator, json: []const u8) ?github.Issue {
         var logins: std.ArrayList([]const u8) = .empty;
         for (list.array.items) |a| {
             const login = if (a == .object) a.object.get("username") else null;
-            if (login != null and login.? == .string) logins.append(arena, login.?.string) catch return null;
+            if (login) |l| if (l == .string) logins.append(arena, l.string) catch return null;
         }
         out.assignees = logins.items;
     };
@@ -264,8 +264,8 @@ pub fn parsePull(arena: std.mem.Allocator, pull_json: []const u8, approvals_json
     if (a == .object) if (a.object.get("approved_by")) |list| if (list == .array) {
         for (list.array.items) |entry| {
             const user = if (entry == .object) entry.object.get("user") else null;
-            const name = if (user != null and user.? == .object) user.?.object.get("username") else null;
-            if (name != null and name.? == .string) approvers.append(arena, name.?.string) catch return null;
+            const name = if (user) |u| (if (u == .object) u.object.get("username") else null) else null;
+            if (name) |n| if (n == .string) approvers.append(arena, n.string) catch return null;
         }
     };
     std.mem.sort([]const u8, approvers.items, {}, struct {
@@ -309,14 +309,14 @@ test "an issue as GitLab's API gives it" {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
-    const issue = parse(a, "{\"iid\": 4, \"title\": \"Parse\", \"state\": \"opened\", \"assignees\": [{\"username\": \"ann\"}, {\"username\": \"bob\"}], \"milestone\": {\"title\": \"v1\", \"due_date\": \"2027-03-12\"}}").?;
+    const issue = parse(a, "{\"iid\": 4, \"title\": \"Parse\", \"state\": \"opened\", \"assignees\": [{\"username\": \"ann\"}, {\"username\": \"bob\"}], \"milestone\": {\"title\": \"v1\", \"due_date\": \"2027-03-12\"}}") orelse return error.TestUnexpectedNull;
     try std.testing.expectEqualStrings("Parse", issue.title);
     try std.testing.expect(issue.open);
     try std.testing.expect(!issue.pull);
     try std.testing.expectEqualStrings("bob", issue.assignees[1]);
-    try std.testing.expectEqualStrings("v1", issue.milestone.?);
-    try std.testing.expectEqualStrings("2027-03-12", issue.due.?);
-    const closed = parse(a, "{\"title\": \"T\", \"state\": \"closed\", \"milestone\": null}").?;
+    try std.testing.expectEqualStrings("v1", issue.milestone orelse return error.TestUnexpectedNull);
+    try std.testing.expectEqualStrings("2027-03-12", issue.due orelse return error.TestUnexpectedNull);
+    const closed = parse(a, "{\"title\": \"T\", \"state\": \"closed\", \"milestone\": null}") orelse return error.TestUnexpectedNull;
     try std.testing.expect(!closed.open);
     try std.testing.expectEqual(null, closed.milestone);
     try std.testing.expectEqual(null, parse(a, "not json"));
@@ -329,10 +329,10 @@ test "who approved a merge request" {
         \\{"merged_at": "2026-11-21T20:15:00.000Z", "merge_commit_sha": "m1", "diff_refs": {"base_sha": "b1"}}
     ,
         \\{"approved_by": [{"user": {"username": "carol"}}, {"user": {"username": "ann"}}]}
-    ).?;
-    try std.testing.expectEqualStrings("2026-11-21", merged.merged_on.?);
+    ) orelse return error.TestUnexpectedNull;
+    try std.testing.expectEqualStrings("2026-11-21", merged.merged_on orelse return error.TestUnexpectedNull);
     try std.testing.expectEqualStrings("b1", merged.base);
-    try std.testing.expectEqualStrings("m1", merged.merge.?);
+    try std.testing.expectEqualStrings("m1", merged.merge orelse return error.TestUnexpectedNull);
     try std.testing.expectEqualStrings("ann", merged.approvers[0]);
     try std.testing.expectEqualStrings("carol", merged.approvers[1]);
 }

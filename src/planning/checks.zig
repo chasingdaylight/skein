@@ -76,7 +76,7 @@ fn amounts(schema: *const Schema, w: *const Work, calendar: *const Calendar, slo
 fn own(w: *const Work, calendar: *const Calendar, report: *Report) Error!void {
     const item = w.item;
     if (w.written_mode != null and w.mode() == null) {
-        try report.add(item.file, item.line, 1, "{s}: '{s}' is no scheduling mode: \"fixed\", \"float\" or \"late\"", .{ item.id, w.written_mode.? });
+        try report.add(item.file, item.line, 1, "{s}: '{s}' is no scheduling mode: \"fixed\", \"float\" or \"late\"", .{ item.id, w.written_mode orelse "" });
     }
     if (w.mode() == .fixed and w.start == null) {
         try report.add(item.file, item.line, 1, "{s}: a fixed work item needs a start", .{item.id});
@@ -108,6 +108,7 @@ fn walk(arena: std.mem.Allocator, works: []Work, state: []u8, path: *std.ArrayLi
     if (state[i] == 2) return;
     if (state[i] == 1) {
         // the loop: from where `i` is on the path to its end, and back to `i`
+        // zwanzig-disable-next-line optional-unwrap -- state 1 marks the works on the path
         const at = std.mem.findScalar(usize, path.items, i).?;
         var text: std.ArrayList(u8) = .empty;
         for (path.items[at..]) |j| try text.print(arena, "{s} -> ", .{works[j].item.id});

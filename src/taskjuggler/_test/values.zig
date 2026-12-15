@@ -24,23 +24,23 @@ test "an interval's end is the first moment after it" {
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
-    const march = day.parse("2027-03-01").?;
+    const march = day.parse("2027-03-01") orelse return error.TestUnexpectedNull;
     const leaves = try nodes(a,
         \\leaves annual 2027-03-01 - 2027-03-06, sick 2027-03-01 - 2027-03-06-17:00,
         \\  special 2027-03-01 + 3d, unpaid 2027-03-01, holiday %{2027-03-01 + 1w} + 1d
     , .top);
     const items = leaves[0].values[0].list;
     const at = struct {
-        fn f(item: Tree.Value) values.Range {
-            return values.interval(item.group[2]).?;
+        fn f(item: Tree.Value) !values.Range {
+            return values.interval(item.group[2]) orelse return error.TestUnexpectedNull;
         }
     }.f;
-    try testing.expectEqual(march, at(items[0]).first);
-    try testing.expectEqual(march + 4, at(items[0]).last);
-    try testing.expectEqual(march + 5, at(items[1]).last);
-    try testing.expectEqual(march + 2, at(items[2]).last);
-    try testing.expectEqual(march, at(items[3]).last);
-    try testing.expectEqual(march + 7, at(items[4]).first);
+    try testing.expectEqual(march, (try at(items[0])).first);
+    try testing.expectEqual(march + 4, (try at(items[0])).last);
+    try testing.expectEqual(march + 5, (try at(items[1])).last);
+    try testing.expectEqual(march + 2, (try at(items[2])).last);
+    try testing.expectEqual(march, (try at(items[3])).last);
+    try testing.expectEqual(march + 7, (try at(items[4])).first);
 }
 
 test "amounts as Skein writes them, in hours, in days of the calendar" {
@@ -48,7 +48,7 @@ test "amounts as Skein writes them, in hours, in days of the calendar" {
     defer arena.deinit();
     const a = arena.allocator();
     const task = (try nodes(a, "task t \"T\" { effort 2.5d length 3 m duration 6h }", .top))[0].values[2].block;
-    try testing.expectEqualStrings("2.5d", (try values.amountText(a, task[0].values[0])).?);
+    try testing.expectEqualStrings("2.5d", (try values.amountText(a, task[0].values[0])) orelse return error.TestUnexpectedNull);
     try testing.expectEqual(@as(?[]const u8, null), try values.amountText(a, task[1].values[0]));
     try testing.expectEqual(@as(?f64, 20), values.hoursOf(task[0].values[0], 8));
     try testing.expectEqual(@as(?day.Day, 90), values.calendarDays(task[1].values[0]));

@@ -122,7 +122,7 @@ test "a document's requests are replaced by the pages they ask for" {
         \\```
         \\
     ;
-    try testing.expectEqualStrings(expected, md[std.mem.find(u8, md, "## Rules").?..]);
+    try testing.expectEqualStrings(expected, md[(std.mem.find(u8, md, "## Rules") orelse return error.TestUnexpectedNull)..]);
 
     // and as HTML: the same, as tables
     _ = try render.run(a, testing.io, .{ .common = .{ .root = root }, .out = try a.print("{s}/html", .{root}), .format = .html });

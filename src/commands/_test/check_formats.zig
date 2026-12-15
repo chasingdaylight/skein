@@ -31,10 +31,10 @@ test "problems as GitHub annotations and as a GitLab Code Quality report" {
     const gitlab = try check_command.runFormatted(a, testing.io, .{ .common = .{ .root = root }, .format = .gitlab });
     const report = try std.json.parseFromSliceLeaky(std.json.Value, a, gitlab.text, .{});
     const finding = report.array.items[0].object;
-    try testing.expectEqualStrings("major", finding.get("severity").?.string);
-    try testing.expectEqualStrings("spec/lex.md", finding.get("location").?.object.get("path").?.string);
-    try testing.expectEqual(1, finding.get("location").?.object.get("lines").?.object.get("begin").?.integer);
-    try testing.expectEqual(32, finding.get("fingerprint").?.string.len);
+    try testing.expectEqualStrings("major", (finding.get("severity") orelse return error.TestUnexpectedNull).string);
+    try testing.expectEqualStrings("spec/lex.md", ((finding.get("location") orelse return error.TestUnexpectedNull).object.get("path") orelse return error.TestUnexpectedNull).string);
+    try testing.expectEqual(1, (((finding.get("location") orelse return error.TestUnexpectedNull).object.get("lines") orelse return error.TestUnexpectedNull).object.get("begin") orelse return error.TestUnexpectedNull).integer);
+    try testing.expectEqual(32, (finding.get("fingerprint") orelse return error.TestUnexpectedNull).string.len);
 
     // nothing wrong: an empty report, and the job goes on
     try write(tmp.dir, "spec/lex.md", "%rule[lex.a] Fine.\n");

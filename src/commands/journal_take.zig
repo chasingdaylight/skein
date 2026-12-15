@@ -57,6 +57,7 @@ pub fn run(arena: std.mem.Allocator, io: Io, r: journal.Run) !Workspace.Outcome 
                     continue :targets;
                 },
             };
+            // zwanzig-disable-next-line optional-unwrap -- addChild's change holds the line it adds
             const i = std.mem.findLast(u8, change.text, lines[0]).?;
             change.text = try std.mem.concat(arena, u8, &.{ try indented(arena, change.text[0..i], lines), change.text[i + lines[0].len ..] });
             try changes.append(arena, change);

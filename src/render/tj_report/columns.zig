@@ -304,9 +304,9 @@ fn alert(d: *const Data, rep: *const Report, kind: Kind, i: usize) Error![]const
         const level = for (levels, 0..) |l, n| {
             if (eql(u8, l, e.alert)) break n;
         } else 0;
-        const of = entrySubject(kind, e).?;
+        const of = entrySubject(kind, e) orelse continue;
         if (eql(u8, of, id)) {
-            if (own == null or e.day >= own.?.day) own = e;
+            if (if (own) |had| e.day >= had.day else true) own = e;
         } else latest_under = @max(latest_under, e.day);
         greatest = @max(greatest, level);
     }

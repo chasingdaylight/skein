@@ -57,11 +57,9 @@ pub fn load(arena: Allocator, io: Io, root: Io.Dir, report: *Report) Allocator.E
 }
 
 fn read(self: *JournalLinks, arena: Allocator, table: *const toml.Table) !void {
-    for (table.keys()) |issue| {
-        const comments = table.get(issue).?;
+    for (table.keys(), table.values()) |issue, comments| {
         if (comments != .table) return error.NotRecords;
-        for (comments.table.keys()) |created| {
-            const v = comments.table.get(created).?;
+        for (comments.table.keys(), comments.table.values()) |created, v| {
             if (v != .table) return error.NotRecords;
             var fields: [3][]const u8 = undefined;
             for ([_][]const u8{ "author", "task", "entry" }, &fields) |name, *f| {

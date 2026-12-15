@@ -29,9 +29,9 @@ test "a file that cannot be read is refused, and left as it is" {
     defer tmp.cleanup();
     // a directory in the file's place: it cannot be read as one
     try tmp.dir.createDirPath(testing.io, "item.md");
-    const why = (try item_form.append(a, testing.io, tmp.dir, "item.md", "The text.\n", false)).?;
+    const why = (try item_form.append(a, testing.io, tmp.dir, "item.md", "The text.\n", false)) orelse return error.TestUnexpectedNull;
     try testing.expect(std.mem.startsWith(u8, why, "item.md cannot be read ("));
     // nor can one that is not there
-    try testing.expect(std.mem.startsWith(u8, (try item_form.append(a, testing.io, tmp.dir, "gone.md", "x\n", false)).?, "gone.md cannot be read ("));
+    try testing.expect(std.mem.startsWith(u8, (try item_form.append(a, testing.io, tmp.dir, "gone.md", "x\n", false)) orelse return error.TestUnexpectedNull, "gone.md cannot be read ("));
     try testing.expectError(error.FileNotFound, tmp.dir.access(testing.io, "gone.md", .{}));
 }

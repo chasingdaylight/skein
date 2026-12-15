@@ -166,8 +166,8 @@ pub fn workingDays(self: *const Calendar, first: Day, last: Day) u32 {
 const testing = std.testing;
 
 test "working days: weekends, holidays and absences" {
-    const week: Calendar = .{ .workdays = .{ true, true, true, true, true, false, false }, .holidays = &.{day.parse("2027-03-03").?} };
-    const monday = day.parse("2027-03-01").?;
+    const week: Calendar = .{ .workdays = .{ true, true, true, true, true, false, false }, .holidays = &.{(day.parse("2027-03-03") orelse return error.TestUnexpectedNull)} };
+    const monday = day.parse("2027-03-01") orelse return error.TestUnexpectedNull;
     try testing.expect(week.isWorking(monday));
     try testing.expect(!week.isWorking(monday + 2));
     try testing.expect(!week.isWorking(monday + 5));

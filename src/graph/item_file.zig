@@ -52,10 +52,10 @@ pub fn read(
         .report = report,
         .item = .{ .id = id, .type_name = type_name, .file = file, .line = 1, .in_document = false },
     };
-    for (table.keys()) |key| {
+    for (table.keys(), table.values()) |key, value| {
         if (std.mem.eql(u8, key, "id") or std.mem.eql(u8, key, "type")) continue;
         const line = offset + table.placeOf(key).line;
-        const values = try valuesOf(arena, table.get(key).?) orelse {
+        const values = try valuesOf(arena, value) orelse {
             try report.add(file, line, 1, "{s}: '{s}' must be a string, a number, true or false, a date, or an array of strings", .{ id, key });
             continue;
         };

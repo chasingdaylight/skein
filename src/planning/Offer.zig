@@ -127,7 +127,7 @@ pub fn works(self: *const Offer) bool {
 /// who is not listed has the calendar's working day, and no limit but the task's.
 pub fn on(self: *Offer, d: day.Day) Error!void {
     const monday = day.monday(d);
-    if (self.monday == null or self.monday.? != monday) {
+    if (if (self.monday) |had| had != monday else true) {
         self.monday = monday;
         @memset(self.in_week, 0);
     }
@@ -231,7 +231,7 @@ fn first(self: *Offer, c: *const Choice, slot: Slot) ?usize {
     var best: ?usize = null;
     for (0..c.of.len) |x| {
         if (!self.isOpen(c, x, slot)) continue;
-        if (best == null or self.before(c, select, slot.at, x, best.?)) best = x;
+        if (if (best) |had| self.before(c, select, slot.at, x, had) else true) best = x;
     }
     return best;
 }

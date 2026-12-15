@@ -27,7 +27,7 @@ fn recorded(a: std.mem.Allocator, _: Io, r: oauth.Request) anyerror!github.Reply
     if (std.mem.endsWith(u8, r.url, "/.well-known/openid-configuration")) return .{ .body = "{\"issuer\":\"https://sso.example.gov\",\"authorization_endpoint\":\"https://sso.example.gov/authorize\",\"token_endpoint\":\"https://sso.example.gov/token\",\"userinfo_endpoint\":\"https://sso.example.gov/userinfo\"}" };
     if (std.mem.eql(u8, r.url, "https://sso.example.gov/token")) return .{ .body = try a.print("{{\"access_token\":\"t0ken\",\"id_token\":\"{s}\"}}", .{try idToken(a, "{\"iss\":\"https://sso.example.gov\",\"sub\":\"00u1\",\"auth_time\":1803895200,\"name\":\"Ada Lovelace\",\"email\":\"ada@example.gov\",\"preferred_username\":\"ada\"}")}) };
     if (std.mem.endsWith(u8, r.url, "access_token") or std.mem.endsWith(u8, r.url, "/oauth/token")) {
-        if (std.mem.find(u8, r.form.?, "code=bad") != null) return .{ .body = "{\"error\":\"bad_verification_code\"}" };
+        if (std.mem.find(u8, r.form orelse return error.TestUnexpectedNull, "code=bad") != null) return .{ .body = "{\"error\":\"bad_verification_code\"}" };
         return .{ .body = "{\"access_token\":\"t0ken\",\"token_type\":\"bearer\"}" };
     }
     if (std.mem.endsWith(u8, r.url, "/api/v4/user")) return .{ .body = "{\"id\":7,\"username\":\"ada\",\"name\":\"Ada Lovelace\",\"public_email\":\"\",\"email\":\"ada@example.invalid\"}" };

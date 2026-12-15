@@ -45,26 +45,26 @@ test "reports read with what they inherit, and what Skein does not render listed
     try testing.expect(reports[3].novevents);
     const tasks = reports[1];
     try testing.expectEqualStrings("frame.tasks", tasks.id);
-    try testing.expectEqual(0, tasks.parent.?);
+    try testing.expectEqual(0, tasks.parent orelse return error.TestUnexpectedNull);
     // inherited from the frame
     try testing.expectEqualStrings("Head", tasks.header);
     try testing.expectEqual(1, tasks.formats.len);
     try testing.expectEqual(4, tasks.columns.len);
-    try testing.expectEqualStrings("Task", tasks.columns[0].title.?);
+    try testing.expectEqualStrings("Task", tasks.columns[0].title orelse return error.TestUnexpectedNull);
     try testing.expectEqual(2, tasks.sorttasks.len);
     try testing.expect(tasks.sorttasks[0].tree);
     try testing.expectEqualStrings("start", tasks.sorttasks[1].by);
     try testing.expect(tasks.sorttasks[1].down);
     try testing.expectEqualStrings("hours", tasks.loadunit);
-    try testing.expect(tasks.start.? < tasks.end.?);
+    try testing.expect((tasks.start orelse return error.TestUnexpectedNull) < (tasks.end orelse return error.TestUnexpectedNull));
     // the plan's balance, and the report's taken away
-    try testing.expectEqualStrings("income", loaded.model.balance.?.revenue);
+    try testing.expectEqualStrings("income", (loaded.model.balance orelse return error.TestUnexpectedNull).revenue);
     const money = reports[2];
     try testing.expectEqual(.account, money.kind);
     try testing.expect(money.no_balance);
     try testing.expect(money.hideaccount != null);
     try testing.expectEqual(2, money.sortaccounts.len);
-    try testing.expectEqualStrings("cost", money.accountroot.?);
+    try testing.expectEqualStrings("cost", money.accountroot orelse return error.TestUnexpectedNull);
     var listed: [3]bool = @splat(false);
     for (loaded.model.skipped) |s| {
         if (std.mem.eql(u8, s.what, "the report column bogus")) listed[0] = true;

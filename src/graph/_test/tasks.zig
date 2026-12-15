@@ -67,26 +67,26 @@ test "each task is a work item; one of the documents with its ID is its other ha
     try testing.expectEqual(5, graph.items.len);
 
     // the Markdown half keeps its text and place, and takes the task
-    const radio = graph.find("t.radio").?;
+    const radio = graph.find("t.radio") orelse return error.TestUnexpectedNull;
     try testing.expectEqualStrings("docs/work.md", radio.file);
     try testing.expectEqualStrings("Get a radio link to the gateway.", radio.text);
-    try testing.expectEqual(1, radio.task.?);
-    try testing.expectEqualStrings("t.radio", graph.plan.?.model.tasks[radio.task.?].skein_id.?);
+    try testing.expectEqual(1, radio.task orelse return error.TestUnexpectedNull);
+    try testing.expectEqualStrings("t.radio", (graph.plan orelse return error.TestUnexpectedNull).model.tasks[(radio.task orelse return error.TestUnexpectedNull)].skein_id orelse return error.TestUnexpectedNull);
 
     // a task alone: its full ID, the one type of work, its name as its text
-    const fence = graph.find("t.fence").?;
+    const fence = graph.find("t.fence") orelse return error.TestUnexpectedNull;
     try testing.expectEqualStrings("task", fence.type_name);
     try testing.expectEqualStrings("plan.tjp", fence.file);
     try testing.expectEqual(13, fence.line);
     try testing.expectEqualStrings("Fence", fence.text);
-    try testing.expectEqualStrings("approved", fence.status.?);
+    try testing.expectEqualStrings("approved", fence.status orelse return error.TestUnexpectedNull);
     try testing.expectEqual(3, fence.links.len);
     try testing.expectEqualStrings("delivers", fence.links[0].type_name);
     try testing.expectEqualStrings("REQ-002", fence.links[0].target);
     try testing.expectEqualStrings("REQ-001", fence.links[1].target);
     try testing.expectEqualStrings("derives-from", fence.links[2].type_name);
     try testing.expect(graph.find("t") != null);
-    try testing.expectEqual(3, graph.incoming.get("REQ-001").?.items.len);
+    try testing.expectEqual(3, (graph.incoming.get("REQ-001") orelse return error.TestUnexpectedNull).items.len);
 }
 
 test "what is wrong with the two halves" {

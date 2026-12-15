@@ -195,6 +195,12 @@ pub fn beforeGap(self: *const Work, c: Clock, calendar: *const Calendar, target:
 }
 
 /// Whether it takes its people's effort until done: an estimate and no span
+/// Whether it has an estimate of more than nothing
+pub fn estimated(self: *const Work) bool {
+    const e = self.estimate orelse return false;
+    return !e.isZero();
+}
+
 pub fn byEffort(self: *const Work) bool {
     return self.estimate != null and self.duration == null and self.elapsed == null and self.assignees.len > 0;
 }
@@ -276,7 +282,8 @@ fn gather(arena: std.mem.Allocator, out: *std.ArrayList(Work), after: *Edges, sc
         var ids: from_plan.Ids = .empty;
         for (graph.items) |item| if (item.task) |i| try ids.put(arena, plan.model.tasks[i].id, item.id);
         for (out.items[first..]) |*w| {
-            for (try from_plan.order(arena, w, &plan.model.tasks[w.item.task.?], &ids, repo)) |before| try addAfter(arena, after, w.id, before);
+            const task = w.item.task orelse continue;
+            for (try from_plan.order(arena, w, &plan.model.tasks[task], &ids, repo)) |before| try addAfter(arena, after, w.id, before);
         }
         try from_plan.scopes(arena, out.items[first..], &plan.model);
         return;

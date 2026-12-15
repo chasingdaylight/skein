@@ -43,7 +43,7 @@ test "a project's configuration and schema are loaded from its files" {
     try testing.expectEqualStrings("docs/spec", project.sources[0].path);
     try testing.expectEqual(.documents, project.sources[0].kind);
     try testing.expectEqual(.items, project.sources[1].kind);
-    try testing.expectEqualStrings("srs", project.sources[1].item_type.?);
+    try testing.expectEqualStrings("srs", project.sources[1].item_type orelse return error.TestUnexpectedNull);
     // by name, whatever order the directory lists them in
     try testing.expectEqual(2, project.schema.types.len);
     try testing.expectEqualStrings("rule", project.schema.types[0].name);
@@ -120,5 +120,5 @@ test "the root is found from a directory inside the project" {
     const base = try tmp.dir.realPathFileAlloc(testing.io, ".", a);
     const inside = try std.Io.Dir.path.join(a, &.{ base, "project", "docs", "spec" });
     const expected = try std.Io.Dir.path.join(a, &.{ base, "project" });
-    try testing.expectEqualStrings(expected, (try Project.findRoot(a, testing.io, inside)).?);
+    try testing.expectEqualStrings(expected, (try Project.findRoot(a, testing.io, inside)) orelse return error.TestUnexpectedNull);
 }

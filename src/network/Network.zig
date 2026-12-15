@@ -137,6 +137,7 @@ pub fn load(arena: std.mem.Allocator, io: Io, root: Io.Dir, root_path: []const u
         var m: Member = .{ .repository = repository };
         try read(arena, io, root, root_path, git_dir, entries, options, &m);
         if (options.state == .recorded and m.unavailable == null and !m.submodule) {
+            // zwanzig-disable-next-line optional-unwrap -- read() makes a recorded member that has no entry unavailable
             const entry = record.find(entries, repository.name).?;
             const pinned = std.mem.eql(u8, try ofProject(arena, &m.graph, &m.project.schema), entry.fingerprint);
             if (!pinned) {
@@ -182,6 +183,7 @@ fn read(arena: std.mem.Allocator, io: Io, root: Io.Dir, root_path: []const u8, g
         m.resources = try resourcesOf(arena, io, o.dir, m);
         return;
     }
+    // zwanzig-disable-next-line optional-unwrap -- only a repository with a URL is fetched; the others have a path
     const gitlink = if (o.fetched) null else try submoduleCommit(arena, io, root, m.repository.path.?);
     const revision: []const u8 = switch (options.state) {
         // a submodule is recorded by git itself
@@ -193,6 +195,7 @@ fn read(arena: std.mem.Allocator, io: Io, root: Io.Dir, root_path: []const u8, g
                 m.unavailable = try arena.print("it is not pinned yet ('skein pin {s}')", .{name});
                 return;
             };
+            // zwanzig-disable-next-line optional-unwrap -- only a repository with a URL is fetched
             if (o.fetched and !try fetch.commit(arena, io, o.dir, m.repository.url.?, entry.commit, options.offline)) {
                 m.unavailable = try notFetched(arena, m.repository, options.offline, entry.commit);
                 return;
@@ -200,6 +203,7 @@ fn read(arena: std.mem.Allocator, io: Io, root: Io.Dir, root_path: []const u8, g
             break :blk entry.commit;
         },
         // a repository by url has no working tree: its tip is as near as it gets
+        // zwanzig-disable-next-line optional-unwrap -- only a repository with a URL is fetched
         .current, .working => if (!o.fetched) "HEAD" else try fetch.tip(arena, io, o.dir, m.repository.url.?, m.repository.ref, options.offline) orelse {
             m.unavailable = try notFetched(arena, m.repository, options.offline, null);
             return;
@@ -247,7 +251,7 @@ const resources_file = Project.dir_name ++ "/resources.toml";
 pub fn notFetched(arena: std.mem.Allocator, repository: Project.Repository, offline: bool, commit: ?[]const u8) ![]const u8 {
     const what = if (commit) |c| try arena.print("the commit {s}", .{c[0..@min(c.len, 12)]}) else "its tip";
     if (offline) return arena.print("offline, and {s} is not in its cache", .{what});
-    return arena.print("{s} could not be fetched from {s}", .{ what, repository.url.? });
+    return arena.print("{s} could not be fetched from {s}", .{ what, repository.url orelse repository.name });
 }
 
 /// The fingerprint of all the items of a project: over each item's ID and
@@ -262,6 +266,7 @@ pub fn ofProject(arena: std.mem.Allocator, graph: *const Graph, schema: *const S
     }.lt);
     var hash: std.crypto.hash.sha2.Sha256 = .init(.{});
     for (ids) |id| {
+        // zwanzig-disable-next-line optional-unwrap -- the IDs are those of the items of the graph
         const fp = try fingerprint.of(arena, graph, schema, graph.find(id).?);
         hash.update(id);
         hash.update(" ");

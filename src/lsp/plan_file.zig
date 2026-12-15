@@ -68,7 +68,7 @@ fn read(s: *Server, a: Allocator, ws: *Workspace, uri: []const u8) Server.Error!
     ws.project.unsaved = unsaved.items;
     var files: Files = .{ .io = s.io, .root = ws.root, .project = &ws.project };
     var opened = if (ws.project.schedule_file) |plan| try files.open(a, plan) else null;
-    if (opened == null or !opened.?.texts.contains(file)) opened = try files.open(a, file);
+    if (if (opened) |had| !had.texts.contains(file) else true) opened = try files.open(a, file);
     const o = opened orelse return null;
     return .{ .file = file, .text = o.texts.get(file) orelse return null, .plan = o };
 }

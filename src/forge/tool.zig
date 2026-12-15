@@ -176,12 +176,12 @@ test "a token is left out of the program's environment where it may not go" {
     env.map = &m;
     defer env.map = saved;
     try std.testing.expect(try environOf(a, .{}) == null);
-    const kept = (try environOf(a, .{ .gitlab_host = "https://gitlab.com" })).?;
-    try std.testing.expectEqualStrings("g", kept.get("GITLAB_TOKEN").?);
-    const held = (try environOf(a, .{ .gitlab_host = "https://gitlab.example.com", .withhold = &.{ "GITLAB_TOKEN", "OAUTH_TOKEN" } })).?;
+    const kept = (try environOf(a, .{ .gitlab_host = "https://gitlab.com" })) orelse return error.TestUnexpectedNull;
+    try std.testing.expectEqualStrings("g", kept.get("GITLAB_TOKEN") orelse return error.TestUnexpectedNull);
+    const held = (try environOf(a, .{ .gitlab_host = "https://gitlab.example.com", .withhold = &.{ "GITLAB_TOKEN", "OAUTH_TOKEN" } })) orelse return error.TestUnexpectedNull;
     try std.testing.expect(held.get("GITLAB_TOKEN") == null);
-    try std.testing.expectEqualStrings("/bin", held.get("PATH").?);
-    try std.testing.expectEqualStrings("https://gitlab.example.com", held.get("GITLAB_HOST").?);
+    try std.testing.expectEqualStrings("/bin", held.get("PATH") orelse return error.TestUnexpectedNull);
+    try std.testing.expectEqualStrings("https://gitlab.example.com", held.get("GITLAB_HOST") orelse return error.TestUnexpectedNull);
 }
 
 test "a program's error on one line" {

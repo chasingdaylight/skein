@@ -74,25 +74,25 @@ test "the work and the people of a plan" {
     const works = try Work.collect(a, &p.schema, &graph);
     // the work item with no task is not scheduled
     try testing.expectEqual(4, works.len);
-    const design = Work.find(works, "t.design").?;
-    try testing.expectEqual(3, design.estimate.?.wholeDays(&.every_day));
+    const design = Work.find(works, "t.design") orelse return error.TestUnexpectedNull;
+    try testing.expectEqual(3, (design.estimate orelse return error.TestUnexpectedNull).wholeDays(&.every_day));
     try testing.expectEqualStrings("ann-x", design.assignees[0]);
-    try testing.expectEqualStrings("#12", design.issue.?);
+    try testing.expectEqualStrings("#12", design.issue orelse return error.TestUnexpectedNull);
     try testing.expectEqualStrings("t", design.parents[0]);
-    const build = Work.find(works, "t.build").?;
+    const build = Work.find(works, "t.build") orelse return error.TestUnexpectedNull;
     try testing.expectEqualStrings("Build the farm.", build.item.text);
     try testing.expectEqualStrings("t.design", build.after[0]);
     try testing.expectEqual(1, build.gapTo("t.design").lag.wholeDays(&.every_day));
-    try testing.expectEqual(2, build.duration.?.wholeDays(&.every_day));
+    try testing.expectEqual(2, (build.duration orelse return error.TestUnexpectedNull).wholeDays(&.every_day));
     try testing.expectEqual(700, build.priority);
-    try testing.expectEqualStrings("late", build.written_mode.?);
+    try testing.expectEqualStrings("late", build.written_mode orelse return error.TestUnexpectedNull);
     try testing.expectEqualStrings("ben", build.assignees[0]);
     try testing.expectEqualStrings("ann-x|ben", build.assignees[1]);
-    try testing.expect(Work.find(works, "t.done").?.isMilestone());
+    try testing.expect((Work.find(works, "t.done") orelse return error.TestUnexpectedNull).isMilestone());
 
-    const people = try Resources.fromPlan(a, &graph.plan.?);
+    const people = try Resources.fromPlan(a, &(graph.plan orelse return error.TestUnexpectedNull));
     try testing.expectEqual(2, people.people.len);
-    const ann = people.person("ann-x").?;
+    const ann = people.person("ann-x") orelse return error.TestUnexpectedNull;
     try testing.expectEqualStrings("Ann", ann.name);
     try testing.expectEqual(10, ann.line);
     try testing.expectEqual(8, people.calendar.hours);
@@ -123,11 +123,11 @@ test "a milestone's work is all it depends on, stopping at another milestone" {
     const p = try Project.load(a, testing.io, tmp.dir, &report);
     const graph = try Graph.load(a, testing.io, tmp.dir, &p, &report);
     const works = try Work.collect(a, &p.schema, &graph);
-    try testing.expectEqualStrings("m0", Work.find(works, "w").?.milestone.?);
+    try testing.expectEqualStrings("m0", (Work.find(works, "w") orelse return error.TestUnexpectedNull).milestone orelse return error.TestUnexpectedNull);
     // a container brings in its children; the first milestone written takes the work
-    for ([_][]const u8{ "z", "c", "c.x", "c.y" }) |id| try testing.expectEqualStrings("m1", Work.find(works, id).?.milestone.?);
-    try testing.expectEqualStrings("m2", Work.find(works, "alone").?.milestone.?);
-    try testing.expectEqual(null, Work.find(works, "m1").?.milestone);
+    for ([_][]const u8{ "z", "c", "c.x", "c.y" }) |id| try testing.expectEqualStrings("m1", (Work.find(works, id) orelse return error.TestUnexpectedNull).milestone orelse return error.TestUnexpectedNull);
+    try testing.expectEqualStrings("m2", (Work.find(works, "alone") orelse return error.TestUnexpectedNull).milestone orelse return error.TestUnexpectedNull);
+    try testing.expectEqual(null, (Work.find(works, "m1") orelse return error.TestUnexpectedNull).milestone);
     try testing.expectEqual(4, burn.measure(works, "m1", .items).total);
 }
 

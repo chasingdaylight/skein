@@ -92,8 +92,10 @@ const Builder = struct {
         return b;
     }
 
-    fn dated(self: *const Builder, i: usize) bool {
-        return self.entries[i].start != null and self.entries[i].finish != null;
+    /// Its first and last day, when it has both
+    fn datesOf(self: *const Builder, i: usize) ?[2]Day {
+        const e = self.entries[i];
+        return .{ e.start orelse return null, e.finish orelse return null };
     }
 
     /// The task a link depends on, where the link gives a day to start from
@@ -101,7 +103,7 @@ const Builder = struct {
         const link = self.links.items[l];
         if (link.kind != .finish_to_start and link.kind != .start_to_start) return null;
         const j = self.index.get(link.target) orelse return null;
-        return if (j != link.from and self.dated(j)) j else null;
+        return if (j != link.from and self.datesOf(j) != null) j else null;
     }
 
     fn tasks(self: *Builder) ![]const []const Cell {
@@ -126,9 +128,8 @@ const Builder = struct {
                 row[5] = .{ .value = .{ .date = f } };
                 row[7] = .{ .value = .{ .date = f } };
             }
-            if (self.dated(i)) {
-                const s = e.start.?;
-                const f = e.finish.?;
+            if (self.datesOf(i)) |dates| {
+                const s, const f = dates;
                 const length: Day = if (w.elapsed != null) f - s + 1 else if (w.isMilestone()) 0 else @intCast(self.calendar.workingDays(s, f));
                 row[3] = .{ .value = .{ .number = @floatFromInt(length) } };
                 row[8] = .{ .value = .{ .boolean = false }, .formula = try a.print("OR(E{d}<>G{d},F{d}<>H{d})", .{ r, r, r, r }) };
@@ -160,7 +161,7 @@ const Builder = struct {
         var out: std.ArrayList(u8) = .empty;
         try out.print(self.a, "{s}(", .{f});
         for (self.children[i].items, 0..) |c, n| {
-            if (!self.dated(c)) return null;
+            if (self.datesOf(c) == null) return null;
             if (n > 0) try out.append(self.a, ',');
             try out.print(self.a, "{c}{d}", .{ col, c + 2 });
         }
@@ -214,12 +215,13 @@ const Builder = struct {
             row[4] = .{ .value = .{ .number = @floatFromInt(gap) } };
             if (self.source(l)) |j| {
                 const t = self.entries[j];
+                const from_start, const from_finish = self.datesOf(j) orelse continue;
                 const base, const base_ref = if (link.kind == .start_to_start)
-                    .{ t.start.? - 1, try a.print("Tasks!$E${d}-1", .{j + 2}) }
+                    .{ from_start - 1, try a.print("Tasks!$E${d}-1", .{j + 2}) }
                 else if (self.entries[link.from].work.elapsed != null)
-                    .{ t.finish.? - 1, try a.print("Tasks!$F${d}-1", .{j + 2}) }
+                    .{ from_finish - 1, try a.print("Tasks!$F${d}-1", .{j + 2}) }
                 else
-                    .{ t.finish.? - @intFromBool(t.end_minute != null), try a.print("Tasks!$F${d}-(Tasks!$K${d}<>\"\")", .{ j + 2, j + 2 }) };
+                    .{ from_finish - @intFromBool(t.end_minute != null), try a.print("Tasks!$F${d}-(Tasks!$K${d}<>\"\")", .{ j + 2, j + 2 }) };
                 const by_lag = try a.print(workday ++ "({s},1+$D{d},Weekend,Holidays)", .{ base_ref, r });
                 const by_gap = try a.print(workday ++ "({s}+$E{d},1,Weekend,Holidays)", .{ base_ref, r });
                 row[5] = .{

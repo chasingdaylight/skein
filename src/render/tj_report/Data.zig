@@ -151,8 +151,9 @@ pub fn isLeaf(self: *const Data, kind: Kind, i: usize) bool {
 }
 
 pub fn sameParent(a: ?[]const u8, b: ?[]const u8) bool {
-    if (a == null or b == null) return a == null and b == null;
-    return std.mem.eql(u8, a.?, b.?);
+    const x = a orelse return b == null;
+    const y = b orelse return false;
+    return std.mem.eql(u8, x, y);
 }
 
 /// A span of days, the first and the last, of a report's period

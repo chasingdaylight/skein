@@ -27,17 +27,17 @@ test "a problem a macro brings is at the call, naming the macro" {
     const published = try s.notify("initialized", "{}");
     const uri = try s.uri("plan.tjp");
     for (published) |m| {
-        const params = get(m, "params");
-        if (!std.mem.eql(u8, get(params, "uri").string, uri)) continue;
-        const diagnostics = get(params, "diagnostics").array.items;
+        const params = try get(m, "params");
+        if (!std.mem.eql(u8, (try get(params, "uri")).string, uri)) continue;
+        const diagnostics = (try get(params, "diagnostics")).array.items;
         try testing.expectEqual(1, diagnostics.len);
         const d = diagnostics[0];
-        const message = get(d, "message").string;
+        const message = (try get(d, "message")).string;
         testing.expect(std.mem.find(u8, message, "through the macro 'who', at plan.tjp:2") != null) catch |e| {
             std.debug.print("{s}\n", .{message});
             return e;
         };
-        try testing.expectEqual(4, get(get(get(d, "range"), "start"), "line").integer);
+        try testing.expectEqual(4, (try get(try get(try get(d, "range"), "start"), "line")).integer);
         return;
     }
     return error.TestExpectedEqual;

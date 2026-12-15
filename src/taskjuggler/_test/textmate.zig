@@ -29,5 +29,5 @@ test "every keyword is in the grammar, and the grammar is JSON" {
     }
     const text = try textmate.grammar(a);
     const parsed = try std.json.parseFromSliceLeaky(std.json.Value, a, text, .{});
-    try testing.expectEqualStrings("source.tjp", parsed.object.get("scopeName").?.string);
+    try testing.expectEqualStrings("source.tjp", (parsed.object.get("scopeName") orelse return error.TestUnexpectedNull).string);
 }

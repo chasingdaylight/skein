@@ -157,7 +157,10 @@ fn checkAttributes(ctx: Context, item: *const Item, item_type: *const Schema.Ite
 
 fn checkLinks(ctx: Context, item: *const Item, item_type: *const Schema.ItemType) Error!void {
     for (item.links) |link| {
-        const link_type = ctx.schema.linkType(link.type_name).?;
+        const link_type = ctx.schema.linkType(link.type_name) orelse {
+            try ctx.problem(item, 0, "there is no link type '{s}'", .{link.type_name});
+            continue;
+        };
         if (link_type.from.len > 0 and !Schema.names.contains(link_type.from, item.type_name)) {
             try ctx.problem(item, link.line, "a '{s}' cannot have a '{s}' link", .{ item.type_name, link.type_name });
         }

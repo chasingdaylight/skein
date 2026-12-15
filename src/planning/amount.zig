@@ -90,29 +90,29 @@ const testing = std.testing;
 // req: planning.amounts
 test "amounts: days by default, and minutes, hours, days and weeks of the calendar" {
     const week: Calendar = .{ .workdays = .{ true, true, true, true, true, false, false }, .hours = 8 };
-    try testing.expectEqual(40, parse("5").?.hours(&week));
-    try testing.expectEqual(6, parse("6h").?.hours(&week));
-    try testing.expectEqual(0.5, parse("30min").?.hours(&week));
-    try testing.expectEqual(20, parse("2.5d").?.hours(&week));
-    try testing.expectEqual(40, parse("1w").?.hours(&week));
-    try testing.expectEqual(5, parse("1w").?.wholeDays(&week));
-    try testing.expectEqual(3, parse("2.5d").?.wholeDays(&week));
-    try testing.expectEqual(1, parse("6h").?.wholeDays(&week));
-    try testing.expectEqual(2, parse("12h").?.wholeDays(&week));
-    try testing.expect(parse("2d").?.isWholeDays(&week));
-    try testing.expect(!parse("6h").?.isWholeDays(&week));
-    try testing.expect(parse("0").?.isZero());
+    try testing.expectEqual(40, (parse("5") orelse return error.TestUnexpectedNull).hours(&week));
+    try testing.expectEqual(6, (parse("6h") orelse return error.TestUnexpectedNull).hours(&week));
+    try testing.expectEqual(0.5, (parse("30min") orelse return error.TestUnexpectedNull).hours(&week));
+    try testing.expectEqual(20, (parse("2.5d") orelse return error.TestUnexpectedNull).hours(&week));
+    try testing.expectEqual(40, (parse("1w") orelse return error.TestUnexpectedNull).hours(&week));
+    try testing.expectEqual(5, (parse("1w") orelse return error.TestUnexpectedNull).wholeDays(&week));
+    try testing.expectEqual(3, (parse("2.5d") orelse return error.TestUnexpectedNull).wholeDays(&week));
+    try testing.expectEqual(1, (parse("6h") orelse return error.TestUnexpectedNull).wholeDays(&week));
+    try testing.expectEqual(2, (parse("12h") orelse return error.TestUnexpectedNull).wholeDays(&week));
+    try testing.expect((parse("2d") orelse return error.TestUnexpectedNull).isWholeDays(&week));
+    try testing.expect(!(parse("6h") orelse return error.TestUnexpectedNull).isWholeDays(&week));
+    try testing.expect((parse("0") orelse return error.TestUnexpectedNull).isZero());
     // a calendar that counts every day has weeks of seven
-    try testing.expectEqual(7, parse("1w").?.wholeDays(&Calendar.every_day));
+    try testing.expectEqual(7, (parse("1w") orelse return error.TestUnexpectedNull).wholeDays(&Calendar.every_day));
     for ([_][]const u8{ "", "h", "-1", "5 days", "1e3", "2x", "soon" }) |bad| try testing.expect(parse(bad) == null);
 }
 
 // req: planning.amounts
 test "amounts: a lag may be negative, a lead" {
     const week: Calendar = .{ .workdays = .{ true, true, true, true, true, false, false }, .hours = 8 };
-    try testing.expectEqual(-16, parseSigned("-2d").?.hours(&week));
-    try testing.expectEqual(-2, parseSigned("-2.5d").?.signedDays(&week));
-    try testing.expectEqual(3, parseSigned("2.5d").?.signedDays(&week));
-    try testing.expectEqual(-5, parseSigned(" -1w ").?.signedDays(&week));
+    try testing.expectEqual(-16, (parseSigned("-2d") orelse return error.TestUnexpectedNull).hours(&week));
+    try testing.expectEqual(-2, (parseSigned("-2.5d") orelse return error.TestUnexpectedNull).signedDays(&week));
+    try testing.expectEqual(3, (parseSigned("2.5d") orelse return error.TestUnexpectedNull).signedDays(&week));
+    try testing.expectEqual(-5, (parseSigned(" -1w ") orelse return error.TestUnexpectedNull).signedDays(&week));
     for ([_][]const u8{ "-", "--1", "- 1", "-h" }) |bad| try testing.expect(parseSigned(bad) == null);
 }

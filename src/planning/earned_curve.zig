@@ -45,7 +45,7 @@ pub fn curve(arena: std.mem.Allocator, in: earned.Input, entries: []const schedu
             p.pv += all * earned.planned(in.calendar, b, p.on);
             const then = earned.actual(in, b.id, money, p.on);
             p.ac += then.ac;
-            const part = if (now.hours > 0) then.hours / now.hours else if (p.on >= in.as_of or (finished != null and finished.? < p.on)) @as(f64, 1) else 0;
+            const part = if (now.hours > 0) then.hours / now.hours else if (p.on >= in.as_of or (if (finished) |had| had < p.on else false)) @as(f64, 1) else 0;
             p.ev += all * share * part;
         }
     }

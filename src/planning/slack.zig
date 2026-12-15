@@ -60,7 +60,7 @@ fn days(slots: u32, per_day: u32) u32 {
 pub fn compute(arena: std.mem.Allocator, entries: []Entry, clock: Clock, calendar: *const Calendar) Error!void {
     var end: ?Moment = null;
     for (entries) |*e| if (e.endMoment()) |m| {
-        if (end == null or m > end.?) end = m;
+        if (if (end) |had| m > had else true) end = m;
     };
     var walk: Walk = .{
         .entries = entries,

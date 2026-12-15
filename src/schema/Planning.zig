@@ -30,7 +30,7 @@ pub fn doneStatuses(self: *const Planning, statuses: []const []const u8, tombsto
     var i = statuses.len;
     while (i > 0) : (i -= 1) {
         const s = statuses[i - 1];
-        if (tombstone == null or !std.mem.eql(u8, s, tombstone.?)) return statuses[i - 1 .. i];
+        if (if (tombstone) |had| !std.mem.eql(u8, s, had) else true) return statuses[i - 1 .. i];
     }
     return &.{};
 }

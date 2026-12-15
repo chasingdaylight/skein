@@ -49,6 +49,7 @@ pub const Outcome = union(enum) { truth: bool, failed: Failure };
 /// Whether `e` is true for `s`
 pub fn truth(s: Subject, e: *const Tree.Expr) Outcome {
     var ev: Eval = .{ .s = s };
+    // zwanzig-disable-next-line optional-unwrap -- isTrue fails only through fail, which sets failure
     const t = ev.isTrue(e) catch return .{ .failed = ev.failure.? };
     return .{ .truth = t };
 }
@@ -115,18 +116,19 @@ const Eval = struct {
     fn operand(self: *Eval, v: Tree.Value) error{Failed}!Value {
         switch (v) {
             .token => |t| switch (t.kind) {
-                .integer, .float => return .{ .number = values.number(v).? },
+                .integer, .float => return .{ .number = values.number(v) orelse return self.fail(.{ .unknown = t }) },
                 .string => return .{ .text = t.text },
                 .date => return .{ .date = dateValue(t.value.date) },
                 .id => return .{ .truth = self.s.flag(self.s.ctx, t.text) },
                 .absolute_id => {
-                    const dot = std.mem.findScalar(u8, t.text, '.').?;
+                    const dot = std.mem.findScalar(u8, t.text, '.') orelse return self.fail(.{ .unknown = t });
                     return self.s.attribute(self.s.ctx, t.text[0..dot], t.text[dot + 1 ..]) orelse self.fail(.{ .unknown = t });
                 },
                 else => return self.fail(.{ .unknown = t }),
             },
             // a date reckoned from a date: `2027-03-01 + 2d`
             .group => |g| {
+                // zwanzig-disable-next-line optional-unwrap -- a group holds a token
                 const d = values.dateOf(v) orelse return self.fail(.{ .unknown = firstToken(v).? });
                 const minutes: i64 = if (g[1] == .token and g[1].token.kind == .date) @as(i64, g[1].token.value.date.hour) * 60 + g[1].token.value.date.minute else 0;
                 return .{ .date = @as(i64, d.day) * 24 * 60 + minutes };

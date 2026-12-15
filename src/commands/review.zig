@@ -56,7 +56,7 @@ pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Review, direction: Dir
             if (!named) continue;
             const state = try reviews.stateOf(arena, schema, &ws.graph, item, link) orelse continue;
             if (state == .reviewed) continue;
-            const fp = (try Reviews.targetFingerprint(arena, schema, &ws.graph, link.target)).?;
+            const fp = try Reviews.targetFingerprint(arena, schema, &ws.graph, link.target) orelse continue;
             try reviews.put(arena, item.id, link.type_name, link.target, &fp);
             const file = try Reviews.fileOf(arena, item);
             if (!Schema.names.contains(files.items, file)) try files.append(arena, file);
@@ -76,7 +76,7 @@ pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Review, direction: Dir
         if (!named) continue;
         const state = try reviews.citationState(arena, &ws.project, &ws.graph, c) orelse continue;
         if (state == .reviewed) continue;
-        const fp = (try Reviews.targetFingerprint(arena, schema, &ws.graph, c.target)).?;
+        const fp = try Reviews.targetFingerprint(arena, schema, &ws.graph, c.target) orelse continue;
         try reviews.putCitation(arena, c, &fp);
         const file = try Reviews.citationFileOf(arena, c.file);
         if (!Schema.names.contains(cite_files.items, file)) try cite_files.append(arena, file);

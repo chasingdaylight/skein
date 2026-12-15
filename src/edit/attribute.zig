@@ -86,7 +86,7 @@ pub fn markerWord(arena: std.mem.Allocator, text: []const u8, number: u32, old: 
     const Pick = struct {
         old: ?[]const u8,
         fn matches(self: @This(), w: []const u8) bool {
-            return self.old != null and std.mem.eql(u8, w, self.old.?);
+            return if (self.old) |o| std.mem.eql(u8, w, o) else false;
         }
     };
     return edit(arena, text, number, Pick{ .old = old }, new);
@@ -200,10 +200,10 @@ test marker {
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
-    try testing.expectEqualStrings("# T\n%task[t.a days=2 mode=float] Text.\n", (try marker(a, "# T\n%task[t.a days=2] Text.\n", 2, "mode", "float")).?);
-    try testing.expectEqualStrings("%task[t.a start=2027-03-08 days=2] Text.\n", (try marker(a, "%task[t.a start=2027-03-01 days=2] Text.\n", 1, "start", "2027-03-08")).?);
+    try testing.expectEqualStrings("# T\n%task[t.a days=2 mode=float] Text.\n", (try marker(a, "# T\n%task[t.a days=2] Text.\n", 2, "mode", "float")) orelse return error.TestUnexpectedNull);
+    try testing.expectEqualStrings("%task[t.a start=2027-03-08 days=2] Text.\n", (try marker(a, "%task[t.a start=2027-03-01 days=2] Text.\n", 1, "start", "2027-03-08")) orelse return error.TestUnexpectedNull);
     // in bold, and a key that only begins like it
-    try testing.expectEqualStrings("**%task[t.a starts=x start=1]** T.", (try marker(a, "**%task[t.a starts=x]** T.", 1, "start", "1")).?);
+    try testing.expectEqualStrings("**%task[t.a starts=x start=1]** T.", (try marker(a, "**%task[t.a starts=x]** T.", 1, "start", "1")) orelse return error.TestUnexpectedNull);
     try testing.expectEqual(null, try marker(a, "no marker\n", 1, "mode", "float"));
 }
 
@@ -211,27 +211,27 @@ test markerWord {
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
-    try testing.expectEqualStrings("%task[t.a done days=2] T.", (try markerWord(a, "%task[t.a open days=2] T.", 1, "open", "done")).?);
-    try testing.expectEqualStrings("%task[t.a days=2 done] T.", (try markerWord(a, "%task[t.a days=2] T.", 1, null, "done")).?);
+    try testing.expectEqualStrings("%task[t.a done days=2] T.", (try markerWord(a, "%task[t.a open days=2] T.", 1, "open", "done")) orelse return error.TestUnexpectedNull);
+    try testing.expectEqualStrings("%task[t.a days=2 done] T.", (try markerWord(a, "%task[t.a days=2] T.", 1, null, "done")) orelse return error.TestUnexpectedNull);
     // the ID is not a word to replace
-    try testing.expectEqualStrings("%task[open done] T.", (try markerWord(a, "%task[open] T.", 1, "open", "done")).?);
+    try testing.expectEqualStrings("%task[open done] T.", (try markerWord(a, "%task[open] T.", 1, "open", "done")) orelse return error.TestUnexpectedNull);
 }
 
 test "removing a key or a word" {
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
-    try testing.expectEqualStrings("%task[t.a open] T.", (try markerRemove(a, "%task[t.a open days=2] T.", 1, "days")).?);
-    try testing.expectEqualStrings("%task[t.a days=2] T.", (try markerRemoveWord(a, "%task[t.a open days=2] T.", 1, "open")).?);
-    try testing.expectEqualStrings("%task[t.a] T.", (try markerRemove(a, "%task[t.a] T.", 1, "days")).?);
-    try testing.expectEqualStrings("+++\nid = \"t.a\"\n+++\n", (try frontMatterRemove(a, "+++\nid = \"t.a\"\ndays = 2\n+++\n", "days")).?);
+    try testing.expectEqualStrings("%task[t.a open] T.", (try markerRemove(a, "%task[t.a open days=2] T.", 1, "days")) orelse return error.TestUnexpectedNull);
+    try testing.expectEqualStrings("%task[t.a days=2] T.", (try markerRemoveWord(a, "%task[t.a open days=2] T.", 1, "open")) orelse return error.TestUnexpectedNull);
+    try testing.expectEqualStrings("%task[t.a] T.", (try markerRemove(a, "%task[t.a] T.", 1, "days")) orelse return error.TestUnexpectedNull);
+    try testing.expectEqualStrings("+++\nid = \"t.a\"\n+++\n", (try frontMatterRemove(a, "+++\nid = \"t.a\"\ndays = 2\n+++\n", "days")) orelse return error.TestUnexpectedNull);
 }
 
 test frontMatter {
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
-    try testing.expectEqualStrings("+++\r\nid = \"t.a\"\r\nmode = \"float\"\r\ndays = 2\r\n+++\r\nText.\r\n", (try frontMatter(a, "+++\r\nid = \"t.a\"\r\ndays = 2\r\n+++\r\nText.\r\n", "mode", "\"float\"")).?);
-    try testing.expectEqualStrings("+++\nid = \"t.a\"\ndays = 4\n+++\n", (try frontMatter(a, "+++\nid = \"t.a\"\ndays = 2\n+++\n", "days", "4")).?);
+    try testing.expectEqualStrings("+++\r\nid = \"t.a\"\r\nmode = \"float\"\r\ndays = 2\r\n+++\r\nText.\r\n", (try frontMatter(a, "+++\r\nid = \"t.a\"\r\ndays = 2\r\n+++\r\nText.\r\n", "mode", "\"float\"")) orelse return error.TestUnexpectedNull);
+    try testing.expectEqualStrings("+++\nid = \"t.a\"\ndays = 4\n+++\n", (try frontMatter(a, "+++\nid = \"t.a\"\ndays = 2\n+++\n", "days", "4")) orelse return error.TestUnexpectedNull);
     try testing.expectEqual(null, try frontMatter(a, "Text.\n", "mode", "\"float\""));
 }

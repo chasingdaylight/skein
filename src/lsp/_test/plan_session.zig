@@ -17,14 +17,14 @@ pub fn write(dir: Io.Dir, path: []const u8, data: []const u8) !void {
     try dir.writeFile(testing.io, .{ .sub_path = path, .data = data });
 }
 
-pub fn get(v: json.Value, name: []const u8) json.Value {
-    return v.object.get(name).?;
+pub fn get(v: json.Value, name: []const u8) !json.Value {
+    return v.object.get(name) orelse return error.TestUnexpectedNull;
 }
 
 /// The byte of a position, characters counted as code points
-fn offset(text: []const u8, position: json.Value) usize {
-    const line: usize = @intCast(get(position, "line").integer);
-    const character: usize = @intCast(get(position, "character").integer);
+fn offset(text: []const u8, position: json.Value) !usize {
+    const line: usize = @intCast((try get(position, "line")).integer);
+    const character: usize = @intCast((try get(position, "character")).integer);
     var l: usize = 0;
     var c: usize = 0;
     for (text, 0..) |b, i| {
@@ -79,7 +79,7 @@ pub const Session = struct {
         self.out.clearRetainingCapacity();
         try self.server.handle(a, try a.print("{{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"textDocument/{s}\",\"params\":{{\"textDocument\":{{\"uri\":\"{s}\"}}{s}}}}}", .{ method, try self.uri(file), more }));
         var reader: Io.Reader = .fixed(self.out.written());
-        const body = (try jsonrpc.readMessage(a, &reader)).?;
+        const body = (try jsonrpc.readMessage(a, &reader)) orelse return error.TestUnexpectedNull;
         return json.parseFromSliceLeaky(json.Value, a, body, .{});
     }
 
@@ -114,12 +114,12 @@ pub const Session = struct {
     /// `text` with the edits a rename answered for `file` made
     pub fn applied(self: *Session, edits: json.Value, file: []const u8, text: []const u8) ![]const u8 {
         const a = self.arena.allocator();
-        const list = (get(edits, "changes").object.get(try self.uri(file)) orelse return text).array.items;
+        const list = ((try get(edits, "changes")).object.get(try self.uri(file)) orelse return text).array.items;
         const Splice = struct { start: usize, end: usize, new: []const u8 };
         var splices: std.ArrayList(Splice) = .empty;
         for (list) |e| {
-            const r = get(e, "range");
-            try splices.append(a, .{ .start = offset(text, get(r, "start")), .end = offset(text, get(r, "end")), .new = get(e, "newText").string });
+            const r = try get(e, "range");
+            try splices.append(a, .{ .start = try offset(text, try get(r, "start")), .end = try offset(text, try get(r, "end")), .new = (try get(e, "newText")).string });
         }
         // from the last, so that the offsets before stay
         std.mem.sort(Splice, splices.items, {}, struct {
@@ -134,8 +134,8 @@ pub const Session = struct {
 
     /// Whether `location` is in `file` and starts at `line` and `character`
     pub fn isAt(self: *Session, location: json.Value, file: []const u8, line: i64, character: i64) !bool {
-        const start = get(get(location, "range"), "start");
-        return std.mem.eql(u8, get(location, "uri").string, try self.uri(file)) and
-            get(start, "line").integer == line and get(start, "character").integer == character;
+        const start = try get(try get(location, "range"), "start");
+        return std.mem.eql(u8, (try get(location, "uri")).string, try self.uri(file)) and
+            (try get(start, "line")).integer == line and (try get(start, "character")).integer == character;
     }
 };

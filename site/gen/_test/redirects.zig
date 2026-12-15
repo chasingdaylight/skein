@@ -31,7 +31,7 @@ test "each old address redirects to the page's new one, relatively" {
     for (placed) |page| {
         const former = page.former orelse continue;
         seen += 1;
-        const html = try redirects.render(a, page);
+        const html = try redirects.render(a, former, page);
         const want: []const u8 = if (std.mem.eql(u8, former, "quickstart.html"))
             "guides/quickstart/"
         else if (std.mem.eql(u8, former, "requirements/index.html"))
@@ -47,5 +47,5 @@ test "each old address redirects to the page's new one, relatively" {
     }
     // the home page and the earlier editions' pages have no old address
     try testing.expectEqual(3, seen);
-    for (placed) |page| if (std.mem.eql(u8, page.slug, "quickstart")) try expectContains(try redirects.render(a, page), "Quickstart &amp; more");
+    for (placed) |page| if (std.mem.eql(u8, page.slug, "quickstart")) try expectContains(try redirects.render(a, page.former orelse return error.TestUnexpectedNull, page), "Quickstart &amp; more");
 }

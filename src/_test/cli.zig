@@ -90,7 +90,7 @@ test "coverage takes a profile" {
     var f: Fixture = .init();
     defer f.deinit();
     const c = (try f.run(&.{ "coverage", "--profile", "s0", "--json" })).coverage;
-    try testing.expectEqualStrings("s0", c.profile.?);
+    try testing.expectEqualStrings("s0", c.profile orelse return error.TestUnexpectedNull);
     try testing.expect(c.json);
     try testing.expectEqual(null, (try f.run(&.{"coverage"})).coverage.profile);
     try testing.expectEqualStrings("--profile needs a value after it", (try f.run(&.{ "coverage", "--profile" })).misuse);
@@ -114,8 +114,8 @@ test "approve takes items, and who and when" {
     defer f.deinit();
     const approve = (try f.run(&.{ "approve", "SRS-001", "--by", "A. Reviewer", "--on", "2027-03-01", "SRS-002" })).approve;
     try testing.expectEqual(2, approve.ids.len);
-    try testing.expectEqualStrings("A. Reviewer", approve.by.?);
-    try testing.expectEqualStrings("2027-03-01", approve.on.?);
+    try testing.expectEqualStrings("A. Reviewer", approve.by orelse return error.TestUnexpectedNull);
+    try testing.expectEqualStrings("2027-03-01", approve.on orelse return error.TestUnexpectedNull);
     try testing.expectEqual(null, (try f.run(&.{ "approve", "a.b" })).approve.by);
     try testing.expectEqualStrings("name the items to approve", (try f.run(&.{"approve"})).misuse);
 }
@@ -141,12 +141,12 @@ test "export takes what to export" {
     try testing.expectEqual(.json, (try f.run(&.{"export"})).exporting.what);
     const e = (try f.run(&.{ "export", "links", "--profile", "s0" })).exporting;
     try testing.expectEqual(.links, e.what);
-    try testing.expectEqualStrings("s0", e.profile.?);
+    try testing.expectEqualStrings("s0", e.profile orelse return error.TestUnexpectedNull);
     try testing.expectEqualStrings("export: json, items, links, citations, gitlab-requirements, reqif, tjp or xlsx", (try f.run(&.{ "export", "everything" })).misuse);
-    try testing.expectEqualStrings("book.xlsx", (try f.run(&.{ "export", "xlsx", "--out", "book.xlsx" })).exporting.out.?);
+    try testing.expectEqualStrings("book.xlsx", (try f.run(&.{ "export", "xlsx", "--out", "book.xlsx" })).exporting.out orelse return error.TestUnexpectedNull);
     try testing.expectEqualStrings("export xlsx: say where the workbook goes, with --out FILE", (try f.run(&.{ "export", "xlsx" })).misuse);
     try testing.expectEqualStrings("export: --out and --baseline are for xlsx; the others go to standard output", (try f.run(&.{ "export", "items", "--out", "x.csv" })).misuse);
-    try testing.expectEqualStrings("v1", (try f.run(&.{ "export", "xlsx", "--out", "b.xlsx", "--baseline", "v1" })).exporting.baseline.?);
+    try testing.expectEqualStrings("v1", (try f.run(&.{ "export", "xlsx", "--out", "b.xlsx", "--baseline", "v1" })).exporting.baseline orelse return error.TestUnexpectedNull);
 }
 
 test "lsp takes nothing but the transport" {
@@ -173,8 +173,8 @@ test "the forge commands: mirror, sync, publish with its forge and address, rewr
     try testing.expectEqual(false, (try f.run(&.{"mirror"})).mirror.common.offline);
     try testing.expect((try f.run(&.{ "sync", "--dry-run" })).sync.dry_run);
     const p = (try f.run(&.{ "publish", "--to", "gitlab:group/project", "--url", "http://gitlab.example:8080", "--dry-run" })).publish;
-    try testing.expectEqualStrings("gitlab:group/project", p.to.?);
-    try testing.expectEqualStrings("http://gitlab.example:8080", p.url.?);
+    try testing.expectEqualStrings("gitlab:group/project", p.to orelse return error.TestUnexpectedNull);
+    try testing.expectEqualStrings("http://gitlab.example:8080", p.url orelse return error.TestUnexpectedNull);
     try testing.expect(p.dry_run);
     try testing.expect((try f.run(&.{ "rewrite-refs", "--dry-run" })).rewrite_refs.dry_run);
     const j = (try f.run(&.{ "journal", "take", "rel.design", "--dry-run" })).journal;
@@ -195,8 +195,8 @@ test "new takes a type, and maybe an ID" {
     const n = (try f.run(&.{ "new", "srs", "--to", "requirements" })).new;
     try testing.expectEqualStrings("srs", n.type_name);
     try testing.expectEqual(null, n.id);
-    try testing.expectEqualStrings("requirements", n.to.?);
-    try testing.expectEqualStrings("lex.a", (try f.run(&.{ "new", "rule", "lex.a" })).new.id.?);
+    try testing.expectEqualStrings("requirements", n.to orelse return error.TestUnexpectedNull);
+    try testing.expectEqualStrings("lex.a", (try f.run(&.{ "new", "rule", "lex.a" })).new.id orelse return error.TestUnexpectedNull);
     try testing.expectEqualStrings("new takes an item type, and the ID where the type's IDs are not numbered", (try f.run(&.{"new"})).misuse);
 }
 
@@ -236,8 +236,8 @@ test "pin, and the state of the other repositories" {
     const all = (try f.run(&.{"pin"})).pin;
     try testing.expectEqual(null, all.name);
     const one = (try f.run(&.{ "pin", "compiler", "v1.2" })).pin;
-    try testing.expectEqualStrings("compiler", one.name.?);
-    try testing.expectEqualStrings("v1.2", one.revision.?);
+    try testing.expectEqualStrings("compiler", one.name orelse return error.TestUnexpectedNull);
+    try testing.expectEqualStrings("v1.2", one.revision orelse return error.TestUnexpectedNull);
     try testing.expectEqualStrings("pin takes a repository, and a commit of it", (try f.run(&.{ "pin", "a", "b", "c" })).misuse);
     try testing.expectEqual(.recorded, (try f.run(&.{"check"})).check.common.state);
     try testing.expectEqual(.current, (try f.run(&.{ "check", "--current" })).check.common.state);
@@ -255,7 +255,7 @@ test "options that would be ignored are refused" {
     defer f.deinit();
     try testing.expectEqualStrings("approve --from-pull-request takes the pull request's number alone", (try f.run(&.{ "approve", "--from-pull-request", "#12", "--sign" })).misuse);
     try testing.expectEqualStrings("approve --from-pull-request takes the pull request's number alone", (try f.run(&.{ "approve", "--from-pull-request", "12", "--as", "pm" })).misuse);
-    try testing.expectEqual(12, (try f.run(&.{ "approve", "--from-pull-request", "#12" })).approve.from_pull_request.?);
+    try testing.expectEqual(12, (try f.run(&.{ "approve", "--from-pull-request", "#12" })).approve.from_pull_request orelse return error.TestUnexpectedNull);
     try testing.expectEqualStrings("render --controlled: with --format document", (try f.run(&.{ "render", "--out", "x", "--controlled" })).misuse);
     try testing.expect((try f.run(&.{ "render", "--out", "x", "--format", "document", "--controlled" })).render.controlled);
     try testing.expectEqualStrings("render --wasm: with --edit", (try f.run(&.{ "render", "--out", "x", "--format", "html", "--wasm", "s.wasm" })).misuse);

@@ -102,9 +102,9 @@ test "a duration that truncates to no slot is a milestone" {
     var report: Report = .{ .arena = r.arena.allocator() };
     const loaded = try r.graph(&report);
     const works = try Work.collect(r.arena.allocator(), &loaded.project.schema, &loaded.graph);
-    try testing.expect(Work.find(works, "z").?.isMilestone());
-    try testing.expectEqual(3 * 24 * 60, Work.find(works, "a").?.elapsed.?);
-    try testing.expectEqual(2 * 24 * 60, Work.find(works, "b").?.link_gaps[0].gap.gap);
+    try testing.expect((Work.find(works, "z") orelse return error.TestUnexpectedNull).isMilestone());
+    try testing.expectEqual(3 * 24 * 60, (Work.find(works, "a") orelse return error.TestUnexpectedNull).elapsed orelse return error.TestUnexpectedNull);
+    try testing.expectEqual(2 * 24 * 60, (Work.find(works, "b") orelse return error.TestUnexpectedNull).link_gaps[0].gap.gap);
     try testing.expectEqual(30, loaded.project.schedule_slot);
 }
 

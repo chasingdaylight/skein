@@ -86,6 +86,7 @@ pub fn write(a: Allocator, io: Io, ws: *Workspace, p: form.Save) Allocator.Error
         if (ws.project.readOnlySource(p.document) != null) return refuse(a, "{s} is in a read-only source", .{p.document});
         const text = if (p.text.len > 0) p.text else "(text to come)";
         if (try append(a, io, ws.root, p.document, try std.mem.concat(a, u8, &.{ said, " ", text, "\n" }), true)) |why| return refuse(a, "{s}", .{why});
+        // zwanzig-disable-next-line optional-unwrap -- the marker written names its ID in brackets
         new_id = said[std.mem.findScalar(u8, said, '[').? + 1 .. said.len - 1];
     } else {
         // an item file: its text after its front matter
@@ -104,7 +105,8 @@ pub fn write(a: Allocator, io: Io, ws: *Workspace, p: form.Save) Allocator.Error
     };
     defer again.close();
     const item = again.graph.find(new_id) orelse return refuse(a, "the new item '{s}' cannot be found", .{new_id});
-    return apply(a, io, &again, again.project.schema.itemType(t.name).?, item, p);
+    const again_type = again.project.schema.itemType(t.name) orelse return refuse(a, "the type '{s}' is gone", .{t.name});
+    return apply(a, io, &again, again_type, item, p);
 }
 
 /// Adds `addition` at the end of the file `path`, as a paragraph of its

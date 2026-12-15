@@ -49,7 +49,8 @@ pub fn compare(a: []const u8, b: []const u8) std.math.Order {
         const ys = y orelse return .gt;
         const xn = std.fmt.parseInt(u64, xs, 10) catch null;
         const yn = std.fmt.parseInt(u64, ys, 10) catch null;
-        const order = if (xn != null and yn != null) std.math.order(xn.?, yn.?) else std.mem.order(u8, xs, ys);
+        const numbers: ?[2]u64 = if (xn) |xv| (if (yn) |yv| .{ xv, yv } else null) else null;
+        const order = if (numbers) |n| std.math.order(n[0], n[1]) else std.mem.order(u8, xs, ys);
         if (order != .eq) return order;
     }
 }

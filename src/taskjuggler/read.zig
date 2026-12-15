@@ -158,7 +158,7 @@ pub const Reader = struct {
     /// Whether `a` holds a value of the scenario read: its own, one it
     /// inherits from the scenario above, or one of every scenario
     pub fn inScenario(self: *const Reader, a: Property.Attr) bool {
-        return a.scenario == null or a.scenario.? == self.scenario;
+        return if (a.scenario) |s| s == self.scenario else true;
     }
 
     /// Notes what Skein does not take: `what`, written at `t`
@@ -404,14 +404,14 @@ pub const Reader = struct {
         if (n.values[0] != .block) return;
         for (n.values[0].block) |*x| {
             const k = x.keyword.word;
-            const which: ?usize = if (eql(k, "dailymax")) 0 else if (eql(k, "weeklymax")) 1 else if (eql(k, "monthlymax")) 2 else null;
-            if (which == null or x.values[1] == .block) {
+            const known: ?usize = if (eql(k, "dailymax")) 0 else if (eql(k, "weeklymax")) 1 else if (eql(k, "monthlymax")) 2 else null;
+            const which: usize = (if (known) |w| (if (x.values[1] == .block) null else w) else null) orelse {
                 try self.skip(x.token, try self.arena.print("limits {s}", .{k}));
                 continue;
-            }
-            if (out.hours) |h| h[which.?] = values.hoursOf(x.values[0], out.hours_a_day);
+            };
+            if (out.hours) |h| h[which] = values.hoursOf(x.values[0], out.hours_a_day);
             if (out.text) |t| {
-                if (which.? < 2) t[which.?] = try values.amountText(self.arena, x.values[0]) else try self.skip(x.token, "a task's monthly limit");
+                if (which < 2) t[which] = try values.amountText(self.arena, x.values[0]) else try self.skip(x.token, "a task's monthly limit");
             }
         }
     }

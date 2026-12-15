@@ -15,7 +15,7 @@ const day = @import("../day.zig");
 const schedule = @import("../schedule.zig");
 
 const week: [7]bool = .{ true, true, true, true, true, false, false };
-const monday = day.parse("2027-03-01").?;
+const monday = day.parse("2027-03-01") orelse @compileError("not a date");
 const item: Item = .{ .id = "t", .type_name = "task", .file = "plan.md", .line = 1 };
 
 fn hours(h: f64) amount.Amount {
@@ -47,15 +47,15 @@ test "what follows starts in the slot after it, the same day when there is time"
         .{ .item = &item, .id = "b", .estimate = hours(4), .assignees = &.{"ben"}, .after = &.{"a"} },
         .{ .item = &item, .id = "c", .estimate = hours(3), .assignees = &.{"ann"}, .after = &.{"b"} },
     });
-    try testing.expectEqual(hm(monday, 9, 0), e[0].start_at.?);
-    try testing.expectEqual(hm(monday, 12, 0), e[0].end_at.?);
-    try testing.expectEqual(hm(monday, 12, 0), e[1].start_at.?);
-    try testing.expectEqual(hm(monday, 16, 0), e[1].end_at.?);
+    try testing.expectEqual(hm(monday, 9, 0), e[0].start_at orelse return error.TestUnexpectedNull);
+    try testing.expectEqual(hm(monday, 12, 0), e[0].end_at orelse return error.TestUnexpectedNull);
+    try testing.expectEqual(hm(monday, 12, 0), e[1].start_at orelse return error.TestUnexpectedNull);
+    try testing.expectEqual(hm(monday, 16, 0), e[1].end_at orelse return error.TestUnexpectedNull);
     // one hour left on Monday, two on Tuesday
-    try testing.expectEqual(hm(monday, 16, 0), e[2].start_at.?);
-    try testing.expectEqual(hm(monday + 1, 11, 0), e[2].end_at.?);
-    try testing.expectEqual(monday, e[2].start.?);
-    try testing.expectEqual(monday + 1, e[2].finish.?);
+    try testing.expectEqual(hm(monday, 16, 0), e[2].start_at orelse return error.TestUnexpectedNull);
+    try testing.expectEqual(hm(monday + 1, 11, 0), e[2].end_at orelse return error.TestUnexpectedNull);
+    try testing.expectEqual(monday, e[2].start orelse return error.TestUnexpectedNull);
+    try testing.expectEqual(monday + 1, e[2].finish orelse return error.TestUnexpectedNull);
 }
 
 test "effort to the nearest slot, as tj3 rounds it" {
@@ -82,13 +82,13 @@ test "a lag and a span count working time from the moment before them" {
         // a milestone when what it follows ends
         .{ .item = &item, .id = "e", .duration = .days(0), .after = &.{"b"} },
     });
-    try testing.expectEqual(hm(monday + 1, 13, 0), e[1].start_at.?);
-    try testing.expectEqual(hm(monday + 4, 13, 0), e[2].end_at.?);
-    try testing.expectEqual(hm(monday + 4, 13, 0), e[3].start_at.?);
-    try testing.expectEqual(hm(monday + 7, 13, 0), e[3].end_at.?);
-    try testing.expectEqual(monday + 7, e[3].finish.?);
-    try testing.expectEqual(hm(monday + 1, 15, 0), e[4].start_at.?);
-    try testing.expectEqual(monday + 1, e[4].finish.?);
+    try testing.expectEqual(hm(monday + 1, 13, 0), e[1].start_at orelse return error.TestUnexpectedNull);
+    try testing.expectEqual(hm(monday + 4, 13, 0), e[2].end_at orelse return error.TestUnexpectedNull);
+    try testing.expectEqual(hm(monday + 4, 13, 0), e[3].start_at orelse return error.TestUnexpectedNull);
+    try testing.expectEqual(hm(monday + 7, 13, 0), e[3].end_at orelse return error.TestUnexpectedNull);
+    try testing.expectEqual(monday + 7, e[3].finish orelse return error.TestUnexpectedNull);
+    try testing.expectEqual(hm(monday + 1, 15, 0), e[4].start_at orelse return error.TestUnexpectedNull);
+    try testing.expectEqual(monday + 1, e[4].finish orelse return error.TestUnexpectedNull);
 }
 
 test "late work ends where what follows starts, or with its finish; slack in working time" {
@@ -102,13 +102,13 @@ test "late work ends where what follows starts, or with its finish; slack in wor
         .{ .item = &item, .id = "c", .estimate = hours(2), .assignees = &.{"cy"}, .written_mode = "late", .finish = monday, .after = &.{"m"} },
     });
     // b starts when a ends, at 12:00; m, late, ends where c starts, at 15:00
-    try testing.expectEqual(hm(monday, 12, 0), e[1].start_at.?);
-    try testing.expectEqual(hm(monday, 15, 0), e[4].start_at.?);
-    try testing.expectEqual(hm(monday, 12, 0), e[3].start_at.?);
-    try testing.expectEqual(hm(monday, 15, 0), e[3].end_at.?);
+    try testing.expectEqual(hm(monday, 12, 0), e[1].start_at orelse return error.TestUnexpectedNull);
+    try testing.expectEqual(hm(monday, 15, 0), e[4].start_at orelse return error.TestUnexpectedNull);
+    try testing.expectEqual(hm(monday, 12, 0), e[3].start_at orelse return error.TestUnexpectedNull);
+    try testing.expectEqual(hm(monday, 15, 0), e[3].end_at orelse return error.TestUnexpectedNull);
     // l ends at the end of its finish day
-    try testing.expectEqual(hm(monday + 1, 15, 0), e[2].start_at.?);
-    try testing.expectEqual(hm(monday + 1, 17, 0), e[2].end_at.?);
+    try testing.expectEqual(hm(monday + 1, 15, 0), e[2].start_at orelse return error.TestUnexpectedNull);
+    try testing.expectEqual(hm(monday + 1, 17, 0), e[2].end_at orelse return error.TestUnexpectedNull);
     // a can end as late as b can start, at 13:00 on Tuesday: nine working
     // hours, a working day to the nearest
     try testing.expectEqual(@as(?u32, 1), e[0].slack);
@@ -135,14 +135,14 @@ test "a chain over a holiday, a leave and a weekend, slot by slot" {
         .{ .item = &item, .id = "c", .estimate = hours(8), .assignees = &.{"ben"}, .after = &.{"b"} },
         .{ .item = &item, .id = "d", .duration = .days(1), .after = &.{"c"} },
     }, resources, .{ .start = monday });
-    try testing.expectEqual(hm(monday + 1, 13, 0), e[0].end_at.?);
+    try testing.expectEqual(hm(monday + 1, 13, 0), e[0].end_at orelse return error.TestUnexpectedNull);
     // four hours on Tuesday, four on Friday
-    try testing.expectEqual(hm(monday + 1, 13, 0), e[1].start_at.?);
-    try testing.expectEqual(hm(monday + 4, 13, 0), e[1].end_at.?);
+    try testing.expectEqual(hm(monday + 1, 13, 0), e[1].start_at orelse return error.TestUnexpectedNull);
+    try testing.expectEqual(hm(monday + 4, 13, 0), e[1].end_at orelse return error.TestUnexpectedNull);
     // four on Friday, four on Monday
-    try testing.expectEqual(hm(monday + 7, 13, 0), e[2].end_at.?);
+    try testing.expectEqual(hm(monday + 7, 13, 0), e[2].end_at orelse return error.TestUnexpectedNull);
     // a working day from 13:00 on Monday
-    try testing.expectEqual(hm(monday + 8, 13, 0), e[3].end_at.?);
+    try testing.expectEqual(hm(monday + 8, 13, 0), e[3].end_at orelse return error.TestUnexpectedNull);
     try testing.expectEqual(@as(?u16, 13 * 60), e[3].start_minute);
     try testing.expectEqual(@as(?u16, 13 * 60), e[3].end_minute);
 }

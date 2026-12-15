@@ -63,6 +63,7 @@ pub fn next(self: *Scanner) Error!Token {
             if (self.source.leaveFile()) return .{ .kind = .end_of_file, .text = "<END>", .at = at };
             return .{ .kind = .end_of_text, .text = "<EOT>", .at = at };
         }
+        // zwanzig-disable-next-line optional-unwrap -- not at a file end
         const c = self.source.peek().?;
         if (c == '#' or (c == '/' and self.source.peekAt(1) == '/')) {
             self.skipLine();
@@ -197,6 +198,7 @@ fn macroBody(self: *Scanner) Error!Token {
 fn literal(self: *Scanner) Error!Token {
     const at = self.source.here();
     const call = self.source.current();
+    // zwanzig-disable-next-line optional-unwrap -- called on a character
     const c = self.source.peek().?;
     const n: usize = if ((c == '<' or c == '>' or c == '!') and self.source.peekAt(1) == '=')
         2

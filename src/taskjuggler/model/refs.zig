@@ -51,9 +51,9 @@ pub fn check(b: *Builder, i: ?u32, n: *const Tree.Node) Error!void {
         const t = n.values[0].token;
         if (try b.ref(.task, t) == null) try b.report(.@"error", "unknown_task", t, "there is no task '{s}'", .{t.text});
     } else if (eql(u8, name, "chargeset")) {
-        try chargeset.check(b, i.?, n);
+        if (i) |at| try chargeset.check(b, at, n);
     } else if (eql(u8, name, "shift.task") or eql(u8, name, "shifts.task") or eql(u8, name, "shift.resource") or eql(u8, name, "shifts.resource")) {
-        try container(b, i.?, n);
+        if (i) |at| try container(b, at, n);
         try shifts(b, n);
     } else if (std.mem.startsWith(u8, name, "flags.")) {
         for (n.values[0].list) |item| {
@@ -73,7 +73,7 @@ pub fn check(b: *Builder, i: ?u32, n: *const Tree.Node) Error!void {
         } else false;
         if (!ok) try b.report(.@"error", "bad_timing_res", t, "the timing resolution is 5, 10, 15, 20, 30 or 60 minutes", .{});
         const most = zones.largestSlot(timezone(b));
-        if (ok and t.value.integer > most) try b.report(.@"error", "too_large_timing_res", t, "the timing resolution is at most {d} minutes in the time zone {s}", .{ most, timezone(b).? });
+        if (ok and t.value.integer > most) try b.report(.@"error", "too_large_timing_res", t, "the timing resolution is at most {d} minutes in the time zone {s}", .{ most, timezone(b) orelse "UTC" });
     }
 }
 

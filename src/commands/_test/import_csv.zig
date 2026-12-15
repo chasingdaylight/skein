@@ -195,8 +195,8 @@ test "import csv on the command line" {
     const i = (try cli.parse(a, &.{ "import", "csv", "in.csv", "--type", "swe", "--to", "standard", "--id-column", "Key", "--replace" })).import;
     try testing.expectEqual(.csv, i.format);
     try testing.expectEqualStrings("in.csv", i.paths[0]);
-    try testing.expectEqualStrings("swe", i.item_type.?);
-    try testing.expectEqualStrings("Key", i.id_column.?);
+    try testing.expectEqualStrings("swe", i.item_type orelse return error.TestUnexpectedNull);
+    try testing.expectEqualStrings("Key", i.id_column orelse return error.TestUnexpectedNull);
     try testing.expect(i.replace);
     try testing.expectEqualStrings("import csv: name one CSV file", (try cli.parse(a, &.{ "import", "csv" })).misuse);
     try testing.expectEqualStrings("--type does not go with import", (try cli.parse(a, &.{ "import", "doorstop", "docs", "--type", "x" })).misuse);

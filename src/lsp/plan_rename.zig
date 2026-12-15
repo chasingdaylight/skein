@@ -84,7 +84,7 @@ fn editsOf(s: *Server, a: Allocator, o: *plan_file.Opened, i: u32, new: []const 
     const prop = plan.get(i);
     if (!isId(new)) return .{ .refused = try a.print("'{s}' is no ID: letters, digits and underscores, not first a digit", .{new}) };
     if (plan_ids.idToken(prop) == null) return .{ .refused = try a.print("the {t} {s} has no ID written", .{ prop.kind, prop.full_id }) };
-    const full = if (plan_ids.nested(prop.kind) and prop.parent != null) try a.print("{s}.{s}", .{ plan.get(prop.parent.?).full_id, new }) else new;
+    const full = if (if (plan_ids.nested(prop.kind)) prop.parent else null) |up| try a.print("{s}.{s}", .{ plan.get(up).full_id, new }) else new;
     if (plan.find(prop.kind, full) != null) return .{ .refused = try a.print("there is a {t} {s} already", .{ prop.kind, full }) };
 
     var by_file: std.array_hash_map.String(std.ArrayList(protocol.TextEdit)) = .empty;
@@ -115,10 +115,12 @@ fn keepSkeinIds(a: Allocator, o: *plan_file.Opened, i: u32, by_file: *std.array_
     const written = if (prop.value("Skein", null)) |v| !v.inherited else false;
     if (!written) {
         if (plan.extendsTask("Skein")) {
+            // zwanzig-disable-next-line optional-unwrap -- a task is declared by a node: only the top level has none
             const change = switch (try edit.addAttribute(a, &o.plan.texts, prop.node.?, try a.print("Skein \"{s}\"", .{prop.full_id}))) {
                 .change => |c| c,
                 .refused => |r| return try edit.why(a, r),
             };
+            // zwanzig-disable-next-line optional-unwrap -- an edit changes one of the texts it was given
             const text = o.plan.texts.get(change.file).?;
             try add(a, by_file, change.file, .{ .start = plan_file.positionOf(text, change.start), .end = plan_file.positionOf(text, change.end) }, change.text);
         } else if (isNamed(&o.ws, prop.full_id)) {

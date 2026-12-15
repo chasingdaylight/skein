@@ -88,9 +88,9 @@ test "a source's item files are in the order of an attribute it names" {
     const root = try dir.realPathFileAlloc(testing.io, ".", a);
     _ = try render.run(a, testing.io, .{ .common = .{ .root = root }, .out = try a.print("{s}/site", .{root}), .format = .html });
     const front = try read(a, dir, "site/index.html");
-    const one = std.mem.find(u8, front, ">SRS-004<").?;
-    const nine = std.mem.find(u8, front, ">SRS-002<").?;
-    const ten = std.mem.find(u8, front, ">SRS-001<").?;
-    const none = std.mem.find(u8, front, ">SRS-003<").?;
+    const one = std.mem.find(u8, front, ">SRS-004<") orelse return error.TestUnexpectedNull;
+    const nine = std.mem.find(u8, front, ">SRS-002<") orelse return error.TestUnexpectedNull;
+    const ten = std.mem.find(u8, front, ">SRS-001<") orelse return error.TestUnexpectedNull;
+    const none = std.mem.find(u8, front, ">SRS-003<") orelse return error.TestUnexpectedNull;
     try testing.expect(one < nine and nine < ten and ten < none);
 }

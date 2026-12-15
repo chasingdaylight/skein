@@ -65,12 +65,10 @@ pub fn load(arena: Allocator, io: Io, root: Io.Dir, report: *Report) Allocator.E
 }
 
 fn read(self: *Overlay, arena: Allocator, table: *const toml.Table) !void {
-    for (table.keys()) |issue| {
-        const fields = table.get(issue).?;
+    for (table.keys(), table.values()) |issue, fields| {
         if (fields != .table) return error.NotRecords;
-        for (fields.table.keys()) |name| {
+        for (fields.table.keys(), fields.table.values()) |name, v| {
             const field = std.meta.stringToEnum(Field, name) orelse return error.NotRecords;
-            const v = fields.table.get(name).?;
             if (v != .table) return error.NotRecords;
             const base = v.table.get("base") orelse return error.NotRecords;
             const value = v.table.get("value") orelse return error.NotRecords;
@@ -163,7 +161,7 @@ test "deviations are written as sorted lines and read back" {
     const again = try load(a, testing.io, tmp.dir, &report);
     try testing.expect(report.ok());
     try testing.expectEqual(2, again.entries.items.len);
-    try testing.expectEqualStrings("bob,carol", again.get("example/plan#12", .assignees).?.value);
+    try testing.expectEqualStrings("bob,carol", (again.get("example/plan#12", .assignees) orelse return error.TestUnexpectedNull).value);
     try testing.expectEqual(null, again.get("example/plan#13", .state));
     var changed = again;
     try testing.expect(changed.remove("example/plan#12", .state));

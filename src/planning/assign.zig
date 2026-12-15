@@ -152,9 +152,9 @@ test "choices: handles, teams for their members, and alternatives" {
     try testing.expectEqualStrings("ben", got[3][2]);
     try testing.expectEqualStrings("eve", got[4][0]);
     try testing.expectEqual(5, (try handles(a, got)).len);
-    try testing.expectEqual(.least_booked, Select.parse("least-booked").?);
+    try testing.expectEqual(.least_booked, Select.parse("least-booked") orelse return error.TestUnexpectedNull);
     try testing.expectEqual(null, Select.parse("least_booked"));
-    try testing.expectEqual(.random, Select.parse("random").?);
+    try testing.expectEqual(.random, Select.parse("random") orelse return error.TestUnexpectedNull);
     try testing.expectEqual(null, Select.parse("minloaded"));
-    try testing.expectEqual(.least_booked, Select.ofTaskJuggler("minloaded").?);
+    try testing.expectEqual(.least_booked, Select.ofTaskJuggler("minloaded") orelse return error.TestUnexpectedNull);
 }

@@ -45,6 +45,7 @@ pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Approve) !Workspace.Ou
 
     var files: std.ArrayList([]const u8) = .empty;
     for (options.ids) |id| {
+        // zwanzig-disable-next-line optional-unwrap -- IDs the graph lacks were refused above
         const item = ws.graph.find(id).?;
         const item_type = ws.project.schema.itemType(item.type_name) orelse return .{
             .text = try arena.print("skein: '{s}' is of a type the schema does not have\n", .{id}),
@@ -93,7 +94,8 @@ pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Approve) !Workspace.Ou
     }
     // a type that asks for signed approvals: say how
     for (options.ids) |id| {
-        const item_type = ws.project.schema.itemType(ws.graph.find(id).?.type_name).?;
+        const item = ws.graph.find(id) orelse continue;
+        const item_type = ws.project.schema.itemType(item.type_name) orelse continue;
         if (signatures.needed(item_type, options.as)) return .{ .text = try arena.print("{s}skein: these approvals must be signed: commit them with git commit -S, or approve with --sign\n", .{said}) };
     }
     return .{ .text = said };

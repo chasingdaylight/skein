@@ -43,7 +43,7 @@ pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Diff) !Workspace.Outco
     if (options.impact) {
         var ignored: Report = .{ .arena = arena };
         const reviews = try Reviews.load(arena, io, ws.root, &ignored);
-        view.impact = .{ .reached = try changes.reached(arena, &ws.graph, found) };
+        const reached = try changes.reached(arena, &ws.graph, found);
         var suspect: std.ArrayList(Suspect) = .empty;
         var cited: std.ArrayList(Cited) = .empty;
         for (found) |c| {
@@ -59,8 +59,7 @@ pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Diff) !Workspace.Outco
                 try cited.append(arena, .{ .set = citation.set, .file = citation.file, .line = citation.line, .target = c.id });
             }
         }
-        view.impact.?.suspect = suspect.items;
-        view.impact.?.cited = cited.items;
+        view.impact = .{ .reached = reached, .suspect = suspect.items, .cited = cited.items };
     }
     return .{ .text = if (options.json) try view.json() else try view.text() };
 }

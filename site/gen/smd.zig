@@ -93,8 +93,7 @@ pub fn render(
             try html.append(arena, '\n');
             continue;
         }
-        if (quote.len == 0 and headingLevel(line) != null) {
-            const level = headingLevel(line).?;
+        if (if (quote.len == 0) headingLevel(line) else null) |level| {
             const words_md = std.mem.trim(u8, line[level..], " ");
             const words = try plain.text(arena, words_md);
             const id = try uniqueId(arena, &ids, words);
@@ -213,7 +212,7 @@ fn nextAttr(block: []const u8, from: usize) ?Attr {
         const at = std.mem.findPos(u8, block, from, name) orelse continue;
         const start = at + name.len;
         const end = std.mem.findScalarPos(u8, block, start, '"') orelse continue;
-        if (best == null or start < best.?.value_start) best = .{ .value_start = start, .value_end = end };
+        if (if (best) |had| start < had.value_start else true) best = .{ .value_start = start, .value_end = end };
     }
     return best;
 }

@@ -169,7 +169,7 @@ fn approveItem(arena: Allocator, c: *Context, ws: *Workspace, value: json.Value)
         const now = std.Io.Clock.real.now(c.site.io).toSeconds();
         fresh = u.again and u.at_unix >= now - sign_in.fresh_seconds;
         const item_type = ws.project.schema.itemType(item.type_name);
-        const needs = item_type != null and signatures.needed(item_type.?, if (role.len > 0) role else null);
+        const needs = if (item_type) |t| signatures.needed(t, if (role.len > 0) role else null) else false;
         if (needs and ws.project.workflow.approve_sign_in == .again and !fresh) {
             return reply(arena, .{ .@"error" = "skein serve: this approval must be signed: sign in again to give it", .again = true });
         }

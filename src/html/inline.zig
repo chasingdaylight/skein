@@ -335,7 +335,7 @@ fn bareUrl(r: Renderer, s: []const u8, i: usize, plain: usize) Error!?usize {
     // punctuation at the end belongs to the sentence
     while (end > i and std.mem.findScalar(u8, ".,:;!?'\")", s[end - 1]) != null) end -= 1;
     const url = s[i..end];
-    if (std.mem.find(u8, url, "://").? + 3 >= url.len) return null;
+    if ((std.mem.find(u8, url, "://") orelse return null) + 3 >= url.len) return null;
     try r.text(s[plain..i]);
     try r.out.appendSlice(r.arena, "<a href=\"");
     try attribute(r.arena, r.out, url);

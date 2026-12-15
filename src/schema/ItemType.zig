@@ -87,6 +87,7 @@ pub fn read(r: Reader, name: []const u8) Reader.Error!ItemType {
     out.verification = try r.strings("verification");
     // `approval = [statuses]`, or `[approval]` with `statuses` and the `roles` that approve
     if (r.table.get("approval")) |v| if (v == .table) {
+        // zwanzig-disable-next-line optional-unwrap -- the key holds a table
         const t = (try r.child("approval")).?;
         try t.known(&.{ "statuses", "roles", "approvers", "signed", "in_order" });
         out.approval = try t.strings("statuses");
@@ -109,6 +110,7 @@ pub fn read(r: Reader, name: []const u8) Reader.Error!ItemType {
         if (t.table.get("approvers")) |a| switch (a) {
             .array => out.approvers = try t.strings("approvers"),
             .table => {
+                // zwanzig-disable-next-line optional-unwrap -- the key holds a table
                 const by_role = (try t.child("approvers")).?;
                 var list: std.ArrayList(RoleApprovers) = .empty;
                 for (by_role.table.keys()) |role| {
@@ -165,16 +167,18 @@ pub fn read(r: Reader, name: []const u8) Reader.Error!ItemType {
         out.attributes = list.items;
     }
     if (try r.child("example")) |e| {
-        out.example = try Example.read(e);
-        if (out.categories.len > 0 and !names.contains(out.categories, out.example.?.rejects)) try e.complain("rejects", "'{s}' is not one of the categories", .{out.example.?.rejects});
-        if (out.example.?.message) |m| {
+        const example = try Example.read(e);
+        out.example = example;
+        if (out.categories.len > 0 and !names.contains(out.categories, example.rejects)) try e.complain("rejects", "'{s}' is not one of the categories", .{example.rejects});
+        if (example.message) |m| {
             const declared = out.attribute(m);
-            if (declared == null or declared.?.kind != .string) try e.complain("message", "'{s}' is not a string attribute of the type", .{m});
+            if (if (declared) |had| had.kind != .string else true) try e.complain("message", "'{s}' is not a string attribute of the type", .{m});
         }
     }
     if (try r.child("planning")) |p| {
-        out.planning = try Planning.read(p, out.attributes);
-        for (out.planning.?.done) |d| if (!names.contains(out.statuses, d)) try p.complain("done", "'{s}' is not one of the statuses", .{d});
+        const planning = try Planning.read(p, out.attributes);
+        out.planning = planning;
+        for (planning.done) |d| if (!names.contains(out.statuses, d)) try p.complain("done", "'{s}' is not one of the statuses", .{d});
     }
     return out;
 }

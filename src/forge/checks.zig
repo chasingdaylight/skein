@@ -98,7 +98,7 @@ fn learnOf(arena: std.mem.Allocator, io: Io, root: Io.Dir, project: *const Proje
         else => null,
     };
     for (places) |p| {
-        const r = known.forge.ref(p.target).?;
+        const r = known.forge.ref(p.target) orelse continue;
         const entry = try known.answers.getOrPut(arena, try key(arena, r));
         // an issue of a former forge that the map does not have is not asked about
         if (!entry.found_existing) entry.value_ptr.* = if (r.unmapped) .missing else try answer(arena, io, root, git_dir, &known.forge, r, offline, &known.why);
@@ -112,7 +112,7 @@ pub fn run(arena: std.mem.Allocator, io: Io, root: Io.Dir, project: *const Proje
     var unchecked: usize = 0;
     const why = known.why;
     for (places) |p| {
-        const r = known.forge.ref(p.target).?;
+        const r = known.forge.ref(p.target) orelse continue;
         if (r.former) |former| try report.warn(p.file, p.line, p.column, "{s} '{s}', the number {s} gave, which is #{d} here now ('skein rewrite-refs' writes the new one)", .{ p.what, p.target, former, r.number });
         const a = try known.of(arena, p.target) orelse {
             unchecked += 1;

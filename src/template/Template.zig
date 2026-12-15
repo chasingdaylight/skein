@@ -94,8 +94,7 @@ pub fn info(arena: std.mem.Allocator, name: []const u8) std.mem.Allocator.Error!
     };
     if (table.get("options")) |o| if (o == .table) {
         var list: std.ArrayList(Option) = .empty;
-        for (o.table.keys()) |key| {
-            const t = o.table.get(key).?;
+        for (o.table.keys(), o.table.values()) |key, t| {
             if (t != .table) continue;
             var opt: Option = .{ .name = key };
             if (t.table.get("description")) |v| if (v == .string) {
@@ -111,12 +110,10 @@ pub fn info(arena: std.mem.Allocator, name: []const u8) std.mem.Allocator.Error!
             };
             if (t.table.get("sets")) |v| if (v == .table) {
                 var sets: std.ArrayList(Option.Sets) = .empty;
-                for (v.table.keys()) |value| {
-                    const set = v.table.get(value).?;
+                for (v.table.keys(), v.table.values()) |value, set| {
                     if (set != .table) continue;
                     var values: std.ArrayList(Value) = .empty;
-                    for (set.table.keys()) |set_name| {
-                        const s = set.table.get(set_name).?;
+                    for (set.table.keys(), set.table.values()) |set_name, s| {
                         if (s == .string) try values.append(arena, .{ .name = set_name, .value = s.string });
                     }
                     try sets.append(arena, .{ .value = value, .values = values.items });

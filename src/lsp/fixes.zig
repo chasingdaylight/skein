@@ -71,10 +71,10 @@ const testing = std.testing;
 
 test find {
     const text = "%rule[lex.a syntx]\nsee %[lex.tokne].\n+++\nstatus = \"drfat\"\n";
-    try testing.expectEqual(12, find(text, 0, "syntx").?.start.character);
-    try testing.expectEqual(1, find(text, 1, "lex.tokne").?.start.line);
+    try testing.expectEqual(12, (find(text, 0, "syntx") orelse return error.TestUnexpectedNull).start.character);
+    try testing.expectEqual(1, (find(text, 1, "lex.tokne") orelse return error.TestUnexpectedNull).start.line);
     // in front matter, lines after the problem's
-    try testing.expectEqual(3, find(text, 2, "drfat").?.start.line);
+    try testing.expectEqual(3, (find(text, 2, "drfat") orelse return error.TestUnexpectedNull).start.line);
     // a word inside another is not it
     try testing.expectEqual(null, find("lex.abc", 0, "lex.ab"));
     // nor past the next marker

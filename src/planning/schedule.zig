@@ -173,16 +173,16 @@ pub const Entry = struct {
 
     /// Its first day, and the time it starts where `setTimes` noted one
     pub fn startText(self: *const Entry, buf: *[16]u8) []const u8 {
-        return dayTime(buf, self.start.?, self.start_minute);
+        return dayTime(buf, self.start orelse return "", self.start_minute);
     }
 
     /// Its last day, and the time it ends where `setTimes` noted one
     pub fn finishText(self: *const Entry, buf: *[16]u8) []const u8 {
-        return dayTime(buf, self.finish.?, self.end_minute);
+        return dayTime(buf, self.finish orelse return "", self.end_minute);
     }
 
     pub fn critical(self: *const Entry) bool {
-        return self.slack != null and self.slack.? == 0;
+        return if (self.slack) |s| s == 0 else false;
     }
 
     /// Whether it got fewer hours than it asks
@@ -314,7 +314,7 @@ pub fn plan(arena: std.mem.Allocator, works: []const Work, resources: *const Res
             e.start = calendar.back(due, (if (w.duration) |d| d.wholeDays(calendar) else 1) -| 1);
             e.source = .forge;
         };
-        if (e.start) |s| if (first == null or s < first.?) {
+        if (e.start) |s| if (if (first) |had| s < had else true) {
             first = s;
         };
     }
@@ -327,14 +327,13 @@ pub fn plan(arena: std.mem.Allocator, works: []const Work, resources: *const Res
     // work with dates of its own is booked first, in the order of the plan
     for (entries, 0..) |*e, i| {
         const w = e.work;
-        const by_effort = e.mode == .fixed and e.start != null and w.finish == null and w.duration == null and w.elapsed == null and w.estimate != null and !w.estimate.?.isZero() and w.assignees.len > 0 and !has_children[i] and !placer.finished(i);
-        if (!by_effort) {
+        const by_effort = e.mode == .fixed and w.finish == null and w.duration == null and w.elapsed == null and w.estimated() and w.assignees.len > 0 and !has_children[i] and !placer.finished(i);
+        // a written start and an estimate: effort from that day on
+        const written = (if (by_effort) e.start else null) orelse {
             try placer.span(i);
             continue;
-        }
-        // a written start and an estimate: effort from that day on
-        const written = e.start.?;
-        if (try placer.effort(i, e.startMoment().?)) {
+        };
+        if (try placer.effort(i, e.startMoment() orelse Clock.at(written, 0))) {
             e.start = written;
             e.start_at = if (w.start_minute) |m| Clock.at(written, m) else null;
         } else e.stuck = true;

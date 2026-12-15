@@ -50,7 +50,7 @@ pub fn set(self: *Builder, key: []const u8, values: []const []const u8, line: u3
     }
     // an attribute declared with several values: given at once, or key by key
     const declared = if (self.schema.itemType(self.item.type_name)) |t| t.attribute(key) else null;
-    if (declared != null and declared.?.list) {
+    if (if (declared) |d| d.list else false) {
         for (self.attributes.items) |*a| {
             if (!std.mem.eql(u8, a.name, key)) continue;
             a.values = try std.mem.concat(self.arena, []const u8, &.{ a.values, values });

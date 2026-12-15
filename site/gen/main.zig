@@ -75,7 +75,7 @@ pub fn main(init: std.process.Init) !void {
         const page_version = if (page.edition()) |release| try arena.print("Skein {s}", .{release}) else version;
         const rendered = try smd.render(arena, pages, page, date, page_version, &report);
         try write(arena, io, generated, try arena.print("{s}.smd", .{page.site}), rendered.text);
-        if (page.former) |former| try write(arena, io, moved, former, try redirects.render(arena, page));
+        if (page.former) |former| try write(arena, io, moved, former, try redirects.render(arena, former, page));
         try entries.append(arena, .{
             .page = page,
             .headings = rendered.headings,

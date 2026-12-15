@@ -56,7 +56,7 @@ test "an item as text: itself, its links both ways, references, citations, above
     const out = try trace.run(a, testing.io, .{ .common = .{ .root = root }, .id = "lex.comment" });
     try testing.expectEqual(.ok, out.status);
     // the fingerprint is the item's own; its value is not the point here
-    const fp_at = std.mem.find(u8, out.text, "fingerprint ").? + "fingerprint ".len;
+    const fp_at = (std.mem.find(u8, out.text, "fingerprint ") orelse return error.TestUnexpectedNull) + "fingerprint ".len;
     const shown = try std.mem.concat(a, u8, &.{ out.text[0..fp_at], "(...)", out.text[fp_at + 32 ..] });
     try testing.expectEqualStrings(
         \\lex.comment  (rule, syntax, draft)
@@ -95,7 +95,7 @@ test "an item as JSON" {
     const root = try tmp.dir.realPathFileAlloc(testing.io, ".", a);
 
     const out = try trace.run(a, testing.io, .{ .common = .{ .root = root }, .id = "c.comment", .json = true });
-    const fp_at = std.mem.find(u8, out.text, "\"fingerprint\": \"").? + "\"fingerprint\": \"".len;
+    const fp_at = (std.mem.find(u8, out.text, "\"fingerprint\": \"") orelse return error.TestUnexpectedNull) + "\"fingerprint\": \"".len;
     const shown = try std.mem.concat(a, u8, &.{ out.text[0..fp_at], "(...)", out.text[fp_at + 32 ..] });
     try testing.expectEqualStrings(
         \\{

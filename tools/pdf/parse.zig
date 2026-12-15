@@ -239,10 +239,10 @@ test Parser {
     defer arena.deinit();
     var p: Parser = .{ .arena = arena.allocator(), .src = "<< /Type /Page /Kids [3 0 R 4 0 R] /T (a\\(b\\)) /H <48 69> /N -1.5 >> BT" };
     const v = try p.value();
-    try std.testing.expectEqualStrings("Page", v.get("Type").?.name);
-    try std.testing.expectEqual(4, v.get("Kids").?.array[1].ref.num);
-    try std.testing.expectEqualStrings("a(b)", v.get("T").?.string);
-    try std.testing.expectEqualStrings("Hi", v.get("H").?.string);
-    try std.testing.expectEqual(-1.5, v.get("N").?.number);
+    try std.testing.expectEqualStrings("Page", (v.get("Type") orelse return error.TestUnexpectedNull).name);
+    try std.testing.expectEqual(4, (v.get("Kids") orelse return error.TestUnexpectedNull).array[1].ref.num);
+    try std.testing.expectEqualStrings("a(b)", (v.get("T") orelse return error.TestUnexpectedNull).string);
+    try std.testing.expectEqualStrings("Hi", (v.get("H") orelse return error.TestUnexpectedNull).string);
+    try std.testing.expectEqual(-1.5, (v.get("N") orelse return error.TestUnexpectedNull).number);
     try std.testing.expectEqualStrings("BT", (try p.value()).operator);
 }

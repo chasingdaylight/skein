@@ -275,15 +275,15 @@ fn periods(p: Reader) Reader.Error![]const Period {
         try one.known(&.{ "from", "to", "share", "hours", "workdays" });
         const first = if (one.table.get("from")) |v| dateOf(v) else null;
         const last = if (one.table.get("to")) |v| dateOf(v) else null;
-        if (first == null or last == null or last.? < first.?) {
+        const span = ordered(first, last) orelse {
             try one.complain("from", "a period needs its first and last day: from = 2027-04-01, to = 2027-06-30", .{});
             continue;
-        }
+        };
         const share = try atLeastZero(one, "share");
         const hours = try atLeastZero(one, "hours");
         if (share != null and hours != null) try one.complain("hours", "give a share or hours a week, not both", .{});
         if (share == null and hours == null and one.table.get("workdays") == null) try one.complain("from", "a period needs what is other in it: share, hours or workdays", .{});
-        try out.append(p.arena, .{ .first = first.?, .last = last.?, .share = share, .weekly_hours = if (share == null) hours else null, .workdays = try workdays(one) });
+        try out.append(p.arena, .{ .first = span[0], .last = span[1], .share = share, .weekly_hours = if (share == null) hours else null, .workdays = try workdays(one) });
     }
     return out.items;
 }
@@ -307,6 +307,13 @@ fn number(r: Reader, key: []const u8) Reader.Error!?f64 {
             return null;
         },
     };
+}
+
+/// The days from first to last, when both are given and in order
+fn ordered(first: ?day.Day, last: ?day.Day) ?[2]day.Day {
+    const f = first orelse return null;
+    const l = last orelse return null;
+    return if (l < f) null else .{ f, l };
 }
 
 fn dateOf(v: toml.Value) ?day.Day {
@@ -352,11 +359,11 @@ fn ranges(r: Reader, key: []const u8) Reader.Error![]const Calendar.Range {
         };
         const first = dateOf(pair[0]);
         const last = dateOf(pair[1]);
-        if (first == null or last == null or last.? < first.?) {
+        const span = ordered(first, last) orelse {
             try r.complain(key, message, .{});
             return &.{};
-        }
-        try out.append(r.arena, .{ .first = first.?, .last = last.? });
+        };
+        try out.append(r.arena, .{ .first = span[0], .last = span[1] });
     }
     return out.items;
 }

@@ -62,7 +62,7 @@ test "the journal by task, with the task's issue and its comments" {
     var at: usize = 0;
     for (parts) |p| {
         try expectContains(page[at..], p);
-        at += std.mem.find(u8, page[at..], p).? + p.len;
+        at += (std.mem.find(u8, page[at..], p) orelse return error.TestUnexpectedNull) + p.len;
     }
     try expectContains(page, "**[Design](../plan.tjp#design)**\n\n- **2027-03-02 09:00");
 }

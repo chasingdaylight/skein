@@ -127,15 +127,15 @@ test "an issue as Forgejo's API gives it" {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
-    const issue = github.parse(a, "{\"number\": 4, \"title\": \"Parse\", \"state\": \"open\", \"pull_request\": null, \"assignees\": [{\"login\": \"ann\"}], \"milestone\": {\"id\": 3, \"title\": \"v1\", \"due_on\": \"2027-03-12T00:00:00Z\"}}").?;
+    const issue = github.parse(a, "{\"number\": 4, \"title\": \"Parse\", \"state\": \"open\", \"pull_request\": null, \"assignees\": [{\"login\": \"ann\"}], \"milestone\": {\"id\": 3, \"title\": \"v1\", \"due_on\": \"2027-03-12T00:00:00Z\"}}") orelse return error.TestUnexpectedNull;
     try std.testing.expectEqualStrings("Parse", issue.title);
     try std.testing.expect(issue.open);
     try std.testing.expect(!issue.pull);
     try std.testing.expectEqualStrings("ann", issue.assignees[0]);
-    try std.testing.expectEqualStrings("2027-03-12", issue.due.?);
-    const pr = github.parse(a, "{\"title\": \"T\", \"state\": \"closed\", \"pull_request\": {\"merged\": true}, \"assignees\": null}").?;
+    try std.testing.expectEqualStrings("2027-03-12", issue.due orelse return error.TestUnexpectedNull);
+    const pr = github.parse(a, "{\"title\": \"T\", \"state\": \"closed\", \"pull_request\": {\"merged\": true}, \"assignees\": null}") orelse return error.TestUnexpectedNull;
     try std.testing.expect(pr.pull);
-    try std.testing.expectEqual(3, milestoneIn(a, "[{\"id\": 2, \"title\": \"v0\"}, {\"id\": 3, \"title\": \"v1\"}]", "v1").?);
+    try std.testing.expectEqual(3, milestoneIn(a, "[{\"id\": 2, \"title\": \"v0\"}, {\"id\": 3, \"title\": \"v1\"}]", "v1") orelse return error.TestUnexpectedNull);
     try std.testing.expectEqual(null, milestoneIn(a, "[]", "v1"));
 }
 
