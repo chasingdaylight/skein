@@ -13,7 +13,7 @@ const template_documents = @import("../template/documents.zig");
 const Workspace = @import("../commands/Workspace.zig");
 
 /// A line each, without a list marker; none when the project is set up
-pub fn list(io: Io, arena: std.mem.Allocator, ws: *const Workspace) ![]const []const u8 {
+pub fn list(arena: std.mem.Allocator, io: Io, ws: *const Workspace) ![]const []const u8 {
     var out: std.ArrayList([]const u8) = .empty;
     for (ws.report.problems.items) |p| {
         if (std.mem.find(u8, p.message, "needs the option") != null) try out.append(arena, try arena.print("Give the template's option in `.skein/config.toml`: {s}.", .{p.message}));
@@ -47,23 +47,23 @@ pub fn list(io: Io, arena: std.mem.Allocator, ws: *const Workspace) ![]const []c
         const shown = skeletons.items[0..@min(skeletons.items.len, 6)];
         try out.append(arena, try arena.print("Fill in the documents that are still the template's skeletons ({d}: {s}{s}), or remove those the project's tailoring leaves out.", .{ skeletons.items.len, try std.mem.join(arena, ", ", shown), if (skeletons.items.len > shown.len) ", ..." else "" }));
     }
-    if (!try hasCi(io, arena, ws.root)) try out.append(arena, "Add a CI job that runs `skein check` and `skein coverage` (see \"In continuous integration\" in Skein's `docs/commands.md`).");
+    if (!try hasCi(arena, io, ws.root)) try out.append(arena, "Add a CI job that runs `skein check` and `skein coverage` (see \"In continuous integration\" in Skein's `docs/commands.md`).");
     return out.items;
 }
 
 /// Whether a GitHub, GitLab or Forgejo workflow of the project, or of the
 /// repository it is in, runs skein
-fn hasCi(io: Io, arena: std.mem.Allocator, root: Io.Dir) !bool {
-    if (try runsSkein(io, arena, root)) return true;
+fn hasCi(arena: std.mem.Allocator, io: Io, root: Io.Dir) !bool {
+    if (try runsSkein(arena, io, root)) return true;
     // a project in a directory git ignores is not the repository's
     if (try git.output(arena, io, root, &.{ "check-ignore", "-q", "." }) != null) return false;
     const top_out = try git.output(arena, io, root, &.{ "rev-parse", "--show-toplevel" }) orelse return false;
     var top = Io.Dir.cwd().openDir(io, std.mem.trim(u8, top_out, " \r\n"), .{}) catch return false;
     defer top.close(io);
-    return runsSkein(io, arena, top);
+    return runsSkein(arena, io, top);
 }
 
-fn runsSkein(io: Io, arena: std.mem.Allocator, root: Io.Dir) !bool {
+fn runsSkein(arena: std.mem.Allocator, io: Io, root: Io.Dir) !bool {
     if (root.readFileAlloc(io, ".gitlab-ci.yml", arena, .limited(1 << 22))) |text| {
         if (std.mem.find(u8, text, "skein") != null) return true;
     } else |_| {}
