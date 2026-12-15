@@ -38,24 +38,6 @@ pub const Kind = enum {
     end_of_file,
     /// the end of all the text
     end_of_text,
-
-    /// The kind's name in an error that expects it, as tj3 names it
-    pub fn tjName(kind: Kind) []const u8 {
-        return switch (kind) {
-            .id => ":ID",
-            .id_with_colon => ":ID_WITH_COLON",
-            .absolute_id => ":ABSOLUTE_ID",
-            .date => ":DATE",
-            .time => ":TIME",
-            .float => ":FLOAT",
-            .integer => ":INTEGER",
-            .string => ":STRING",
-            .literal => ":LITERAL",
-            .macro_body => ":MACRO",
-            .end_of_file => "<END>",
-            .end_of_text => "<EOT>",
-        };
-    }
 };
 
 pub const Value = union(enum) {

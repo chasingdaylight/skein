@@ -122,18 +122,3 @@ pub fn write(a: Allocator, io: Io, ws: *const Workspace, files: []const File) Al
     for (files) |f| ws.root.writeFile(io, .{ .sub_path = f.path, .data = f.text }) catch return try a.print("{s} cannot be written", .{f.path});
     return null;
 }
-
-/// Sets `values` for the task `item` is and writes the files; the files
-/// written, or why not
-pub fn set(a: Allocator, io: Io, ws: *const Workspace, item: *const Item, values: []const Value) Allocator.Error!Result([]const File) {
-    const o = switch (try open(io, a, ws, item)) {
-        .ok => |x| x,
-        .refused => |why| return .{ .refused = why },
-    };
-    const files = switch (try edits(a, ws, o, values)) {
-        .ok => |f| f,
-        .refused => |why| return .{ .refused = why },
-    };
-    if (try write(io, a, ws, files)) |why| return .{ .refused = why };
-    return .{ .ok = files };
-}

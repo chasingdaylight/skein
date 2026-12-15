@@ -217,6 +217,7 @@ jobs:
         shell: bash
         run: |
           grep -q "^Usage: skein" <<< "$(./zig-out/bin/skein --help)"
+          grep -qx check <<< "$(printf 'chec\n' | ./zig-out/bin/skein __complete)"
           body='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"rootUri":null,"capabilities":{}}}'
           # exit after shutdown, or the server ends with 1, as the protocol says
           end='{"jsonrpc":"2.0","id":2,"method":"shutdown"}'

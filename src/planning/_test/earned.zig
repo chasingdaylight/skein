@@ -31,7 +31,7 @@ const resources: Resources = .{
     .currency = "EUR",
 };
 
-fn hours(h: f64) amount.Amount {
+fn hours(comptime h: f64) amount.Amount {
     return .{ .value = h, .unit = .h };
 }
 

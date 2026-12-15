@@ -60,7 +60,7 @@ pub const Attr = struct {
 };
 
 /// `keyword` with the flags of `flags`, as `"sgp"`
-fn a(keyword: *const Keyword, comptime flags: []const u8) Attr {
+fn a(comptime keyword: *const Keyword, comptime flags: []const u8) Attr {
     var out: Attr = .{ .keyword = keyword };
     for (flags) |f| switch (f) {
         's' => out.scenario = true,

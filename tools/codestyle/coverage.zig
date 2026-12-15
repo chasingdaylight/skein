@@ -104,7 +104,7 @@ fn lineNumbers(arena: Allocator, e: *const xml.Element, out: *std.ArrayList(u32)
 
 /// What of the Zig file `source` the report leaves out: each function with
 /// no reported line, or the whole file when `reported` is null and it has
-/// such a function. Functions that return `type`, and inline functions of
+/// such a function. Functions that return `type`, and functions of
 /// compile-time parameters alone, run at compile time and are left alone, so
 /// a file of types and tables alone is never reported.
 pub fn gaps(a: Allocator, source: [:0]const u8, reported: ?[]const u32) Allocator.Error![]Gap {
@@ -142,10 +142,10 @@ fn functionGaps(a: Allocator, source: [:0]const u8, have: []const u32) Allocator
     return out.items;
 }
 
-/// Whether `proto` is an inline function whose parameters are all `comptime`
+/// Whether `proto` has parameters, all `comptime`; such a function the
+/// tests compile is evaluated at compile time or instantiated with no run-time
+/// argument, and then it has lines in the report
 fn atCompileTime(tree: *const Ast, proto: Ast.full.FnProto) bool {
-    const t = proto.extern_export_inline_token orelse return false;
-    if (tree.tokenTag(t) != .keyword_inline) return false;
     var any = false;
     var it = proto.iterate(tree);
     while (it.next()) |param| {
