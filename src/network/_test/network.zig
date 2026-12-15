@@ -15,6 +15,7 @@ const jsonrpc = @import("../../lsp/jsonrpc.zig");
 const uri_paths = @import("../../lsp/uri.zig");
 const git_program = @import("../../git.zig");
 const Network = @import("../Network.zig");
+const Workspace = @import("../../commands/Workspace.zig");
 
 const Fixture = struct {
     arena: std.heap.ArenaAllocator,
@@ -94,7 +95,7 @@ const Fixture = struct {
         return (try check_command.run(testing.io, self.arena.allocator(), .{ .root = self.site, .state = state, .offline = offline })).text;
     }
 
-    fn pin(self: *Fixture, name: ?[]const u8, revision: ?[]const u8) !@import("../../commands/Workspace.zig").Outcome {
+    fn pin(self: *Fixture, name: ?[]const u8, revision: ?[]const u8) !Workspace.Outcome {
         return pin_command.run(testing.io, self.arena.allocator(), .{ .common = .{ .root = self.site }, .name = name, .revision = revision });
     }
 

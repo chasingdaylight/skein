@@ -5,8 +5,6 @@
 //! that tj3 agrees. Counts
 //! in the plan's wall-clock time: the host's time zone changes nothing.
 
-const std = @import("std");
-
 const Calendar = @import("Calendar.zig");
 const day = @import("day.zig");
 const Day = day.Day;

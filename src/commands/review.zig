@@ -14,7 +14,6 @@ const Graph = @import("../graph/Graph.zig");
 const Reviews = @import("../graph/Reviews.zig");
 const Schema = @import("../schema/Schema.zig");
 const Workspace = @import("Workspace.zig");
-const fingerprint = @import("../graph/fingerprint.zig");
 
 pub const Direction = enum {
     /// the links of the items named

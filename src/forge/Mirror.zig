@@ -67,7 +67,7 @@ pub const Data = struct {
 /// Writes `data` as the mirror under `root`, replacing what was mirrored; the
 /// directory ignores itself in git unless `committed`
 pub fn save(io: Io, arena: std.mem.Allocator, root: Io.Dir, data: Data, committed: bool) !void {
-    root.deleteTree(io, dir) catch {};
+    try root.deleteTree(io, dir);
     try root.createDirPath(io, dir ++ "/issues");
     try root.createDirPath(io, dir ++ "/pulls");
     try root.createDirPath(io, dir ++ "/milestones");

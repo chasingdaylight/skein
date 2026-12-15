@@ -14,6 +14,7 @@ const Forge = @import("Forge.zig");
 const env = @import("../env.zig");
 const github = @import("github.zig");
 const tool = @import("tool.zig");
+const Found = @import("found.zig").Found;
 
 pub const Reply = github.Reply;
 
@@ -40,10 +41,6 @@ fn live(io: Io, arena: std.mem.Allocator, r: Request) anyerror!Reply {
         .raw, .percent_encoded => |s| s,
     } else r.url;
     return tool.httpsSendAs(io, arena, r.method, r.url, &headers, r.payload, r.content_type, host, "Jama");
-}
-
-pub fn Found(comptime T: type) type {
-    return union(enum) { found: T, missing, failed: []const u8 };
 }
 
 pub const Client = struct {

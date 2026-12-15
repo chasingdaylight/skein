@@ -1,7 +1,6 @@
 //! TaskJuggler's shifts: of resources, tasks and allocations.
 
 // req: planning.tj.shifts
-const std = @import("std");
 
 const availability = @import("availability.zig");
 const plan_time = @import("plan_time.zig");

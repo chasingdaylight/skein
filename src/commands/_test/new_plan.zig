@@ -6,6 +6,7 @@ const std = @import("std");
 const testing = std.testing;
 
 const new_command = @import("../new.zig");
+const cli = @import("../../cli.zig");
 
 fn write(dir: std.Io.Dir, path: []const u8, data: []const u8) !void {
     if (std.Io.Dir.path.dirname(path)) |parent| try dir.createDirPath(testing.io, parent);
@@ -43,7 +44,7 @@ test "a new work item is a task of the plan: in its parent, after the last, with
     try write(tmp.dir, "docs/work.md", "The work is in the plan.\n");
     try write(tmp.dir, "plan.tjp", plan_text);
     const root = try tmp.dir.realPathFileAlloc(testing.io, ".", a);
-    const common: @import("../../cli.zig").Common = .{ .root = root };
+    const common: cli.Common = .{ .root = root };
 
     const wire = try new_command.run(testing.io, a, .{ .common = common, .type_name = "task", .id = "t.wire" });
     const barn = try new_command.run(testing.io, a, .{ .common = common, .type_name = "task", .id = "barn" });

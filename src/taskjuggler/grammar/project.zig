@@ -11,7 +11,6 @@ const list = P.list;
 const block = P.block;
 const word = P.word;
 const date = P.date;
-const duration = P.duration;
 
 /// `[<id>] <name>`: the ID is left out when a string comes first
 pub const header: []const P.Part = &.{ optional(&.{id("id")}), string("name") };

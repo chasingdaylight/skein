@@ -14,7 +14,6 @@ const std = @import("std");
 const Token = @import("../Token.zig");
 const Tree = @import("../grammar/Tree.zig");
 const Builder = @import("Builder.zig");
-const Property = @import("Property.zig");
 const chargeset = @import("chargeset.zig");
 const values = @import("../values.zig");
 const zones = @import("../zones.zig");

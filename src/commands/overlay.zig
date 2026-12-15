@@ -10,6 +10,7 @@ const Overlay = @import("../forge/Overlay.zig");
 const Workspace = @import("Workspace.zig");
 const checks = @import("../forge/checks.zig");
 const cli = @import("../cli.zig");
+const Project = @import("../Project.zig");
 
 pub fn run(io: Io, arena: std.mem.Allocator, options: cli.OverlayCommand) !Workspace.Outcome {
     var ws = switch (try Workspace.open(io, arena, options.common)) {
@@ -28,7 +29,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.OverlayCommand) !Works
         for (overlay.entries.items) |e| try out.print(arena, "{s}  {t}: '{s}' -> '{s}'\n", .{ e.issue, e.field, e.base, e.value });
         return .{ .text = out.items };
     };
-    const forge = ws.project.forge orelse return misuse(arena, "the project names no forge: add [forge] to {s}", .{@import("../Project.zig").config_file});
+    const forge = ws.project.forge orelse return misuse(arena, "the project names no forge: add [forge] to {s}", .{Project.config_file});
     const key = try Overlay.canonical(arena, &forge, target) orelse return misuse(arena, "'{s}' is no issue: write it #12 or owner/repo#12", .{target});
     const field_name = options.field orelse return misuse(arena, "say which field: assignees, milestone or state", .{});
     const field = std.meta.stringToEnum(Overlay.Field, field_name) orelse return misuse(arena, "'{s}' is no field of an issue skein writes: assignees, milestone or state", .{field_name});

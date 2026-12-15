@@ -12,6 +12,8 @@ const result_command = @import("../../commands/result.zig");
 const render_command = @import("../../commands/render.zig");
 const Results = @import("../Results.zig");
 const trace_command = @import("../../commands/trace.zig");
+const git_program = @import("../../git.zig");
+const approve = @import("../../commands/approve.zig");
 
 fn write(dir: std.Io.Dir, path: []const u8, data: []const u8) !void {
     if (std.Io.Dir.path.dirname(path)) |parent| try dir.createDirPath(testing.io, parent);
@@ -216,7 +218,6 @@ test "a recorded result: by git's user, today, at the commit; fail and skip; a f
     try f.init();
     defer f.deinit();
     const a = f.arena.allocator();
-    const git_program = @import("../../git.zig");
     _ = try git_program.output(testing.io, a, f.tmp.dir, &.{ "init", "--quiet" });
     _ = try git_program.output(testing.io, a, f.tmp.dir, &.{ "config", "user.name", "Default Tester" });
     _ = try git_program.output(testing.io, a, f.tmp.dir, &.{ "add", "--all" });
@@ -229,7 +230,7 @@ test "a recorded result: by git's user, today, at the commit; fail and skip; a f
     _ = try result_command.run(testing.io, a, .{ .common = .{ .root = f.root }, .id = "tp.inspect", .outcome = .fail });
     _ = try result_command.run(testing.io, a, .{ .common = .{ .root = f.root }, .id = "tp.inspect", .outcome = .skip });
     const text = try f.tmp.dir.readFileAlloc(testing.io, "verification/mine.toml", a, .limited(1 << 16));
-    const today = @import("../../commands/approve.zig").today(testing.io);
+    const today = approve.today(testing.io);
     try expectContains(text, try a.print("item = \"tp.inspect\"\nresult = \"fail\"\nby = \"Default Tester\"\ndate = {d:0>4}-{d:0>2}-{d:0>2}\ncommit = \"{s}\"\n", .{ today.year, today.month, today.day, head }));
     try expectContains(text, "result = \"skip\"\n");
 }
@@ -296,7 +297,7 @@ test "JUnit XML and TAP given on the command line, with the implementation that 
         \\
     );
     const files = [_][]const u8{ try std.Io.Dir.path.join(a, &.{ f.root, "run.xml" }), try std.Io.Dir.path.join(a, &.{ f.root, "run.tap" }) };
-    const given: @import("../Results.zig").Given = .{ .files = &files, .implementation = "cesium2", .version = "0.1.0" };
+    const given: Results.Given = .{ .files = &files, .implementation = "cesium2", .version = "0.1.0" };
     const out = (try coverage_command.run(testing.io, a, .{ .common = .{ .root = f.root }, .results = given })).text;
     try expectContains(out, "results (cesium2 0.1.0): 2 of 5 passed, 2 failed, 1 untested\n");
 }

@@ -5,10 +5,6 @@
 const std = @import("std");
 const testing = std.testing;
 
-const Graph = @import("../Graph.zig");
-const Project = @import("../../Project.zig");
-const Report = @import("../../Report.zig");
-const Reviews = @import("../Reviews.zig");
 const cli = @import("../../cli.zig");
 const check_command = @import("../../commands/check.zig");
 const review_command = @import("../../commands/review.zig");

@@ -12,7 +12,6 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const json = std.json;
 
-const Calendar = @import("../planning/Calendar.zig");
 const Item = @import("../graph/Item.zig");
 const Report = @import("../Report.zig");
 const Resources = @import("../planning/Resources.zig");

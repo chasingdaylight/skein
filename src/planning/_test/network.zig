@@ -11,6 +11,7 @@ const check_command = @import("../../commands/check.zig");
 const load_command = @import("../../commands/load.zig");
 const render_command = @import("../../commands/render.zig");
 const schedule_command = @import("../../commands/schedule.zig");
+const cli = @import("../../cli.zig");
 
 fn write(dir: std.Io.Dir, path: []const u8, data: []const u8) !void {
     if (std.Io.Dir.path.dirname(path)) |parent| try dir.createDirPath(testing.io, parent);
@@ -91,8 +92,8 @@ test "a planning repository: work ordered across repositories, shared people, vi
 
     const plan_root = try dir.realPathFileAlloc(testing.io, "plan", a);
     const site_root = try dir.realPathFileAlloc(testing.io, "site", a);
-    const plan: @import("../../cli.zig").Common = .{ .root = plan_root, .state = .working };
-    const site: @import("../../cli.zig").Common = .{ .root = site_root, .state = .working };
+    const plan: cli.Common = .{ .root = plan_root, .state = .working };
+    const site: cli.Common = .{ .root = site_root, .state = .working };
 
     // the plan's schedule places the others' work after its kickoff, two days from the 1st
     const said = (try schedule_command.run(testing.io, a, .{ .common = plan })).text;

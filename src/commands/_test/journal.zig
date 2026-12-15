@@ -14,6 +14,7 @@ const journal_command = @import("../journal.zig");
 const journal_post = @import("../journal_post.zig");
 const plan_time = @import("../../planning/_test/plan_time.zig");
 const render_command = @import("../render.zig");
+const cli = @import("../../cli.zig");
 
 const Run = plan_time.Run;
 
@@ -73,7 +74,7 @@ fn fakeSend(_: std.Io, arena: std.mem.Allocator, _: *const Forge, method: []cons
     return .{ .body = try arena.print("{{\"user\": {{\"login\": \"skein-bot\"}}, \"created_at\": \"2027-03-10T12:00:0{d}Z\", \"body\": \"x\"}}", .{sent.items.len}) };
 }
 
-fn journal(r: *Run, direction: @import("../../cli.zig").Journal.Direction, dry_run: bool) !struct { text: []const u8, ok: bool } {
+fn journal(r: *Run, direction: cli.Journal.Direction, dry_run: bool) !struct { text: []const u8, ok: bool } {
     const a = r.arena.allocator();
     const root = try r.tmp.dir.realPathFileAlloc(testing.io, ".", a);
     const o = try journal_command.run(testing.io, a, .{ .common = .{ .root = root }, .direction = direction, .dry_run = dry_run });

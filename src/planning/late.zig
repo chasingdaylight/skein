@@ -13,7 +13,6 @@
 const std = @import("std");
 
 const Clock = @import("Clock.zig");
-const Offer = @import("Offer.zig");
 const Placer = @import("Placer.zig");
 const day = @import("day.zig");
 const schedule = @import("schedule.zig");

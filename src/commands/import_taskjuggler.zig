@@ -15,7 +15,6 @@ const file_reads = @import("../files.zig");
 const Io = std.Io;
 
 const Files = @import("../taskjuggler/Files.zig");
-const Model = @import("../taskjuggler/Model.zig");
 const Planning = @import("../schema/Planning.zig");
 const Project = @import("../Project.zig");
 const Report = @import("../Report.zig");

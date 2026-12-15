@@ -205,10 +205,10 @@ const Importer = struct {
             const out_name = try a.print("{s}.md", .{item.id});
             const data = if (text) try a.print("{s}\n", .{item.body}) else try convert.render(a, item, use_category, options);
             try dir.writeFile(io, .{ .sub_path = out_name, .data = data });
-            if (!std.mem.eql(u8, name, out_name)) dir.deleteFile(io, name) catch {};
+            if (!std.mem.eql(u8, name, out_name)) try deleteIfThere(io, dir, name);
             if (text) self.headings += 1 else imported += 1;
         }
-        dir.deleteFile(io, ".doorstop.yml") catch {};
+        try deleteIfThere(io, dir, ".doorstop.yml");
         try self.root.createDirPath(io, Project.dir_name ++ "/types");
         try self.root.writeFile(io, .{ .sub_path = type_file, .data = try convert.renderType(a, doc, attributes.items, categories.items, statuses.items, verifications.items) });
         try self.addSource(path, type_name);
@@ -218,6 +218,13 @@ const Importer = struct {
 
     /// Adds the directory to the project's sources, at the end of its
     /// configuration, which is made when there is none
+    fn deleteIfThere(io: Io, dir: Io.Dir, name: []const u8) !void {
+        dir.deleteFile(io, name) catch |e| switch (e) {
+            error.FileNotFound => {},
+            else => return e,
+        };
+    }
+
     fn addSource(self: *Importer, path: []const u8, type_name: []const u8) !void {
         const a = self.arena;
         const before = try file_reads.readOrEmpty(self.io, a, self.root, Project.config_file, .limited(1 << 24));

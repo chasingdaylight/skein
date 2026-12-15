@@ -11,6 +11,7 @@ const Allocator = std.mem.Allocator;
 const Parser = @import("../../grammar/Parser.zig");
 const Plan = @import("../Plan.zig");
 const build = @import("../build.zig");
+const Property = @import("../Property.zig");
 
 const files = [_][2][]const u8{
     .{ "sub.tji", "task s \"S\"\nresource r2 \"R2\"\n" },
@@ -36,7 +37,7 @@ fn messages(a: Allocator, plan: *const Plan) ![]const u8 {
 }
 
 /// The text of the first token of `name`'s value for `scenario` in the property `full_id`
-fn valueOf(plan: *Plan, kind: @import("../Property.zig").Kind, full_id: []const u8, name: []const u8, scenario: ?u32) ?[]const u8 {
+fn valueOf(plan: *Plan, kind: Property.Kind, full_id: []const u8, name: []const u8, scenario: ?u32) ?[]const u8 {
     const p = plan.get(plan.find(kind, full_id) orelse return null);
     const a = p.value(name, scenario) orelse return null;
     const v = a.nodes[a.nodes.len - 1].values[0];

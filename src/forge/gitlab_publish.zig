@@ -18,6 +18,7 @@ const Graph = @import("../graph/Graph.zig");
 const github = @import("github.zig");
 const gitlab = @import("gitlab.zig");
 const requirements = @import("gitlab_requirements.zig");
+const Found = @import("found.zig").Found;
 
 /// How the API is asked: GitLab itself, or recorded answers in tests
 pub var call: *const fn (Io, std.mem.Allocator, *const Forge, []const u8, []const u8) anyerror!github.Reply = gitlab.graphql;
@@ -142,10 +143,6 @@ pub fn publish(io: Io, arena: std.mem.Allocator, forge: *const Forge, wanted: []
     var out: std.ArrayList(requirements.Entry) = .empty;
     for (map.keys(), map.values()) |id, iid| try out.append(arena, .{ .id = id, .iid = iid });
     return .{ .done = .{ .actions = actions.items, .entries = out.items } };
-}
-
-fn Found(comptime T: type) type {
-    return union(enum) { found: T, missing, failed: []const u8 };
 }
 
 const WorkItem = struct {

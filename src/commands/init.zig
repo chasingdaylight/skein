@@ -18,6 +18,7 @@ const Workspace = @import("Workspace.zig");
 const agents = @import("agents.zig");
 const init_workflow = @import("init_workflow.zig");
 const cli = @import("../cli.zig");
+const build_options = @import("build_options");
 
 pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Init) !Workspace.Outcome {
     var root = Io.Dir.cwd().openDir(io, options.root, .{}) catch |e| return misuse(arena, "cannot open '{s}' ({s})", .{ options.root, @errorName(e) });
@@ -49,7 +50,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Init) !Workspace.Outco
     }
     try root.createDirPath(io, "docs");
     // on GitHub: the workflow that checks the documents and collects them as PDFs
-    const workflow = try init_workflow.write(io, arena, root, @import("build_options").version);
+    const workflow = try init_workflow.write(io, arena, root, build_options.version);
     // what coding agents should know of it, in the project's instructions for them
     var agents_file: []const u8 = "";
     // and what is still to do, which the agent that ran it is told too

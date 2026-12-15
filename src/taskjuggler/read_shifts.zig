@@ -4,7 +4,6 @@
 
 const std = @import("std");
 
-const Model = @import("Model.zig");
 const Property = @import("model/Property.zig");
 const Tree = @import("grammar/Tree.zig");
 const read = @import("read.zig");

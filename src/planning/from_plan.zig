@@ -5,7 +5,6 @@
 
 const std = @import("std");
 
-const Calendar = @import("Calendar.zig");
 const Model = @import("../taskjuggler/Model.zig");
 const Work = @import("Work.zig");
 const amount = @import("amount.zig");

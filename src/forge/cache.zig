@@ -31,7 +31,7 @@ pub fn put(io: Io, arena: std.mem.Allocator, git_dir: []const u8, forge: *const 
     };
     const p = try path(arena, git_dir, forge, r);
     if (Io.Dir.path.dirname(p)) |d| Io.Dir.cwd().createDirPath(io, d) catch return;
-    Io.Dir.cwd().writeFile(io, .{ .sub_path = p, .data = text }) catch {};
+    Io.Dir.cwd().writeFile(io, .{ .sub_path = p, .data = text }) catch return;
 }
 
 /// The issue as GitHub's API gives it, so that `github.parse` reads it back

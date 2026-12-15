@@ -2,7 +2,6 @@
 //! each slot, and teams, which stand for their members.
 
 // req: planning.alternatives
-const std = @import("std");
 
 const availability = @import("availability.zig");
 

@@ -5,11 +5,9 @@
 // cspell:ignore isvalid isleaf isdutyof treelevel ischildof isdependencyof hasalert isactive isfeatureof
 const std = @import("std");
 
-const availability = @import("availability.zig");
 const plan_time = @import("plan_time.zig");
 
 const Run = plan_time.Run;
-const expectContains = availability.expectContains;
 
 test "fail and warn: each true one reported under tj3's ID, the false ones not" {
     var r: Run = undefined;

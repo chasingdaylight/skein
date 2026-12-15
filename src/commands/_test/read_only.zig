@@ -8,6 +8,7 @@ const check_command = @import("../check.zig");
 const link_command = @import("../link.zig");
 const move_command = @import("../move.zig");
 const new_command = @import("../new.zig");
+const cli = @import("../../cli.zig");
 
 fn write(dir: std.Io.Dir, path: []const u8, data: []const u8) !void {
     if (std.Io.Dir.path.dirname(path)) |parent| try dir.createDirPath(testing.io, parent);
@@ -30,7 +31,7 @@ test "move, link and new refuse to change a read-only source; check reads it as 
     try write(dir, "standard/STD-002.md", "+++\nid = \"STD-002\"\n+++\n\nTests shall be kept.\n");
     try write(dir, "spec/lex.md", "%rule[lex.a complies-with=STD-001] A.\n");
     const root = try dir.realPathFileAlloc(testing.io, ".", a);
-    const common: @import("../../cli.zig").Common = .{ .root = root };
+    const common: cli.Common = .{ .root = root };
 
     try testing.expectEqualStrings("skein: example: no problems (3 items of 2 types, 2 link types, 0 profiles, 0 citations)\n", (try check_command.run(testing.io, a, common)).text);
     // a rename of an item that the standard refers to would change the standard

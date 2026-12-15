@@ -12,6 +12,7 @@ const Reviews = @import("../graph/Reviews.zig");
 const Workspace = @import("Workspace.zig");
 const describe = @import("../output/describe.zig");
 const walk = @import("../graph/walk.zig");
+const Report = @import("../Report.zig");
 
 pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Trace) !Workspace.Outcome {
     var ws = switch (try Workspace.open(io, arena, options.common)) {
@@ -26,7 +27,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Trace) !Workspace.Outc
         .text = try arena.print("skein: there is no item '{s}'\n", .{options.id}),
         .status = .misuse,
     };
-    var ignored: @import("../Report.zig") = .{ .arena = arena };
+    var ignored: Report = .{ .arena = arena };
     const reviews = try Reviews.load(io, arena, ws.root, &ignored);
     const approvals = try Approvals.load(io, arena, ws.root, &ignored);
     // results that cannot be read are the command's to report
