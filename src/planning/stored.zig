@@ -17,7 +17,7 @@ const schedule = @import("schedule.zig");
 const scenario_schedules = @import("scenario_schedules.zig");
 const workbook = @import("workbook.zig");
 
-const Others = []const scenario_schedules.Scenario;
+pub const Others = []const scenario_schedules.Scenario;
 
 const Error = std.mem.Allocator.Error;
 

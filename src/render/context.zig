@@ -6,7 +6,7 @@
 const std = @import("std");
 const Io = std.Io;
 
-const Control = @import("control.zig");
+const Control = @import("Control.zig");
 const Forge = @import("../forge/Forge.zig");
 const JournalLinks = @import("../forge/JournalLinks.zig");
 const Report = @import("../Report.zig");

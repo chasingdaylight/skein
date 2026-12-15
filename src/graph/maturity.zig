@@ -11,7 +11,7 @@ const std = @import("std");
 const file_reads = @import("../files.zig");
 const Io = std.Io;
 
-const Control = @import("../render/control.zig");
+const Control = @import("../render/Control.zig");
 const Graph = @import("Graph.zig");
 const Project = @import("../Project.zig");
 const Report = @import("../Report.zig");
