@@ -51,7 +51,10 @@ done
 [ "$missing" = 0 ] || exit 1
 echo "$tool: validated on the known faults"
 
-# Skein
+# Skein; ziglint and zlint pass a path they cannot read without a finding
+for p in $ANALYZED; do
+  [ -e "$p" ] || { echo "::error::analyze.sh: no $p to analyze"; exit 1; }
+done
 findings $ANALYZED | cut -f2- > ".static-analysis/$tool.txt"
 n=$(wc -l < ".static-analysis/$tool.txt")
 echo "$tool: $n findings"
