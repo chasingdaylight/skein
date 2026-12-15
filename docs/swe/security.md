@@ -81,9 +81,9 @@ How Skein meets each practice of the SSDF (SWE-156), in its order. A practice no
 | PW.1 Design for security | The surfaces above; local by default; no shell; nothing fetched at build or run time but the repositories a project declares. | |
 | PW.2 Design review | The release review, by someone other than the author of each change, with this assessment; Copilot's review for changes to sign-in, signing and releases ([peer reviews](peer-reviews.md)). | |
 | PW.4 Components | The components are listed, tested and watched ([development plan](sdp.md), components; `tools/agent/components.sh`). | |
-| PW.5 Secure coding | The coding rules of `CLAUDE.md`; a coding standard of Skein's own is to come. | #455 |
+| PW.5 Secure coding | The [coding standard](coding-standard.md), each rule with the weakness it guards against. | |
 | PW.6 Build settings | Native releases ReleaseSafe; the pinned official Zig; no dependency fetched at build. | |
-| PW.7 Code review and analysis | The release review; static analysis is to come. | #456 |
+| PW.7 Code review and analysis | The release review; the analyzers of the [coding standard](coding-standard.md), by hand until they gate CI. | #456 |
 | PW.8 Testing | The test suite on five platforms, with tests for each mitigation's requirement; fuzzing is to come. | #494 |
 | PW.9 Secure defaults | `skein serve` answers only this computer unless a sign-in is set up, and in team mode only those the forge lets push may change anything; pages carry a Content-Security-Policy; the extension runs Skein only in a trusted workspace; `skein.path` cannot be set by a workspace. | |
 | RV.1 Find vulnerabilities | Reports in private through GitHub (`SECURITY.md`, on since 2026-12-11); the components' advisories at each release; this assessment. | |
