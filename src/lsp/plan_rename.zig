@@ -115,12 +115,12 @@ fn keepSkeinIds(a: Allocator, o: *plan_file.Opened, i: u32, by_file: *std.array_
     const written = if (prop.value("Skein", null)) |v| !v.inherited else false;
     if (!written) {
         if (plan.extendsTask("Skein")) {
-            // zwanzig-disable-next-line optional-unwrap -- a task is declared by a node
+            // zwanzig-disable-next-line optional-unwrap -- a task is declared by a node: only the top level has none
             const change = switch (try edit.addAttribute(a, &o.plan.texts, prop.node.?, try a.print("Skein \"{s}\"", .{prop.full_id}))) {
                 .change => |c| c,
                 .refused => |r| return try edit.why(a, r),
             };
-            // zwanzig-disable-next-line optional-unwrap -- the change is to a text opened
+            // zwanzig-disable-next-line optional-unwrap -- an edit changes one of the texts it was given
             const text = o.plan.texts.get(change.file).?;
             try add(a, by_file, change.file, .{ .start = plan_file.positionOf(text, change.start), .end = plan_file.positionOf(text, change.end) }, change.text);
         } else if (isNamed(&o.ws, prop.full_id)) {
