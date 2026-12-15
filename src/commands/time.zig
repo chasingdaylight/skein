@@ -29,10 +29,10 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.TimeSpent) !Workspace.
     defer ws.close();
     if (!ws.items_read) return ws.problems();
     const before = ws.report.problems.items.len;
-    var time = try Time.load(io, arena, ws.root, &ws.report);
-    const resources = try Resources.of(io, arena, &ws, &ws.report);
+    var time = try Time.load(arena, io, ws.root, &ws.report);
+    const resources = try Resources.of(arena, io, &ws, &ws.report);
     if (ws.report.problems.items.len > before) return ws.problems();
-    const works = (try planning_forge.collect(io, arena, ws.root, &ws.project, &ws.graph, options.common.offline)).works;
+    const works = (try planning_forge.collect(arena, io, ws.root, &ws.project, &ws.graph, options.common.offline)).works;
     if (works.len == 0) return misuse(arena, "there are no work items: no item type has [planning]", .{});
 
     const calendar: *const Calendar = if (resources) |*r| &r.calendar else &Calendar.every_day;
@@ -61,7 +61,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.TimeSpent) !Workspace.
         }
     };
     const file = try Time.fileOf(arena, item);
-    switch (try time.log(io, arena, ws.root, file, item.id, by, on_text, hours, options.note)) {
+    switch (try time.log(arena, io, ws.root, file, item.id, by, on_text, hours, options.note)) {
         .refused => |why| return misuse(arena, "{s}", .{why}),
         .total => |day_total| return .{ .text = try arena.print("skein: {s} has {d} hours of {s} on {s}, in {s}\n", .{ item.id, day_total, by, on_text, file }) },
     }
@@ -76,7 +76,7 @@ fn costsOf(io: Io, arena: std.mem.Allocator, ws: *const Workspace, works: []cons
     for (resources.people) |p| {
         if (p.rate != null) break;
     } else return &.{};
-    const entries = try schedule.compute(arena, works, resources, try tracking.settings(io, arena, ws.root, &ws.project));
+    const entries = try schedule.compute(arena, works, resources, try tracking.settings(arena, io, ws.root, &ws.project));
     const out = try arena.alloc(Cost, rows.len);
     for (rows, out) |r, *c| {
         c.* = .{};

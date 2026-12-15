@@ -59,8 +59,8 @@ pub fn compute(arena: std.mem.Allocator, works: []const Work, resources: *const 
 
 /// Reports assignees, and alternatives (`ann|ben`), that are neither
 /// among the people nor a team, and accounts that are not there
-pub fn check(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Project, graph: *const Graph, resources: *const Resources, offline: bool, report: *Report) !void {
-    const works = (try planning_forge.collect(io, arena, root, project, graph, offline)).works;
+pub fn check(arena: std.mem.Allocator, io: Io, root: Io.Dir, project: *const Project, graph: *const Graph, resources: *const Resources, offline: bool, report: *Report) !void {
+    const works = (try planning_forge.collect(arena, io, root, project, graph, offline)).works;
     try cost.check(works, resources, report);
     for (works) |*w| for (w.assignees) |written| {
         var parts = std.mem.splitScalar(u8, written, '|');

@@ -120,7 +120,7 @@ test "a what-if plan: deviations recorded, applied in views, checked, and writte
     try expectContains((try overlay_command.run(testing.io, a, .{ .common = common, .issue = "#9", .field = "state", .value = "closed" })).text, "the forge has no issue example/plan#9");
 
     // views see the plan: bob's, not ann's (the load of the week of a start would show it)
-    const works = (try forge.collect(testing.io, a, dir, &(try loadProject(a, dir)), &(try loadGraph(a, dir)), false)).works;
+    const works = (try forge.collect(a, testing.io, dir, &(try loadProject(a, dir)), &(try loadGraph(a, dir)), false)).works;
     try testing.expectEqualStrings("bob", works[0].assignees[0]);
 
     // check is clean while the forge still says what the overlay is based on

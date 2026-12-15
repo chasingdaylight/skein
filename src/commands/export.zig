@@ -88,9 +88,9 @@ const Planned = struct { works: []const Work, resources: *const Resources, setti
 fn planned(io: Io, arena: std.mem.Allocator, ws: *const Workspace, offline: bool) !Planned {
     var ignored: Report = .{ .arena = arena };
     const resources = try arena.create(Resources);
-    resources.* = try Resources.of(io, arena, ws, &ignored) orelse Resources.none;
-    const works = (try planning_forge.collect(io, arena, ws.root, &ws.project, &ws.graph, offline)).works;
-    const settings = try tracking.settings(io, arena, ws.root, &ws.project);
+    resources.* = try Resources.of(arena, io, ws, &ignored) orelse Resources.none;
+    const works = (try planning_forge.collect(arena, io, ws.root, &ws.project, &ws.graph, offline)).works;
+    const settings = try tracking.settings(arena, io, ws.root, &ws.project);
     return .{ .works = works, .resources = resources, .settings = settings, .entries = try schedule.compute(arena, works, resources, settings) };
 }
 

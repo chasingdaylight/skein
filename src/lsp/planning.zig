@@ -54,7 +54,7 @@ const Entry = struct {
 pub fn resourcesOf(s: *Server, a: Allocator, ws: *const Workspace) Allocator.Error!*const Resources {
     var ignored: Report = .{ .arena = a };
     const c = try a.create(Resources);
-    c.* = try Resources.of(s.io, a, ws, &ignored) orelse .none;
+    c.* = try Resources.of(a, s.io, ws, &ignored) orelse .none;
     return c;
 }
 
@@ -65,10 +65,10 @@ pub fn scheduleOf(s: *Server, a: Allocator, id: json.Value, params: json.Value) 
     const resources = try resourcesOf(s, a, &ws);
     const calendar = &resources.calendar;
     // what the forge last said, from its cache: no request for each drag
-    const works = (try planning_forge.collect(s.io, a, ws.root, &ws.project, &ws.graph, true)).works;
+    const works = (try planning_forge.collect(a, s.io, ws.root, &ws.project, &ws.graph, true)).works;
     var out: std.ArrayList(Entry) = .empty;
     var statuses: std.ArrayList([]const u8) = .empty;
-    for (try schedule.compute(a, works, resources, try tracking.settings(s.io, a, ws.root, &ws.project))) |*e| {
+    for (try schedule.compute(a, works, resources, try tracking.settings(a, s.io, ws.root, &ws.project))) |*e| {
         // the editor edits this repository's work; other repositories' places it
         if (e.work.repo != null) continue;
         const item = e.work.item;
@@ -131,7 +131,7 @@ pub fn plan(s: *Server, a: Allocator, id: json.Value, params: json.Value) Server
     }
     const resources = try resourcesOf(s, a, &ws);
     const calendar = &resources.calendar;
-    const works = (try planning_forge.collect(s.io, a, ws.root, &ws.project, &ws.graph, true)).works;
+    const works = (try planning_forge.collect(a, s.io, ws.root, &ws.project, &ws.graph, true)).works;
     const w = Work.find(works, item.id) orelse return s.respondError(a, id, protocol.error_codes.invalid_params, try a.print("skein: {s} is removed", .{item.id}));
     var edit: Edit = .{ .s = s, .a = a, .ws = &ws, .item = item };
 
@@ -147,7 +147,7 @@ pub fn plan(s: *Server, a: Allocator, id: json.Value, params: json.Value) Server
     if (p.finish) |text| {
         const finish = day.parse(text) orelse return s.respondError(a, id, protocol.error_codes.invalid_params, try a.print("skein: '{s}' is no date", .{text}));
         const start = (if (p.start) |st| day.parse(st) else null) orelse w.start orelse
-            (try currentStart(a, works, resources, try tracking.settings(s.io, a, ws.root, &ws.project), item.id)) orelse return s.respondError(a, id, protocol.error_codes.invalid_params, try a.print("skein: {s} has no start", .{item.id}));
+            (try currentStart(a, works, resources, try tracking.settings(a, s.io, ws.root, &ws.project), item.id)) orelse return s.respondError(a, id, protocol.error_codes.invalid_params, try a.print("skein: {s} has no start", .{item.id}));
         if (finish < start) return s.respondError(a, id, protocol.error_codes.invalid_params, "skein: the finish is before the start");
         if (roles.attribute(.duration)) |d| try edit.set(d, try a.print("{d}", .{calendar.workingDays(start, finish)}), .integer);
         if (roles.attribute(.finish)) |f| if (w.finish != null or roles.attribute(.duration) == null) try edit.set(f, text, .date);
@@ -177,8 +177,8 @@ pub const Dates = struct { start: ?day.Day, finish: ?day.Day };
 pub fn datesOf(s: *Server, a: Allocator, ws: *Workspace, item_id: []const u8) Server.Error!?Dates {
     if (!ws.items_read) return null;
     const resources = try resourcesOf(s, a, ws);
-    const works = (try planning_forge.collect(s.io, a, ws.root, &ws.project, &ws.graph, true)).works;
-    for (try schedule.compute(a, works, resources, try tracking.settings(s.io, a, ws.root, &ws.project))) |e| {
+    const works = (try planning_forge.collect(a, s.io, ws.root, &ws.project, &ws.graph, true)).works;
+    for (try schedule.compute(a, works, resources, try tracking.settings(a, s.io, ws.root, &ws.project))) |e| {
         if (std.mem.eql(u8, e.work.item.id, item_id)) return .{ .start = e.start, .finish = e.finish };
     }
     return null;

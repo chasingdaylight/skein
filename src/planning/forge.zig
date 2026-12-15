@@ -30,13 +30,13 @@ pub const Collected = struct {
     overlay_problems: []const []const u8 = &.{},
 };
 
-pub fn collect(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Project, graph: *const Graph, offline: bool) !Collected {
+pub fn collect(arena: std.mem.Allocator, io: Io, root: Io.Dir, project: *const Project, graph: *const Graph, offline: bool) !Collected {
     const works = try Work.collectAll(arena, project, graph);
     var out: Collected = .{ .works = works };
     var targets: std.ArrayList([]const u8) = .empty;
     for (works) |w| if (w.issue) |i| try targets.append(arena, i);
     if (targets.items.len == 0) return out;
-    const known = (if (project.baseline) |name| try frozenAt(io, arena, root, project, name) else null) orelse
+    const known = (if (project.baseline) |name| try frozenAt(arena, io, root, project, name) else null) orelse
         try checks.learnRefs(io, arena, root, project, targets.items, offline) orelse return out;
     out.why = known.why;
     var ignored: Report = .{ .arena = arena };
@@ -92,8 +92,8 @@ pub fn collect(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const P
 
 /// What the forge said at the baseline `name`, frozen then; null when the
 /// baseline froze nothing
-fn frozenAt(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Project, name: []const u8) !?checks.Known {
-    const values = try frozen.load(io, arena, root, name) orelse return null;
+fn frozenAt(arena: std.mem.Allocator, io: Io, root: Io.Dir, project: *const Project, name: []const u8) !?checks.Known {
+    const values = try frozen.load(arena, io, root, name) orelse return null;
     var known: checks.Known = .{ .forge = project.forge orelse return null, .why = "frozen at the baseline" };
     for (values.keys(), values.values()) |k, issue| try known.answers.put(arena, k, .{ .found = issue });
     return known;

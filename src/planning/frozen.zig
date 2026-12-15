@@ -57,7 +57,7 @@ pub fn text(arena: std.mem.Allocator, name: []const u8, offline: bool, entries: 
 
 /// What the file of the baseline `name` under `root` says, by key; null
 /// when there is none (the baseline froze nothing, or was made before)
-pub fn load(io: Io, arena: std.mem.Allocator, root: Io.Dir, name: []const u8) !?std.array_hash_map.String(github.Issue) {
+pub fn load(arena: std.mem.Allocator, io: Io, root: Io.Dir, name: []const u8) !?std.array_hash_map.String(github.Issue) {
     const source = root.readFileAlloc(io, try fileOf(arena, name), arena, .limited(1 << 24)) catch return null;
     return try parse(arena, source);
 }

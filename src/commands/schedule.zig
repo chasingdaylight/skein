@@ -46,14 +46,14 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Schedule) !Workspace.O
         set_day = text;
     }
     const before = ws.report.problems.items.len;
-    const resources = try Resources.of(io, arena, &ws, &ws.report);
+    const resources = try Resources.of(arena, io, &ws, &ws.report);
     if (ws.report.problems.items.len > before) return ws.problems();
     const all: *const Resources = if (resources) |*r| r else &Resources.none;
 
-    const works = (try planning_forge.collect(io, arena, ws.root, &ws.project, &ws.graph, options.common.offline)).works;
+    const works = (try planning_forge.collect(arena, io, ws.root, &ws.project, &ws.graph, options.common.offline)).works;
     if (works.len == 0) return .{ .text = try arena.print("skein: there are no work items: no item type has [planning]\n", .{}), .status = .misuse };
-    const entries = try schedule.compute(arena, works, all, try tracking.settings(io, arena, ws.root, &ws.project));
-    const others = try scenario_schedules.others(io, arena, ws.root, &ws.project, &ws.graph, options.common.offline);
+    const entries = try schedule.compute(arena, works, all, try tracking.settings(arena, io, ws.root, &ws.project));
+    const others = try scenario_schedules.others(arena, io, ws.root, &ws.project, &ws.graph, options.common.offline);
     const first = if (ws.graph.plan) |*p| p.model.scenario else "";
 
     var out: std.ArrayList(u8) = .empty;
@@ -118,8 +118,8 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Schedule) !Workspace.O
 /// today; null when there is no such baseline
 pub fn earnedOf(io: Io, arena: std.mem.Allocator, ws: *Workspace, works: []const Work, all: *const Resources, name: []const u8, offline: bool) !?earned.Result {
     const as_of = ws.project.schedule_as_of orelse if (ws.project.schedule_now) |m| Clock.dayOf(m) else todayOf(io);
-    const base = try baseline_schedule.load(io, arena, ws.root, &ws.project, &ws.graph, offline, name) orelse return null;
-    const logged = (try Time.load(io, arena, ws.root, &ws.report)).all.items;
+    const base = try baseline_schedule.load(arena, io, ws.root, &ws.project, &ws.graph, offline, name) orelse return null;
+    const logged = (try Time.load(arena, io, ws.root, &ws.report)).all.items;
     const spent = try earned.spentOf(arena, works, logged, .{ .slot = ws.project.schedule_slot }, &all.calendar);
     return try earned.compute(arena, .{ .works = works, .base = base, .spent = spent, .people = all.people, .calendar = &all.calendar, .as_of = as_of });
 }

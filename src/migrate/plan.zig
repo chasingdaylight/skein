@@ -65,11 +65,11 @@ pub fn compute(io: Io, arena: std.mem.Allocator, ws: *const Workspace, offline: 
     }
 
     var ignored: Report = .{ .arena = arena };
-    const own = try Resources.load(io, arena, ws.root, &ignored);
+    const own = try Resources.load(arena, io, ws.root, &ignored);
     const resources = own orelse Resources.none;
-    const works = (try planning_forge.collect(io, arena, ws.root, project, &ws.graph, offline)).works;
+    const works = (try planning_forge.collect(arena, io, ws.root, project, &ws.graph, offline)).works;
     if (works.len == 0 and own == null) return .{ .refused = "the project has no work items and no .skein/resources.toml: there is no plan to migrate" };
-    const settings = try tracking.settings(io, arena, ws.root, project);
+    const settings = try tracking.settings(arena, io, ws.root, project);
     const in: write.Input = .{
         .name = project.name,
         .works = works,
@@ -77,7 +77,7 @@ pub fn compute(io: Io, arena: std.mem.Allocator, ws: *const Workspace, offline: 
         .settings = settings,
         .entries = try schedule.compute(arena, works, &resources, settings),
     };
-    const time = try Time.load(io, arena, ws.root, &ignored);
+    const time = try Time.load(arena, io, ws.root, &ignored);
     const booked = try bookings.of(arena, works, (try write.parts(arena, in)).tj, &resources, time.all.items, settings.as_of);
 
     var notes: std.ArrayList([]const u8) = .empty;
