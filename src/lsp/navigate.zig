@@ -185,7 +185,7 @@ pub fn hover(s: *Server, a: Allocator, id: json.Value, params: json.Value) Serve
         .property => |i| try describe(s, a, o, o.plan.plan.get(i), &text),
         .macro => |name| if (o.plan.macros.get(name)) |m| {
             // tj3's own are defined by no `macro`: their token has no text
-            const own = macroToken(o, name).?.text.len > 0;
+            const own = if (macroToken(o, name)) |t| t.text.len > 0 else false;
             try text.print(a, "**macro** `{s}`{s}\n\n", .{ name, if (own) "" else ", tj3's own" });
             try codeBlock(a, &text, std.mem.trim(u8, m.body, " \t\r\n"));
         },

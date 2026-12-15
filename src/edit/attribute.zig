@@ -86,7 +86,7 @@ pub fn markerWord(arena: std.mem.Allocator, text: []const u8, number: u32, old: 
     const Pick = struct {
         old: ?[]const u8,
         fn matches(self: @This(), w: []const u8) bool {
-            return self.old != null and std.mem.eql(u8, w, self.old.?);
+            return if (self.old) |o| std.mem.eql(u8, w, o) else false;
         }
     };
     return edit(arena, text, number, Pick{ .old = old }, new);

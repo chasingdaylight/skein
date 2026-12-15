@@ -59,6 +59,7 @@ fn symbolOf(a: Allocator, plan: *const Plan, i: u32, file: []const u8, text: []c
     const prop = &plan.properties.items[i];
     var children: std.ArrayList(Symbol) = .empty;
     for (prop.children.items) |c| if (shown(&plan.properties.items[c], file)) try children.append(a, try symbolOf(a, plan, c, file, text));
+    // zwanzig-disable-next-line optional-unwrap -- a property shown is declared by a node
     const node = prop.node.?;
     const start = place.offsetOf(text, node.token.at);
     var end = place.nodeEnd(a, text, node) catch start;

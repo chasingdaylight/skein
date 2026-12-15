@@ -50,7 +50,7 @@ pub fn build(a: Allocator, io: Io, ws: *Workspace, want_id: ?[]const u8, want_ty
     if (!ws.items_read) return .{ .refused = "skein: the project has problems that stop it being read" };
     const schema = &ws.project.schema;
     const item: ?*const Item = if (want_id) |w| ws.graph.find(w) else null;
-    if (want_id != null and item == null) return .{ .refused = try a.print("skein: there is no item '{s}'", .{want_id.?}) };
+    if (want_id) |wanted| if (item == null) return .{ .refused = try a.print("skein: there is no item '{s}'", .{wanted}) };
     if (schema.types.len == 0) return .{ .refused = "skein: the project has no item types" };
     const type_name = if (item) |it| it.type_name else want_type orelse schema.types[0].name;
     const t = schema.itemType(type_name) orelse return .{ .refused = try a.print("skein: there is no item type '{s}'", .{type_name}) };
@@ -76,7 +76,7 @@ pub fn build(a: Allocator, io: Io, ws: *Workspace, want_id: ?[]const u8, want_ty
     for (ws.project.sources, 0..) |src, i| {
         if (src.read_only) continue;
         if (src.kind == .items) {
-            if (src.item_type == null or std.mem.eql(u8, src.item_type.?, t.name)) item_files = true;
+            if (if (src.item_type) |had| std.mem.eql(u8, had, t.name) else true) item_files = true;
             continue;
         }
         const found = source_files.filesOf(a, io, ws.root, &ws.project, i) catch continue;

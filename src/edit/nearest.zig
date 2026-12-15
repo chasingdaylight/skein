@@ -20,7 +20,7 @@ pub fn nearest(word: []const u8, candidates: []const []const u8, max: usize) ?[]
             best = c;
             best_d = d;
             tied = false;
-        } else if (d == best_d and best != null and !std.mem.eql(u8, best.?, c)) tied = true;
+        } else if (d == best_d and (if (best) |had| !std.mem.eql(u8, had, c) else false)) tied = true;
     }
     return if (tied) null else best;
 }

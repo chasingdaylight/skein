@@ -72,9 +72,9 @@ pub fn scheduleOf(s: *Server, a: Allocator, id: json.Value, params: json.Value) 
         // the editor edits this repository's work; other repositories' places it
         if (e.work.repo != null) continue;
         const item = e.work.item;
-        const t = ws.project.schema.itemType(item.type_name).?;
+        const t = ws.project.schema.itemType(item.type_name) orelse continue;
         for (t.statuses) |st| {
-            if (t.tombstone != null and std.mem.eql(u8, st, t.tombstone.?)) continue;
+            if (if (t.tombstone) |had| std.mem.eql(u8, st, had) else false) continue;
             if (!Schema.names.contains(statuses.items, st)) try statuses.append(a, st);
         }
         try out.append(a, .{
@@ -121,7 +121,7 @@ pub fn plan(s: *Server, a: Allocator, id: json.Value, params: json.Value) Server
     defer ws.close();
     if (!ws.items_read) return s.respondError(a, id, protocol.error_codes.invalid_params, "skein: the project has problems that stop it being read");
     const item = ws.graph.find(p.id) orelse return s.respondError(a, id, protocol.error_codes.invalid_params, try a.print("skein: there is no item '{s}'", .{p.id}));
-    const t = ws.project.schema.itemType(item.type_name).?;
+    const t = ws.project.schema.itemType(item.type_name) orelse return s.respondError(a, id, protocol.error_codes.invalid_params, try a.print("skein: there is no type '{s}'", .{item.type_name}));
     const roles = t.planning orelse return s.respondError(a, id, protocol.error_codes.invalid_params, try a.print("skein: {s} is no work item", .{item.id}));
     if (item.task != null and ws.graph.plan != null) return plan_drag.drag(s, a, id, &ws, item, t, p);
     if (ws.project.readOnlySource(item.file)) |src| return s.respondError(a, id, protocol.error_codes.invalid_params, try a.print("skein: {s} is in the read-only source '{s}'", .{ item.id, src.path }));
@@ -142,7 +142,7 @@ pub fn plan(s: *Server, a: Allocator, id: json.Value, params: json.Value) Server
         // a float item placed by hand is fixed from then on
         if (roles.attribute(.mode)) |m| if (w.mode() != .fixed) try edit.set(m, "fixed", .string);
         // a finish written with the duration moves with the start
-        if (w.finish != null and w.duration != null) if (roles.attribute(.finish)) |f| try edit.set(f, &day.format(calendar.finishOf(start, w.duration.?.wholeDays(calendar))), .date);
+        if (w.finish != null) if (w.duration) |span| if (roles.attribute(.finish)) |f| try edit.set(f, &day.format(calendar.finishOf(start, span.wholeDays(calendar))), .date);
     }
     if (p.finish) |text| {
         const finish = day.parse(text) orelse return s.respondError(a, id, protocol.error_codes.invalid_params, try a.print("skein: '{s}' is no date", .{text}));
