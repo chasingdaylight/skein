@@ -146,15 +146,20 @@ fn taskItem(arena: std.mem.Allocator, schema: *const Schema, t: *const Model.Tas
 
 /// The type of a task with no other half: the one it names, else the
 /// project's one type of work; null, reported, when there is none
+/// The item type `name`, when it is a type of work
+fn workType(schema: *const Schema, name: []const u8) ?*const Schema.ItemType {
+    const ty = schema.itemType(name) orelse return null;
+    return if (ty.planning != null) ty else null;
+}
+
 fn typed(schema: *const Schema, report: *Report, half: Item, t: *const Model.Task) Error!?[]const u8 {
     const line = if (t.attribute("Type")) |a| a.line else t.line;
     if (half.type_name.len > 0) {
-        const ty = schema.itemType(half.type_name);
-        if (ty == null or ty.?.planning == null) {
+        const ty = workType(schema, half.type_name) orelse {
             try report.add(t.file, line, 1, "{s}: '{s}' is no type of work of the project", .{ half.id, half.type_name });
             return null;
-        }
-        return try idOk(report, ty.?, half, line);
+        };
+        return try idOk(report, ty, half, line);
     }
     var found: ?*const Schema.ItemType = null;
     for (schema.types) |*ty| if (ty.planning != null) {
@@ -179,13 +184,12 @@ fn idOk(report: *Report, ty: *const Schema.ItemType, half: Item, line: u32) Erro
 
 /// Joins the task's half to the work item `doc` of the documents
 fn join(arena: std.mem.Allocator, schema: *const Schema, report: *Report, doc: *Item, half: Item, t: *const Model.Task) Error!void {
-    const ty = schema.itemType(doc.type_name);
-    if (ty == null or ty.?.planning == null) {
+    if (workType(schema, doc.type_name) == null) {
         try report.add(t.file, t.line, 1, "{s}: the task has the ID of the item at {s}:{d}, which is no work", .{ half.id, doc.file, doc.line });
         return;
     }
     if (half.type_name.len > 0 and !eql(u8, half.type_name, doc.type_name)) {
-        try report.add(t.file, t.attribute("Type").?.line, 1, "{s}: the task's Type is '{s}', and its item at {s}:{d} is of type {s}", .{ half.id, half.type_name, doc.file, doc.line, doc.type_name });
+        try report.add(t.file, if (t.attribute("Type")) |a| a.line else t.line, 1, "{s}: the task's Type is '{s}', and its item at {s}:{d} is of type {s}", .{ half.id, half.type_name, doc.file, doc.line, doc.type_name });
     }
     var links: std.ArrayList(Item.Link) = .empty;
     try links.appendSlice(arena, doc.links);
@@ -200,7 +204,7 @@ fn join(arena: std.mem.Allocator, schema: *const Schema, report: *Report, doc: *
     doc.links = links.items;
     if (half.status) |s| {
         if (doc.status != null) {
-            try report.add(doc.file, doc.line, 1, "{s}: its status is written both here and in its task at {s}:{d}: it has one place", .{ doc.id, t.file, t.attribute("Status").?.line });
+            try report.add(doc.file, doc.line, 1, "{s}: its status is written both here and in its task at {s}:{d}: it has one place", .{ doc.id, t.file, if (t.attribute("Status")) |a| a.line else t.line });
         } else doc.status = s;
     }
     doc.task = half.task;

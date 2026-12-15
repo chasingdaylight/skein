@@ -153,7 +153,8 @@ pub fn check(a: Allocator, io: Io, root: Io.Dir, project: *const Project, graph:
         if (signers == null) signers = try loadSigners(a, io, root, report);
         const file = try Approvals.fileOf(a, item);
         const line = try approvals.recordLine(a, item.id, ap);
-        if (try problem(a, io, root, &signers.?, file, line, ap, again)) |why| {
+        const loaded = if (signers) |*s| s else continue;
+        if (try problem(a, io, root, loaded, file, line, ap, again)) |why| {
             try report.add(item.file, item.line, 1, "{s}: the approval by {s}{s} must be signed, and {s}", .{ item.id, ap.by, if (ap.as) |r| try a.print(" as {s}", .{r}) else "", why });
         }
     }

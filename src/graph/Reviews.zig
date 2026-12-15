@@ -83,7 +83,8 @@ pub fn stateOf(self: *const Reviews, arena: std.mem.Allocator, schema: *const Sc
     if (!link_type.review) return null;
     if (try targetFingerprint(arena, schema, graph, link.target) == null) return null;
     const recorded = try self.get(arena, item.id, link.type_name, link.target) orelse return .never_reviewed;
-    return if ((try targetMatches(arena, schema, graph, link.target, recorded)).?) .reviewed else .suspect;
+    const matches = try targetMatches(arena, schema, graph, link.target, recorded) orelse return null;
+    return if (matches) .reviewed else .suspect;
 }
 
 /// The fingerprint of the item `id` names, in this repository or another;
@@ -120,7 +121,8 @@ pub fn citationState(self: *const Reviews, arena: std.mem.Allocator, project: *c
     if (!set.review) return null;
     if (try targetFingerprint(arena, &project.schema, graph, c.target) == null) return null;
     const recorded = try self.get(arena, c.file, try citationLink(arena, c.set), c.target) orelse return .never_reviewed;
-    return if ((try targetMatches(arena, &project.schema, graph, c.target, recorded)).?) .reviewed else .suspect;
+    const matches = try targetMatches(arena, &project.schema, graph, c.target, recorded) orelse return null;
+    return if (matches) .reviewed else .suspect;
 }
 
 /// Records that the citation `c` was reviewed against the item as it is now

@@ -84,9 +84,9 @@ const Reader = struct {
                     i += 1;
                 },
                 else => {
-                    if (isExample(blocks[i])) {
+                    if (exampleOf(blocks[i])) |marker| {
                         held = true;
-                        try self.example(r, blocks[i], whole);
+                        try self.example(r, blocks[i], marker, whole);
                     } else if (narrative) try self.mention(r, blocks[i]);
                     i += 1;
                 },
@@ -114,6 +114,7 @@ const Reader = struct {
     fn item(self: *Reader, r: Region, blocks: []const markdown.Block, at: usize, whole: ?*Builder) Error!usize {
         const line = r.line + blocks[at].first_line - 1;
         const column = r.dedent + 1;
+        // zwanzig-disable-next-line optional-unwrap -- a .marker block starts with a line Marker.startsOne accepts, and parse reads each of those
         const marker = (try markdown.Marker.parse(self.arena, blocks[at].text)).?;
         if (marker.problem) |problem| {
             try self.report.add(self.file, line, column, "%{s}[{s}]: {s}", .{ marker.type_name, if (marker.id.len > 0) marker.id else "...", problem });
@@ -131,6 +132,7 @@ const Reader = struct {
                 try self.report.add(self.file, line, column, "{s}: an ID that starts with a dot extends the ID of a containing item, and this item is not part of another item", .{id});
                 return at + 1;
             };
+            // zwanzig-disable-next-line optional-unwrap -- a Builder is made only for an item whose type the schema has
             const whole_type = self.schema.itemType(w.item.type_name).?;
             // `lex.keywords.as`, or `SWE-134.a` for a part of a numbered item
             if (std.meta.activeTag(item_type.id) != std.meta.activeTag(whole_type.id)) {
@@ -166,8 +168,8 @@ const Reader = struct {
                 const block = blocks[next];
                 if (block.kind == .list) {
                     try self.list(r, block, &b);
-                } else if (isExample(block)) {
-                    try self.example(r, block, &b);
+                } else if (exampleOf(block)) |example_marker| {
+                    try self.example(r, block, example_marker, &b);
                 } else if (marker.in_bold and next == at + 1) {
                     // the bold the marker stands in is the text's: `**%rule[a] Text.**`
                     try b.addText(try self.arena.print("**{s}", .{block.text}), .{
@@ -215,9 +217,7 @@ const Reader = struct {
     /// The tested example that the fenced code block `block` is, by the
     /// marker on its opening line: a part of `whole`, when inside an item,
     /// which it then shows; on its own elsewhere, with an ID of its own
-    fn example(self: *Reader, r: Region, block: markdown.Block, whole: ?*Builder) Error!void {
-        const info = fence.read(block.text).?;
-        const text = info.marker.?;
+    fn example(self: *Reader, r: Region, block: markdown.Block, text: []const u8, whole: ?*Builder) Error!void {
         const line = r.line + block.first_line - 1;
         const column = r.dedent + 1;
         var type_name: []const u8 = undefined;
@@ -304,10 +304,11 @@ fn columnsBefore(text: []const u8, piece: []const u8) u32 {
 }
 
 /// Whether `block` is a fenced code block with a marker on its opening line
-fn isExample(block: markdown.Block) bool {
-    if (block.kind != .code) return false;
-    const info = fence.read(block.text) orelse return false;
-    return info.marker != null;
+/// The marker of a tested example, when `block` is one
+fn exampleOf(block: markdown.Block) ?[]const u8 {
+    if (block.kind != .code) return null;
+    const info = fence.read(block.text) orelse return null;
+    return info.marker;
 }
 
 /// Whether a block of this kind can be the first of an item's text

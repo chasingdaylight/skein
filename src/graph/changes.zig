@@ -49,19 +49,20 @@ pub fn compute(arena: std.mem.Allocator, old: Side, new: Side) Error![]const Cha
         if (new.graph.find(item.id) != item) continue; // an ID used twice: its first use counts
         const gone_now = isGone(item, new.schema);
         const before = old.graph.find(item.id);
-        const gone_before = if (before) |b| isGone(b, old.schema) else true;
+        // the item before, unless it was gone
+        const kept = if (before) |b| (if (isGone(b, old.schema)) null else b) else null;
         const change: Change = .{ .id = item.id, .kind = .changed, .type_name = item.type_name, .file = item.file, .line = item.line };
-        if (gone_before and !gone_now) {
+        if (kept == null and !gone_now) {
             var c = change;
             c.kind = .added;
             try added.append(arena, c);
-        } else if (!gone_before and gone_now) {
+        } else if (kept != null and gone_now) {
             var c = change;
             c.kind = .removed;
             try removed.append(arena, c);
-        } else if (!gone_before and !gone_now) {
+        } else if (kept) |b| {
             var c = change;
-            c.what = try differences(arena, before.?, old, item, new, &c.content);
+            c.what = try differences(arena, b, old, item, new, &c.content);
             if (c.what.len > 0) try changed.append(arena, c);
         }
     }
@@ -92,15 +93,17 @@ fn differences(arena: std.mem.Allocator, a: *const Item, old: Side, b: *const It
     if (!std.mem.eql(u8, a.type_name, b.type_name)) {
         try out.append(arena, try arena.print("type: {s} -> {s}", .{ a.type_name, b.type_name }));
     }
-    if (a_type != null and b_type != null) {
+    types: {
+        const old_type = a_type orelse break :types;
+        const new_type = b_type orelse break :types;
         const fa = try fingerprint.of(arena, old.graph, old.schema, a);
         const fb = try fingerprint.of(arena, new.graph, new.schema, b);
         if (!std.mem.eql(u8, &fa, &fb)) {
             content.* = true;
             try out.append(arena, "content");
         }
-        const sa = a.effectiveStatus(a_type.?);
-        const sb = b.effectiveStatus(b_type.?);
+        const sa = a.effectiveStatus(old_type);
+        const sb = b.effectiveStatus(new_type);
         if (!std.mem.eql(u8, sa, sb)) try out.append(arena, try arena.print("status: {s} -> {s}", .{ sa, sb }));
     }
     if (!sameLinks(a, b)) try out.append(arena, "links");
@@ -152,10 +155,12 @@ pub fn reached(arena: std.mem.Allocator, graph: *const Graph, changes: []const C
         if (!c.matters()) continue;
         for (try walk.reach(arena, graph, c.id, .below)) |id| {
             if ((try seen.getOrPut(arena, id)).found_existing) continue;
+            // zwanzig-disable-next-line optional-unwrap -- walk.reach gives the IDs of items of this graph
             try out.append(arena, .{ .item = graph.find(id).?, .because = c.id });
         }
         for (try walk.referencedBy(arena, graph, c.id)) |id| {
             if ((try seen.getOrPut(arena, id)).found_existing) continue;
+            // zwanzig-disable-next-line optional-unwrap -- walk.referencedBy gives the IDs of items of this graph
             try out.append(arena, .{ .item = graph.find(id).?, .because = c.id, .by_reference = true });
         }
     }
