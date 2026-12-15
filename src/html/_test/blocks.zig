@@ -27,7 +27,7 @@ test "headings get anchors, kept apart; the first sets the title" {
         \\<h3 id="a-b-c-d">A <em>b</em>: c, d!</h3>
         \\
     , doc.out.items);
-    try testing.expectEqualStrings("The `skein` tool", doc.title.?);
+    try testing.expectEqualStrings("The `skein` tool", doc.title orelse return error.TestUnexpectedNull);
 }
 
 test "paragraphs, quotes, breaks, HTML and front matter" {

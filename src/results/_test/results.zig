@@ -222,7 +222,7 @@ test "a recorded result: by git's user, today, at the commit; fail and skip; a f
     _ = try git_program.output(a, testing.io, f.tmp.dir, &.{ "config", "user.name", "Default Tester" });
     _ = try git_program.output(a, testing.io, f.tmp.dir, &.{ "add", "--all" });
     _ = try git_program.output(a, testing.io, f.tmp.dir, &.{ "-c", "user.email=tester@example.invalid", "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "start" });
-    const head = std.mem.trim(u8, (try git_program.output(a, testing.io, f.tmp.dir, &.{ "rev-parse", "HEAD" })).?, " \r\n");
+    const head = std.mem.trim(u8, (try git_program.output(a, testing.io, f.tmp.dir, &.{ "rev-parse", "HEAD" })) orelse return error.TestUnexpectedNull, " \r\n");
     // the first path a TOML file of its own
     const config = try f.tmp.dir.readFileAlloc(testing.io, ".skein/config.toml", a, .limited(1 << 16));
     try write(f.tmp.dir, ".skein/config.toml", try std.mem.replaceOwned(u8, a, config, "paths = [\"verification/results\"]", "paths = [\"verification/mine.toml\", \"verification/results\"]"));

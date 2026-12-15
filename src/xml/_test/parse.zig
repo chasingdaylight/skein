@@ -31,19 +31,19 @@ test "elements, attributes, text, CDATA and entities" {
         \\
     );
     try testing.expectEqualStrings("testsuites", root.name);
-    try testing.expectEqualStrings("all", root.attribute("name").?);
-    const suite = root.child("testsuite").?;
+    try testing.expectEqualStrings("all", root.attribute("name") orelse return error.TestUnexpectedNull);
+    const suite = root.child("testsuite") orelse return error.TestUnexpectedNull;
     try testing.expectEqual(5, suite.line);
-    try testing.expectEqualStrings("tests/lex.zig", suite.attribute("file").?);
+    try testing.expectEqualStrings("tests/lex.zig", suite.attribute("file") orelse return error.TestUnexpectedNull);
     const cases = try suite.children(a, "testcase");
     try testing.expectEqual(2, cases.len);
-    try testing.expectEqualStrings("a < b &AB", cases[0].attribute("name").?);
-    const failure = cases[1].child("failure").?;
-    try testing.expectEqualStrings("\"no\"", failure.attribute("message").?);
+    try testing.expectEqualStrings("a < b &AB", cases[0].attribute("name") orelse return error.TestUnexpectedNull);
+    const failure = cases[1].child("failure") orelse return error.TestUnexpectedNull;
+    try testing.expectEqualStrings("\"no\"", failure.attribute("message") orelse return error.TestUnexpectedNull);
     try testing.expectEqualStrings("trace <raw> & end", try failure.text(a));
-    const item = suite.child("item").?;
+    const item = suite.child("item") orelse return error.TestUnexpectedNull;
     try testing.expectEqualStrings("r:item", item.name);
-    try testing.expectEqualStrings("x", item.attribute("id").?);
+    try testing.expectEqualStrings("x", item.attribute("id") orelse return error.TestUnexpectedNull);
     try testing.expectEqualStrings("é", try item.text(a));
 }
 
