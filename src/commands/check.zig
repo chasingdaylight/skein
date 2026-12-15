@@ -17,7 +17,6 @@ const signatures = @import("../graph/signatures.zig");
 const network_checks = @import("../network/checks.zig");
 const planning_checks = @import("../planning/checks.zig");
 const load = @import("../planning/load.zig");
-const Calendar = @import("../planning/Calendar.zig");
 const schedule_checks = @import("../planning/schedule_checks.zig");
 const Overlay = @import("../forge/Overlay.zig");
 const Time = @import("../planning/Time.zig");

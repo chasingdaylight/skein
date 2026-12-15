@@ -24,7 +24,6 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const json = std.json;
 
-const Project = @import("../Project.zig");
 const Context = @import("Context.zig");
 const Site = @import("Site.zig");
 const approve = @import("../commands/approve.zig");
@@ -41,6 +40,7 @@ const sign_in = @import("sign_in.zig");
 const signatures = @import("../graph/signatures.zig");
 const Approvals = @import("../graph/Approvals.zig");
 const query = @import("query.zig");
+const Report = @import("../Report.zig");
 
 pub const Method = guard.Method;
 
@@ -204,7 +204,7 @@ fn problems(arena: Allocator, s: *Site, file: []const u8, text: []const u8) !ans
     try check.all(s.io, arena, &ws);
     var shown: std.ArrayList(Shown) = .empty;
     var elsewhere: usize = 0;
-    for ([_]struct { []const @import("../Report.zig").Problem, []const u8 }{ .{ ws.report.problems.items, "error" }, .{ ws.report.warnings.items, "warning" } }) |kind| {
+    for ([_]struct { []const Report.Problem, []const u8 }{ .{ ws.report.problems.items, "error" }, .{ ws.report.warnings.items, "warning" } }) |kind| {
         for (kind[0]) |p| {
             if (!eql(p.file, file)) {
                 elsewhere += 1;

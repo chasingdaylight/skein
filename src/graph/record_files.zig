@@ -87,7 +87,10 @@ pub fn load(io: Io, arena: std.mem.Allocator, root: Io.Dir, dir: []const u8, rep
 /// its line end), sorted, each once. With no lines the file is deleted.
 pub fn write(io: Io, arena: std.mem.Allocator, root: Io.Dir, file: []const u8, header: []const u8, lines: [][]const u8) !void {
     if (lines.len == 0) {
-        root.deleteFile(io, file) catch {};
+        root.deleteFile(io, file) catch |e| switch (e) {
+            error.FileNotFound => {},
+            else => return e,
+        };
         return;
     }
     std.mem.sort([]const u8, lines, {}, struct {

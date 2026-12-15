@@ -18,6 +18,7 @@ const Report = @import("../Report.zig");
 const changes = @import("changes.zig");
 const sources = @import("../sources.zig");
 const history = @import("../history.zig");
+const Schema = @import("../schema/Schema.zig");
 
 pub fn check(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Project, graph: *const Graph, report: *Report) !void {
     try documents(io, arena, root, project, graph, report);
@@ -80,7 +81,7 @@ pub fn measure(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const P
 }
 
 /// Whether the items of `t` are counted: it has an undecided status
-fn counted(m: Project.Maturity, t: *const @import("../schema/Schema.zig").ItemType) bool {
+fn counted(m: Project.Maturity, t: *const Schema.ItemType) bool {
     for (m.tbd) |s| for (t.statuses) |have| if (std.mem.eql(u8, s, have)) return true;
     return false;
 }

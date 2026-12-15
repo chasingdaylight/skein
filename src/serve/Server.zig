@@ -157,7 +157,9 @@ fn within(io: Io, seconds: i64, function: anytype, args: std.meta.ArgsTuple(@Typ
     var buf: [2]Done = undefined;
     var select: Io.Select(Done) = .init(io, &buf);
     select.concurrent(.done, function, args) catch return @call(.auto, function, args);
-    select.concurrent(.late, sleep, .{ io, seconds }) catch {};
+    select.concurrent(.late, sleep, .{ io, seconds }) catch |e| switch (e) {
+        error.ConcurrencyUnavailable => {},
+    };
     const first = try select.await();
     select.cancelDiscard();
     return switch (first) {
@@ -177,6 +179,7 @@ fn carriesFile(name: []const u8) bool {
 }
 
 fn respond(io: Io, arena: std.mem.Allocator, request: *std.http.Server.Request, a: answer.Answer) anyerror!void {
+    // ziglint-ignore: Z026 the log is best effort: a line that cannot be written must not lose the answer
     if (a.log) |line| stdio.stderr().writeStreamingAll(io, try arena.print("skein serve: {s}\n", .{line})) catch {};
     var headers: std.ArrayList(std.http.Header) = .empty;
     try headers.append(arena, .{ .name = "content-type", .value = a.content_type });

@@ -6,7 +6,6 @@
 
 const std = @import("std");
 
-const Property = @import("../model/Property.zig");
 const Source = @import("../Source.zig");
 const Token = @import("../Token.zig");
 const Tree = @import("../grammar/Tree.zig");

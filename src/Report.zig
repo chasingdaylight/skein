@@ -2,6 +2,7 @@
 //! and the warnings: what could not be checked, which fails nothing.
 
 const std = @import("std");
+const Json = @import("output/Json.zig");
 
 const Report = @This();
 
@@ -108,7 +109,6 @@ fn escapeGithub(arena: std.mem.Allocator, s: []const u8, property: bool) std.mem
 /// The problems and warnings as JSON, for agents:
 /// `{"ok": B, "problems": [{"file", "line", "column", "severity", "message"}]}`
 pub fn renderJson(self: *Report, arena: std.mem.Allocator) std.mem.Allocator.Error![]const u8 {
-    const Json = @import("output/Json.zig");
     var j: Json = .{ .arena = arena };
     try j.beginObject();
     try j.key("ok");
@@ -142,7 +142,6 @@ pub fn renderJson(self: *Report, arena: std.mem.Allocator) std.mem.Allocator.Err
 /// keeps as an artifact (`artifacts: reports: codequality:`) and GitLab
 /// shows on the merge request: a JSON array of findings
 pub fn renderGitlab(self: *Report, arena: std.mem.Allocator) std.mem.Allocator.Error![]const u8 {
-    const Json = @import("output/Json.zig");
     var j: Json = .{ .arena = arena };
     try j.beginArray();
     for (try self.sorted(arena)) |l| {

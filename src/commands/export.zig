@@ -31,6 +31,8 @@ const workbook = @import("../planning/workbook.zig");
 const earned_report = @import("../planning/earned_report.zig");
 const schedule_command = @import("schedule.zig");
 const Work = @import("../planning/Work.zig");
+const Report = @import("../Report.zig");
+const build_options = @import("build_options");
 
 pub const What = cli.Export.What;
 
@@ -46,7 +48,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Export) !Workspace.Out
         .text = try arena.print("skein: there is no profile '{s}'\n", .{name}),
         .status = .misuse,
     } else null;
-    var ignored: @import("../Report.zig") = .{ .arena = arena };
+    var ignored: Report = .{ .arena = arena };
     const reviews = try Reviews.load(io, arena, ws.root, &ignored);
     const approvals = try Approvals.load(io, arena, ws.root, &ignored);
     const ctx: describe.Context = .{
@@ -84,7 +86,7 @@ const Planned = struct { works: []const Work, resources: *const Resources, setti
 
 /// The work items, scheduled as `skein schedule` schedules them
 fn planned(io: Io, arena: std.mem.Allocator, ws: *const Workspace, offline: bool) !Planned {
-    var ignored: @import("../Report.zig") = .{ .arena = arena };
+    var ignored: Report = .{ .arena = arena };
     const resources = try arena.create(Resources);
     resources.* = try Resources.of(io, arena, ws, &ignored) orelse Resources.none;
     const works = (try planning_forge.collect(io, arena, ws.root, &ws.project, &ws.graph, offline)).works;
@@ -215,7 +217,7 @@ const Exporter = struct {
             .project = self.ctx.project,
             .graph = self.ctx.graph,
             .items = list.items,
-            .tool = @import("build_options").version,
+            .tool = build_options.version,
             .times = &times,
             .default_time = default,
         });

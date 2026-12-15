@@ -8,6 +8,7 @@ const testing = std.testing;
 const check_command = @import("../../commands/check.zig");
 const render_command = @import("../../commands/render.zig");
 const time_command = @import("../../commands/time.zig");
+const cli = @import("../../cli.zig");
 
 fn write(dir: std.Io.Dir, path: []const u8, data: []const u8) !void {
     if (std.Io.Dir.path.dirname(path)) |parent| try dir.createDirPath(testing.io, parent);
@@ -33,7 +34,7 @@ test "time is logged, reported against the estimate, and shown in a document" {
     try write(dir, ".skein/resources.toml", "[calendar]\nhours = 6\n");
     try write(dir, "plan/plan.md", "%task[t.a days=3 effort=2] Has an estimate of two days.\n\n%task[t.b days=1] Has none.\n\n%task[t.c days=1 effort=1] Nothing spent.\n");
     const root = try dir.realPathFileAlloc(testing.io, ".", a);
-    const common: @import("../../cli.zig").Common = .{ .root = root };
+    const common: cli.Common = .{ .root = root };
 
     const first = (try time_command.run(testing.io, a, .{ .common = common, .id = "t.a", .hours = "5", .by = "ann", .on = "2027-03-02", .note = "first pass" })).text;
     try expectContains(first, "skein: t.a has 5 hours of ann on 2027-03-02, in .skein/time/plan/plan.md.toml\n");

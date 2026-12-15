@@ -13,6 +13,7 @@ const Results = @import("../results/Results.zig");
 const summary = @import("../results/summary.zig");
 const gitlab_requirements = @import("../forge/gitlab_requirements.zig");
 const maturity = @import("../graph/maturity.zig");
+const Project = @import("../Project.zig");
 
 pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Coverage) !Workspace.Outcome {
     var ws = switch (try Workspace.open(io, arena, options.common)) {
@@ -208,7 +209,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Coverage) !Workspace.O
 }
 
 /// The numbers of the milestone's gate, a line each
-fn gateText(arena: std.mem.Allocator, g: maturity.Measured, project: *const @import("../Project.zig")) ![]const u8 {
+fn gateText(arena: std.mem.Allocator, g: maturity.Measured, project: *const Project) ![]const u8 {
     var out: std.ArrayList(u8) = .empty;
     try out.print(arena, "gate at {s}:\n", .{g.gate.milestone});
     try out.print(arena, "  undecided ({s}): {d} of {d} ({d}%)", .{ try std.mem.join(arena, ", ", project.maturity.tbd), g.tbd, g.items, maturity.percent(g.tbd, g.items) });

@@ -62,6 +62,7 @@ pub const Snapshot = struct {
     /// Removes the files
     pub fn deinit(self: *Snapshot) void {
         self.dir.close(self.io);
+        // ziglint-ignore: Z026 a snapshot left behind is removed before the next one is taken
         self.parent.deleteTree(self.io, self.name) catch {};
         self.parent.close(self.io);
     }
@@ -92,7 +93,7 @@ pub fn snapshotIn(io: Io, arena: std.mem.Allocator, root: Io.Dir, revision: []co
 
     var parent = Io.Dir.cwd().createDirPathOpen(io, scratch, .{}) catch return error.SnapshotFailed;
     errdefer parent.close(io);
-    parent.deleteTree(io, commit) catch {};
+    parent.deleteTree(io, commit) catch return error.SnapshotFailed;
     var dir = parent.createDirPathOpen(io, commit, .{}) catch return error.SnapshotFailed;
     errdefer dir.close(io);
 

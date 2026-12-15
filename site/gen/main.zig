@@ -57,10 +57,10 @@ pub fn main(init: std.process.Init) !void {
     var report: portable.Report = .{ .arena = arena };
 
     const generated = try arena.print("{s}/content", .{site_dir});
-    cwd.deleteTree(io, generated) catch {};
+    try cwd.deleteTree(io, generated);
     // the redirects from where Jekyll put the pages (#331), which tools/site.sh copies beside them
     const moved = try arena.print("{s}/redirects", .{site_dir});
-    cwd.deleteTree(io, moved) catch {};
+    try cwd.deleteTree(io, moved);
 
     // the release the pages are of, as tools/site.sh wrote it
     const version_path = try arena.print("{s}/skein-version.txt", .{content_dir});

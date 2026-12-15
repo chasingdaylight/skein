@@ -9,6 +9,7 @@ const check_command = @import("../../commands/check.zig");
 const git_program = @import("../../git.zig");
 const history = @import("../../history.zig");
 const pin_command = @import("../../commands/pin.zig");
+const Workspace = @import("../../commands/Workspace.zig");
 
 const Repos = struct {
     arena: std.heap.ArenaAllocator,
@@ -48,7 +49,7 @@ const Repos = struct {
         return self.tmp.dir.realPathFileAlloc(testing.io, repo, self.arena.allocator());
     }
 
-    fn pin(self: *Repos, repo: []const u8, name: ?[]const u8, revision: ?[]const u8) !@import("../../commands/Workspace.zig").Outcome {
+    fn pin(self: *Repos, repo: []const u8, name: ?[]const u8, revision: ?[]const u8) !Workspace.Outcome {
         return pin_command.run(testing.io, self.arena.allocator(), .{ .common = .{ .root = try self.rootOf(repo) }, .name = name, .revision = revision });
     }
 

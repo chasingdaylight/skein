@@ -17,6 +17,7 @@ const Property = @import("Property.zig");
 const attrs = @import("attrs.zig");
 const refs = @import("refs.zig");
 const task_checks = @import("task_checks.zig");
+const Token = @import("../Token.zig");
 
 const Error = Builder.Error;
 
@@ -159,7 +160,7 @@ fn unknown(kind: Property.Kind) []const u8 {
 fn property(b: *Builder, kind: Property.Kind, context: Context.Name, n: *const Tree.Node, parent: ?u32) Error!?u32 {
     const k = @backingInt(kind);
     b.counts[k] += 1;
-    const written: ?@import("../Token.zig") = switch (n.values[0]) {
+    const written: ?Token = switch (n.values[0]) {
         .group => |g| g[0].token,
         else => null,
     };

@@ -10,6 +10,7 @@ const Repo = @import("../../commands/_test/Repo.zig");
 const approve = @import("../../commands/approve.zig");
 const check = @import("../../commands/check.zig");
 const git = @import("../../git.zig");
+const Approvals = @import("../Approvals.zig");
 
 fn has(text: []const u8, part: []const u8) !void {
     if (std.mem.find(u8, text, part) == null) {
@@ -133,7 +134,7 @@ test "an approval given in skein serve counts when a server the project trusts s
     try repo.commit("approvals in skein serve");
 
     // with the session's sign-in, where the project asks for one again
-    const session: @import("../Approvals.zig").SignedIn = .{ .provider = "oidc:https://sso.example.gov", .subject = "00u1", .at = "2027-03-01T10:00:00Z" };
+    const session: Approvals.SignedIn = .{ .provider = "oidc:https://sso.example.gov", .subject = "00u1", .at = "2027-03-01T10:00:00Z" };
     _ = try approve.run(testing.io, a, .{ .common = .{ .root = repo.root }, .ids = &.{"lex.a"}, .by = "ada", .signed_in = session, .sign = true });
     try has(try repo.tmp.dir.readFileAlloc(testing.io, ".skein/approvals/spec/lex.md.toml", a, .limited(1 << 20)), "signed_in = { provider = \"oidc:https://sso.example.gov\", subject = \"00u1\", at = \"2027-03-01T10:00:00Z\", again = false }");
     try has((try check.run(testing.io, a, .{ .root = repo.root })).text, "it was given with the session's sign-in, and the project asks for a sign-in again to approve");

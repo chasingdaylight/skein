@@ -18,6 +18,8 @@ const Work = @import("Work.zig");
 const day = @import("day.zig");
 const record_files = @import("../graph/record_files.zig");
 const toml = @import("../toml.zig");
+const Item = @import("../graph/Item.zig");
+const write = @import("../toml/write.zig");
 
 const Time = @This();
 
@@ -76,7 +78,7 @@ fn read(self: *Time, arena: Allocator, path: []const u8, table: *const toml.Tabl
 }
 
 /// The file that holds the records of `item` (a work item of the graph)
-pub fn fileOf(arena: Allocator, item: *const @import("../graph/Item.zig")) ![]const u8 {
+pub fn fileOf(arena: Allocator, item: *const Item) ![]const u8 {
     return record_files.fileOf(arena, dir, item);
 }
 
@@ -108,7 +110,6 @@ fn rounded(h: f64) f64 {
 }
 
 fn line(arena: Allocator, e: Entry) ![]const u8 {
-    const write = @import("../toml/write.zig");
     const note = if (e.note) |n| try arena.print(", note = {s}", .{try write.string(arena, std.mem.trim(u8, n, " \t\r\n"))}) else "";
     return arena.print("\"{s}\".\"{s}\".\"{s}\" = {{ hours = {d}{s} }}\n", .{ try record_files.escape(arena, e.item), try record_files.escape(arena, e.by), e.on, e.hours, note });
 }

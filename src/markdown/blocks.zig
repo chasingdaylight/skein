@@ -89,7 +89,7 @@ const Scanner = struct {
 
     fn run(self: *Scanner) !void {
         const n = self.lines.items.len;
-        var i: usize = self.frontMatter() catch |e| return e;
+        var i: usize = try self.frontMatter();
         while (i < n) {
             if (self.blank(i)) {
                 i += 1;

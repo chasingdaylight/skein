@@ -12,6 +12,7 @@ const Forge = @import("../Forge.zig");
 const github = @import("../github.zig");
 const publish_command = @import("../../commands/gitlab_publish.zig");
 const publish = @import("../gitlab_publish.zig");
+const gitlab = @import("../gitlab.zig");
 
 fn write(dir: std.Io.Dir, path: []const u8, data: []const u8) !void {
     if (std.Io.Dir.path.dirname(path)) |parent| try dir.createDirPath(testing.io, parent);
@@ -109,7 +110,7 @@ test "requirements created, updated and archived through the API, and the map ke
     const root = try dir.realPathFileAlloc(testing.io, ".", a);
 
     publish.call = fake;
-    defer publish.call = @import("../gitlab.zig").graphql;
+    defer publish.call = gitlab.graphql;
     defer {
         sent.deinit(testing.allocator);
         sent = .empty;
@@ -173,7 +174,7 @@ test "under a profile: removed and gone items archived, others left and said so"
     const root = try dir.realPathFileAlloc(testing.io, ".", a);
 
     publish.call = fake;
-    defer publish.call = @import("../gitlab.zig").graphql;
+    defer publish.call = gitlab.graphql;
     defer {
         sent.deinit(testing.allocator);
         sent = .empty;
@@ -226,7 +227,7 @@ test "a project GitLab does not show, one without requirements, and a dry run th
     const root = try dir.realPathFileAlloc(testing.io, ".", a);
 
     publish.call = unseenFake;
-    defer publish.call = @import("../gitlab.zig").graphql;
+    defer publish.call = gitlab.graphql;
     const unseen = "skein: GitLab shows no project group/project here: it does not exist, or it is private and needs glab signed in to gitlab.com or a token in GITLAB_TOKEN\n";
 
     // a dry run of creations asks for the type, and fails as the run would

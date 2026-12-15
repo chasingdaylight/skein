@@ -33,7 +33,6 @@ const Project = @import("../Project.zig");
 const Report = @import("../Report.zig");
 const Schema = @import("../schema/Schema.zig");
 const git = @import("../git.zig");
-const record_files = @import("record_files.zig");
 const toml = @import("../toml.zig");
 
 pub const signers_file = Project.dir_name ++ "/signers.toml";

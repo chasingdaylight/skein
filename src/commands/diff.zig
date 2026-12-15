@@ -13,6 +13,7 @@ const Reviews = @import("../graph/Reviews.zig");
 const Workspace = @import("Workspace.zig");
 const changes = @import("../graph/changes.zig");
 const history = @import("../history.zig");
+const Report = @import("../Report.zig");
 
 pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Diff) !Workspace.Outcome {
     var ws = switch (try Workspace.open(io, arena, options.common)) {
@@ -40,7 +41,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Diff) !Workspace.Outco
     const found = try changes.compute(arena, old_side, new_side);
     var view: View = .{ .arena = arena, .from = from, .to = to, .changes = found, .markdown = options.markdown };
     if (options.impact) {
-        var ignored: @import("../Report.zig") = .{ .arena = arena };
+        var ignored: Report = .{ .arena = arena };
         const reviews = try Reviews.load(io, arena, ws.root, &ignored);
         view.impact = .{ .reached = try changes.reached(arena, &ws.graph, found) };
         var suspect: std.ArrayList(Suspect) = .empty;

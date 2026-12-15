@@ -14,6 +14,11 @@ const git_program = @import("../../git.zig");
 const github = @import("../../forge/github.zig");
 const overlay_command = @import("../../commands/overlay.zig");
 const schedule_command = @import("../../commands/schedule.zig");
+const Project = @import("../../Project.zig");
+const Report = @import("../../Report.zig");
+const Graph = @import("../../graph/Graph.zig");
+const cli = @import("../../cli.zig");
+const forge = @import("../forge.zig");
 
 fn write(dir: std.Io.Dir, path: []const u8, data: []const u8) !void {
     if (std.Io.Dir.path.dirname(path)) |parent| try dir.createDirPath(testing.io, parent);
@@ -93,7 +98,7 @@ test "a what-if plan: deviations recorded, applied in views, checked, and writte
     try write(dir, ".skein/types/task.toml", "statuses = [\"open\", \"done\"]\n[attributes.days]\ntype = \"integer\"\n[attributes.owner]\n[attributes.due]\n[attributes.issue]\n[planning]\nduration = \"days\"\nassignees = \"owner\"\nmilestone = \"due\"\nissue = \"issue\"\n");
     try write(dir, "plan/plan.md", "%task[t.parser days=3 issue=#1] The parser.\n");
     const root = try dir.realPathFileAlloc(testing.io, ".", a);
-    const common: @import("../../cli.zig").Common = .{ .root = root };
+    const common: cli.Common = .{ .root = root };
     const saved_lookup = checks.lookup;
     const saved_update = checks.update;
     defer {
@@ -115,7 +120,7 @@ test "a what-if plan: deviations recorded, applied in views, checked, and writte
     try expectContains((try overlay_command.run(testing.io, a, .{ .common = common, .issue = "#9", .field = "state", .value = "closed" })).text, "the forge has no issue example/plan#9");
 
     // views see the plan: bob's, not ann's (the load of the week of a start would show it)
-    const works = (try @import("../forge.zig").collect(testing.io, a, dir, &(try loadProject(a, dir)), &(try loadGraph(a, dir)), false)).works;
+    const works = (try forge.collect(testing.io, a, dir, &(try loadProject(a, dir)), &(try loadGraph(a, dir)), false)).works;
     try testing.expectEqualStrings("bob", works[0].assignees[0]);
 
     // check is clean while the forge still says what the overlay is based on
@@ -150,13 +155,13 @@ test "a what-if plan: deviations recorded, applied in views, checked, and writte
     try expectContains((try overlay_command.run(testing.io, a, .{ .common = common, .issue = "#1", .field = "state", .value = "open" })).text, "the forge says that already");
 }
 
-fn loadProject(a: std.mem.Allocator, dir: std.Io.Dir) !@import("../../Project.zig") {
-    var ignored: @import("../../Report.zig") = .{ .arena = a };
-    return @import("../../Project.zig").load(testing.io, a, dir, &ignored);
+fn loadProject(a: std.mem.Allocator, dir: std.Io.Dir) !Project {
+    var ignored: Report = .{ .arena = a };
+    return Project.load(testing.io, a, dir, &ignored);
 }
 
-fn loadGraph(a: std.mem.Allocator, dir: std.Io.Dir) !@import("../../graph/Graph.zig") {
-    var ignored: @import("../../Report.zig") = .{ .arena = a };
+fn loadGraph(a: std.mem.Allocator, dir: std.Io.Dir) !Graph {
+    var ignored: Report = .{ .arena = a };
     const project = try loadProject(a, dir);
-    return @import("../../graph/Graph.zig").load(testing.io, a, dir, &project, &ignored);
+    return Graph.load(testing.io, a, dir, &project, &ignored);
 }

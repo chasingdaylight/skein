@@ -77,7 +77,7 @@ fn notFound(stderr: []const u8) bool {
 /// one (`gh --hostname`), `child` what the program runs with, `headers` extra
 /// header arguments (`-H`, text).
 pub fn send(io: Io, arena: std.mem.Allocator, program: []const u8, hostname: ?[]const u8, child: Child, headers: []const []const u8, method: []const u8, path: []const u8, json: []const u8, body_path: []const u8) !github.Reply {
-    if (Io.Dir.path.dirname(body_path)) |d| Io.Dir.cwd().createDirPath(io, d) catch {};
+    if (Io.Dir.path.dirname(body_path)) |d| Io.Dir.cwd().createDirPath(io, d) catch return .{ .unreachable_ = "the request could not be written" };
     Io.Dir.cwd().writeFile(io, .{ .sub_path = body_path, .data = json }) catch return .{ .unreachable_ = "the request could not be written" };
     defer Io.Dir.cwd().deleteFile(io, body_path) catch {};
     var argv: std.ArrayList([]const u8) = .empty;
