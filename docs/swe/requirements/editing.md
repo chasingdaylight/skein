@@ -97,6 +97,9 @@ The request `skein/schedule` shall give the work items as `skein schedule` sched
 %req[lsp.preview]
 The request `skein/render` (`{ "uri": URI }`) shall give a file of the project's sources as `skein render` writes it (markers as anchors and IDs, references as links, unresolved references marked, generated pages in place), with the text on disk it was rendered from; nothing for a file that is in no source.
 
+%req[lsp.standards]
+A file of a standard that Skein provides (%[templates.standards-provided]) shall be at a `skein-standard:` URI wherever the server names a place (a definition, a reference, a symbol, a link of a view), and the request `skein/standardText` (`{ "uri": URI }`) shall give its text; nothing for a URI of no such file. The extension shows it read-only, and the server answers in it as in any file of the project (#495).
+
 %req[lsp.graph]
 The request `skein/graph` shall give the network of items: each item that is not removed with its type, status, first line of text, place, source and the profiles it is in; each link with its type and, where links of its type are reviewed, whether it is reviewed, suspect or never reviewed, a link by a former ID leading to the item now; an item of another repository that a link points to as a node of its own; and the project's item types, link types, profiles and sources.
 

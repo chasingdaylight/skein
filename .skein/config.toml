@@ -2,8 +2,9 @@
 name = "skein"
 
 # Skein documents itself as software under NPR 7150.2D, class C, not
-# safety-critical (#379): the NPR's requirements are provided read-only in
-# standards/, and the class profile shows those that bind the project
+# safety-critical (#379): the NPR's requirements are provided read-only by
+# skein, at standards/ (not on disk), and the class profile shows those that
+# bind the project
 [template.npr7150]
 name = "npr7150.2d"
 class = "C"

@@ -34,6 +34,16 @@ pub fn filesOf(arena: std.mem.Allocator, name: []const u8, prefix: []const u8) s
     return out.items;
 }
 
+/// The data of the file `prefix` + `path` of the template `name`; null when
+/// it has none
+pub fn dataOf(name: []const u8, prefix: []const u8, path: []const u8) ?[]const u8 {
+    for (embedded.files) |f| {
+        if (!std.mem.eql(u8, f.template, name) or f.path.len != prefix.len + path.len) continue;
+        if (std.mem.startsWith(u8, f.path, prefix) and std.mem.endsWith(u8, f.path, path)) return f.data;
+    }
+    return null;
+}
+
 pub const Option = struct {
     name: []const u8,
     description: []const u8 = "",

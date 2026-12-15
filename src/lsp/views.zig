@@ -158,7 +158,7 @@ pub fn render(s: *Server, a: Allocator, id: json.Value, params: json.Value) Serv
         if (std.mem.startsWith(u8, file, src.path) and file.len > src.path.len and file[src.path.len] == '/') break true;
     } else false;
     if (!in_source) return s.respond(a, id, null);
-    const source = ws.root.readFileAlloc(s.io, file, a, .limited(1 << 26)) catch return s.respond(a, id, null);
+    const source = source_files.read(a, s.io, ws.root, &ws.project, file, .limited(1 << 26)) catch return s.respond(a, id, null);
     // what the forge said, from its cache only; no document control, which asks git
     const ctx = try context.build(a, s.io, &ws, .{ .offline = true, .control = false });
     const rendered = if (markdown.isItemFile(ctx, file)) try markdown.itemFile(ctx, file, source) else try markdown.document(ctx, file, source);

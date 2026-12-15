@@ -5,7 +5,7 @@ revision = "A"
 
 # Software at the milestone reviews
 
-What Skein brings to its reviews: the maturity of each product (the handbook's topic 7.08) and the criteria of each review (topic 7.09), which are in `standards/npr7150.2d/`, read-only.
+What Skein brings to its reviews: the maturity of each product (the handbook's topic 7.08) and the criteria of each review (topic 7.09), which Skein provides read-only, in `standards/npr7150.2d/`.
 
 ## The reviews, tailored
 

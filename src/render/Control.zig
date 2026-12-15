@@ -5,7 +5,7 @@
 //! at its end; an item file, when it last changed.
 
 const std = @import("std");
-const file_reads = @import("../files.zig");
+const sources = @import("../sources.zig");
 const Report = @import("../Report.zig");
 const Io = std.Io;
 
@@ -78,7 +78,7 @@ pub fn load(arena: std.mem.Allocator, io: Io, root: Io.Dir, project: *const Proj
     // the controlled documents
     var docs: std.ArrayList(Document) = .empty;
     for (files) |file| {
-        const text = try file_reads.readOrWarn(arena, io, root, file, .limited(1 << 26), report, "its control is not shown") orelse continue;
+        const text = try sources.readOrWarn(arena, io, root, project, file, .limited(1 << 26), report, "its control is not shown") orelse continue;
         if (try documentOf(arena, file, text)) |d| try docs.append(arena, d);
     }
     out.documents = docs.items;

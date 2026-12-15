@@ -149,7 +149,7 @@ pub fn load(arena: std.mem.Allocator, io: Io, root: Io.Dir, project: *const Proj
             },
         };
         for (paths) |file| {
-            const text = if (project.unsavedText(file)) |given| given else root.readFileAlloc(io, file, arena, .limited(1 << 26)) catch |e| switch (e) {
+            const text = sources.read(arena, io, root, project, file, .limited(1 << 26)) catch |e| switch (e) {
                 error.OutOfMemory => return error.OutOfMemory,
                 else => {
                     try report.add(file, 0, 0, "cannot read the file ({s})", .{@errorName(e)});

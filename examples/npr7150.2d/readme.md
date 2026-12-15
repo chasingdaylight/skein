@@ -32,4 +32,4 @@ skein render --format document --controlled --out delivered
 | `docs/swe/sdp.md`, `docs/swe/scmp.md`, `docs/swe/estimates.md`, `docs/swe/risks.md` | The plans, at the maturity SRR expects. |
 | `docs/swe/traceability.md`, `docs/swe/hazards.md` | Pages generated from the links: the traces of SWE-052. |
 
-The other documents are still the template's skeletons, as a project at SRR has them. `standards/` is written by Skein, from the text it carries, and kept out of git.
+The other documents are still the template's skeletons, as a project at SRR has them. The standards are Skein's, read from the text it carries, and never written here.

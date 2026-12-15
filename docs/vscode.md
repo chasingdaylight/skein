@@ -57,7 +57,7 @@ Items are written in Markdown, as [writing items](writing-items.md) describes. A
   <img src="img/vscode/completion-light.png" alt="Completion after %requirement[SRS-003: the link types addresses and derives, the categories and statuses of a requirement.">
 </picture>
 
-Hovering over an ID shows the item; **Go to Definition** (`F12`) leads to it, **Find All References** (`Shift+F12`) lists every place that names it, and **Rename Symbol** (`F2`) gives it another ID everywhere, as `skein move` does.
+Hovering over an ID shows the item; **Go to Definition** (`F12`) leads to it, **Find All References** (`Shift+F12`) lists every place that names it, and **Rename Symbol** (`F2`) gives it another ID everywhere, as `skein move` does. An item of a standard Skein provides (`SWE-013`, say) opens read-only, its text from the language server, as it is not on disk.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="img/vscode/hover-dark.png">

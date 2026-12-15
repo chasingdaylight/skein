@@ -23,6 +23,7 @@ import { typeOfDocument } from "./formmodel";
 import { commandList } from "./model";
 import { findProgram } from "./program";
 import { setRoot } from "./run";
+import { registerStandards } from "./standards";
 import { Status } from "./status";
 import { ItemTree } from "./tree";
 import { Views } from "./views";
@@ -39,6 +40,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Api> {
   updateTerminals(context);
   const output = vscode.window.createOutputChannel("Skein Language Server", { log: true });
   const server = new Server(context, output);
+  registerStandards(context, server);
   const projects = new Projects(server);
   setRoot(() => projects.root());
   const tree = new ItemTree(server);

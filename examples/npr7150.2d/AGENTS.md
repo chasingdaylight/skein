@@ -13,7 +13,7 @@ This repository keeps its requirements, specifications and their traceability wi
 - A marker is `%`, the item type, and in brackets the ID, then bare words (the category and the status) and `key=value` (an attribute, or links to the items named, separated by commas). `.part` names a part by its whole's ID.
 - `%[ID]` in text refers to an item; `%[ID some words]` shows the words in its place.
 - IDs never change by hand: `skein move OLD NEW` renames one everywhere. `skein new TYPE` starts an item, `skein link FROM TYPE TO` adds a link.
-- Items are in `docs/`, `standards/npr7150.2d/` (read-only: an external standard, not to be edited), `standards/nasa-std-8739.8b/` (read-only: an external standard, not to be edited).
+- Items are in `docs/`, `standards/npr7150.2d/` (a standard Skein provides: read-only and not on disk; `skein trace ID` shows an item), `standards/nasa-std-8739.8b/` (a standard Skein provides: read-only and not on disk; `skein trace ID` shows an item).
 
 Item types:
 
@@ -59,6 +59,6 @@ Approvals and reviews are people's, never an agent's: do not run `skein approve`
 
 Still to do in setting up this project (`skein agents` writes this list again):
 
-- Fill in the documents that are still the template's skeletons (17: docs/data-dictionary.md, docs/index.md, docs/maintenance-plan.md, docs/metrics.md, docs/peer-reviews.md, docs/problem-reports.md, ...), or remove those the project's tailoring leaves out.
+- Fill in the documents that are still the template's skeletons (17: docs/swe/data-dictionary.md, docs/swe/index.md, docs/swe/maintenance-plan.md, docs/swe/metrics.md, docs/swe/peer-reviews.md, docs/swe/problem-reports.md, ...), or remove those the project's tailoring leaves out.
 
 <!-- skein: end -->

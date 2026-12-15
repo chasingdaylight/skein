@@ -18,6 +18,7 @@ const inline_html = @import("../html/inline.zig");
 const layout = @import("layout.zig");
 const markdown = @import("markdown.zig");
 const order = @import("order.zig");
+const sources = @import("../sources.zig");
 const tj_report = @import("tj_report/report.zig");
 const vendor = @import("vendor");
 const walk = @import("../graph/walk.zig");
@@ -65,7 +66,7 @@ pub fn documents(arena: std.mem.Allocator, io: Io, ws: *Workspace, ctx: markdown
     for (try renderAll(arena, io, ws, ctx, null)) |r| {
         var path = r.page.path;
         if (controlled) {
-            const text = try files.readOrWarn(arena, io, ws.root, r.file, .limited(1 << 26), &ws.report, "it is not among the controlled documents") orelse continue;
+            const text = try sources.readOrWarn(arena, io, ws.root, &ws.project, r.file, .limited(1 << 26), &ws.report, "it is not among the controlled documents") orelse continue;
             const doc = try Control.documentOf(arena, r.file, text) orelse continue;
             path = try arena.print("{s}-{s}.html", .{ try safeName(arena, doc.id), try safeName(arena, doc.revision) });
             try listed.print(arena, "{s}\t{s}\t{s}\t{s}\t{s}\n", .{ path, doc.id, doc.revision, r.page.title, r.file });
@@ -91,13 +92,13 @@ fn safeName(arena: std.mem.Allocator, s: []const u8) ![]const u8 {
 /// sources are copied to `out` when there is one
 fn renderAll(arena: std.mem.Allocator, io: Io, ws: *Workspace, ctx: markdown.Context, out: ?Out) ![]const Rendered {
     var rendered: std.ArrayList(Rendered) = .empty;
-    for (ws.project.sources) |source| {
+    for (ws.project.sources, 0..) |source, i| {
         // zwanzig-disable-next-line swallowed-error -- a source that cannot be read was reported when the items were
-        const listed = files.list(arena, io, ws.root, source.path, &.{".md"}) catch continue;
+        const listed = sources.filesOf(arena, io, ws.root, &ws.project, i) catch continue;
         const paths = if (source.order_by) |attribute| try order.sortFiles(arena, &ws.graph, listed, attribute) else listed;
         for (paths) |file| {
             if (source.kind == .items and !markdown.fileIncluded(ctx, file)) continue;
-            const text = try files.readOrWarn(arena, io, ws.root, file, .limited(1 << 26), &ws.report, "it is not rendered") orelse continue;
+            const text = try sources.readOrWarn(arena, io, ws.root, &ws.project, file, .limited(1 << 26), &ws.report, "it is not rendered") orelse continue;
             var doc: html.Document = .{ .arena = arena, .options = .{ .md_links_to_html = true } };
             var title: []const u8 = Io.Dir.path.basenamePosix(file);
             switch (source.kind) {

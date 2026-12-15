@@ -11,6 +11,7 @@ const render_command = @import("../../commands/render.zig");
 const init_command = @import("../../commands/init.zig");
 const template_command = @import("../../commands/template.zig");
 const Template = @import("../Template.zig");
+const provided = @import("standards.zig").provided;
 
 fn expectContains(haystack: []const u8, needle: []const u8) !void {
     if (std.mem.find(u8, haystack, needle) == null) {
@@ -86,9 +87,9 @@ test "a project under NPR 7150.2D: its class chooses the requirements and the tr
 
     const started = try init_command.run(a, testing.io, .{ .root = root, .templates = &.{"npr7150.2d"} });
     try testing.expectEqual(.ok, started.status);
-    // the standard, read-only, where the template's configuration says
-    _ = try tmp.dir.readFileAlloc(testing.io, "standards/npr7150.2d/chapter-3.md", a, .limited(1 << 20));
-    _ = try tmp.dir.readFileAlloc(testing.io, "standards/npr7150.2d/guidance.md", a, .limited(1 << 20));
+    // the standard, read-only, from skein
+    _ = try provided(tmp, "npr7150.2d", "standards/npr7150.2d/chapter-3.md");
+    _ = try provided(tmp, "npr7150.2d", "standards/npr7150.2d/guidance.md");
     // the class is the project's to give
     try expectContains((try check_command.run(a, testing.io, .{ .root = root })).text, "needs the option 'class'");
 
@@ -113,9 +114,9 @@ test "a project under NPR 7150.2D: its class chooses the requirements and the tr
     try tmp.dir.writeFile(testing.io, .{ .sub_path = ".skein/config.toml", .data = given });
 
     // the handbook's product maturity and review checklists, read-only
-    const maturity = try tmp.dir.readFileAlloc(testing.io, "standards/npr7150.2d/maturity.md", a, .limited(1 << 20));
+    const maturity = try provided(tmp, "npr7150.2d", "standards/npr7150.2d/maturity.md");
     try testing.expectEqual(54, std.mem.count(u8, maturity, "\n%product[PRD-"));
-    const checklists = try tmp.dir.readFileAlloc(testing.io, "standards/npr7150.2d/review-checklists.md", a, .limited(1 << 20));
+    const checklists = try provided(tmp, "npr7150.2d", "standards/npr7150.2d/review-checklists.md");
     try testing.expectEqual(13, std.mem.count(u8, checklists, "\n%sw-check[SWR-"));
 
     // class D does not trace to design
@@ -136,7 +137,7 @@ test "software assurance under NASA-STD-8739.8B, with the NPR 7150.2D template" 
 
     const started = try init_command.run(a, testing.io, .{ .root = root, .templates = &.{ "npr7150.2d", "nasa-std-8739.8b" } });
     try expectContains(started.text, "from the templates npr7150.2d and nasa-std-8739.8b");
-    _ = try tmp.dir.readFileAlloc(testing.io, "standards/nasa-std-8739.8b/tasks.md", a, .limited(1 << 20));
+    _ = try provided(tmp, "nasa-std-8739.8b", "standards/nasa-std-8739.8b/tasks.md");
     _ = try tmp.dir.readFileAlloc(testing.io, "docs/swe/sa-rmm.md", a, .limited(1 << 20));
     // the class, given once for each template
     const config = try tmp.dir.readFileAlloc(testing.io, ".skein/config.toml", a, .limited(1 << 16));
@@ -208,7 +209,7 @@ test "AI in a software project under NPR 7150.2D: the handbook's notes link to i
     try tmp.dir.writeFile(testing.io, .{ .sub_path = ".skein/config.toml", .data = given });
     // the notes' links name requirements of the NPR, so the project checks clean only with it
     try expectContains((try check_command.run(a, testing.io, .{ .root = root })).text, "no problems");
-    const notes = try tmp.dir.readFileAlloc(testing.io, "standards/npr7150.2d-ai/handbook-ai.md", a, .limited(1 << 20));
+    const notes = try provided(tmp, "npr7150.2d-ai", "standards/npr7150.2d-ai/handbook-ai.md");
     try expectContains(notes, "%ai-note[AIN-003 topic=7.25 section=7.2 bears-on=SWE-219]");
 }
 
@@ -253,7 +254,7 @@ test "systems engineering under NPR 7123.1D: its requirements and its reviews" {
     try expectContains((try check_command.run(a, testing.io, .{ .root = root })).text, "no problems");
     try expectContains((try coverage_command.run(a, testing.io, .{ .common = .{ .root = root } })).text, "complies-se links to se items: 0 of 62");
     // the criteria of the 21 reviews, each criterion a part
-    const criteria = try tmp.dir.readFileAlloc(testing.io, "standards/npr7123.1d/review-criteria.md", a, .limited(1 << 20));
+    const criteria = try provided(tmp, "npr7123.1d", "standards/npr7123.1d/review-criteria.md");
     try testing.expectEqual(21, std.mem.count(u8, criteria, "\n%criteria[G-"));
     try expectContains(criteria, "- %criteria[.e1] ");
 }
@@ -327,7 +328,7 @@ test "NPR 7150.2D brings along the standards it defers to, by its options" {
     try expectContains((try check_command.run(a, testing.io, .{ .root = root })).text, "the template nasa-std-8739.8b, which npr7150.2d brings along, has none of its 6 documents in docs/swe/");
     try expectContains((try template_command.run(a, testing.io, .{ .common = .{ .root = root }, .what = .documents })).text, "6 documents of nasa-std-8739.8b, which npr7150.2d brings along");
     _ = try tmp.dir.readFileAlloc(testing.io, "docs/swe/safety-criticality.md", a, .limited(1 << 16));
-    _ = try tmp.dir.readFileAlloc(testing.io, "standards/nasa-std-8739.8b/tasks.md", a, .limited(1 << 20));
+    _ = try provided(tmp, "nasa-std-8739.8b", "standards/nasa-std-8739.8b/tasks.md");
     try expectContains((try check_command.run(a, testing.io, .{ .root = root })).text, "no problems");
 
     // a crewed space flight project with models and simulations: all of them
@@ -337,7 +338,9 @@ test "NPR 7150.2D brings along the standards it defers to, by its options" {
     try set(tmp.dir, a, all, "\"class\" = \"A\"");
     try expectContains((try template_command.run(a, testing.io, .{ .common = .{ .root = root }, .what = .documents })).text, "of npr7120.5f, which npr7150.2d brings along");
     for ([_][]const u8{ "npr7120.5f", "npr7123.1d", "nasa-std-7009b", "human-rating" }) |t| {
-        _ = try tmp.dir.readFileAlloc(testing.io, try a.print("standards/{s}/.gitignore", .{t}), a, .limited(1 << 16));
+        // provided, not written
+        try testing.expect((try Template.filesOf(a, t, "project/standards/")).len > 0);
+        try testing.expectError(error.FileNotFound, tmp.dir.access(testing.io, try a.print("standards/{s}", .{t}), .{}));
     }
     try expectContains((try check_command.run(a, testing.io, .{ .root = root })).text, "no problems");
 
@@ -409,36 +412,6 @@ test "a project that names no place for its documents and has them in docs/, as 
     try testing.expect(std.mem.find(u8, (try check_command.run(a, testing.io, .{ .root = root })).text, "before v0.3.0") == null);
 }
 
-// req: templates.standards-provided
-test "a template's standards come from skein, kept out of git, and a copy of them is told it can go" {
-    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
-    defer arena.deinit();
-    const a = arena.allocator();
-    var tmp = testing.tmpDir(.{});
-    defer tmp.cleanup();
-    const root = try rootOf(a, tmp);
-
-    try testing.expectEqual(.ok, (try init_command.run(a, testing.io, .{ .root = root, .templates = &.{"npr7123.1d"} })).status);
-    const config = try tmp.dir.readFileAlloc(testing.io, ".skein/config.toml", a, .limited(1 << 16));
-    try testing.expect(std.mem.find(u8, config, "standards/") == null);
-    try expectContains(try tmp.dir.readFileAlloc(testing.io, "standards/npr7123.1d/.gitignore", a, .limited(1 << 16)), "\n*\n");
-    // read as a read-only source, though the configuration names none
-    try expectContains((try check_command.run(a, testing.io, .{ .root = root })).text, "no problems");
-    try expectContains((try coverage_command.run(a, testing.io, .{ .common = .{ .root = root } })).text, "complies-se links to se items: 0 of 62");
-    // gone, it is written again
-    try tmp.dir.deleteTree(testing.io, "standards");
-    try expectContains((try check_command.run(a, testing.io, .{ .root = root })).text, "no problems");
-    _ = try tmp.dir.readFileAlloc(testing.io, "standards/npr7123.1d/requirements.md", a, .limited(1 << 20));
-
-    // a project that named the source itself keeps its copy, and is told when it is unchanged
-    try tmp.dir.deleteFile(testing.io, "standards/npr7123.1d/.gitignore");
-    try tmp.dir.writeFile(testing.io, .{ .sub_path = ".skein/config.toml", .data = try a.print("{s}\n[[sources]]\npath = \"standards/npr7123.1d\"\nread_only = true\n", .{config}) });
-    try expectContains((try check_command.run(a, testing.io, .{ .root = root })).text, "standards/npr7123.1d is the template npr7123.1d's own text, unchanged: skein provides it, so the directory and its [[sources]] can go");
-    const req = try tmp.dir.readFileAlloc(testing.io, "standards/npr7123.1d/requirements.md", a, .limited(1 << 20));
-    try tmp.dir.writeFile(testing.io, .{ .sub_path = "standards/npr7123.1d/requirements.md", .data = try a.print("{s}\nA note of the project's.\n", .{req}) });
-    try testing.expect(std.mem.find(u8, (try check_command.run(a, testing.io, .{ .root = root })).text, "can go") == null);
-}
-
 // req: templates.human-rating
 test "human-rating under NPR 8705.2C and NASA-STD-8719.29, alone and with NPR 7150.2D" {
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
@@ -453,10 +426,10 @@ test "human-rating under NPR 8705.2C and NASA-STD-8719.29, alone and with NPR 71
     const coverage = (try coverage_command.run(a, testing.io, .{ .common = .{ .root = root } })).text;
     try expectContains(coverage, "complies-hr links to hrc items: 0 of ");
     try expectContains(coverage, "complies-hr links to hr items: 0 of ");
-    const npr = try tmp.dir.readFileAlloc(testing.io, "standards/human-rating/npr8705.2c.md", a, .limited(1 << 20));
+    const npr = try provided(tmp, "human-rating", "standards/human-rating/npr8705.2c.md");
     try expectContains(npr, "%hrc[HRC-2.2.2 srr=I sdr=U pdr=U cdr=U orr=U title=");
     try expectContains(npr, "- %hrc[.a] A list of the significant risk contributors");
-    const std_text = try tmp.dir.readFileAlloc(testing.io, "standards/human-rating/nasa-std-8719.29.md", a, .limited(1 << 20));
+    const std_text = try provided(tmp, "human-rating", "standards/human-rating/nasa-std-8719.29.md");
     try expectContains(std_text, "%hr[HR-4.3.1] The space system shall provide at least single failure tolerance");
 
     var tmp2 = testing.tmpDir(.{});

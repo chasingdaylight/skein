@@ -36,6 +36,9 @@ id: ?[]const u8 = null,
 documents: []const u8 = default_documents,
 /// whether `[project] documents` names the place (else the default is used)
 documents_given: bool = false,
+/// where the templates' standards are copied and read from (`[project]
+/// standards`); null when skein provides them and writes nothing (#495)
+standards: ?[]const u8 = null,
 sources: []const Source = &.{},
 citations: []const CitationSet = &.{},
 /// the other repositories its items refer to (`name:id`)
@@ -181,6 +184,9 @@ pub const Source = struct {
     /// what skein's editing commands do not change: an external standard,
     /// which is imported again, not edited
     read_only: bool = false,
+    /// the template whose standard it is: its files are skein's, read from
+    /// the template it carries and never from the disk (#495)
+    provided_by: ?[]const u8 = null,
     /// items: the attribute whose values give the order the files are
     /// rendered in, such as Doorstop's `level`
     order_by: ?[]const u8 = null,
@@ -297,12 +303,17 @@ fn readConfig(self: *Project, r: Schema.Reader) Schema.Reader.Error!void {
         }
     }
     if (try r.child("project")) |project| {
-        try project.known(&.{ "name", "id", "documents" });
+        try project.known(&.{ "name", "id", "documents", "standards" });
         self.name = try project.string("name") orelse "";
         self.id = try project.string("id");
         if (try project.string("documents")) |d| {
             self.documents = std.mem.trimEnd(u8, d, "/");
             self.documents_given = true;
+        }
+        if (try project.string("standards")) |d| {
+            if (std.Io.Dir.path.isAbsolute(d) or std.mem.find(u8, d, "..") != null or std.mem.findScalar(u8, d, '\\') != null or d.len == 0) {
+                try project.complain("standards", "a path is written from the project's root, with forward slashes", .{});
+            } else self.standards = std.mem.trimEnd(u8, d, "/");
         }
     }
     self.repositories = try Repository.readAll(r);

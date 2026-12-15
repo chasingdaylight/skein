@@ -25,7 +25,7 @@ pub fn completion(s: *Server, a: Allocator, id: json.Value, params: json.Value) 
     defer ws.close();
     if (!ws.items_read) return s.respond(a, id, null);
     const file = try s.fileOf(a, &ws, p.textDocument.uri) orelse return s.respond(a, id, null);
-    const text = s.docs.get(p.textDocument.uri) orelse ws.root.readFileAlloc(s.io, file, a, .limited(1 << 26)) catch return s.respond(a, id, null);
+    const text = s.textOf(a, &ws, p.textDocument.uri, file) orelse return s.respond(a, id, null);
     const line = query.lineOf(text, p.position.line) orelse return s.respond(a, id, null);
     const before = line[0..@min(p.position.character, line.len)];
 
