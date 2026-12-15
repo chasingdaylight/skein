@@ -17,7 +17,7 @@ As the [test plan](stp.md) says: the developer's machine before a change lands, 
 
 %procedure[TST-001 regression] **Unit and integration tests.** `zig build test` from the repository's root, after `zig build`. Pass: the command exits with 0 and prints no failure. Run on Linux (x86-64, ARM64), Windows and macOS (ARM64, x86-64) by CI's job "Test", and before each landing.
 
-%procedure[TST-002 system] **Skein on its own project.** `zig-out/bin/skein check`, then `zig-out/bin/skein coverage --profile implemented`, from the repository's root. Pass: `check` reports no problem, and every implemented requirement has a test but those verified by inspection. Run by CI's job "Test" on every platform, and before each landing.
+%procedure[TST-002 system] **Skein on its own project.** `zig-out/bin/skein check`, then `zig-out/bin/skein coverage --profile implemented`, from the repository's root; and the program's entry points that no unit test compiles: `skein version`, `skein --help`, `skein __complete`, and an `initialize` request sent to `skein lsp` and to `skein mcp` on their standard input. Pass: `check` reports no problem, every implemented requirement has a test but those verified by inspection, and each entry point answers. Run by CI's job "Test" on every platform, and before each landing.
 
 %procedure[TST-003 unit] **The VS Code extension.** In `editors/vscode/`: `npm ci`, `npm audit`, `npm run typecheck`, `npm run unit`, `npm run build`. Pass: each exits with 0; `npm audit` finds no known vulnerability. Run by CI's job "Extension", and before a landing that changes the extension.
 
