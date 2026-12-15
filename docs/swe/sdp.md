@@ -57,7 +57,7 @@ The software of others that ships in Skein's program or its extension (%[SWE-027
 
 ## Work breakdown, cost and schedule
 
-The work is the repository's issues, each one task landed in one pull request, in the order of the [Skein Roadmap](https://github.com/orgs/chasingdaylight/projects/1) project: its first row not done is next. Each issue is in the milestone of the release it goes into. There is no budget and no staff to plan: the [estimates](estimates.md) say what is estimated instead (%[SWE-015], %[SWE-016]). The actuals are tracked against the plan (%[SWE-024]) in the Roadmap's status of each issue, the milestones' progress and the releases, and measured as the [metrics](metrics.md) say.
+The work is the repository's issues, each one task landed in one pull request, in the order of the [Skein Roadmap](https://github.com/orgs/chasingdaylight/projects/1) project: its first row not done is next. Each issue is in the milestone of the release it goes into. There is no budget: the work to v1.0.0 is planned with Skein's own planning, in `docs/swe/plan.tjp`, and the [estimates](estimates.md) give the forecast of its cost and schedule (%[SWE-015], %[SWE-016]). The actuals are compared with the forecast at each release, and tracked between releases in the Roadmap's status of each issue and the milestones' progress (%[SWE-024]), and measured as the [metrics](metrics.md) say.
 
 ## Life cycle and milestones
 
