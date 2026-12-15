@@ -62,6 +62,9 @@ pca() {
   out=$(gh release download "$tag" --repo $repo --pattern "skein-$tag-test-report.md" --output - 2>/dev/null | grep -c '^## ')
   [ "${out:-0}" -ge 7 ] && ok=0 || ok=1
   item $ok "The test report is with the release (docs/swe/test-report.md): ${out:-0} jobs recorded"
+  out=$(gh release download "$tag" --repo $repo --pattern "skein-$tag.spdx.json" --output - 2>/dev/null | grep -cE '"spdxVersion": "SPDX-2.3"|"name": "(skein|chasingdaylight.skein)"')
+  [ "${out:-0}" -ge 3 ] && ok=0 || ok=1
+  item $ok "The software bill of materials is with the release, in SPDX 2.3, naming the program and the extension (release.sbom)"
   out=$(git grep -nwE "TBD|TBR" "$tag" -- docs/swe/requirements docs/requirements | wc -l)
   [ "$out" = 0 ] && ok=0 || ok=1
   item $ok "No TBD or TBR in the requirements at $tag: $out"
