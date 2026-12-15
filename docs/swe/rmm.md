@@ -81,9 +81,9 @@ matrix complies profile=class columns=section,title from.columns=category,eviden
 
 %compliance[rmm.swe-159 PC complies=SWE-159 evidence="Cybersecurity assessment, weaknesses; the tests of the requirements it cites" rationale="The weaknesses of the CWE Top 25 are analyzed for each attack surface; each mitigation in place has its requirement and tests; the mitigations of the first assessment's findings (#496 to #505) are not yet in place, and each comes with its test." risk="Medium until #496 to #505 are fixed: the worst lets a repository's configuration run a command."] The security mitigations are tested where they are in place; the rest are issues.
 
-%compliance[rmm.swe-207 PC complies=SWE-207 evidence="CLAUDE.md, style; SAP" rationale="The coding rules of CLAUDE.md are secure practices in effect (bad input is an error, never a panic; slices with their lengths; the safety-checked test build; nothing fetched), but are not a named secure coding standard (TLR-003)." risk="Low."] The secure coding practices are the repository's coding rules.
+%compliance[rmm.swe-207 FC complies=SWE-207 evidence="Coding standard; cybersecurity assessment"] The secure coding practices are the rules of the [coding standard](coding-standard.md), each with the weakness it guards against.
 
-%compliance[rmm.swe-185 NC complies=SWE-185 evidence="VDD, checks" rationale="No static analysis tool beyond the compilers is run (TLR-003)." risk="Low: Zig's compiler and safety checks catch much of what such tools find in C."] The code is not checked against a secure coding standard by static analysis.
+%compliance[rmm.swe-185 PC complies=SWE-185 evidence="Coding standard, the analyzers" rationale="The secure coding standard names the analyzers that verify the code against it, but they run by hand until #456 makes them gate CI (TLR-003)." risk="Low: Zig's compiler and safety checks catch much of what such tools find in C."] The code is checked against the [coding standard](coding-standard.md) by its analyzers, by hand until #456.
 
 %compliance[rmm.swe-210 NC complies=SWE-210 evidence="#408" rationale="No requirement yet collects, reports or keeps data of adversarial actions; logging failed sign-ins to skein serve is #408." risk="Low: skein serve is run by a team behind its own sign-in."] Not yet met.
 
@@ -113,9 +113,9 @@ matrix complies profile=class columns=section,title from.columns=category,eviden
 
 %compliance[rmm.swe-060 FC complies=SWE-060 evidence="src/, editors/vscode/"] The design is implemented in the code, which cites its components.
 
-%compliance[rmm.swe-061 FC complies=SWE-061 evidence="CLAUDE.md, style; zig fmt"] The coding standards are the repository's `CLAUDE.md` (style, Zig's deprecated declarations, files and comments), held by review and by `zig fmt` in CI.
+%compliance[rmm.swe-061 FC complies=SWE-061 evidence="Coding standard; zig fmt"] The [coding standard](coding-standard.md): the rules of Skein's Zig, TypeScript, scripts and workflows, each with the check that holds it; `CLAUDE.md` carries them in short for the coding agents.
 
-%compliance[rmm.swe-135 NC complies=SWE-135 evidence="SAP, code" rationale="No static analysis tool beyond the Zig and TypeScript compilers, npm audit and the safety-checked test build; no measure of complexity or code coverage (TLR-003, TLR-004)." risk="Low: the compilers and the tests catch most defects such tools find; a project needing more accredits Skein as a tool."] Static analysis is the compilers'.
+%compliance[rmm.swe-135 PC complies=SWE-135 evidence="Coding standard, the analyzers; SAP" rationale="The analyzers are chosen and their findings fixed (#450 to #454), but they run by hand until #456 makes them gate CI (TLR-003); no code coverage is measured (TLR-004)." risk="Low: the compilers and the tests catch most defects such tools find; a project needing more accredits Skein as a tool."] Static analysis is the compilers' and the analyzers of the [coding standard](coding-standard.md), by hand until #456.
 
 %compliance[rmm.swe-062 FC complies=SWE-062 evidence="STP; TST-001"] The code is unit tested by `zig build test` and the extension's tests.
 
@@ -207,7 +207,7 @@ Deviations, each an item of the type `tailoring` linked by `tailors` to the requ
 
 %tailoring[TLR-002 deviation submitted tailors=SWE-015,SWE-151,SWE-016,SWE-024,SWE-093,SWE-199 risk="Low: no budget or date is committed against an estimate." mitigation="The work is ordered in the Roadmap and gathered into milestones; its progress is visible in them."] **No cost estimate, no dated schedule.** Skein has no budget or paid staff: its cost is not estimated, its schedule is the order of the Roadmap without dates, and its measurements are read rather than analyzed by a procedure ([cost and schedule](estimates.md)).
 
-%tailoring[TLR-003 deviation submitted tailors=SWE-135,SWE-185,SWE-207 risk="Low: the Zig compiler's checks and the safety-checked test build catch much of what static analysis finds in other languages." mitigation="The coding rules of CLAUDE.md, the compilers, npm audit, and a test for every behavior."] **No static analysis tool.** Beyond the compilers and `npm audit`, no static analysis tool is run, and the code is held to the repository's coding rules rather than a named secure coding standard.
+%tailoring[TLR-003 deviation submitted tailors=SWE-135,SWE-185 risk="Low: the Zig compiler's checks and the safety-checked test build catch much of what static analysis finds in other languages." mitigation="The coding standard, its analyzers run by hand, the compilers, npm audit, and a test for every behavior."] **No static analysis in CI yet.** The [coding standard](coding-standard.md) is written and its analyzers chosen, but they run by hand until #456 makes them gate the `dev` to `main` pull request; this deviation is withdrawn then.
 
 %tailoring[TLR-004 deviation submitted tailors=SWE-189,SWE-190,SWE-135 risk="Low: code that no requirement needs may go untested." mitigation="Every behavior has a requirement, and every implemented requirement a test that cites it."] **No code coverage.** The coverage of the requirements by tests is measured; the coverage of the code is not.
 

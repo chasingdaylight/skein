@@ -73,6 +73,8 @@ The list is not complete (zfls's `CLAUDE.md` has a longer one); the standard lib
 
 ## Style
 
+The [coding standard](docs/swe/coding-standard.md) holds these rules in full, with the check and the weakness of each; a rule changed here changes there too.
+
 - `.editorconfig` is authoritative. Zig: four spaces, as `zig fmt` writes them; everything else two.
 - `const sysinfo = @import("builtin");`, never `builtin`. Every `@import` is a `const` near the top of the file. A switch mapping tags to values has one prong per distinct value.
 - Files ideally under 500 lines, never over 1000, one per logical unit; a folder for a unit too complex for one file. Test-only code goes in `_test/` folders. Code several files use goes in one shared file, never copied.

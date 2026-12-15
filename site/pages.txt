@@ -58,6 +58,7 @@ software swe/ Software documents
   vdd Version description
   user-manual User manual
   data-dictionary Data dictionary
+  coding-standard Coding standard
   estimates Cost and schedule
   metrics Metrics
   peer-reviews Peer reviews
