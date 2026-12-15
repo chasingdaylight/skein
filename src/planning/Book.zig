@@ -215,10 +215,14 @@ fn add(arena: std.mem.Allocator, map: *Slots, key: day.Day, n: u32) Error!void {
 /// Takes back every booking made since there were `count` of them
 pub fn undo(self: *Book, count: usize) void {
     for (self.all.items[count..]) |b| {
+        // zwanzig-disable-next-line optional-unwrap -- book() put the day of each booking
         const bits = self.used[b.person].getPtr(b.on).?;
         for (b.at) |i| bits.unset(i);
+        // zwanzig-disable-next-line optional-unwrap -- book() put the day of each booking
         self.days[b.person].getPtr(b.on).?.* -= b.slots;
+        // zwanzig-disable-next-line optional-unwrap -- book() put the week of each booking
         self.weeks[b.person].getPtr(day.monday(b.on)).?.* -= b.slots;
+        // zwanzig-disable-next-line optional-unwrap -- book() put the month of each booking
         self.months[b.person].getPtr(day.firstOfMonth(b.on)).?.* -= b.slots;
         self.totals[b.person] -= b.slots;
     }

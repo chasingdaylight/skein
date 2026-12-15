@@ -156,8 +156,9 @@ const Walker = struct {
             if (steps > works.len) break;
             most = @max(most, self.after(a, false));
         }
-        self.memo[i] = self.own[i] + most;
-        return self.memo[i].?;
+        const total = self.own[i] + most;
+        self.memo[i] = total;
+        return total;
     }
 
     /// The heaviest path of what follows `i`: what follows its end, and,

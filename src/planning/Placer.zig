@@ -60,7 +60,8 @@ pub fn loggedSlots(self: *const Placer, i: usize) f64 {
 pub fn todo(self: *const Placer, i: usize) f64 {
     const w = self.entries[i].work;
     if (self.as_of != null) if (w.remaining) |r| return @floatFromInt(self.clock().nearest(r.hours(self.calendar)));
-    const all: f64 = @floatFromInt(self.clock().nearest(w.estimate.?.hours(self.calendar)));
+    const estimate = w.estimate orelse return 0;
+    const all: f64 = @floatFromInt(self.clock().nearest(estimate.hours(self.calendar)));
     return @max(0, all - self.loggedSlots(i));
 }
 
@@ -202,7 +203,7 @@ pub fn effort(self: *Placer, i: usize, start: Clock.Moment) Error!bool {
         from = @max(from, c.alignUp(n));
     };
     if (all <= 1e-9) {
-        if (self.logs.first[i]) |f| e.setDays(f, self.logs.last[i].?) else e.setMoments(from, from);
+        if (self.logs.first[i]) |f| e.setDays(f, self.logs.last[i]) else e.setMoments(from, from);
         return true;
     }
     var offer = try self.offerOf(i);
@@ -219,8 +220,10 @@ pub fn effort(self: *Placer, i: usize, start: Clock.Moment) Error!bool {
         const lo: u32 = if (d == day0) Clock.minuteOf(from) / c.slot else 0;
         const worked = try self.workIn(&offer, d, lo, c.perDay(), &left, .forward);
         if (worked.done == 0) continue;
-        if (first == null) first = Clock.at(d, worked.first.? * c.slot);
-        last = Clock.at(d, (worked.last.? + 1) * c.slot);
+        const first_slot = worked.first orelse continue;
+        const last_slot = worked.last orelse continue;
+        if (first == null) first = Clock.at(d, first_slot * c.slot);
+        last = Clock.at(d, (last_slot + 1) * c.slot);
     }
     if (left > 1e-9) {
         self.book.undo(mark);
@@ -251,10 +254,10 @@ pub fn place(self: *Placer, i: usize, start: Clock.Moment) Error!void {
     // what it finishes with: it finishes no earlier (starts.zig)
     const finish_floor = (starts.floorsOf(self.entries, w, self.calendar) orelse starts.Floors{}).finish;
     const by_effort = w.byEffort() and !self.has_children[i];
-    if (by_effort and !w.estimate.?.isZero()) {
+    if (by_effort and w.estimated()) {
         if (try self.effort(i, start)) {
             // effort put in early waits to finish with it
-            if (finish_floor) |f| if (e.finish.? < f) {
+            if (finish_floor) |f| if ((e.finish orelse f) < f) {
                 e.finish = f;
                 e.end_at = null;
             };

@@ -35,7 +35,7 @@ pub fn run(arena: std.mem.Allocator, io: Io, root: Io.Dir, project: *const Proje
     if (works.len == 0) return;
     for (collected.overlay_problems) |p| try report.add(Overlay.file, 0, 0, "{s}", .{p});
     for (works) |w| if (w.conflict) |what| {
-        try report.warn(w.item.file, w.item.line, 1, "{s}: it writes {s} that its issue {s} on the forge says otherwise of; the forge's are the truth, so leave them out", .{ w.item.id, what, w.issue.? });
+        try report.warn(w.item.file, w.item.line, 1, "{s}: it writes {s} that its issue {s} on the forge says otherwise of; the forge's are the truth, so leave them out", .{ w.item.id, what, w.issue orelse continue });
     };
     const entries = try schedule.compute(arena, works, resources, try tracking.settings(arena, io, root, project));
     try entryChecks(arena, project, graph, resources, entries, report);
@@ -100,7 +100,7 @@ fn entryChecks(arena: std.mem.Allocator, project: *const Project, graph: *const 
             try report.add(item.file, item.line, 1, "{s}: it finishes on {s}, after the plan's last day, {s}{s}", .{ item.id, &day.format(finish), &day.format(last), tj.of("task_end_range") });
         };
         if (e.mode == .fixed and e.work.after.len > 0) {
-            if (earliest(entries, e, .{ .slot = project.schedule_slot }, calendar)) |may| if (e.startMoment().? < may.at) {
+            if (earliest(entries, e, .{ .slot = project.schedule_slot }, calendar)) |may| if ((e.startMoment() orelse may.at) < may.at) {
                 try report.add(item.file, item.line, 1, "{s}: it starts on {s}, and its predecessors let it start on {s} at the earliest{s}", .{ item.id, &day.format(start), &day.format(may.on), tj.of("task_pred_before") });
             };
         }
@@ -257,7 +257,7 @@ fn earliest(entries: []schedule.Entry, e: *const schedule.Entry, c: Clock, calen
     for (e.work.after) |id| {
         const end = (find(entries, id) orelse continue).endMoment() orelse return null;
         const may = e.work.afterGap(c, calendar, id, end);
-        if (latest == null or may > latest.?) latest = may;
+        if (if (latest) |had| may > had else true) latest = may;
     }
     const at = latest orelse return null;
     return .{ .at = at, .on = Clock.dayOf(c.nextWorking(calendar, at)) };

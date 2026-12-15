@@ -24,11 +24,11 @@ pub fn sheet(a: std.mem.Allocator, entries: []const schedule.Entry) !xlsx.Sheet 
         first = @min(first orelse s, s);
         last = @max(last orelse f, f);
     }
-    const weekly = first != null and last.? - first.? >= 92;
+    const weekly = if (first) |f| (last orelse f) - f >= 92 else false;
     const step: Day = if (weekly) 7 else 1;
     const begin = if (first) |f| (if (weekly) day.monday(f) else f) else 0;
     // a margin after the end, for work that moves later
-    const span: usize = if (first == null) 0 else @intCast(@divFloor(last.? - begin, step) + 1);
+    const span: usize = if (last) |l| @intCast(@divFloor(l - begin, step) + 1) else 0;
     const count: usize = if (first == null) 0 else @min(most, span + @as(usize, if (weekly) 4 else 7));
 
     var rows: std.ArrayList([]const Cell) = .empty;

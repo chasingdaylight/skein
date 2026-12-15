@@ -31,9 +31,11 @@ pub fn load(arena: std.mem.Allocator, io: Io, root: Io.Dir, project: *const Proj
 /// The tasks of a schedule that have dates
 pub fn ofEntries(arena: std.mem.Allocator, entries: []const schedule.Entry) Error![]const Base {
     var out: std.ArrayList(Base) = .empty;
-    for (entries) |e| if (e.start != null and e.finish != null) {
-        try out.append(arena, .{ .id = e.work.id, .start = e.start.?, .finish = e.finish.?, .hours = e.hours, .cost = e.cost });
-    };
+    for (entries) |e| {
+        const start = e.start orelse continue;
+        const finish = e.finish orelse continue;
+        try out.append(arena, .{ .id = e.work.id, .start = start, .finish = finish, .hours = e.hours, .cost = e.cost });
+    }
     return out.items;
 }
 

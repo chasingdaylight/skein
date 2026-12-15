@@ -91,8 +91,8 @@ fn takeDay(into: *Book, i: usize, p: usize, d: day.Day, at: []const u16, logs: *
     if (at.len == 0) return;
     try into.take(i, p, d, at);
     logs.hours[i] += into.hoursOf(@intCast(at.len));
-    if (logs.first[i] == null or d < logs.first[i].?) logs.first[i] = d;
-    if (logs.last[i] == null or d > logs.last[i].?) logs.last[i] = d;
+    if (if (logs.first[i]) |had| d < had else true) logs.first[i] = d;
+    if (if (logs.last[i]) |had| d > had else true) logs.last[i] = d;
 }
 
 fn taken(into: *const Book, p: usize, d: day.Day, slot: u32) bool {
