@@ -116,7 +116,7 @@ test "results kept in the project: verdicts per item, and what belongs to none" 
     try expectContains(out, "1 result that belongs to no item:\n  lost  (verification/results/run.toml, result 4)\n");
     try expectContains((try check_command.run(a, testing.io, .{ .root = f.root })).text, "verification/results/run.toml: warning: result 4 (lost) belongs to no item");
 
-    const traced = (try trace_command.run(testing.io, a, .{ .common = .{ .root = f.root }, .id = "lex.c" })).text;
+    const traced = (try trace_command.run(a, testing.io, .{ .common = .{ .root = f.root }, .id = "lex.c" })).text;
     try expectContains(traced, "\nResults:\n  cesium0 0.3.1: passed\n    pass  tp.inspect  (verification/results/run.toml, result 3)\n");
 }
 
@@ -243,7 +243,7 @@ test "a result that names an item by a former ID belongs to it" {
     const a = f.arena.allocator();
     try write(f.tmp.dir, "spec/more.md", "%rule[lex.renamed aliases=lex.former] Renamed.\n");
     try write(f.tmp.dir, "verification/results/former.toml", "[[result]]\nitem = \"lex.former\"\nresult = \"pass\"\nimplementation = \"cesium0\"\n");
-    const traced = (try trace_command.run(testing.io, a, .{ .common = .{ .root = f.root }, .id = "lex.renamed" })).text;
+    const traced = (try trace_command.run(a, testing.io, .{ .common = .{ .root = f.root }, .id = "lex.renamed" })).text;
     try expectContains(traced, "\nResults:\n  cesium0 0.3.1: passed\n");
 }
 
@@ -345,7 +345,7 @@ test "a recorded result does not verify a tested item, and the latest recorded r
     try expectContains(try coverage(a, f.root), "  inspection: 1 of 1 (100%)\n");
     try record(a, f.root, "tp.inspect", .fail, "2026-11-23");
     try expectContains(try coverage(a, f.root), "  inspection: 0 of 1 (0%)\n");
-    try expectContains((try trace_command.run(testing.io, a, .{ .common = .{ .root = f.root }, .id = "lex.c" })).text, "cesium0 0.3.1: failed\n");
+    try expectContains((try trace_command.run(a, testing.io, .{ .common = .{ .root = f.root }, .id = "lex.c" })).text, "cesium0 0.3.1: failed\n");
 
     // a pass of another procedure does not undo it
     try record(a, f.root, "tp.again", .pass, "2026-11-24");
@@ -356,5 +356,5 @@ test "a recorded result does not verify a tested item, and the latest recorded r
     try expectContains(try coverage(a, f.root), "  inspection: 0 of 1 (0%)\n");
     try record(a, f.root, "tp.inspect", .pass, "2026-11-26");
     try expectContains(try coverage(a, f.root), "  inspection: 1 of 1 (100%)\n");
-    try expectContains((try trace_command.run(testing.io, a, .{ .common = .{ .root = f.root }, .id = "lex.c" })).text, "cesium0 0.3.1: passed\n");
+    try expectContains((try trace_command.run(a, testing.io, .{ .common = .{ .root = f.root }, .id = "lex.c" })).text, "cesium0 0.3.1: passed\n");
 }

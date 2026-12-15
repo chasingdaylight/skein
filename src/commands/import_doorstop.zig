@@ -41,7 +41,7 @@ pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Import) !Workspace.Out
     }
 
     // the links Doorstop had a review of are reviewed as their targets are now
-    var ws = switch (try Workspace.open(io, arena, .{ .root = root_path })) {
+    var ws = switch (try Workspace.open(arena, io, .{ .root = root_path })) {
         .ok => |ws| ws,
         .failed => |outcome| return outcome,
     };

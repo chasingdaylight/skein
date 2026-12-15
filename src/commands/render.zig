@@ -30,7 +30,7 @@ pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Render) !Workspace.Out
         .ok => |bytes| bytes,
         .failed => |why| return .{ .text = try arena.print("skein: {s}\n", .{why}), .status = .misuse },
     } else null;
-    var ws = switch (try Workspace.open(io, arena, options.common)) {
+    var ws = switch (try Workspace.open(arena, io, options.common)) {
         .ok => |ws| ws,
         .failed => |outcome| return outcome,
     };
@@ -149,7 +149,7 @@ fn editions(arena: std.mem.Allocator, io: Io, ws: *Workspace, options: cli.Rende
             },
         };
         defer snap.deinit();
-        var old = switch (try Workspace.open(io, arena, .{ .root = snap.path, .offline = true, .baseline = b.name })) {
+        var old = switch (try Workspace.open(arena, io, .{ .root = snap.path, .offline = true, .baseline = b.name })) {
             .ok => |w| w,
             .failed => |outcome| {
                 try text.print(arena, "skein: edition {s} cannot be rendered:\n{s}", .{ b.name, outcome.text });

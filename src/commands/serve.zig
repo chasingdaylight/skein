@@ -112,7 +112,7 @@ fn setUp(a: std.mem.Allocator, io: Io, options: cli.Serve) !union(enum) { ok: si
                     .failed => |why| return .{ .failed = try a.print("serve --issuer: {s}", .{why}) },
                 };
             } else {
-                var ws = switch (try Workspace.open(io, a, options.common)) {
+                var ws = switch (try Workspace.open(a, io, options.common)) {
                     .ok => |w| w,
                     .failed => |o| return .{ .failed = std.mem.trimEnd(u8, o.text, "\n") },
                 };
@@ -124,7 +124,7 @@ fn setUp(a: std.mem.Allocator, io: Io, options: cli.Serve) !union(enum) { ok: si
         },
     }
     // an approval that must be signed with a sign-in again needs a provider that can ask for it
-    var ws = switch (try Workspace.open(io, a, options.common)) {
+    var ws = switch (try Workspace.open(a, io, options.common)) {
         .ok => |w| w,
         .failed => return .{ .ok = setup },
     };

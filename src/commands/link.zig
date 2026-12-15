@@ -13,7 +13,7 @@ const cli = @import("../cli.zig");
 const link_plan = @import("link_plan.zig");
 
 pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Link) !Workspace.Outcome {
-    var ws = switch (try Workspace.open(io, arena, options.common)) {
+    var ws = switch (try Workspace.open(arena, io, options.common)) {
         .ok => |ws| ws,
         .failed => |outcome| return outcome,
     };

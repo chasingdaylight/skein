@@ -80,7 +80,7 @@ test "a baseline freezes the forge's values its plan uses, and an edition reads 
     later = true;
     var snap = try history.snapshot(a, testing.io, repo.tmp.dir, "v1");
     defer snap.deinit();
-    var old = switch (try Workspace.open(testing.io, a, .{ .root = snap.path, .offline = true, .baseline = "v1" })) {
+    var old = switch (try Workspace.open(a, testing.io, .{ .root = snap.path, .offline = true, .baseline = "v1" })) {
         .ok => |w| w,
         .failed => return error.TestUnexpectedResult,
     };
@@ -94,7 +94,7 @@ test "a baseline freezes the forge's values its plan uses, and an edition reads 
         if (std.mem.eql(u8, w.id, "t.checker")) try testing.expect(w.done);
     }
     // the project as it is now asks the forge
-    var now = switch (try Workspace.open(testing.io, a, .{ .root = repo.root })) {
+    var now = switch (try Workspace.open(a, testing.io, .{ .root = repo.root })) {
         .ok => |w| w,
         .failed => return error.TestUnexpectedResult,
     };

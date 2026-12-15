@@ -64,8 +64,8 @@ test "a merged pull request's approvals are recorded for what it changed" {
     pulls.call = fake;
     const out = try approve_command.run(a, testing.io, .{ .common = .{ .root = root }, .ids = &.{}, .from_pull_request = 5 });
     try testing.expectEqualStrings("skein: pull request 5, merged 2026-11-21: 2 items approved by ann\n", out.text);
-    try expectContains((try trace_command.run(testing.io, a, .{ .common = .{ .root = root }, .id = "lex.b" })).text, "Approved by:\n  ann on 2026-11-21\n");
-    const c = (try trace_command.run(testing.io, a, .{ .common = .{ .root = root }, .id = "lex.c" })).text;
+    try expectContains((try trace_command.run(a, testing.io, .{ .common = .{ .root = root }, .id = "lex.b" })).text, "Approved by:\n  ann on 2026-11-21\n");
+    const c = (try trace_command.run(a, testing.io, .{ .common = .{ .root = root }, .id = "lex.c" })).text;
     try testing.expect(std.mem.find(u8, c, "Approved by") == null);
     // each approval keeps the pull request's address (approval.e-signature)
     var records = try tmp.dir.openDir(testing.io, ".skein/approvals", .{ .iterate = true });
@@ -131,5 +131,5 @@ test "a bot's approval is taken only when the project allows it, and said" {
         "skein: pull request 9, merged 2026-11-22: 1 item approved by lint[bot]\n",
         (try approve_command.run(a, testing.io, .{ .common = .{ .root = root }, .ids = &.{}, .from_pull_request = 9 })).text,
     );
-    try expectContains((try trace_command.run(testing.io, a, .{ .common = .{ .root = root }, .id = "lex.a" })).text, "lint[bot] on 2026-11-22");
+    try expectContains((try trace_command.run(a, testing.io, .{ .common = .{ .root = root }, .id = "lex.a" })).text, "lint[bot] on 2026-11-22");
 }

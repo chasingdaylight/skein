@@ -94,7 +94,7 @@ pub fn write(io: Io, a: Allocator, ws: *Workspace, p: form.Save) Allocator.Error
         new_id = if (p.id.len > 0) p.id else std.Io.Dir.path.stem(said);
     }
     // the project again, with the new item in it
-    const reopened = Workspace.open(io, a, .{ .root = ws.root_path }) catch |e| switch (e) {
+    const reopened = Workspace.open(a, io, .{ .root = ws.root_path }) catch |e| switch (e) {
         error.OutOfMemory => return error.OutOfMemory,
         else => return refuse(a, "the project cannot be read again", .{}),
     };

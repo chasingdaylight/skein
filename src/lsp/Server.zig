@@ -291,7 +291,7 @@ fn startOf(s: *Server, a: Allocator, params: json.Value) Allocator.Error!?[]cons
 
 /// The project at `start` or above it
 fn openAt(s: *Server, a: Allocator, start: []const u8) ?Workspace {
-    const opened = Workspace.open(s.io, a, .{ .root = start }) catch return null;
+    const opened = Workspace.open(a, s.io, .{ .root = start }) catch return null;
     return switch (opened) {
         .ok => |ws| ws,
         .failed => null,

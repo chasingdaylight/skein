@@ -14,7 +14,7 @@ const jama = @import("../forge/jama.zig");
 const publish = @import("../forge/jama_publish.zig");
 
 pub fn run(arena: std.mem.Allocator, io: Io, options: cli.GitlabRequirements) !Workspace.Outcome {
-    var ws = switch (try Workspace.open(io, arena, options.common)) {
+    var ws = switch (try Workspace.open(arena, io, options.common)) {
         .ok => |ws| ws,
         .failed => |outcome| return outcome,
     };

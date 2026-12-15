@@ -53,7 +53,7 @@ pub fn run(arena: std.mem.Allocator, io: std.Io, options: cli.TemplateCommand) !
 /// already is left as it is.
 fn eject(arena: std.mem.Allocator, io: std.Io, options: cli.TemplateCommand) !Workspace.Outcome {
     const name = options.name orelse return misuse(arena, "template eject takes the name of a template", .{});
-    var ws = switch (try Workspace.open(io, arena, options.common)) {
+    var ws = switch (try Workspace.open(arena, io, options.common)) {
         .ok => |ws| ws,
         .failed => |outcome| return outcome,
     };
@@ -86,7 +86,7 @@ fn eject(arena: std.mem.Allocator, io: std.Io, options: cli.TemplateCommand) !Wo
 /// Writes the document skeletons of every template in use, brought along
 /// ones too, that are not in the project's documents yet
 fn documents(arena: std.mem.Allocator, io: std.Io, options: cli.TemplateCommand) !Workspace.Outcome {
-    var ws = switch (try Workspace.open(io, arena, options.common)) {
+    var ws = switch (try Workspace.open(arena, io, options.common)) {
         .ok => |ws| ws,
         .failed => |outcome| return outcome,
     };

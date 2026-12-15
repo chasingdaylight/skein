@@ -96,9 +96,9 @@ test "the cost of work: its booked hours at its people's rates, in the schedule 
     try expectContains(load, "ann\n  2027-W09  2027-03-01    16.0 h of  40.0 h  1280.00 EUR\n");
 
     // what was spent, against what is planned
-    const logged = try time_command.run(testing.io, a, .{ .common = .{ .root = r.root }, .id = "t.a", .hours = "3", .by = "ann", .on = "2027-03-01" });
+    const logged = try time_command.run(a, testing.io, .{ .common = .{ .root = r.root }, .id = "t.a", .hours = "3", .by = "ann", .on = "2027-03-01" });
     try testing.expectEqual(.ok, logged.status);
-    const spent = (try time_command.run(testing.io, a, .{ .common = .{ .root = r.root } })).text;
+    const spent = (try time_command.run(a, testing.io, .{ .common = .{ .root = r.root } })).text;
     try expectContains(spent, "t.a  estimate 16.0 h  spent 3.0 h  (-13.0 h)  by ann 3.0  cost planned 1280.00 EUR, spent 240.00 EUR\n");
     try expectContains(spent, "; cost planned 1760.00 EUR, spent 240.00 EUR\n");
 }

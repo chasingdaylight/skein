@@ -140,9 +140,9 @@ test "a changed item is no longer approved; one laid out anew still is" {
     , try run.check());
 
     // trace shows what the record is of
-    const traced = (try trace_command.run(testing.io, run.arena.allocator(), .{ .common = .{ .root = run.root }, .id = "SRS-001" })).text;
+    const traced = (try trace_command.run(run.arena.allocator(), testing.io, .{ .common = .{ .root = run.root }, .id = "SRS-001" })).text;
     try testing.expect(std.mem.find(u8, traced, "\nApproved by:\n  A. Reviewer on 2027-03-01  [of an earlier version]\n") != null);
-    const current = (try trace_command.run(testing.io, run.arena.allocator(), .{ .common = .{ .root = run.root }, .id = "a.rule" })).text;
+    const current = (try trace_command.run(run.arena.allocator(), testing.io, .{ .common = .{ .root = run.root }, .id = "a.rule" })).text;
     try testing.expect(std.mem.find(u8, current, "\nApproved by:\n  A. Reviewer on 2027-03-01\n") != null);
 }
 

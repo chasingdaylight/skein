@@ -14,8 +14,8 @@ const describe = @import("../output/describe.zig");
 const walk = @import("../graph/walk.zig");
 const Report = @import("../Report.zig");
 
-pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Trace) !Workspace.Outcome {
-    var ws = switch (try Workspace.open(io, arena, options.common)) {
+pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Trace) !Workspace.Outcome {
+    var ws = switch (try Workspace.open(arena, io, options.common)) {
         .ok => |ws| ws,
         .failed => |outcome| return outcome,
     };

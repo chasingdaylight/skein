@@ -50,7 +50,7 @@ pub fn call(io: Io, a: Allocator, root: []const u8, name: []const u8, args: json
     const common: cli.Common = .{ .root = root };
     if (std.mem.eql(u8, name, "items")) return items(io, a, common, args);
     if (std.mem.eql(u8, name, "check")) return checkTool(io, a, common);
-    if (std.mem.eql(u8, name, "trace")) return outcome(a, try trace.run(io, a, .{ .common = common, .id = text(args, "id") orelse return missing(a, "id"), .json = true }), true);
+    if (std.mem.eql(u8, name, "trace")) return outcome(a, try trace.run(a, io, .{ .common = common, .id = text(args, "id") orelse return missing(a, "id"), .json = true }), true);
     if (std.mem.eql(u8, name, "coverage")) return outcome(a, try coverage.run(a, io, .{ .common = common, .profile = text(args, "profile"), .json = true }), true);
     if (std.mem.eql(u8, name, "impact")) {
         const revisions: []const []const u8 = if (text(args, "revision")) |r| try a.dupe([]const u8, &.{r}) else &.{};
@@ -106,7 +106,7 @@ fn outcome(a: Allocator, o: Workspace.Outcome, is_json: bool) Allocator.Error!An
 }
 
 fn checkTool(io: Io, a: Allocator, common: cli.Common) !Answer {
-    var ws = switch (try Workspace.open(io, a, common)) {
+    var ws = switch (try Workspace.open(a, io, common)) {
         .ok => |ws| ws,
         .failed => |o| return outcome(a, o, false),
     };
@@ -116,7 +116,7 @@ fn checkTool(io: Io, a: Allocator, common: cli.Common) !Answer {
 }
 
 fn items(io: Io, a: Allocator, common: cli.Common, args: json.Value) !Answer {
-    var ws = switch (try Workspace.open(io, a, common)) {
+    var ws = switch (try Workspace.open(a, io, common)) {
         .ok => |ws| ws,
         .failed => |o| return outcome(a, o, false),
     };

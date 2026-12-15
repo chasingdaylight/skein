@@ -29,7 +29,7 @@ const scenario_schedules = @import("../planning/scenario_schedules.zig");
 const stored = @import("../planning/stored.zig");
 
 pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Schedule) !Workspace.Outcome {
-    var ws = switch (try Workspace.open(io, arena, options.common)) {
+    var ws = switch (try Workspace.open(arena, io, options.common)) {
         .ok => |ws| ws,
         .failed => |outcome| return outcome,
     };

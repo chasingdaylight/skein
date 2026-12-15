@@ -58,7 +58,7 @@ pub const History = struct {
                 else => continue,
             };
             defer snap.deinit();
-            var old = switch (Workspace.open(self.io, self.arena, .{ .root = snap.path, .offline = true }) catch continue) {
+            var old = switch (Workspace.open(self.arena, self.io, .{ .root = snap.path, .offline = true }) catch continue) {
                 .ok => |w| w,
                 .failed => continue,
             };

@@ -51,7 +51,7 @@ pub fn handle(arena: Allocator, c: *Context, method: Method, path: []const u8, q
     // a change is started, merged or taken away from the checkout that serves
     if (method == .post and eql(path, "change")) return changeRequest(arena, c, body);
     const s = c.site;
-    var opened = switch (try Workspace.open(s.io, arena, s.options.common)) {
+    var opened = switch (try Workspace.open(arena, s.io, s.options.common)) {
         .ok => |w| w,
         .failed => |o| return refuse(arena, o.text),
     };
@@ -143,7 +143,7 @@ fn save(arena: Allocator, c: *Context, ws: *Workspace, p: edit_form.Save, hash: 
 
 fn changeRequest(arena: Allocator, c: *Context, body: []const u8) !answer.Answer {
     const value = json.parseFromSliceLeaky(json.Value, arena, body, .{}) catch return refuse(arena, "skein serve: the request is not JSON");
-    var opened = switch (try Workspace.open(c.main.io, arena, c.main.options.common)) {
+    var opened = switch (try Workspace.open(arena, c.main.io, c.main.options.common)) {
         .ok => |w| w,
         .failed => |o| return refuse(arena, o.text),
     };
@@ -196,7 +196,7 @@ const Shown = struct { severity: []const u8, line: u32 = 0, column: u32 = 0, mes
 fn problems(arena: Allocator, s: *Site, file: []const u8, text: []const u8) !answer.Answer {
     var common = s.options.common;
     common.unsaved = &.{.{ .file = file, .text = text }};
-    var ws = switch (try Workspace.open(s.io, arena, common)) {
+    var ws = switch (try Workspace.open(arena, s.io, common)) {
         .ok => |w| w,
         .failed => |o| return refuse(arena, o.text),
     };

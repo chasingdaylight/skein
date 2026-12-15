@@ -50,7 +50,7 @@ test "an item is approved once every role has approved it as it is" {
 
     try testing.expectEqualStrings("skein: 1 item approved by A. Engineer as engineering-ta on 2026-11-22\n", try approve(a, root, "A. Engineer", "engineering-ta"));
     try expectContains((try check_command.run(a, testing.io, .{ .root = root })).text, "needs an approval of what the item says now as sma-ta");
-    const traced = (try trace_command.run(testing.io, a, .{ .common = .{ .root = root }, .id = "t.cost" })).text;
+    const traced = (try trace_command.run(a, testing.io, .{ .common = .{ .root = root }, .id = "t.cost" })).text;
     try expectContains(traced, "Approved by:\n  A. Engineer on 2026-11-22 as engineering-ta\n  still to approve as: sma-ta\n");
 
     _ = try approve(a, root, "B. Assurance", "sma-ta");
@@ -100,7 +100,7 @@ test "one person approves an item in two roles, each with a record of its own" {
     try expectContains(both, "\"t.cost\".\"A. Both\".\"sma-ta\" = { on = 2026-11-23, fingerprint = \"");
     try testing.expect(std.mem.find(u8, both, "as = ") == null);
     try expectContains((try check_command.run(a, testing.io, .{ .root = root })).text, "no problems");
-    const traced = (try trace_command.run(testing.io, a, .{ .common = .{ .root = root }, .id = "t.cost" })).text;
+    const traced = (try trace_command.run(a, testing.io, .{ .common = .{ .root = root }, .id = "t.cost" })).text;
     try expectContains(traced, "Approved by:\n  A. Both on 2026-11-22 as engineering-ta\n  A. Both on 2026-11-23 as sma-ta\n");
 
     // approving again in a role replaces that role's record only

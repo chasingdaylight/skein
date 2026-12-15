@@ -25,7 +25,7 @@ const move_plan = @import("move_plan.zig");
 const rename = @import("../edit/rename.zig");
 
 pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Move) !Workspace.Outcome {
-    var ws = switch (try Workspace.open(io, arena, options.common)) {
+    var ws = switch (try Workspace.open(arena, io, options.common)) {
         .ok => |ws| ws,
         .failed => |outcome| return outcome,
     };
@@ -275,7 +275,7 @@ const Kept = struct {
         renames: *const rename.Renames,
     ) !void {
         if (reviews.records.count() == 0 and approvals.all.items.len == 0) return;
-        var now = switch (try Workspace.open(io, arena, common)) {
+        var now = switch (try Workspace.open(arena, io, common)) {
             .ok => |ws| ws,
             // the renaming cannot make the project unreadable; if it did, the records stay as they were
             .failed => return,

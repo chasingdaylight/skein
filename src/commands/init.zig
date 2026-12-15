@@ -55,7 +55,7 @@ pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Init) !Workspace.Outco
     var agents_file: []const u8 = "";
     // and what is still to do, which the agent that ran it is told too
     var still: []const []const u8 = &.{};
-    switch (try Workspace.open(io, arena, .{ .root = options.root })) {
+    switch (try Workspace.open(arena, io, .{ .root = options.root })) {
         .ok => |ws_ok| {
             var ws = ws_ok;
             defer ws.close();

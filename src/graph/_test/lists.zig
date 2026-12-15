@@ -41,8 +41,8 @@ test "an attribute with several values: in a marker, in front matter, in a profi
     try expectContains((try check_command.run(a, testing.io, .{ .root = root })).text, "no problems (3 items");
     // class C: swe.one and swe.three
     try expectContains((try coverage_command.run(a, testing.io, .{ .common = .{ .root = root }, .profile = "class-c" })).text, "complies-with links to swe items: 0 of 2 (0%)\n  without:\n    swe.one\n    swe.three\n");
-    try expectContains((try trace_command.run(testing.io, a, .{ .common = .{ .root = root }, .id = "swe.two" })).text, "  classes = A, B\n");
-    const json = (try trace_command.run(testing.io, a, .{ .common = .{ .root = root }, .id = "swe.one", .json = true })).text;
+    try expectContains((try trace_command.run(a, testing.io, .{ .common = .{ .root = root }, .id = "swe.two" })).text, "  classes = A, B\n");
+    const json = (try trace_command.run(a, testing.io, .{ .common = .{ .root = root }, .id = "swe.one", .json = true })).text;
     try expectContains(json, "\"classes\": [\n");
 
     // each value is held to the values the attribute allows; a single one is still one

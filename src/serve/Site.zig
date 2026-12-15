@@ -61,7 +61,7 @@ pub fn refresh(self: *Site) !void {
     var failed: ?[]const u8 = null;
     var name: []const u8 = "";
     var read: ?[]const reading.Place = null;
-    switch (try Workspace.open(self.io, a, self.options.common)) {
+    switch (try Workspace.open(a, self.io, self.options.common)) {
         .failed => |outcome| failed = outcome.text,
         .ok => |opened| {
             var ws = opened;

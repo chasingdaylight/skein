@@ -55,7 +55,7 @@ pub const Opened = union(enum) {
 /// Finds the project from `common.root` and reads its configuration,
 /// schema and items. Their problems are in the workspace's report; the
 /// items are read only when the configuration and schema have none.
-pub fn open(io: Io, arena: std.mem.Allocator, common: cli.Common) !Opened {
+pub fn open(arena: std.mem.Allocator, io: Io, common: cli.Common) !Opened {
     const found = Project.findRoot(arena, io, common.root) catch |e| return .{ .failed = .{
         .text = try arena.print("skein: cannot look for a project from '{s}' ({s})\n", .{ common.root, @errorName(e) }),
         .status = .misuse,

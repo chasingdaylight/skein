@@ -407,7 +407,7 @@ test "a reviewed link into another repository is suspect when its target changes
     try expectContains(try f.check(.recorded), "no problems (");
     _ = try f.pin(null, null);
     try expectContains(try f.check(.recorded), "intro: explains: 'other:lex.token' has changed since the link was reviewed");
-    const traced = try trace_command.run(testing.io, a, .{ .common = .{ .root = f.site }, .id = "intro" });
+    const traced = try trace_command.run(a, testing.io, .{ .common = .{ .root = f.site }, .id = "intro" });
     try expectContains(traced.text, "other:lex.token (rule, in other at ");
 }
 

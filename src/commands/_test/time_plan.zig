@@ -14,7 +14,7 @@ const Run = plan_time.Run;
 fn time(r: *Run, id: ?[]const u8, hours: ?[]const u8, by: ?[]const u8, on: ?[]const u8, note: ?[]const u8) ![]const u8 {
     const a = r.arena.allocator();
     const root = try r.tmp.dir.realPathFileAlloc(testing.io, ".", a);
-    return (try time_command.run(testing.io, a, .{ .common = .{ .root = root }, .id = id, .hours = hours, .by = by, .on = on, .note = note })).text;
+    return (try time_command.run(a, testing.io, .{ .common = .{ .root = root }, .id = id, .hours = hours, .by = by, .on = on, .note = note })).text;
 }
 
 fn read(r: *Run, path: []const u8) ![]const u8 {

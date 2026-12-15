@@ -21,8 +21,8 @@ const tracking = @import("../planning/tracking.zig");
 const time_plan = @import("time_plan.zig");
 const day = @import("../planning/day.zig");
 
-pub fn run(io: Io, arena: std.mem.Allocator, options: cli.TimeSpent) !Workspace.Outcome {
-    var ws = switch (try Workspace.open(io, arena, options.common)) {
+pub fn run(arena: std.mem.Allocator, io: Io, options: cli.TimeSpent) !Workspace.Outcome {
+    var ws = switch (try Workspace.open(arena, io, options.common)) {
         .ok => |ws| ws,
         .failed => |outcome| return outcome,
     };
@@ -41,7 +41,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.TimeSpent) !Workspace.
     const id = options.id orelse {
         const rows = try Time.summarize(arena, works, time.all.items, calendar);
         const r = if (resources) |*r| r else return report(arena, rows, &.{}, "", options.json);
-        return report(arena, rows, try costsOf(io, arena, &ws, works, rows, r), r.currency, options.json);
+        return report(arena, rows, try costsOf(arena, io, &ws, works, rows, r), r.currency, options.json);
     };
 
     const item = ws.graph.find(id) orelse return misuse(arena, "there is no item '{s}'", .{id});
@@ -55,7 +55,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.TimeSpent) !Workspace.
     const on_text = try arena.print("{d:0>4}-{d:0>2}-{d:0>2}", .{ on.year, on.month, on.day });
 
     if (ws.graph.plan) |*plan| if (item.task) |task| {
-        switch (try time_plan.log(io, arena, ws.root, plan, task, by, day.fromCivil(on.year, on.month, on.day), hours, options.note)) {
+        switch (try time_plan.log(arena, io, ws.root, plan, task, by, day.fromCivil(on.year, on.month, on.day), hours, options.note)) {
             .refused => |why| return misuse(arena, "{s}", .{why}),
             .wrote => |w| return .{ .text = try arena.print("skein: booked {d} hours of {s} to {s} on {s}, in {s}\n", .{ hours, by, item.id, on_text, w.file }) },
         }
@@ -72,7 +72,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.TimeSpent) !Workspace.
 const Cost = struct { planned: ?f64 = null, spent: ?f64 = null };
 
 /// The cost of each row, when anyone has a rate; else none
-fn costsOf(io: Io, arena: std.mem.Allocator, ws: *const Workspace, works: []const Work, rows: []const Time.Row, resources: *const Resources) ![]const Cost {
+fn costsOf(arena: std.mem.Allocator, io: Io, ws: *const Workspace, works: []const Work, rows: []const Time.Row, resources: *const Resources) ![]const Cost {
     for (resources.people) |p| {
         if (p.rate != null) break;
     } else return &.{};

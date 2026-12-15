@@ -37,7 +37,7 @@ const build_options = @import("build_options");
 pub const What = cli.Export.What;
 
 pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Export) !Workspace.Outcome {
-    var ws = switch (try Workspace.open(io, arena, options.common)) {
+    var ws = switch (try Workspace.open(arena, io, options.common)) {
         .ok => |ws| ws,
         .failed => |outcome| return outcome,
     };

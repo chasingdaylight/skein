@@ -26,7 +26,7 @@ const frozen = @import("../planning/frozen.zig");
 pub const mark = history.baseline_mark;
 
 pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Baseline) !Workspace.Outcome {
-    var ws = switch (try Workspace.open(io, arena, options.common)) {
+    var ws = switch (try Workspace.open(arena, io, options.common)) {
         .ok => |ws| ws,
         .failed => |outcome| return outcome,
     };
