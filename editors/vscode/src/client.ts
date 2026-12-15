@@ -7,6 +7,7 @@ import * as vscode from "vscode";
 import { LanguageClient, LanguageClientOptions, ServerOptions } from "vscode-languageclient/node";
 import { hasProject } from "./findproject";
 import { ensureExecutable, findProgram, mayStart } from "./program";
+import { standardScheme } from "./standards";
 
 export class Server {
   private client: LanguageClient | undefined;
@@ -105,8 +106,9 @@ export class Server {
     const serverOptions: ServerOptions = { run: executable, debug: executable };
     const clientOptions: LanguageClientOptions = {
       // documents, item files, and the code and tests that cite items; the
-      // server leaves alone what is not of the project
-      documentSelector: [{ scheme: "file" }],
+      // server leaves alone what is not of the project; and the standards
+      // Skein provides, which are not on disk (standards.ts)
+      documentSelector: [{ scheme: "file" }, { scheme: standardScheme }],
       synchronize: {
         fileEvents: vscode.workspace.createFileSystemWatcher("**/*.{md,toml,yaml,yml,json}"),
       },
