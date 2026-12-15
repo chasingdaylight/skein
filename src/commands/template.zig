@@ -95,7 +95,7 @@ fn documents(arena: std.mem.Allocator, io: std.Io, options: cli.TemplateCommand)
     var out: std.ArrayList(u8) = .empty;
     var total: usize = 0;
     for (ws.project.templates) |u| {
-        const n = try template_documents.write(io, arena, ws.root, &ws.project, u);
+        const n = try template_documents.write(arena, io, ws.root, &ws.project, u);
         total += n;
         if (n > 0) try out.print(arena, "skein: {d} document{s} of {s}{s}\n", .{ n, if (n == 1) "" else "s", u.name, if (u.brought_by) |b| try arena.print(", which {s} brings along", .{b}) else "" });
     }

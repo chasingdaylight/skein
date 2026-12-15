@@ -46,7 +46,7 @@ pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Init) !Workspace.Outco
             if (try files.writeNew(io, root, path, try Template.substitute(arena, f.data, values))) written += 1;
         }
         // the standards it carries, which skein provides, kept out of git
-        _ = try standards.writeFor(io, arena, root, name);
+        _ = try standards.writeFor(arena, io, root, name);
     }
     try root.createDirPath(io, "docs");
     // on GitHub: the workflow that checks the documents and collects them as PDFs
@@ -61,7 +61,7 @@ pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Init) !Workspace.Outco
             defer ws.close();
             // the documents of the templates the options bring along
             for (ws.project.templates) |u| if (u.brought_by != null) {
-                written += try template_documents.write(io, arena, ws.root, &ws.project, u);
+                written += try template_documents.write(arena, io, ws.root, &ws.project, u);
             };
             agents_file = try agents.write(arena, io, &ws, false, null);
             still = try todo.list(arena, io, &ws);

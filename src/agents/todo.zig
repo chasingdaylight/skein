@@ -24,7 +24,7 @@ pub fn list(arena: std.mem.Allocator, io: Io, ws: *const Workspace) ![]const []c
     var skeletons: std.ArrayList([]const u8) = .empty;
     for (project.templates) |u| {
         var any = false;
-        const dir = try template_documents.dirOf(io, arena, ws.root, project, u.name);
+        const dir = try template_documents.dirOf(arena, io, ws.root, project, u.name);
         for (try Template.filesOf(arena, u.name, "documents/")) |f| {
             const path = try template_documents.pathOf(arena, dir, f);
             const have = ws.root.readFileAlloc(io, path, arena, .limited(1 << 24)) catch |e| switch (e) {
