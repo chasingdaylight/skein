@@ -18,7 +18,7 @@ const Done = changes.Done;
 pub const Place = struct { worktree: []const u8, project: []const u8 };
 
 /// The place of the change `name`, for the project at `root`
-pub fn place(io: Io, a: Allocator, root: Io.Dir, name: []const u8) Allocator.Error!?Place {
+pub fn place(a: Allocator, io: Io, root: Io.Dir, name: []const u8) Allocator.Error!?Place {
     const common_out = try git.output(a, io, root, &.{ "rev-parse", "--path-format=absolute", "--git-common-dir" }) orelse return null;
     const common = std.mem.trim(u8, common_out, " \r\n");
     const prefix_out = try git.output(a, io, root, &.{ "rev-parse", "--show-prefix" }) orelse return null;
@@ -28,9 +28,9 @@ pub fn place(io: Io, a: Allocator, root: Io.Dir, name: []const u8) Allocator.Err
 }
 
 /// Starts the change `name` from `target`, in a worktree of its own
-pub fn start(io: Io, a: Allocator, root: Io.Dir, target: []const u8, name: []const u8, owner: []const u8) Allocator.Error!Done {
+pub fn start(a: Allocator, io: Io, root: Io.Dir, target: []const u8, name: []const u8, owner: []const u8) Allocator.Error!Done {
     if (!Workflow.validName(name)) return .{ .failed = "a change is named in lowercase letters, digits and dashes, as fix-lexing" };
-    const p = try place(io, a, root, name) orelse return .{ .failed = "the project is not in a git checkout" };
+    const p = try place(a, io, root, name) orelse return .{ .failed = "the project is not in a git checkout" };
     const branch = try changes.branchOf(a, name);
     switch (try git.run(a, io, root, &.{ "worktree", "add", "--quiet", "-b", branch, p.worktree, target })) {
         .ok => {},
@@ -45,8 +45,8 @@ pub fn start(io: Io, a: Allocator, root: Io.Dir, target: []const u8, name: []con
 
 /// The change `name` in its worktree, made again when it is not there (a
 /// change proposed, or started elsewhere); its project's directory
-pub fn open(io: Io, a: Allocator, root: Io.Dir, name: []const u8) Allocator.Error!union(enum) { ok: []const u8, failed: []const u8 } {
-    const p = try place(io, a, root, name) orelse return .{ .failed = "the project is not in a git checkout" };
+pub fn open(a: Allocator, io: Io, root: Io.Dir, name: []const u8) Allocator.Error!union(enum) { ok: []const u8, failed: []const u8 } {
+    const p = try place(a, io, root, name) orelse return .{ .failed = "the project is not in a git checkout" };
     if (Io.Dir.cwd().access(io, p.worktree, .{})) |_| return .{ .ok = p.project } else |_| {}
     switch (try git.run(a, io, root, &.{ "worktree", "add", "--quiet", p.worktree, try changes.branchOf(a, name) })) {
         .ok => return .{ .ok = p.project },
@@ -55,14 +55,14 @@ pub fn open(io: Io, a: Allocator, root: Io.Dir, name: []const u8) Allocator.Erro
 }
 
 /// Takes the change's worktree away; its branch stays
-pub fn close(io: Io, a: Allocator, root: Io.Dir, name: []const u8) Allocator.Error!void {
-    const p = try place(io, a, root, name) orelse return;
+pub fn close(a: Allocator, io: Io, root: Io.Dir, name: []const u8) Allocator.Error!void {
+    const p = try place(a, io, root, name) orelse return;
     _ = try git.run(a, io, root, &.{ "worktree", "remove", "--force", p.worktree });
 }
 
 /// Merges the change `name` into `target`, which the checkout at `root` is
 /// on, and deletes it
-pub fn merge(io: Io, a: Allocator, root: Io.Dir, target: []const u8, name: []const u8) Allocator.Error!Done {
+pub fn merge(a: Allocator, io: Io, root: Io.Dir, target: []const u8, name: []const u8) Allocator.Error!Done {
     const on = try changes.current(a, io, root) orelse return .{ .failed = "the project is not in a git checkout" };
     if (!std.mem.eql(u8, on, target)) return .{ .failed = try a.print("the checkout that serves is on {s}, and changes go to {s}: nothing was merged", .{ on, target }) };
     const branch = try changes.branchOf(a, name);
@@ -73,14 +73,14 @@ pub fn merge(io: Io, a: Allocator, root: Io.Dir, target: []const u8, name: []con
             return .{ .failed = try a.print("the change {s} does not merge into {s} cleanly; nothing was merged ({s})", .{ name, target, why }) };
         },
     }
-    try close(io, a, root, name);
+    try close(a, io, root, name);
     _ = try git.run(a, io, root, &.{ "branch", "--quiet", "-d", branch });
     return .{ .ok = try a.print("merged the change {s} into {s}", .{ name, target }) };
 }
 
 /// Deletes the change `name`, unmerged
-pub fn abandon(io: Io, a: Allocator, root: Io.Dir, name: []const u8) Allocator.Error!Done {
-    try close(io, a, root, name);
+pub fn abandon(a: Allocator, io: Io, root: Io.Dir, name: []const u8) Allocator.Error!Done {
+    try close(a, io, root, name);
     return switch (try git.run(a, io, root, &.{ "branch", "--quiet", "-D", try changes.branchOf(a, name) })) {
         .ok => .{ .ok = try a.print("abandoned the change {s}", .{name}) },
         .failed => |why| .{ .failed = why },
@@ -89,7 +89,7 @@ pub fn abandon(io: Io, a: Allocator, root: Io.Dir, name: []const u8) Allocator.E
 
 /// Brings `target` up to its upstream before a change starts from it,
 /// when it has one; why it could not, or null
-pub fn pull(io: Io, a: Allocator, root: Io.Dir, target: []const u8) Allocator.Error!?[]const u8 {
+pub fn pull(a: Allocator, io: Io, root: Io.Dir, target: []const u8) Allocator.Error!?[]const u8 {
     if (try git.output(a, io, root, &.{ "rev-parse", "--abbrev-ref", try a.print("{s}@{{upstream}}", .{target}) }) == null) return null;
     const on = try changes.current(a, io, root) orelse return null;
     if (!std.mem.eql(u8, on, target)) return null;
@@ -101,7 +101,7 @@ pub fn pull(io: Io, a: Allocator, root: Io.Dir, target: []const u8) Allocator.Er
 
 /// Pushes `target` to its upstream after a merge or commit, when it has
 /// one; why it could not, or null
-pub fn push(io: Io, a: Allocator, root: Io.Dir, target: []const u8) Allocator.Error!?[]const u8 {
+pub fn push(a: Allocator, io: Io, root: Io.Dir, target: []const u8) Allocator.Error!?[]const u8 {
     if (try git.output(a, io, root, &.{ "rev-parse", "--abbrev-ref", try a.print("{s}@{{upstream}}", .{target}) }) == null) return null;
     return switch (try git.run(a, io, root, &.{ "-c", "credential.interactive=never", "push", "--quiet" })) {
         .ok => null,

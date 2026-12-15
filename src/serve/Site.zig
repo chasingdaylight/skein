@@ -95,7 +95,7 @@ pub fn current(self: *Site) ![16]u8 {
 
 /// The stamp of the files as they are now, kept as the last one taken
 fn take(self: *Site) ![16]u8 {
-    self.checked = try stamps.of(self.io, self.gpa, self.root, self.places);
+    self.checked = try stamps.of(self.gpa, self.io, self.root, self.places);
     self.checked_at = Io.Clock.real.now(self.io).toSeconds();
     return self.checked;
 }

@@ -36,7 +36,7 @@ fn saveFile(a: std.mem.Allocator, s: *Served, user: ?People.User, dir: std.Io.Di
 
 /// The project's directory in the worktree of the change `name`
 fn changeDir(a: std.mem.Allocator, repo: *Repo, name: []const u8) !std.Io.Dir {
-    const p = (try worktrees.place(testing.io, a, repo.tmp.dir, name)).?;
+    const p = (try worktrees.place(a, testing.io, repo.tmp.dir, name)).?;
     return std.Io.Dir.cwd().openDir(testing.io, p.project, .{});
 }
 

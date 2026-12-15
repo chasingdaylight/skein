@@ -12,7 +12,7 @@ const places_ = @import("../places.zig");
 
 /// The stamp of the files of `places` under `root`, or of all its files
 /// when `places` is null, in hexadecimal
-pub fn of(io: Io, gpa: std.mem.Allocator, root: Io.Dir, places: ?[]const places_.Place) ![16]u8 {
+pub fn of(gpa: std.mem.Allocator, io: Io, root: Io.Dir, places: ?[]const places_.Place) ![16]u8 {
     var hash: std.hash.Wyhash = .init(0);
     if (places) |given| {
         var arena: std.heap.ArenaAllocator = .init(gpa);
@@ -21,7 +21,7 @@ pub fn of(io: Io, gpa: std.mem.Allocator, root: Io.Dir, places: ?[]const places_
             const st = root.statFile(io, file, .{}) catch continue;
             add(&hash, file, st);
         }
-    } else try all(io, gpa, root, &hash);
+    } else try all(gpa, io, root, &hash);
     var out: [16]u8 = undefined;
     _ = std.mem.print(&out, "{x:0>16}", .{hash.final()}) catch unreachable;
     return out;
@@ -34,7 +34,7 @@ fn add(hash: *std.hash.Wyhash, path: []const u8, st: Io.File.Stat) void {
 }
 
 /// Every file under `root`, as the stamp of a project not read yet
-fn all(io: Io, gpa: std.mem.Allocator, root: Io.Dir, hash: *std.hash.Wyhash) !void {
+fn all(gpa: std.mem.Allocator, io: Io, root: Io.Dir, hash: *std.hash.Wyhash) !void {
     var d = try root.openDir(io, ".", .{ .iterate = true });
     defer d.close(io);
     var walker = try d.walkSelectively(gpa);

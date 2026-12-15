@@ -79,7 +79,7 @@ pub fn all(arena: std.mem.Allocator, io: Io, ws: *Workspace) !void {
     try reviews.checkCitations(arena, &ws.project, &ws.graph, &ws.citations, &ws.report);
     try maturity.check(arena, io, ws.root, &ws.project, &ws.graph, &ws.report);
     try template_documents.check(arena, io, ws.root, &ws.project, &ws.report);
-    try workflow_checks.run(io, arena, ws.root, &ws.project, &ws.report);
+    try workflow_checks.run(arena, io, ws.root, &ws.project, &ws.report);
     const resources = try Resources.of(arena, io, ws, &ws.report);
     const people: *const Resources = if (resources) |*r| r else &Resources.none;
     const calendar = &people.calendar;

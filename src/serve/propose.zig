@@ -30,7 +30,7 @@ pub fn propose(a: Allocator, io: Io, root: Io.Dir, forge: *const Forge, target: 
         .missing => return .{ .failed = "the forge has no such repository" },
         .unreachable_ => |why| return .{ .failed = try a.print("the change was pushed, and the pull request could not be opened: {s}", .{why}) },
     };
-    try worktrees.close(io, a, root, name);
+    try worktrees.close(a, io, root, name);
     return .{ .ok = try a.print("proposed the change {s}: {s}", .{ name, url }) };
 }
 

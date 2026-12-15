@@ -19,7 +19,7 @@ const changes = @import("changes.zig");
 const Workflow = @import("Workflow.zig");
 const git = @import("../git.zig");
 
-pub fn run(io: Io, a: Allocator, root: Io.Dir, project: *const Project, report: *Report) !void {
+pub fn run(a: Allocator, io: Io, root: Io.Dir, project: *const Project, report: *Report) !void {
     const w = project.workflow;
     const save = w.save orelse return;
     // the branch checked out must be the one changes go to
