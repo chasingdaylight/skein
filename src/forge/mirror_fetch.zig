@@ -171,6 +171,7 @@ fn attach(arena: std.mem.Allocator, issues: []Mirror.Issue, raw: []const Json) !
         if (c != .object) continue;
         const url = strOf(c.object.get("issue_url"));
         const slash = std.mem.findScalarLast(u8, url, '/') orelse continue;
+        // zwanzig-disable-next-line swallowed-error -- an address that ends in no number is no issue
         const number = std.fmt.parseInt(u64, url[slash + 1 ..], 10) catch continue;
         const entry = try by.getOrPut(arena, number);
         if (!entry.found_existing) entry.value_ptr.* = .empty;

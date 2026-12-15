@@ -34,6 +34,7 @@ pub const timesheetreport: Keyword = .{ .word = "timesheetreport", .parts = proj
 pub const tagfile: Keyword = .{ .word = "tagfile", .parts = project.header ++ &[_]P.Part{block(.tagfile)} };
 
 fn strings(comptime w: []const u8) Keyword {
+    // zwanzig-disable-next-line stack-escape-engine -- called only at compile time: the list is static
     return .{ .word = w, .parts = &.{string("STRING")} };
 }
 fn expression(comptime w: []const u8) Keyword {
@@ -41,6 +42,7 @@ fn expression(comptime w: []const u8) Keyword {
 }
 /// `*`, `-`, or a list of these words
 fn selection(comptime w: []const u8, comptime words: []const []const u8) Keyword {
+    // zwanzig-disable-next-line stack-escape-engine -- called only at compile time: the list is static
     return .{ .word = w, .parts = &.{.{ .choice = &.{ &.{.{ .literal = "*" }}, &.{.{ .literal = "-" }}, &.{P.set(&.{word(words)})} } }} };
 }
 
@@ -91,6 +93,7 @@ pub const width: Keyword = .{ .word = "width", .parts = &.{.{ .integer = "INTEGE
 
 // in a column
 fn colored(comptime w: []const u8, last: P.Part) Keyword {
+    // zwanzig-disable-next-line stack-escape-engine -- called only at compile time: the list is static
     return .{ .word = w, .id = w ++ ".column", .list = true, .parts = &.{ .expression, last } };
 }
 pub const cellcolor = colored("cellcolor", string("color"));

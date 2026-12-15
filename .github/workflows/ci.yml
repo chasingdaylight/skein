@@ -259,6 +259,91 @@ jobs:
       - name: Markdown
         run: source .github/workflows/linters.sh && npx --yes "markdownlint-cli2@$MARKDOWNLINT_CLI2_VERSION" "**/*.md"
 
+  # The coding standard's analyzers (#456; docs/swe/coding-standard.md), each
+  # validated on known faults first (analyze.sh): codestyle, ziglint and
+  # zwanzig fail the run on a finding; zlint is advisory, its report in the
+  # artifact, read at the release review. zwanzig's findings also go to code
+  # scanning.
+  # cspell:ignore sarif
+  analysis:
+    name: Static analysis
+    needs: changes
+    if: needs.changes.outputs.ci == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: randyos-org/setup-zig@bd9719185e5350e25dfaed832f37f7e869f47469  # node24: v2.2.1 on Node.js 24, until upstream releases it
+        with:
+          version: ${{ env.ZIG_VERSION }}
+
+      - name: Get zwanzig and ziglint, their sums and ziglint's attestation checked
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          source .github/workflows/analyzers.sh
+          d="$RUNNER_TEMP/analyzers"
+          mkdir -p "$d/zwanzig" "$d/ziglint"
+          zw="zwanzig-$ZWANZIG_VERSION-zig-$ZIG_VERSION-linux-x86_64.tar.gz"
+          curl -fsSL "https://github.com/forketyfork/zwanzig/releases/download/$ZWANZIG_VERSION/$zw" -o "$d/$zw"
+          echo "$ZWANZIG_SHA256  $d/$zw" | sha256sum -c -
+          tar -xzf "$d/$zw" -C "$d/zwanzig"
+          zl="ziglint-$ZIGLINT_VERSION-linux-x64.tar.gz"
+          curl -fsSL "https://github.com/baskingspot/ziglint/releases/download/$ZIGLINT_VERSION/$zl" -o "$d/$zl"
+          echo "$ZIGLINT_SHA256  $d/$zl" | sha256sum -c -
+          gh attestation verify "$d/$zl" -R baskingspot/ziglint --signer-repo baskingspot/gh-actions
+          tar -xzf "$d/$zl" -C "$d/ziglint"
+          echo "ZWANZIG=$(find "$d/zwanzig" -type f -name zwanzig | head -1)" >> "$GITHUB_ENV"
+          echo "ZIGLINT=$(find "$d/ziglint" -type f -name ziglint | head -1)" >> "$GITHUB_ENV"
+
+      - name: Build zlint from its pinned commit
+        run: |
+          source .github/workflows/analyzers.sh
+          git clone -q https://github.com/DonIsaac/zlint "$RUNNER_TEMP/zlint"
+          git -C "$RUNNER_TEMP/zlint" checkout -q "$ZLINT_COMMIT"
+          (cd "$RUNNER_TEMP/zlint" && zig build -Doptimize=fast)
+          echo "ZLINT=$RUNNER_TEMP/zlint/zig-out/bin/zlint" >> "$GITHUB_ENV"
+
+      - name: codestyle
+        if: ${{ !cancelled() }}
+        run: bash .github/workflows/analyze.sh codestyle
+
+      - name: ziglint
+        if: ${{ !cancelled() }}
+        run: bash .github/workflows/analyze.sh ziglint "$ZIGLINT"
+
+      - name: zwanzig
+        if: ${{ !cancelled() }}
+        run: bash .github/workflows/analyze.sh zwanzig "$ZWANZIG"
+
+      - name: zlint, advisory
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: bash .github/workflows/analyze.sh zlint "$ZLINT"
+
+      - name: zwanzig's findings as SARIF
+        if: ${{ !cancelled() }}
+        run: |
+          source .github/workflows/analyzers.sh
+          "$ZWANZIG" --format sarif $ANALYZED > .static-analysis/zwanzig.sarif
+
+      - name: Upload them to code scanning
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+        with:
+          sarif_file: .static-analysis/zwanzig.sarif
+          category: zwanzig
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: static-analysis
+          path: .static-analysis/
+
   # Skein's own action (action.yml, #266) on a project from a template: the
   # controlled documents printed to PDF and zipped, with the skein just built
   engineering-docs:
@@ -849,7 +934,7 @@ jobs:
     # the one check main's ruleset requires: passes when every job passed or
     # was skipped for a change that needs none
     if: always()
-    needs: [changes, version, test, lint, engineering-docs, mermaid, extension, compile, sign-windows, sign-macos, pkg-macos, package]
+    needs: [changes, version, test, lint, analysis, engineering-docs, mermaid, extension, compile, sign-windows, sign-macos, pkg-macos, package]
     runs-on: ubuntu-24.04
     steps:
       - name: Check the jobs
@@ -862,10 +947,10 @@ jobs:
 
   release:
     name: Release v${{ needs.version.outputs.version }}
-    needs: [version, test, lint, mermaid, extension, sign-windows, sign-macos, package]
+    needs: [version, test, lint, analysis, mermaid, extension, sign-windows, sign-macos, package]
     if: >-
       ${{ !cancelled() && needs.version.outputs.release == 'true'
-      && needs.test.result == 'success' && needs.lint.result == 'success'
+      && needs.test.result == 'success' && needs.lint.result == 'success' && needs.analysis.result == 'success'
       && needs.mermaid.result == 'success' && needs.extension.result == 'success'
       && needs.package.result == 'success' }}
     runs-on: ubuntu-24.04

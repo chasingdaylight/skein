@@ -40,8 +40,8 @@ test "each old address redirects to the page's new one, relatively" {
             "../skein/requirements/items/"
         else
             return error.TestUnexpectedResult;
-        try expectContains(html, try std.fmt.allocPrint(a, "<link rel=\"canonical\" href=\"{s}\">", .{want}));
-        try expectContains(html, try std.fmt.allocPrint(a, "<meta http-equiv=\"refresh\" content=\"0; url={s}\">", .{want}));
+        try expectContains(html, try a.print("<link rel=\"canonical\" href=\"{s}\">", .{want}));
+        try expectContains(html, try a.print("<meta http-equiv=\"refresh\" content=\"0; url={s}\">", .{want}));
         // no domain: the site is served under more than one
         try testing.expect(std.mem.find(u8, html, "://") == null);
     }

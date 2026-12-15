@@ -96,6 +96,7 @@ pub fn load(arena: std.mem.Allocator, io: Io, root: Io.Dir, project: *const Proj
         if (!std.mem.startsWith(u8, subject, baseline.mark ++ " ")) continue;
         const body = std.mem.trim(u8, f.rest(), " \r\n");
         const first = std.mem.trim(u8, body[0 .. std.mem.findScalar(u8, body, '\n') orelse body.len], " \r");
+        // zwanzig-disable-next-line swallowed-error -- a baseline that cannot be read again is not shown
         var snap = history.snapshot(arena, io, root, name) catch continue;
         defer snap.deinit();
         try found.append(arena, .{ .name = name, .date = date, .message = first, .graph = snap.graph });

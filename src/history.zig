@@ -63,6 +63,7 @@ pub const Snapshot = struct {
     pub fn deinit(self: *Snapshot) void {
         self.dir.close(self.io);
         // ziglint-ignore: Z026 a snapshot left behind is removed before the next one is taken
+        // zwanzig-disable-next-line empty-catch-engine -- a snapshot left behind is removed before the next one is taken
         self.parent.deleteTree(self.io, self.name) catch {};
         self.parent.close(self.io);
     }

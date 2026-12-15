@@ -62,7 +62,7 @@ fn symbolOf(a: Allocator, plan: *const Plan, i: u32, file: []const u8, text: []c
     // zwanzig-disable-next-line optional-unwrap -- a property shown is declared by a node
     const node = prop.node.?;
     const start = place.offsetOf(text, node.token.at);
-    var end = place.nodeEnd(a, text, node) catch start;
+    var end = try place.nodeEnd(a, text, node);
     if (end < start) end = start;
     // the ID, after the keyword; where none is written, the keyword
     var selection: protocol.Range = .{ .start = positionOf(text, start), .end = positionOf(text, start) };

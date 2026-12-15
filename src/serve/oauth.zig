@@ -154,7 +154,7 @@ pub fn exchange(a: std.mem.Allocator, io: Io, p: Provider, app: App, back: []con
     const login = field(a, who, "login") orelse field(a, who, "username") orelse field(a, from, "preferred_username") orelse field(a, from, "sub") orelse return .{ .failed = .{ .step = "user", .why = "the provider does not say who signed in" } };
     const name = field(a, who, "name") orelse field(a, from, "name") orelse field(a, who, "full_name") orelse login;
     const email = field(a, who, "email") orelse field(a, from, "email") orelse field(a, who, "public_email") orelse try a.print("{s}@users.noreply.{s}", .{ login, p.host });
-    const subject = field(a, from, "sub") orelse number(a, who, "id") orelse login;
+    const subject = field(a, from, "sub") orelse (try number(a, who, "id")) orelse login;
     const said_at = if (claims) |c| integer(a, c, "auth_time") else null;
     if (again and said_at == null) return .{ .failed = .{ .step = "sign-in again", .why = "the provider did not say when you signed in (no auth_time)" } };
     const at_unix = said_at orelse now;
@@ -205,9 +205,9 @@ fn integer(a: std.mem.Allocator, body: []const u8, key: []const u8) ?i64 {
 }
 
 /// A number member, as text: a forge's user id
-fn number(a: std.mem.Allocator, body: []const u8, key: []const u8) ?[]const u8 {
+fn number(a: std.mem.Allocator, body: []const u8, key: []const u8) std.mem.Allocator.Error!?[]const u8 {
     const n = integer(a, body, key) orelse return null;
-    return a.print("{d}", .{n}) catch null;
+    return try a.print("{d}", .{n});
 }
 
 test rfc3339 {

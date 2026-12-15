@@ -104,8 +104,8 @@ pub fn definition(s: *Server, a: Allocator, id: json.Value, params: json.Value) 
         return true;
     };
     switch (target) {
-        .property => |i| try s.respond(a, id, try o.location(s, a, declaredAt(o.plan.plan.get(i)))),
-        .macro => |name| if (macroToken(o, name)) |t| try s.respond(a, id, try o.location(s, a, t)) else try s.respond(a, id, null),
+        .property => |i| try s.respond(a, id, try o.location(a, s, declaredAt(o.plan.plan.get(i)))),
+        .macro => |name| if (macroToken(o, name)) |t| try s.respond(a, id, try o.location(a, s, t)) else try s.respond(a, id, null),
         .file => |f| try s.respond(a, id, protocol.Location{ .uri = try s.uriOf(a, &o.ws, f), .range = .{ .start = .{ .line = 0, .character = 0 }, .end = .{ .line = 0, .character = 0 } } }),
     }
     return true;
@@ -142,11 +142,11 @@ pub fn references(s: *Server, a: Allocator, id: json.Value, params: json.Value) 
     var out: std.ArrayList(protocol.Location) = .empty;
     if (found.target) |target| switch (target) {
         .property => |i| {
-            if (found.p.context.includeDeclaration) try out.append(a, try o.location(s, a, declaredAt(o.plan.plan.get(i))));
-            for (o.plan.plan.uses.items) |u| if (u.property == i and u.token.call == null) try out.append(a, try o.location(s, a, u.token));
+            if (found.p.context.includeDeclaration) try out.append(a, try o.location(a, s, declaredAt(o.plan.plan.get(i))));
+            for (o.plan.plan.uses.items) |u| if (u.property == i and u.token.call == null) try out.append(a, try o.location(a, s, u.token));
         },
         .macro => |name| {
-            if (found.p.context.includeDeclaration) if (macroToken(o, name)) |t| try out.append(a, try o.location(s, a, t));
+            if (found.p.context.includeDeclaration) if (macroToken(o, name)) |t| try out.append(a, try o.location(a, s, t));
             var texts = o.plan.texts.iterator();
             while (texts.next()) |e| try macroCalls(s, a, o, e.key_ptr.*, e.value_ptr.*, name, &out);
         },
@@ -214,7 +214,7 @@ fn describe(s: *Server, a: Allocator, o: *plan_file.Opened, prop: *Property, out
             if (t.call != null) continue;
             const file_text = o.textOf(t.at.file) orelse continue;
             const start = place.offsetOf(file_text, t.at);
-            const end = place.nodeEnd(a, file_text, n) catch start;
+            const end = try place.nodeEnd(a, file_text, n);
             if (end <= start) continue;
             const piece = file_text[start..end];
             if (written.items.len > 0) try written.append(a, '\n');

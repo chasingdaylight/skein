@@ -32,6 +32,7 @@ pub fn readMessage(a: Allocator, r: *Io.Reader) ReadError!?[]u8 {
         }
     }
     const len = content_length orelse return error.MissingContentLength;
+    // zwanzig-disable-next-line swallowed-error -- each error becomes one of the function's own
     return r.readAllocAll(a, len) catch |e| switch (e) {
         error.EndOfStream => error.TruncatedMessage,
         error.OutOfMemory => error.OutOfMemory,

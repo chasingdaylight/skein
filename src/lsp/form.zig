@@ -32,6 +32,7 @@ pub fn save(s: *Server, a: Allocator, id: json.Value, params: json.Value) Server
     // the change is made in the file: an editor's unsaved text would be written over, or lose it
     const target: ?[]const u8 = if (!p.new and p.id.len > 0) (if (ws.graph.find(p.id)) |item| item.file else null) else if (p.document.len > 0) p.document else null;
     if (target) |file| if (s.docs.get(try s.uriOf(a, &ws, file))) |shown| {
+        // zwanzig-disable-next-line swallowed-error -- a file not on disk is empty there
         const on_disk = ws.root.readFileAlloc(s.io, file, a, .limited(1 << 26)) catch "";
         if (!std.mem.eql(u8, on_disk, shown)) return s.respondError(a, id, protocol.error_codes.invalid_params, try a.print("skein: save {s} first: the change is made in the file", .{file}));
     };

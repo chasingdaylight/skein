@@ -54,6 +54,7 @@ const Context = struct {
     /// Reports a problem with `item`, at `line` (0: where it is declared)
     fn problem(self: Context, item: *const Item, line: u32, comptime fmt: []const u8, args: anytype) Error!void {
         var buf: [512]u8 = undefined;
+        // zwanzig-disable-next-line swallowed-error -- the one error is a message longer than the buffer
         const message = std.mem.print(&buf, fmt, args) catch "(a message too long to show)";
         try self.report.add(item.file, if (line > 0) line else item.line, 1, "{s}: {s}", .{ item.id, message });
     }

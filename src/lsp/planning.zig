@@ -126,6 +126,7 @@ pub fn plan(s: *Server, a: Allocator, id: json.Value, params: json.Value) Server
     if (item.task != null and ws.graph.plan != null) return plan_drag.drag(s, a, id, &ws, item, t, p);
     if (ws.project.readOnlySource(item.file)) |src| return s.respondError(a, id, protocol.error_codes.invalid_params, try a.print("skein: {s} is in the read-only source '{s}'", .{ item.id, src.path }));
     if (s.docs.get(try s.uriOf(a, &ws, item.file))) |shown| {
+        // zwanzig-disable-next-line swallowed-error -- a file not on disk is empty there
         const on_disk = ws.root.readFileAlloc(s.io, item.file, a, .limited(1 << 26)) catch "";
         if (!std.mem.eql(u8, on_disk, shown)) return s.respondError(a, id, protocol.error_codes.invalid_params, try a.print("skein: save {s} first: the change is made in the file", .{item.file}));
     }

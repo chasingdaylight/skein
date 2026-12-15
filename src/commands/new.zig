@@ -78,6 +78,7 @@ fn nextFree(arena: std.mem.Allocator, ws: *const Workspace, type_name: []const u
         if (!std.mem.eql(u8, item.type_name, type_name)) continue;
         for ([_][]const []const u8{ &.{item.id}, item.aliases }) |ids| for (ids) |id| {
             if (id.len <= head or !std.mem.startsWith(u8, id, n.prefix)) continue;
+            // zwanzig-disable-next-line swallowed-error -- an ID whose number is not one is not counted
             const number = std.fmt.parseInt(u64, id[head..], 10) catch continue;
             highest = @max(highest, number);
         };

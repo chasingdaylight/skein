@@ -351,9 +351,10 @@ fn parseWith(arena: std.mem.Allocator, args: []const []const u8, capture: ?*[]co
         if (sign_in == .forge and o.url == null) return .{ .misuse = "serve --sign-in forge: give --url, the address the forge sends people back to" };
         o.issuer = p.value("--issuer");
         if (sign_in == .oidc and (o.url == null or o.issuer == null)) return .{ .misuse = "serve --sign-in oidc: give --issuer, the OpenID Connect provider, and --url, the address it sends people back to" };
-        if (p.value("--session-hours")) |n| o.session_hours = std.fmt.parseInt(u32, n, 10) catch 0;
-        if (p.value("--session-days")) |n| o.session_days = std.fmt.parseInt(u32, n, 10) catch 0;
-        if (o.session_hours == 0 or o.session_days == 0) return .{ .misuse = "serve --session-hours, --session-days: a whole number above 0, as 12" };
+        const session_misuse: Command = .{ .misuse = "serve --session-hours, --session-days: a whole number above 0, as 12" };
+        if (p.value("--session-hours")) |n| o.session_hours = std.fmt.parseInt(u32, n, 10) catch return session_misuse;
+        if (p.value("--session-days")) |n| o.session_days = std.fmt.parseInt(u32, n, 10) catch return session_misuse;
+        if (o.session_hours == 0 or o.session_days == 0) return session_misuse;
         return .{ .serve = o };
     }
     if (eql(name, "import")) {

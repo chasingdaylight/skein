@@ -44,7 +44,7 @@ fn setUp(r: *Run, plan: []const u8) !void {
     try write(r.tmp.dir, ".skein/resources.toml", people);
     for ([_][2][]const u8{ .{ "ss", "start-to-start" }, .{ "ff", "finish-to-finish" }, .{ "sf", "start-to-finish" } }) |l| {
         var buf: [96]u8 = undefined;
-        try write(r.tmp.dir, try std.fmt.bufPrint(&buf, ".skein/links/{s}.toml", .{l[0]}), try std.fmt.bufPrint(buf[48..], "[planning]\nrole = \"{s}\"\n", .{l[1]}));
+        try write(r.tmp.dir, try std.mem.print(&buf, ".skein/links/{s}.toml", .{l[0]}), try std.mem.print(buf[48..], "[planning]\nrole = \"{s}\"\n", .{l[1]}));
     }
 }
 

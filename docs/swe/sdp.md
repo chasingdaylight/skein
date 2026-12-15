@@ -39,7 +39,7 @@ A tool that builds or checks what Skein ships is validated: its output is checke
 | Node.js | 24: `NODE_VERSION` of the workflows | builds and tests the VS Code extension | the extension's unit tests |
 | esbuild, TypeScript | `editors/vscode/package-lock.json` | bundle and type-check the extension | the extension's tests, which run the bundle |
 | kcov | its tag, in the coverage job (#466) | code coverage | a sample of known coverage, which comes with #466 |
-| zwanzig, zlint, the coding standard's checks | in their job (#456) | static analysis | samples of known faults, which come with #456 |
+| The coding standard's analyzers: codestyle, ziglint, zwanzig, zlint | `.github/workflows/analyzers.sh`: the releases with their sums, zlint's commit; codestyle with the code | static analysis ([coding standard](coding-standard.md)) | each run first on `.github/analyzers/faults.zig` in CI, where it must report every rule `expected.txt` lists for it; codestyle's unit tests |
 | Signing and attestation: Azure Artifact Signing, Apple's `codesign` and notary, GPG, GitHub's attestations | the actions pinned to commits in `ci.yml` | sign and attest the released files | the physical configuration audit of each release ([configuration management plan](scmp.md)) |
 | The coding agents: the Claude models, through Claude Code | the model, in each commit's `Co-Authored-By` | write code, tests and documents | generators, accepted as a family (emanspeaks, 2026-12-11); their output is verified as anyone's ([configuration management plan](scmp.md), generated code) |
 

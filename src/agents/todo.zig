@@ -68,11 +68,13 @@ fn runsSkein(arena: std.mem.Allocator, io: Io, root: Io.Dir) !bool {
         if (std.mem.find(u8, text, "skein") != null) return true;
     } else |_| {}
     for ([_][]const u8{ ".github/workflows", ".forgejo/workflows", ".gitea/workflows" }) |dir_path| {
+        // zwanzig-disable-next-line swallowed-error -- a folder that cannot be opened has no workflows to read
         var dir = root.openDir(io, dir_path, .{ .iterate = true }) catch continue;
         defer dir.close(io);
         var it = dir.iterate();
         while (it.next(io) catch null) |entry| {
             if (entry.kind != .file) continue;
+            // zwanzig-disable-next-line swallowed-error -- a workflow that cannot be read is not listed
             const text = dir.readFileAlloc(io, entry.name, arena, .limited(1 << 22)) catch continue;
             if (std.mem.find(u8, text, "skein") != null) return true;
         }

@@ -82,6 +82,7 @@ pub fn serve(gpa: std.mem.Allocator, io: Io, options: cli.Serve) !u8 {
     var group: Io.Group = .init;
     defer group.cancel(io);
     var started: usize = 0;
+    // zwanzig-disable-next-line swallowed-error -- fewer workers where the system gives no more
     while (started < workers) : (started += 1) group.concurrent(io, Server.work, .{ &server, &listener }) catch break;
     // with no concurrency to be had, one at a time here
     if (started == 0) try server.work(&listener);

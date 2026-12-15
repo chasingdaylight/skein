@@ -84,6 +84,7 @@ pub const sloppy: Keyword = .{ .word = "sloppy", .id = "sloppy.booking", .parts 
 
 // limits, and what each may say of itself
 fn limit(comptime w: []const u8) Keyword {
+    // zwanzig-disable-next-line stack-escape-engine -- called only at compile time: the list is static
     return .{ .word = w, .parts = &.{ duration, block(.limit) } };
 }
 pub const dailymax = limit("dailymax");

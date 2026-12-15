@@ -144,7 +144,7 @@ const plan =
 
 /// The lines of the item `id` in a stored schedule, to its `mode`
 fn datesOf(a: std.mem.Allocator, stored: []const u8, id: []const u8) ![]const u8 {
-    const header = try std.fmt.allocPrint(a, "[items.\"{s}\"]\n", .{id});
+    const header = try a.print("[items.\"{s}\"]\n", .{id});
     const at = std.mem.find(u8, stored, header) orelse return error.TestNoItem;
     const end = std.mem.findPos(u8, stored, at, "mode = ") orelse stored.len;
     return stored[at..end];

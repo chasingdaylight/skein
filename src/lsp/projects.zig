@@ -68,6 +68,7 @@ fn nested(arena: Allocator, io: Io, folder: []const u8, out: *std.ArrayList([]co
         }
         if (files.skip(entry.basename) or entry.depth() >= max_depth or seen >= max_dirs) continue;
         seen += 1;
+        // zwanzig-disable-next-line swallowed-error -- a folder that cannot be entered is not searched
         walker.enter(io, entry) catch continue;
     }
 }
@@ -75,6 +76,7 @@ fn nested(arena: Allocator, io: Io, folder: []const u8, out: *std.ArrayList([]co
 /// The root of the project the file or directory `path` is in, the nearest
 /// `.skein/` above it; null when there is none
 pub fn rootOf(arena: Allocator, io: Io, path: []const u8) ?[]const u8 {
+    // zwanzig-disable-next-line swallowed-error -- no project found where the folders cannot be read
     return Project.findRoot(arena, io, path) catch null;
 }
 

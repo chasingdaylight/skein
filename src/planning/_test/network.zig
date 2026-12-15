@@ -41,13 +41,13 @@ const task_type =
 ;
 
 fn repository(dir: std.Io.Dir, name: []const u8, config: []const u8, plan: []const u8) !void {
-    const base = try std.fmt.allocPrint(testing.allocator, "{s}/.skein/", .{name});
+    const base = try testing.allocator.print("{s}/.skein/", .{name});
     defer testing.allocator.free(base);
     var path: [128]u8 = undefined;
-    try write(dir, try std.fmt.bufPrint(&path, "{s}config.toml", .{base}), config);
-    try write(dir, try std.fmt.bufPrint(&path, "{s}types/task.toml", .{base}), task_type);
-    try write(dir, try std.fmt.bufPrint(&path, "{s}links/precedes.toml", .{base}), "[planning]\nrole = \"precedes\"\n");
-    try write(dir, try std.fmt.bufPrint(&path, "{s}/plan/plan.md", .{name}), plan);
+    try write(dir, try std.mem.print(&path, "{s}config.toml", .{base}), config);
+    try write(dir, try std.mem.print(&path, "{s}types/task.toml", .{base}), task_type);
+    try write(dir, try std.mem.print(&path, "{s}links/precedes.toml", .{base}), "[planning]\nrole = \"precedes\"\n");
+    try write(dir, try std.mem.print(&path, "{s}/plan/plan.md", .{name}), plan);
 }
 
 test "a planning repository: work ordered across repositories, shared people, views over all" {

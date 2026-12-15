@@ -46,10 +46,12 @@ pub fn validate(self: *const Schema, report: *Report, dir: []const u8) std.mem.A
     var buf: [std.Io.Dir.max_path_bytes]u8 = undefined;
     for (self.links) |l| {
         if (!names.contains(&names.reserved, l.name)) continue;
+        // zwanzig-disable-next-line swallowed-error -- a path too long for the buffer is named by its folder
         const file = std.mem.print(&buf, "{s}/links/{s}.toml", .{ dir, l.name }) catch dir;
         try report.add(file, 0, 0, "skein reads the key '{s}' itself, so no link type can have the name", .{l.name});
     }
     for (self.types) |t| {
+        // zwanzig-disable-next-line swallowed-error -- a path too long for the buffer is named by its folder
         const file = std.mem.print(&buf, "{s}/types/{s}.toml", .{ dir, t.name }) catch dir;
         for (t.attributes) |a| {
             if (self.linkType(a.name) != null) try report.add(file, 0, 0, "attributes.{s}: a link type has this name, so no attribute can", .{a.name});
@@ -59,6 +61,7 @@ pub fn validate(self: *const Schema, report: *Report, dir: []const u8) std.mem.A
         };
     }
     for (self.links) |l| {
+        // zwanzig-disable-next-line swallowed-error -- a path too long for the buffer is named by its folder
         const file = std.mem.print(&buf, "{s}/links/{s}.toml", .{ dir, l.name }) catch dir;
         if (l.counts_as != null and l.excuses != null) try report.add(file, 0, 0, "a link type counts as another or excuses from it, not both", .{});
         if (l.expected_of.profile) |p| if (self.profile(p) == null) try report.add(file, 0, 0, "expected: there is no profile '{s}'", .{p});
@@ -74,6 +77,7 @@ pub fn validate(self: *const Schema, report: *Report, dir: []const u8) std.mem.A
         }
     }
     for (self.profiles) |p| {
+        // zwanzig-disable-next-line swallowed-error -- a path too long for the buffer is named by its folder
         const file = std.mem.print(&buf, "{s}/profiles/{s}.toml", .{ dir, p.name }) catch dir;
         for (p.types) |t| {
             if (self.itemType(t) == null) try report.add(file, 0, 0, "types: there is no item type '{s}'", .{t});

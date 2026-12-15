@@ -1,0 +1,17 @@
+# The rules each analyzer must report for faults.zig, one "ANALYZER RULE" a
+# line; analyze.sh checks them before it runs the analyzer on Skein.
+codestyle CS001
+codestyle CS002
+codestyle CS003
+codestyle CS004
+codestyle CS005
+codestyle CS008
+codestyle CS009
+ziglint Z011
+ziglint Z026
+ziglint Z028
+zwanzig empty-catch-engine
+zwanzig optional-unwrap
+zwanzig swallowed-error
+zlint suppressed-errors
+zlint unsafe-undefined

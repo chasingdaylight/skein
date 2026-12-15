@@ -82,6 +82,7 @@ pub fn attrs(name: Name) []const Attr {
 
 /// Built at compile time, so that each list is static, not on the stack
 fn table(comptime name: Name) []const Attr {
+    // zwanzig-disable-next-line stack-escape-engine -- called only at compile time: the list is static
     return switch (name) {
         .properties => &properties,
         .project => &project_attrs,

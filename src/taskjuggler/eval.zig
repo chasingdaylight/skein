@@ -58,6 +58,7 @@ pub fn truth(s: Subject, e: *const Tree.Expr) Outcome {
 /// operand Skein knows
 pub fn operandOf(s: Subject, v: Tree.Value) ?Value {
     var ev: Eval = .{ .s = s };
+    // zwanzig-disable-next-line swallowed-error -- a value that cannot be reckoned is none
     return ev.operand(v) catch null;
 }
 

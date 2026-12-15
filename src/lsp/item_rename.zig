@@ -46,6 +46,7 @@ pub fn rename(s: *Server, a: Allocator, id: json.Value, params: json.Value) Erro
     var docs = s.docs.iterator();
     while (docs.next()) |doc| {
         const file = try s.fileOf(a, &ws, doc.key_ptr.*) orelse continue;
+        // zwanzig-disable-next-line swallowed-error -- a file not on disk has nothing to rename
         const on_disk = ws.root.readFileAlloc(s.io, file, a, .limited(1 << 26)) catch continue;
         if (!std.mem.eql(u8, on_disk, doc.value_ptr.*)) {
             return s.respondError(a, id, protocol.error_codes.invalid_params, try a.print("skein: save {s} first: the rename is made in the files", .{file}));

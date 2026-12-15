@@ -36,6 +36,7 @@ fn longer(a: []const u8, b: []const u8) bool {
 pub fn holds(arena: std.mem.Allocator, io: Io, root: Io.Dir, project: *const Project, file: []const u8) bool {
     if (file.len == 0 or file[0] == '/' or std.mem.find(u8, file, "..") != null or std.mem.findScalar(u8, file, '\\') != null or std.mem.findScalar(u8, file, ':') != null) return false;
     for (project.sources, 0..) |_, i| {
+        // zwanzig-disable-next-line swallowed-error -- a source that cannot be read was reported when the items were
         const listed = filesOf(arena, io, root, project, i) catch continue;
         for (listed) |f| if (std.mem.eql(u8, f, file)) return true;
     }

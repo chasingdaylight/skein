@@ -80,7 +80,7 @@ pub fn run(arena: std.mem.Allocator, io: Io, r: journal.Run) !Workspace.Outcome 
 }
 
 /// A comment's day and minute, from the forge's `2027-03-05T14:00:00Z`
-const When = struct { day: []const u8, minute: u16 };
+pub const When = struct { day: []const u8, minute: u16 };
 
 fn when(created: []const u8) ?When {
     if (created.len < 16 or created[10] != 'T' or created[13] != ':') return null;
@@ -91,7 +91,7 @@ fn when(created: []const u8) ?When {
 }
 
 /// A comment's first line, less a heading's marks or bold around it, and the rest
-const Parts = struct { headline: []const u8, rest: []const u8 };
+pub const Parts = struct { headline: []const u8, rest: []const u8 };
 
 pub fn split(body: []const u8) Parts {
     const text = std.mem.trim(u8, body, " \t\r\n");

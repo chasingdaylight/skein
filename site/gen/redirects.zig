@@ -29,7 +29,7 @@ pub fn render(arena: std.mem.Allocator, former: []const u8, page: content.Page) 
     const to = try relative(arena, former, page);
     var title: std.Io.Writer.Allocating = .init(arena);
     escape(&title.writer, page.title) catch return error.OutOfMemory;
-    return std.fmt.allocPrint(arena,
+    return arena.print(
         \\<!doctype html>
         \\<html lang="en">
         \\<head>

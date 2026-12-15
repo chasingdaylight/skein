@@ -6,7 +6,7 @@
 const std = @import("std");
 const Io = std.Io;
 
-const Control = @import("control.zig");
+const Control = @import("Control.zig");
 const Forge = @import("../forge/Forge.zig");
 const JournalLinks = @import("../forge/JournalLinks.zig");
 const Report = @import("../Report.zig");
@@ -52,6 +52,7 @@ pub fn build(arena: std.mem.Allocator, io: Io, ws: *Workspace, options: Options)
         // document control, from git: every file of every source
         var all_files: std.ArrayList([]const u8) = .empty;
         for (ws.project.sources) |source| {
+            // zwanzig-disable-next-line swallowed-error -- a source that cannot be read was reported when the items were
             const found = files.list(arena, io, ws.root, source.path, &.{".md"}) catch continue;
             try all_files.appendSlice(arena, found);
         }

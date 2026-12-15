@@ -29,6 +29,7 @@ pub fn script(shell: cli.Shell) Workspace.Outcome {
 pub fn fromStdin(arena: std.mem.Allocator, io: Io) std.mem.Allocator.Error!Workspace.Outcome {
     var buf: [4096]u8 = undefined;
     var reader = stdio.stdin().readerStreaming(io, &buf);
+    // zwanzig-disable-next-line swallowed-error -- standard input that cannot be read completes nothing
     const input = reader.interface.allocRemaining(arena, .limited(1 << 20)) catch "";
     return run(arena, io, try wordsOf(arena, input));
 }
@@ -55,6 +56,7 @@ pub fn run(arena: std.mem.Allocator, io: Io, line: []const []const u8) std.mem.A
         .none => plan.words,
         .templates => try Template.names(arena),
         .files => unreachable,
+        // zwanzig-disable-next-line swallowed-error -- a completion offers nothing where it cannot list
         else => namesIn(arena, io, rootOf(line), plan.need) catch &.{},
     };
     const current = if (line.len > 0) line[line.len - 1] else "";

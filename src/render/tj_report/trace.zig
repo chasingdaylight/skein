@@ -78,6 +78,7 @@ pub fn charts(a: std.mem.Allocator, lines: []const []const []const u8) Error![]c
         var values: std.ArrayList(u8) = .empty;
         for (lines[1..]) |line| {
             if (k >= line.len or line[k].len == 0) continue;
+            // zwanzig-disable-next-line swallowed-error -- not a number: not a column of numbers
             _ = std.fmt.parseFloat(f64, line[k]) catch continue :column;
             const sep = if (values.items.len > 0) ", " else "";
             try dates.print(a, "{s}\"{s}\"", .{ sep, line[0] });

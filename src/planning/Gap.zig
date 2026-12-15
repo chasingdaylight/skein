@@ -61,6 +61,7 @@ pub fn onDay(self: Gap, calendar: *const Calendar, d: day.Day) day.Day {
 
 /// The gap in calendar days, a day begun counted whole
 pub fn days(self: Gap) day.Day {
+    // zwanzig-disable-next-line swallowed-error -- the divisor is a constant above zero
     return std.math.divCeil(i32, self.gap, Clock.day_minutes) catch 0;
 }
 
