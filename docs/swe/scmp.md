@@ -58,7 +58,7 @@ The release's pull request is the review of what it holds ([peer reviews](peer-r
 1. The tag is on the commit merged into `main`, which states the version.
 2. The CI run that built and released it passed.
 3. Every file of the release is in `SHA256SUMS`, with the digest GitHub records for it, and is attested as built by CI.
-4. The release has its test report, with every job of the run that tested it ([test report](test-report.md)).
+4. The release has its test report, with every job of the run that tested it ([test report](test-report.md)), and its software bill of materials in SPDX 2.3, naming the program and the extension (%[release.sbom]).
 5. No requirement is left TBD or TBR.
 6. The [version description](vdd.md) (the release's notes) is written, and the documentation of the release's edition is published.
 7. The code is as the design says (items 2 and 3 of the release review's checklist), and the functional audit's findings are resolved.
