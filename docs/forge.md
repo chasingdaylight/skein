@@ -130,6 +130,25 @@ Everything of GitHub works the same here: `#97` is issue 97 of the repository, a
 
 `skein render` makes each reference a link to the issue or pull request on the forge. A reference that gives no words of its own is followed by its title and state, as the forge or the cache has them: `#97 (Proposal 0000, closed)`. One the forge says does not exist is marked unresolved, as a missing item is.
 
+## Bugs and the requirements they break
+
+The issues labeled `bug` are the project's bugs, its non-conformances. Each says which requirements it is against, in a line of its body:
+
+```text
+Requirements: forge.check, forge.offline
+```
+
+or as an issue form writes the answer to a field named "Requirements" (a heading `### Requirements` and the IDs under it), or by references `%[ID]` as in the project's documents. A former ID leads to the item as it is now. `Requirements: none` says no requirement covers what the bug is about: a requirement is missing. A label `severity: N` is the bug's severity.
+
+Skein reads them, open and closed, from the forge, keeps them in the cache, and shows them where the trace of their items is:
+
+- `skein trace ID` lists the bugs against the item, and the editor's trace view does too, from the cache and the mirror only.
+- `skein coverage` counts the items with open bugs.
+- In the rendered pages, an item with open bugs says so beside its marker, with a link to each, and the generated page `bugs` lists every bug with what it is against.
+- `skein check` reports an ID that a bug names and that is no item, as a broken reference is: `https://github.com/example/spec/issues/12: error: bug #12 names 'lex.tokens', and there is no such item`.
+
+`bug_labels` in `[forge]` names other labels (`["bug", "defect"]`); a bug is an issue with any of them. `bug_labels = []` reads no bugs at all.
+
 ## Approvals from a merged pull request
 
 A review that approved a pull request is an approval of what it changed. After the merge, `skein approve --from-pull-request 97` records it: every item the pull request added or changed in content is approved, as it was at the merge, by each reviewer whose last review approved, on the day of the merge. An approval given after the merge counts as well: a retroactive approval is still an approval. A workflow can run it when a pull request is merged; `check` never does.

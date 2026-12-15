@@ -233,6 +233,7 @@ fn putCache(arena: std.mem.Allocator, io: Io, git_dir: []const u8, forge: *const
 fn getCache(arena: std.mem.Allocator, io: Io, git_dir: []const u8, forge: *const Forge) !?[]const Bug {
     const p = try cachePath(arena, git_dir, forge);
     const text = Io.Dir.cwd().readFileAlloc(io, p, arena, .limited(1 << 26)) catch return null;
+    // zwanzig-disable-next-line swallowed-error -- a cache that cannot be read is none
     return std.json.parseFromSliceLeaky([]const Bug, arena, text, .{ .ignore_unknown_fields = true }) catch |e| switch (e) {
         error.OutOfMemory => error.OutOfMemory,
         else => null,

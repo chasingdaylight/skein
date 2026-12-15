@@ -18,7 +18,7 @@ Skein is not safety-critical, so no problem can reach the first two of %[SWE-202
 - **3:** a wrong result a user can see and work around, or a command that fails.
 - **4:** anything else: wording, layout, a message that could be clearer.
 
-A wrong result a user cannot see (a missing trace counted as present, a change not reported) is level 3 too, since a project may rely on it, and so is a security weakness ([cybersecurity assessment](security.md)). Each issue labeled `bug` carries its level as a label, `severity: 3` or `severity: 4`, given when it is filed (`tools/agent/file-issue.sh --bug LEVEL`), and weighed when the issue is placed in the Roadmap's order; the functional audit of each release lists a bug of its milestone without one (emanspeaks, 2026-12-11). Which requirements a bug is against is to be read by Skein from the issue itself (#507).
+A wrong result a user cannot see (a missing trace counted as present, a change not reported) is level 3 too, since a project may rely on it, and so is a security weakness ([cybersecurity assessment](security.md)). Each issue labeled `bug` carries its level as a label, `severity: 3` or `severity: 4`, given when it is filed (`tools/agent/file-issue.sh --bug LEVEL`), and weighed when the issue is placed in the Roadmap's order; the functional audit of each release lists a bug of its milestone without one (emanspeaks, 2026-12-11). A bug names the requirements it is against in a line of its body, `Requirements: ID, ...` (`none` when no requirement covers it: a requirement is missing), as the issue form asks; Skein reads it (`[forge]` in `.skein/config.toml`) and shows the bug in the trace of each, and the functional audit lists a bug of the milestone that names none (#507).
 
 ## Closure
 

@@ -58,6 +58,8 @@ A link points up, from an item to what it rests on: a test to the rule it verifi
 
 `--json` gives the same as JSON: the item (with its text), and the IDs above and below.
 
+When the project names its forge, `trace` also lists the bugs against the item, open and closed, with their severity: see [the forge](forge.md#bugs-and-the-requirements-they-break) (in JSON, `bugs`).
+
 ## `skein coverage`
 
 With test results, kept in the project or given with `--results FILE`, it also says per implementation which items passed, failed or are untested: see [test results](results.md). `skein trace ID` takes `--results` too. `--gitlab-requirements FILE` also writes GitLab's requirements report: see [forges](forge.md#gitlabs-requirements).
@@ -88,6 +90,8 @@ What should be is what the project marks `expected = true`:
 - a citation set (`[[citations]]` in `.skein/config.toml`): every item of its `to` types should be cited by the set.
 
 Removed items are not counted. `--profile NAME` counts only the items of that profile (`.skein/profiles/`), for example one stage of a language or one software class. `--json` gives the counts and the lists as JSON. `--markdown` gives them as a Markdown table with the uncovered items folded away, for the summary of a CI job (`skein coverage --markdown >> "$GITHUB_STEP_SUMMARY"`) or a comment on a pull request.
+
+When the project names its forge, `coverage` also counts the items with open bugs against them, and names them with the bugs' numbers (in JSON, `open_bugs`): see [the forge](forge.md#bugs-and-the-requirements-they-break).
 
 Coverage reports; it does not fail. Its exit status is 0 whatever the numbers are.
 
@@ -208,6 +212,7 @@ list term
 | `earned-value BASELINE [tasks]` | Earned value against a baseline (a scenario of the plan, or a baseline's tag) as of the plan's day, else today, as `skein schedule --baseline` gives it: an S-curve of the planned value, the earned value and the actual cost up to that day, and a table of BAC, PV, EV, AC, SV, CV, SPI, CPI, EAC, ETC and VAC for the plan, its milestones and accounts, and with `tasks` its tasks. |
 | `board [TYPE...] [conditions] [by=status\|assignee\|milestone]` | A board of the work items: a column for each status (or assignee, or milestone), a card for each item. |
 | `time [TYPE...] [conditions]` | Time spent on work items against their estimates, in hours, with who spent it: see `skein time`. |
+| `bugs` | Every bug of the forge, open and closed, with its severity and the items it is against; those against none (a missing requirement) and those that name none are said: see [the forge](forge.md#bugs-and-the-requirements-they-break). |
 | `journal [task=ID] [resource=ID]` | The plan's journal, by date, under the project, each task and each resource: its `journalentry` and the statuses of its time and status sheets, with a task's issue and its comments from the mirror among them ([the plan](planning.md)). |
 | `roadmap [MILESTONE...]` | The milestones by finish, each with its dates, how much of its work is done, and its work. |
 | `gantt [TYPE...] [conditions] [by=parent\|assignee] [baseline=NAME] [scenario=ID\|scenarios=ID,ID]` | The schedule as a Gantt chart (a Mermaid diagram): bars, milestones and the critical path, by parent or by assignee, with a baseline's bars under today's to show slippage; of one of the plan's scenarios, or of one with another's bars under it ([scenarios](planning.md)); and a table of the dates, slack and predecessors, and the cost where anyone booked has a rate. See `skein schedule`. |

@@ -89,7 +89,7 @@ matrix complies profile=class columns=section,title from.columns=category,eviden
 
 ## Chapter 3: requirements and traceability
 
-%compliance[rmm.swe-052 PC complies=SWE-052 evidence="Traceability" rationale="Requirements are traced to design, design to code and requirements to tests, each counted; there are no higher-level requirements or hazards; non-conformances are issues, traced to the requirement only through the test their fix changes, until Skein reads the requirements each bug is against (#507)." risk="Low."] The traces are on the [traceability](traceability.md) page.
+%compliance[rmm.swe-052 FC complies=SWE-052 evidence="Traceability" rationale="Requirements are traced to design, design to code and requirements to tests, each counted; there are no higher-level requirements or hazards; non-conformances are issues that name the requirements they are against, which Skein reads and traces (#507)."] The traces are on the [traceability](traceability.md) page.
 
 %compliance[rmm.swe-050 FC complies=SWE-050 evidence="SRS; docs/swe/requirements/"] The requirements are established, recorded and approved by merge ([requirements](srs.md)).
 
@@ -221,7 +221,7 @@ Deviations, each an item of the type `tailoring` linked by `tailors` to the requ
 
 %tailoring[TLR-009 deviation withdrawn tailors=SWE-156,SWE-159 risk="None: withdrawn." mitigation="A cybersecurity assessment against NIST SP 800-218 and the CWE Top 25, at each release."] **Security assessed as Skein's own risks.** Withdrawn (emanspeaks, 2026-12-11): Skein's cybersecurity is assessed against NIST SP 800-218, which stands in for NASA's policies, with an analysis of its weaknesses against the CWE Top 25, at each release ([cybersecurity assessment](security.md)).
 
-%tailoring[TLR-010 deviation withdrawn tailors=SWE-052,SWE-068,SWE-202 risk="None: withdrawn." mitigation="Each bug carries its severity; each release keeps its test report; Skein is to trace bugs to their requirements (#507)."] **Records kept by the forge.** Withdrawn (emanspeaks, 2026-12-11): each bug carries its severity as a label ([problem reports](problem-reports.md)), each release keeps the results of the run that tested it ([test report](test-report.md)), and the trace of a bug to its requirements is #507.
+%tailoring[TLR-010 deviation withdrawn tailors=SWE-052,SWE-068,SWE-202 risk="None: withdrawn." mitigation="Each bug carries its severity; each release keeps its test report; Skein traces each bug to the requirements it names (#507)."] **Records kept by the forge.** Withdrawn (emanspeaks, 2026-12-11): each bug carries its severity as a label ([problem reports](problem-reports.md)), each release keeps the results of the run that tested it ([test report](test-report.md)), and Skein traces each bug to the requirements it names (#507).
 
 ## Approval
 
