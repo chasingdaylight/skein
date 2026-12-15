@@ -20,7 +20,7 @@ pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Migrate) !Workspace.Ou
     defer ws.close();
     if (!ws.items_read) return ws.problems();
 
-    const m = switch (try migrate_plan.compute(io, arena, &ws, options.common.offline, options.single_file)) {
+    const m = switch (try migrate_plan.compute(arena, io, &ws, options.common.offline, options.single_file)) {
         .ok => |m| m,
         .refused => |why| return .{ .text = try arena.print("skein: migrate plan: {s}\n", .{why}), .status = .misuse },
     };

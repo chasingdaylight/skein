@@ -55,7 +55,7 @@ pub const Outcome = union(enum) { ok: Migration, refused: []const u8 };
 /// The `[schedule]` keys the plan says in its own terms
 const moved_keys = [_][]const u8{ "as_of", "slot", "start", "select" };
 
-pub fn compute(io: Io, arena: std.mem.Allocator, ws: *const Workspace, offline: bool, single_file: bool) !Outcome {
+pub fn compute(arena: std.mem.Allocator, io: Io, ws: *const Workspace, offline: bool, single_file: bool) !Outcome {
     const project = &ws.project;
     if (project.schedule_file) |f| return .{ .refused = try arena.print("the plan is {s} already ([schedule] file): there is nothing to migrate", .{f}) };
     if (project.planning_span or project.planning_repository != null)
@@ -146,7 +146,7 @@ pub fn compute(io: Io, arena: std.mem.Allocator, ws: *const Workspace, offline: 
     }
 
     // the items lose their schedule attributes
-    const stripped = try strip.strip(io, arena, ws.root, &project.schema, ws.graph.items);
+    const stripped = try strip.strip(arena, io, ws.root, &project.schema, ws.graph.items);
     try notes.appendSlice(arena, stripped.notes);
     for (stripped.files) |f| try changes.append(arena, .{ .path = f.path, .text = f.text, .what = "schedule attributes" });
 
