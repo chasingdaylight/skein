@@ -27,7 +27,7 @@ The "still to do" list is this tutorial's plan. What `init` wrote:
 
 - `.skein/config.toml`: the template and its options. `class = "C"`; `safety-critical`, `program`, `models-and-simulations` and `crewed` at their defaults, each with a comment that says what it means and what it brings along. A space flight project would set `program = "space-flight"`, which brings NPR 7120.5F and NPR 7123.1D; a crewed one `crewed = true`, which brings the human-rating standards. None applies here.
 - `docs/swe/`: a skeleton of each document of the handbook's topics 5.01 to 5.24, with document control (`document = "SW-SRS"`, `revision`, its product and maturity), and, since NPR 7150.2D defers to NASA-STD-8739.8B for software assurance in classes A to E, that standard's documents too, among them the safety-critical software determination.
-- `standards/`: the text of NPR 7150.2D, the handbook's reading of each requirement, and NASA-STD-8739.8B's tasks, as read-only items (`SWE-050`). Skein provides them and a `.gitignore` there keeps them out of git: never copy them into the repository.
+- No `standards/`: the text of NPR 7150.2D, the handbook's reading of each requirement, and NASA-STD-8739.8B's tasks are read-only items (`SWE-050`) that Skein provides from the templates it carries, at `standards/` for references but not on disk. Go to Definition on an ID opens one read-only in VS Code, and `skein trace SWE-050` shows it; to have copies in the repository, give `standards = "standards"` in `[project]`.
 - `AGENTS.md` for coding agents, and `.github/workflows/skein.yml`, which step 8 comes back to.
 
 Most of the 848 items are the standards' requirements. The documents refer to them (`%[SWE-050]`), and the reference is a link on the rendered page.

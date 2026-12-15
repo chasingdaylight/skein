@@ -32,7 +32,7 @@ What it wrote:
 
 - `.skein/config.toml`: the project's name, the template with its options (`class = "C"`; the others at their defaults, each with what it means), and settings to fill in, commented out.
 - `docs/swe/`: a skeleton of each document the project delivers: the plans, the requirements, the design, the test documents, the Requirements Mapping Matrix. A class C project also gets NASA-STD-8739.8B's software assurance documents, with the safety-criticality determination, since NPR 7150.2D defers to that standard.
-- `standards/`: the text of NPR 7150.2D and NASA-STD-8739.8B, which the documents refer to. Skein provides it; a `.gitignore` there keeps it out of git.
+- No `standards/`: the text of NPR 7150.2D and NASA-STD-8739.8B, which the documents refer to, is Skein's, read from the templates it carries. In VS Code, Go to Definition on an ID such as `SWE-013` opens it read-only; `skein trace SWE-013` shows it anywhere.
 - `AGENTS.md`, for coding agents; `.github/workflows/skein.yml`, since the repository is on GitHub.
 
 `skein template show npr7150.2d` lists the template's options: `safety-critical`, and `program`, `crewed` and `models-and-simulations`, which bring along the other NASA standards that apply. Give them with more `--option`s, or later in `.skein/config.toml`.
