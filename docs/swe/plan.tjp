@@ -1,0 +1,118 @@
+# Skein's own plan to v1.0.0 (#448), in TaskJuggler's language, which
+# Skein schedules: a forecast, not a commitment. Skein has no deadline, no
+# fixed budget and no full-time staff. The estimate, its parameters and how
+# the plan is kept are in docs/swe/estimates.md. Each task names its issue
+# in its text; the plan is brought up to date at each release. Its
+# dependencies are between tasks without children until Skein schedules
+# them on containers as TaskJuggler does (#477).
+project skein "Skein" 2026-12-15 - 2028-12-31 {
+  currency "USD"
+}
+
+# What Skein costs: the services it is made with, at their public prices
+# of 2026-12-15 in US dollars, booked on the first of each month to the
+# month v1.0.0 is forecast in; Apple's for a year, its renewal day assumed
+account services "Services" {
+  account claude_max "Claude Max 20x" {
+    credits 2027-01-01 "January" 200,
+      2027-02-01 "February" 200,
+      2027-03-01 "March" 200,
+      2027-04-01 "April" 200
+  }
+  account copilot "GitHub Copilot Pro" {
+    credits 2027-01-01 "January" 10,
+      2027-02-01 "February" 10,
+      2027-03-01 "March" 10,
+      2027-04-01 "April" 10
+  }
+  account signing "Code signing" {
+    account azure "Azure Artifact Signing, Basic" {
+      credits 2027-01-01 "January" 9.99,
+      2027-02-01 "February" 9.99,
+      2027-03-01 "March" 9.99,
+      2027-04-01 "April" 9.99
+    }
+    account apple "Apple Developer Program" {
+      credits 2027-01-01 "A year" 99
+    }
+  }
+  # in kind, at what Chasing Daylight would charge; nothing for now
+  account hosting "Chasing Daylight's hosting"
+}
+
+resource emanspeaks "emanspeaks" {
+  # the hours a month he gives Skein (#448)
+  limits { monthlymax 10h }
+}
+# the coding agents, under the Claude subscription: a working week is assumed
+resource claude "Claude, the coding agents"
+
+task work "Skein to v1.0.0" {
+  task v030 "v0.3.0" {
+    task plan "Skein's own plan to v1.0.0 (#448)" {
+      task agent "The plan, the estimate and the procedure" { effort 6h allocate claude }
+      task approve "TLR-002's new text approved" { effort 1h allocate emanspeaks depends !agent }
+    }
+    task perf "A performance requirement for check and coverage (#449)" {
+      task agent "The requirement, its test and the measures" { effort 6h allocate claude }
+      task approve "The requirement approved" { effort 0.5h allocate emanspeaks depends !agent }
+    }
+    task order "Order of work, criticalness and ALAP as TaskJuggler's (#474)" {
+      task answer "The questions answered" { effort 1h allocate emanspeaks }
+      task agent "The scheduler changed" { effort 16h allocate claude depends !answer }
+    }
+    task tracking "Limits, bookings and tracking from now as TaskJuggler's (#476)" {
+      task answer "The questions answered" { effort 1h allocate emanspeaks }
+      task agent "The scheduler changed" { effort 16h allocate claude depends !answer }
+    }
+    task dates "Dates, containers, milestones and post-scheduling reports as TaskJuggler's (#477)" {
+      task answer "The questions answered" { effort 1h allocate emanspeaks }
+      task agent "The scheduler changed" { effort 16h allocate claude depends !answer }
+    }
+    task shifts "Shift leaves, replace and time zones as TaskJuggler's (#574)" {
+      task answer "The questions answered" { effort 1h allocate emanspeaks }
+      task agent "The scheduler changed" { effort 12h allocate claude depends !answer }
+    }
+    task span "Plans in TaskJuggler's language across repositories (#588)" {
+      task answer "The questions answered" { effort 1h allocate emanspeaks }
+      task agent "Plans across repositories" { effort 24h allocate claude depends !answer }
+    }
+    task why "Schedule explanations (#459)" { effort 12h allocate claude depends work.v030.order.agent }
+    task constraints "Date constraints (#460)" { effort 8h allocate claude depends work.v030.dates.agent }
+    task tlr004 "TLR-004 withdrawn or kept (#628)" { effort 0.5h allocate emanspeaks }
+    task release "v0.3.0 released" {
+      task agent "The release notes and the release" {
+        effort 4h
+        allocate claude
+        depends work.v030.plan.approve, work.v030.perf.approve, work.v030.order.agent, work.v030.tracking.agent, work.v030.dates.agent, work.v030.shifts.agent, work.v030.span.agent, work.v030.why, work.v030.constraints, work.v030.tlr004
+      }
+      task merge "The release reviewed and merged" { effort 2h allocate emanspeaks depends !agent }
+    }
+    task routes "The security fixes' untested routes tried (#527)" { effort 6h allocate claude depends work.v030.release.merge }
+  }
+  # the gate to v1.0.0 is software acceptance; its criteria are not written
+  # yet, so these are placeholders for emanspeaks to cut down (#448)
+  task acceptance "v1.0.0: software acceptance" {
+    task criteria "Acceptance criteria, from users" {
+      task agent "A draft from what users have said" { effort 8h allocate claude depends work.v030.release.merge }
+      task decide "The criteria decided" { effort 8h allocate emanspeaks depends !agent }
+    }
+    task rethink "How users work with Skein, rethought (the design questions tabled)" {
+      task decide "The design questions answered" { effort 10h allocate emanspeaks depends work.acceptance.criteria.decide }
+      task agent "Skein changed to the answers" { effort 80h allocate claude depends !decide }
+    }
+    task procedures "Acceptance test procedures" {
+      task agent "The procedures" { effort 16h allocate claude depends work.acceptance.criteria.decide }
+      task approve "The procedures approved" { effort 2h allocate emanspeaks depends !agent }
+    }
+    task testing "Acceptance testing with users" {
+      task agent "The tests run and recorded" { effort 8h allocate claude depends work.acceptance.rethink.agent, work.acceptance.procedures.approve }
+      task users "The users' tests" { effort 8h allocate emanspeaks depends !agent }
+    }
+    task release "v1.0.0 released" {
+      task agent "The documents and the release" { effort 8h allocate claude depends work.acceptance.testing.users }
+      task merge "The release accepted and merged" { effort 3h allocate emanspeaks depends !agent }
+    }
+    task accepted "Skein accepted: v1.0.0" { depends work.acceptance.release.merge }
+  }
+}
