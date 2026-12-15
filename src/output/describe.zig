@@ -228,7 +228,7 @@ fn typeNote(ctx: Context, out: *std.ArrayList(u8), id: []const u8) Error!void {
     switch (n.resolve(id)) {
         .item => |f| try out.print(ctx.arena, " ({s}, in {s} at {s})", .{ f.item.type_name, f.member.repository.name, f.member.at() }),
         .missing => |m| try out.print(ctx.arena, " (no such item in {s} at {s})", .{ m.repository.name, m.at() }),
-        .unavailable => |m| try out.print(ctx.arena, " (not checked: {s})", .{m.unavailable.?}),
+        .unavailable => |m| try out.print(ctx.arena, " (not checked: {s})", .{m.unavailable orelse "no reason given"}),
         .undeclared => |name| try out.print(ctx.arena, " (no repository '{s}' is declared)", .{name}),
     }
 }

@@ -46,7 +46,7 @@ pub fn read(text: []const u8) ?Info {
         }
         at = next + 1;
     }
-    return .{ .language = if (marker != null and marker.?.ptr == language.ptr) "" else language, .marker = marker, .code = trimmed[body_start..@max(body_start, code_end)] };
+    return .{ .language = if (if (marker) |had| had.ptr == language.ptr else false) "" else language, .marker = marker, .code = trimmed[body_start..@max(body_start, code_end)] };
 }
 
 /// The item type a bare marker (`%example`) names; null when `marker`

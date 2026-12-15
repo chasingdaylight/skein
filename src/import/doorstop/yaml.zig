@@ -163,7 +163,7 @@ const Parser = struct {
             const line_indent = l.len - std.mem.trimStart(u8, l, " ").len;
             if (!blank and line_indent <= indent) break;
             if (strip == null and !blank) strip = line_indent;
-            const content = if (blank) "" else l[@min(strip.?, line_indent)..];
+            const content = if (blank) "" else l[@min(strip orelse line_indent, line_indent)..];
             if (out.items.len > 0) try out.append(self.arena, if (folded and !blank) ' ' else '\n');
             try out.appendSlice(self.arena, content);
         }

@@ -98,12 +98,14 @@ fn closingBold(line: []const u8) usize {
 pub fn parse(arena: std.mem.Allocator, line: []const u8) std.mem.Allocator.Error!?Marker {
     if (!startsOne(line)) return null;
     if (std.mem.startsWith(u8, line, bold)) {
+        // zwanzig-disable-next-line optional-unwrap -- startsOne holds for what follows the bold
         var inner = (try parse(arena, line[bold.len..])).?;
         const closing = closingBold(line[bold.len..]);
         inner.in_bold = closing == 0;
         inner.len += bold.len + closing;
         return inner;
     }
+    // zwanzig-disable-next-line optional-unwrap -- startsOne holds: the line has a '['
     const open = std.mem.findScalar(u8, line, '[').?;
     var out: Marker = .{ .type_name = line[1..open], .id = "", .len = line.len };
     const close = closingBracket(line, open) orelse {
