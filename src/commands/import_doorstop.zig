@@ -160,14 +160,16 @@ const Importer = struct {
             if (text) continue;
             if (self.options.status_from) |key| if (item.front.string(key)) |value| {
                 if (value.len > 0) {
-                    item.status = try convert.nameOf(a, value);
-                    if (item.active and !Schema.names.contains(statuses.items, item.status.?)) try statuses.append(a, item.status.?);
+                    const status = try convert.nameOf(a, value);
+                    item.status = status;
+                    if (item.active and !Schema.names.contains(statuses.items, status)) try statuses.append(a, status);
                 }
             };
             if (self.options.verification_from) |key| if (item.front.string(key)) |value| {
                 if (value.len > 0) {
-                    item.verification = try convert.nameOf(a, value);
-                    if (!Schema.names.contains(verifications.items, item.verification.?)) try verifications.append(a, item.verification.?);
+                    const verification = try convert.nameOf(a, value);
+                    item.verification = verification;
+                    if (!Schema.names.contains(verifications.items, verification)) try verifications.append(a, verification);
                 }
             };
         }

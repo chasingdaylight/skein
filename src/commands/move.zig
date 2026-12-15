@@ -71,6 +71,7 @@ pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Move) !Workspace.Outco
     // the old IDs kept as aliases: by default when others can cite the project
     const keep = options.alias orelse (ws.project.id != null);
     if (keep) for (renames.keys()) |old_id| {
+        // zwanzig-disable-next-line optional-unwrap -- the renames are of items of the graph
         const renamed = ws.graph.find(old_id).?;
         // a task of the plan has no aliases
         if (renamed.inPlan()) continue;
@@ -296,9 +297,9 @@ const Kept = struct {
         var new_reviews: Reviews = .{};
         for (reviews.records.keys(), reviews.records.values()) |key, recorded| {
             var parts = std.mem.splitScalar(u8, key, '\n');
-            const from = parts.next().?;
-            const link_type = parts.next().?;
-            const target = parts.next().?;
+            const from = parts.first();
+            const link_type = parts.next() orelse continue;
+            const target = parts.next() orelse continue;
             const new_target = renames.get(target) orelse target;
             var fp: []const u8 = recorded;
             if (self.reviews.contains(key)) {

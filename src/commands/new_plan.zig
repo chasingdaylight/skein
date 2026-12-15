@@ -56,8 +56,10 @@ pub fn task(arena: std.mem.Allocator, io: Io, ws: *Workspace, item_type: *const 
     const line = if (attrs.items.len > 0) try arena.print("task {s} {s} {{{s} }}", .{ local, try write.quoted(arena, id), attrs.items }) else try arena.print("task {s} {s}", .{ local, try write.quoted(arena, id) });
 
     const result = if (parent) |p|
+        // zwanzig-disable-next-line optional-unwrap -- a task is declared by a node: only the top level has none
         try edit.addChild(arena, &opened.texts, plan.get(p).node.?, line)
     else if (lastTop(plan)) |p|
+        // zwanzig-disable-next-line optional-unwrap -- a task is declared by a node: only the top level has none
         try edit.addAfter(arena, &opened.texts, plan.get(p).node.?, line)
     else
         try edit.addAtEnd(arena, &opened.texts, graph_plan.file, line);
@@ -65,11 +67,14 @@ pub fn task(arena: std.mem.Allocator, io: Io, ws: *Workspace, item_type: *const 
         .change => |c| c,
         .refused => |r| return .{ .refused = try edit.why(arena, r) },
     };
-    return .{ .added = .{
-        .file = change.file,
-        .data = try edit.apply(arena, opened.texts.get(change.file).?, &.{change}),
-        .place = try arena.print("{s}:{d}", .{ change.file, edit.lineOf(&opened.texts, change) }),
-    } };
+    return .{
+        .added = .{
+            .file = change.file,
+            // zwanzig-disable-next-line optional-unwrap -- an edit changes one of the texts it was given
+            .data = try edit.apply(arena, opened.texts.get(change.file).?, &.{change}),
+            .place = try arena.print("{s}:{d}", .{ change.file, edit.lineOf(&opened.texts, change) }),
+        },
+    };
 }
 
 /// `s` as a TaskJuggler ID: `_` for what is not a letter, digit or `_`, and

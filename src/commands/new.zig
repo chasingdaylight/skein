@@ -51,7 +51,7 @@ pub fn run(arena: std.mem.Allocator, io: Io, options: cli.New) !Workspace.Outcom
     var front: std.ArrayList(u8) = .empty;
     try front.print(arena, "+++\nid = \"{s}\"\n", .{id});
     // a source that gives the type needs it not repeated
-    if (source.item_type == null or !std.mem.eql(u8, source.item_type.?, item_type.name)) try front.print(arena, "type = \"{s}\"\n", .{item_type.name});
+    if (if (source.item_type) |had| !std.mem.eql(u8, had, item_type.name) else true) try front.print(arena, "type = \"{s}\"\n", .{item_type.name});
     try front.appendSlice(arena, "+++\n\n");
     if (ws.root.access(io, file, .{})) |_| return misuse(arena, "there is a file '{s}' already", .{file}) else |_| {}
     var out: std.ArrayList(u8) = .empty;

@@ -107,7 +107,8 @@ fn setUp(a: std.mem.Allocator, io: Io, options: cli.Serve) !union(enum) { ok: si
             if (id.len == 0 or secret.len == 0) return .{ .failed = "serve --sign-in: set SKEIN_OAUTH_CLIENT_ID and SKEIN_OAUTH_CLIENT_SECRET, the id and secret of an OAuth or OpenID Connect app made with the provider, whose callback is URL/_skein/oauth" };
             setup.app = .{ .id = id, .secret = secret };
             if (options.sign_in == .oidc) {
-                setup.provider = switch (try oauth.discover(a, io, options.issuer.?)) {
+                const issuer = options.issuer orelse return .{ .failed = "serve --sign-in oidc: give the provider with --issuer URL" };
+                setup.provider = switch (try oauth.discover(a, io, issuer)) {
                     .ok => |p| p,
                     .failed => |why| return .{ .failed = try a.print("serve --issuer: {s}", .{why}) },
                 };
@@ -129,7 +130,7 @@ fn setUp(a: std.mem.Allocator, io: Io, options: cli.Serve) !union(enum) { ok: si
         .failed => return .{ .ok = setup },
     };
     defer ws.close();
-    if (ws.project.workflow.approve_sign_in == .again and options.sign_in != .none and !(setup.provider != null and setup.provider.?.reauth)) {
+    if (ws.project.workflow.approve_sign_in == .again and options.sign_in != .none and !(if (setup.provider) |had| had.reauth else false)) {
         return .{ .failed = "the project asks for a sign-in again to approve ([serve] approve_sign_in = \"again\"), which needs --sign-in oidc: a provider that can be asked for it (GitLab and most single sign-on are OpenID Connect providers)" };
     }
     return .{ .ok = setup };

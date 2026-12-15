@@ -86,6 +86,7 @@ fn pinOne(
     out: *std.ArrayList(u8),
 ) !?Pinned {
     const name = repository.name;
+    // zwanzig-disable-next-line optional-unwrap -- a repository has a path or a URL: Repository.zig takes exactly one
     const where_from = repository.path orelse repository.url.?;
     var o = switch (try Network.origin(arena, io, ws.root_path, git_dir, repository)) {
         .ok => |o| o,
@@ -98,11 +99,13 @@ fn pinOne(
     const dir = o.dir;
     if (o.fetched) {
         // what to read is fetched first: a commit by its hash, else a branch or tag
+        // zwanzig-disable-next-line optional-unwrap -- only a repository with a URL is fetched
         const url = repository.url.?;
         const given = revision orelse repository.ref;
-        const ok = if (given != null and fetch.isHash(given.?)) try fetch.commit(arena, io, dir, url, given.?, offline) else try fetch.tip(arena, io, dir, url, given, offline) != null;
+        const hash = if (given) |g| (if (fetch.isHash(g)) g else null) else null;
+        const ok = if (hash) |h| try fetch.commit(arena, io, dir, url, h, offline) else try fetch.tip(arena, io, dir, url, given, offline) != null;
         if (!ok) {
-            try ws.report.add(Project.config_file, 0, 0, "repositories: {s}: {s}", .{ name, try Network.notFetched(arena, repository, offline, if (given != null and fetch.isHash(given.?)) given else null) });
+            try ws.report.add(Project.config_file, 0, 0, "repositories: {s}: {s}", .{ name, try Network.notFetched(arena, repository, offline, if (if (given) |had| fetch.isHash(had) else false) given else null) });
             return null;
         }
     } else if (revision == null) {
@@ -113,7 +116,7 @@ fn pinOne(
         }
     }
     // in a cache, a branch or tag fetched is read from where `tip` put it
-    const read_at = if (o.fetched and !(revision != null and fetch.isHash(revision.?))) fetch.current_ref else revision orelse "HEAD";
+    const read_at = if (o.fetched and !(if (revision) |had| fetch.isHash(had) else false)) fetch.current_ref else revision orelse "HEAD";
     const where = try Io.Dir.path.join(arena, &.{ git_dir, "skein", "snapshots", name });
     var snap = history.snapshotIn(arena, io, dir, read_at, where) catch |e| {
         switch (e) {
@@ -140,7 +143,9 @@ fn pinOne(
         try out.print(arena, "{s}: still at {s}\n", .{ name, short });
         return entry;
     }
-    if (o.fetched) _ = try fetch.commit(arena, io, dir, repository.url.?, was.commit, offline);
+    if (o.fetched) if (repository.url) |url| {
+        _ = try fetch.commit(arena, io, dir, url, was.commit, offline);
+    };
     var prior = history.snapshotIn(arena, io, dir, was.commit, where) catch {
         try out.print(arena, "{s}: {s} to {s}; the commit pinned before is not in its checkout, so what changed is not known\n", .{ name, was.commit[0..@min(was.commit.len, 12)], short });
         return entry;

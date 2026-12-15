@@ -65,8 +65,9 @@ pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Schedule) !Workspace.O
         if (e.work.repo != null) continue;
         if (e.mode != .float or e.work.written_mode != null) continue;
         const item = e.work.item;
-        const t = ws.project.schema.itemType(item.type_name).?;
-        const key = t.planning.?.attribute(.mode) orelse continue;
+        const t = ws.project.schema.itemType(item.type_name) orelse continue;
+        const planning = t.planning orelse continue;
+        const key = planning.attribute(.mode) orelse continue;
         if (ws.project.readOnlySource(item.file) != null) continue;
         const text = try ws.root.readFileAlloc(io, item.file, arena, .limited(1 << 26));
         const edited = (if (item.in_document) try attribute.marker(arena, text, item.line, key, "float") else try attribute.frontMatter(arena, text, key, "\"float\"")) orelse {

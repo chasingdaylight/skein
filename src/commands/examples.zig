@@ -41,7 +41,7 @@ pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Examples) !Workspace.O
             return misuse(arena, "cannot write '{s}' ({s})", .{ name, @errorName(e) });
         var shows: std.ArrayList([]const u8) = .empty;
         for (item.links) |link| {
-            if (ex.link == null or std.mem.eql(u8, link.type_name, ex.link.?)) try shows.append(arena, link.target);
+            if (if (ex.link) |had| std.mem.eql(u8, link.type_name, had) else true) try shows.append(arena, link.target);
         }
         const rejected = if (item.category) |c| std.mem.eql(u8, c, ex.rejects) else false;
         try j.beginObject();

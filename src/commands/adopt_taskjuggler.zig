@@ -61,6 +61,7 @@ pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Import) !Workspace.Out
         const lower = try std.ascii.allocLowerString(arena, t.id);
         if (if (work) |w| !w.idMatches(lower) else !isHierarchical(lower)) return fail(arena, "{s}:{d}: neither '{s}' nor '{s}' is an ID of the type of work; give the task a Skein attribute with one", .{ t.file, t.line, id, lower });
         const p = opened.plan.get(opened.plan.find(.task, t.id) orelse continue);
+        // zwanzig-disable-next-line optional-unwrap -- a task is declared by a node: only the top level has none
         switch (try edit.addAttribute(arena, &opened.texts, p.node.?, try arena.print("{s} {s}", .{ skein_attr, try tj_write.quoted(arena, lower) }))) {
             .change => |c| try changes.append(arena, c),
             .refused => |r| return fail(arena, "{s}:{d}: {s}", .{ t.file, t.line, try edit.why(arena, r) }),
@@ -129,7 +130,7 @@ fn typeOfWork(arena: std.mem.Allocator, schema: *const Schema, named: ?[]const u
     if (named) |name| {
         if (!Schema.names.valid(name)) return .{ .refused = try arena.print("'{s}' cannot be an item type: {s}", .{ name, Schema.names.rule }) };
         if (schema.itemType(name)) |t| return if (t.planning == null) .{ .refused = try arena.print("the item type '{s}' has no [planning], so it is no work", .{name}) } else if (count > 1) several(arena) else .{ .found = t };
-        return if (count > 0) .{ .refused = try arena.print("the project has a type of work already ({s}); a plan's tasks are of one", .{found.?.name}) } else .{ .make = name };
+        return if (found) |f| .{ .refused = try arena.print("the project has a type of work already ({s}); a plan's tasks are of one", .{f.name}) } else .{ .make = name };
     }
     if (count > 1) return several(arena);
     if (found) |t| return .{ .found = t };

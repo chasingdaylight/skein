@@ -80,14 +80,14 @@ fn targetsOf(arena: std.mem.Allocator, m: *const Model, forge: *const Forge, nam
         }
         const written = (t.attribute("Issue") orelse continue).value;
         const r = forge.ref(written) orelse continue;
-        try out.append(arena, .{ .task = t, .issue = (try Overlay.canonical(arena, forge, written)).?, .ref = r });
+        try out.append(arena, .{ .task = t, .issue = try Overlay.canonical(arena, forge, written) orelse continue, .ref = r });
     }
     return .{ .ok = out.items };
 }
 
 /// The task by its full ID or its item's ID
 fn taskOf(m: *const Model, id: []const u8) ?*const Model.Task {
-    for (m.tasks) |*t| if (std.mem.eql(u8, t.id, id) or (t.skein_id != null and std.mem.eql(u8, t.skein_id.?, id))) return t;
+    for (m.tasks) |*t| if (std.mem.eql(u8, t.id, id) or (if (t.skein_id) |had| std.mem.eql(u8, had, id) else false)) return t;
     return null;
 }
 
