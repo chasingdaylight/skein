@@ -264,7 +264,7 @@ jobs:
   # zwanzig fail the run on a finding; zlint is advisory, its report in the
   # artifact, read at the release review. zwanzig's findings also go to code
   # scanning.
-  # cspell:ignore sarif
+  # cspell:ignore sarif Dcpu
   analysis:
     name: Static analysis
     needs: changes
