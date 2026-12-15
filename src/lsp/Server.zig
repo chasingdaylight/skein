@@ -50,6 +50,9 @@ const views = @import("views.zig");
 const jsonrpc = @import("jsonrpc.zig");
 const protocol = @import("protocol.zig");
 const query = @import("query.zig");
+const sources = @import("../sources.zig");
+const standard_uri = @import("standard_uri.zig");
+const standards = @import("standards.zig");
 const symbols = @import("symbols.zig");
 const uri_paths = @import("uri.zig");
 
@@ -132,6 +135,7 @@ fn request(s: *Server, a: Allocator, id: json.Value, method: []const u8, params:
     if (std.mem.eql(u8, method, "textDocument/codeAction")) return fixes.codeAction(s, a, id, params);
     if (std.mem.eql(u8, method, "textDocument/documentSymbol")) return symbols.documentSymbol(s, a, id, params);
     if (std.mem.eql(u8, method, "skein/projects")) return s.listProjects(a, id);
+    if (std.mem.eql(u8, method, "skein/standardText")) return standards.text(s, a, id, params);
     if (std.mem.eql(u8, method, "skein/items")) return views.items(s, a, id, params);
     if (std.mem.eql(u8, method, "skein/itemAt")) return views.itemAt(s, a, id, params);
     if (std.mem.eql(u8, method, "skein/trace")) return views.trace(s, a, id, params);
@@ -240,7 +244,7 @@ fn findProjects(s: *Server, a: Allocator) Allocator.Error!void {
 /// Remembers the project of the document `uri`, when it is in one, so
 /// that its problems are published
 fn adopt(s: *Server, a: Allocator, uri: []const u8) Allocator.Error!void {
-    const path = try uri_paths.toPath(a, uri, s.style) orelse return;
+    const path = try uri_paths.toPath(a, try standard_uri.asFile(a, uri), s.style) orelse return;
     const root = discovery.rootOf(a, s.io, path) orelse return;
     try discovery.add(s.gpa, &s.projects, root);
 }
@@ -284,7 +288,16 @@ fn startOf(s: *Server, a: Allocator, params: json.Value) Allocator.Error!?[]cons
     if (named == .string) return uri_paths.toPath(a, named.string, s.style);
     const doc = field(field(params, "textDocument"), "uri");
     const u = if (doc == .string) doc else field(params, "uri");
-    if (u == .string) return uri_paths.toPath(a, u.string, s.style);
+    if (u == .string) {
+        const path = try uri_paths.toPath(a, try standard_uri.asFile(a, u.string), s.style) orelse return null;
+        if (!standard_uri.isStandard(u.string)) return path;
+        // a standard's place is not on disk: its project is the one above it
+        var at: []const u8 = path;
+        while (Io.Dir.path.dirname(at)) |parent| : (at = parent) {
+            if (discovery.rootOf(a, s.io, parent)) |root| return root;
+        }
+        return path;
+    }
     if (s.projects.items.len > 0) return s.projects.items[0];
     return null;
 }
@@ -298,16 +311,18 @@ fn openAt(s: *Server, a: Allocator, start: []const u8) ?Workspace {
     };
 }
 
-/// The URI of a file of the project
+/// The URI of a file of the project; a standard skein provides has its own
+/// scheme, as it is not on disk (standard_uri.zig)
 pub fn uriOf(s: *Server, a: Allocator, ws: *const Workspace, file: []const u8) Allocator.Error![]const u8 {
     const path = try Io.Dir.path.join(a, &.{ ws.root_path, file });
-    return uri_paths.fromPath(a, path, s.style);
+    const uri = try uri_paths.fromPath(a, path, s.style);
+    return if (sources.provided(&ws.project, file) != null) standard_uri.asStandard(a, uri) else uri;
 }
 
 /// The path from the project's root, with forward slashes, of the file
 /// `uri` names; null when it is not a file of the project
 pub fn fileOf(s: *Server, a: Allocator, ws: *const Workspace, uri: []const u8) Allocator.Error!?[]const u8 {
-    const path = try uri_paths.toPath(a, uri, s.style) orelse return null;
+    const path = try uri_paths.toPath(a, try standard_uri.asFile(a, uri), s.style) orelse return null;
     const root = ws.root_path;
     if (path.len <= root.len + 1 or !uri_paths.samePath(s.style, path[0..root.len], root)) return null;
     if (path[root.len] != '/' and path[root.len] != '\\') return null;
@@ -320,7 +335,7 @@ pub fn fileOf(s: *Server, a: Allocator, ws: *const Workspace, uri: []const u8) A
 /// may not be saved yet; null when it cannot be read
 pub fn textOf(s: *Server, a: Allocator, ws: *const Workspace, uri: []const u8, file: []const u8) ?[]const u8 {
     // zwanzig-disable-next-line swallowed-error -- a file that cannot be read has no text
-    return s.docs.get(uri) orelse ws.root.readFileAlloc(s.io, file, a, .limited(1 << 26)) catch null;
+    return s.docs.get(uri) orelse sources.read(a, s.io, ws.root, &ws.project, file, .limited(1 << 26)) catch null;
 }
 
 /// Publishes the problems again, after a change the server made
@@ -389,7 +404,7 @@ pub fn find(s: *Server, a: Allocator, params: json.Value) Allocator.Error!?Found
         return null;
     };
     // what the editor shows, which may not be saved yet
-    const text = s.docs.get(p.textDocument.uri) orelse ws.root.readFileAlloc(s.io, file, a, .limited(1 << 26)) catch {
+    const text = s.docs.get(p.textDocument.uri) orelse sources.read(a, s.io, ws.root, &ws.project, file, .limited(1 << 26)) catch {
         ws.close();
         return null;
     };
@@ -448,4 +463,6 @@ test {
     _ = @import("_test/plan_items.zig");
     _ = @import("_test/plan_diagnostics.zig");
     _ = @import("_test/form.zig");
+    _ = standard_uri;
+    _ = @import("_test/standards.zig");
 }

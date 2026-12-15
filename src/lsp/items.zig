@@ -25,7 +25,7 @@ fn otherDefinition(s: *Server, a: Allocator, params: json.Value) Allocator.Error
     var ws = s.open(a, params) orelse return null;
     defer ws.close();
     const file = try s.fileOf(a, &ws, p.textDocument.uri) orelse return null;
-    const text = s.docs.get(p.textDocument.uri) orelse ws.root.readFileAlloc(s.io, file, a, .limited(1 << 26)) catch return null;
+    const text = s.textOf(a, &ws, p.textDocument.uri, file) orelse return null;
     const line = query.lineOf(text, p.position.line) orelse return null;
     const word = query.wordAt(line, p.position.character) orelse return null;
     if (Network.split(word) == null) return null;
