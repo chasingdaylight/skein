@@ -49,7 +49,7 @@ test "the site's pages, rendered again when the files change" {
     try testing.expectEqualStrings("image/svg+xml", svg.content_type);
     try testing.expectEqualStrings("<svg/>", svg.body);
     // a source's own file runs nothing, as an origin of its own (#499)
-    try testing.expect(std.mem.startsWith(u8, svg.csp.?, "sandbox; default-src 'none'"));
+    try testing.expect(std.mem.startsWith(u8, svg.csp orelse return error.TestUnexpectedNull, "sandbox; default-src 'none'"));
     try testing.expectEqual(.not_found, (try answer.get(a, &s, "/spec/none.html")).status);
     try testing.expectEqual(.not_found, (try answer.get(a, &s, "/spec/%zz")).status);
 
