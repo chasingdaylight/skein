@@ -70,7 +70,7 @@ test "the work and the people of a plan" {
 
     var report: Report = .{ .arena = a };
     const p = try Project.load(a, testing.io, tmp.dir, &report);
-    const graph = try Graph.load(testing.io, a, tmp.dir, &p, &report);
+    const graph = try Graph.load(a, testing.io, tmp.dir, &p, &report);
     const works = try Work.collect(a, &p.schema, &graph);
     // the work item with no task is not scheduled
     try testing.expectEqual(4, works.len);
@@ -121,7 +121,7 @@ test "a milestone's work is all it depends on, stopping at another milestone" {
 
     var report: Report = .{ .arena = a };
     const p = try Project.load(a, testing.io, tmp.dir, &report);
-    const graph = try Graph.load(testing.io, a, tmp.dir, &p, &report);
+    const graph = try Graph.load(a, testing.io, tmp.dir, &p, &report);
     const works = try Work.collect(a, &p.schema, &graph);
     try testing.expectEqualStrings("m0", Work.find(works, "w").?.milestone.?);
     // a container brings in its children; the first milestone written takes the work

@@ -49,8 +49,8 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Move) !Workspace.Outco
 
     // the records, and which of them are current, before anything changes
     const before = ws.report.problems.items.len;
-    const reviews = try Reviews.load(io, arena, ws.root, &ws.report);
-    const approvals = try Approvals.load(io, arena, ws.root, &ws.report);
+    const reviews = try Reviews.load(arena, io, ws.root, &ws.report);
+    const approvals = try Approvals.load(arena, io, ws.root, &ws.report);
     if (ws.report.problems.items.len > before) return ws.problems();
     const kept = try Kept.find(arena, &ws, &reviews, &approvals, &renames);
 
@@ -306,7 +306,7 @@ const Kept = struct {
             }
             try new_reviews.put(arena, renames.get(from) orelse from, link_type, new_target, fp);
         }
-        if (reviews.records.count() > 0) try new_reviews.write(io, arena, now.root, schema, &now.graph, review_files.keys());
+        if (reviews.records.count() > 0) try new_reviews.write(arena, io, now.root, schema, &now.graph, review_files.keys());
 
         var new_approvals: Approvals = .{};
         for (approvals.all.items) |approval| {
@@ -317,7 +317,7 @@ const Kept = struct {
             }
             try new_approvals.all.append(arena, moved);
         }
-        if (approvals.all.items.len > 0) try new_approvals.write(io, arena, now.root, &now.graph, approval_files.keys());
+        if (approvals.all.items.len > 0) try new_approvals.write(arena, io, now.root, &now.graph, approval_files.keys());
     }
 };
 

@@ -53,7 +53,7 @@ fn read(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Project,
     p.baseline = project.baseline;
     p.scenario = id;
     const g = try arena.create(Graph);
-    g.* = try Graph.load(io, arena, root, p, &ignored);
+    g.* = try Graph.load(arena, io, root, p, &ignored);
     g.others = graph.others;
     const plan = if (g.plan) |*x| x else return null;
     plan.settle(p);

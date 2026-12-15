@@ -77,7 +77,7 @@ fn namesIn(io: Io, arena: std.mem.Allocator, from: []const u8, need: complete.Ne
         .profiles => for (project.schema.profiles) |p| try out.append(arena, p.name),
         .items => {
             if (!report.ok()) return &.{};
-            const graph = try Graph.load(io, arena, root, &project, &report);
+            const graph = try Graph.load(arena, io, root, &project, &report);
             for (graph.items) |item| try out.append(arena, item.id);
         },
         .none, .files, .templates => {},

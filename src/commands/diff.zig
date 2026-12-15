@@ -42,7 +42,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Diff) !Workspace.Outco
     var view: View = .{ .arena = arena, .from = from, .to = to, .changes = found, .markdown = options.markdown };
     if (options.impact) {
         var ignored: Report = .{ .arena = arena };
-        const reviews = try Reviews.load(io, arena, ws.root, &ignored);
+        const reviews = try Reviews.load(arena, io, ws.root, &ignored);
         view.impact = .{ .reached = try changes.reached(arena, &ws.graph, found) };
         var suspect: std.ArrayList(Suspect) = .empty;
         var cited: std.ArrayList(Cited) = .empty;

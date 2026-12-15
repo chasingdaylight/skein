@@ -62,7 +62,7 @@ test "a milestone's scope and work done, from each day's commit and from today's
 
     var ignored: Report = .{ .arena = a };
     const project = try Project.load(a, testing.io, dir, &ignored);
-    const graph = try Graph.load(testing.io, a, dir, &project, &ignored);
+    const graph = try Graph.load(a, testing.io, dir, &project, &ignored);
     const first = day.parse("2027-02-28").?;
     const today = day.parse("2027-03-05").?;
     const works = try Work.collect(a, &project.schema, &graph);

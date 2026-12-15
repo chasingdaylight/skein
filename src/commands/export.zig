@@ -49,8 +49,8 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Export) !Workspace.Out
         .status = .misuse,
     } else null;
     var ignored: Report = .{ .arena = arena };
-    const reviews = try Reviews.load(io, arena, ws.root, &ignored);
-    const approvals = try Approvals.load(io, arena, ws.root, &ignored);
+    const reviews = try Reviews.load(arena, io, ws.root, &ignored);
+    const approvals = try Approvals.load(arena, io, ws.root, &ignored);
     const ctx: describe.Context = .{
         .arena = arena,
         .project = &ws.project,

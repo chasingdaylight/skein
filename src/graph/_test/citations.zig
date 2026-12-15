@@ -107,8 +107,8 @@ test "a project's citations are found and checked" {
 
     var report: Report = .{ .arena = a };
     const project = try Project.load(a, testing.io, tmp.dir, &report);
-    const graph = try Graph.load(testing.io, a, tmp.dir, &project, &report);
-    const citations = try Citations.load(testing.io, a, tmp.dir, &project, &report);
+    const graph = try Graph.load(a, testing.io, tmp.dir, &project, &report);
+    const citations = try Citations.load(a, testing.io, tmp.dir, &project, &report);
     try citations.check(&project, &graph, &report);
     try testing.expectEqualStrings(
         \\tests/comment.zig:2:10: error: the citation names 'lex.token', a 'term', which 'test' citations do not cite
@@ -150,7 +150,7 @@ test "citation sets that are not complete" {
     );
     var report: Report = .{ .arena = a };
     const project = try Project.load(a, testing.io, tmp.dir, &report);
-    _ = try Citations.load(testing.io, a, tmp.dir, &project, &report);
+    _ = try Citations.load(a, testing.io, tmp.dir, &project, &report);
     try testing.expectEqualStrings(
         \\.skein/config.toml: error: citations: cannot read the directory 'missing' (FileNotFound)
         \\.skein/config.toml: error: citations: there is no item type 'need'

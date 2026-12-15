@@ -28,8 +28,8 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Trace) !Workspace.Outc
         .status = .misuse,
     };
     var ignored: Report = .{ .arena = arena };
-    const reviews = try Reviews.load(io, arena, ws.root, &ignored);
-    const approvals = try Approvals.load(io, arena, ws.root, &ignored);
+    const reviews = try Reviews.load(arena, io, ws.root, &ignored);
+    const approvals = try Approvals.load(arena, io, ws.root, &ignored);
     // results that cannot be read are the command's to report
     const before = ws.report.problems.items.len;
     const results = try Results.load(io, arena, ws.root, &ws.project, &ws.graph, options.results, &ws.report);

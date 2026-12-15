@@ -71,13 +71,13 @@ pub fn all(io: Io, arena: std.mem.Allocator, ws: *Workspace) !void {
     try ws.citations.check(&ws.project, &ws.graph, &ws.report);
     try network_checks.run(arena, &ws.project, &ws.graph, &ws.citations, &ws.network, &ws.report);
     try forge_checks.run(io, arena, ws.root, &ws.project, &ws.graph, ws.common.offline, &ws.report);
-    const reviews = try Reviews.load(io, arena, ws.root, &ws.report);
-    const approvals = try Graph.Approvals.load(io, arena, ws.root, &ws.report);
+    const reviews = try Reviews.load(arena, io, ws.root, &ws.report);
+    const approvals = try Graph.Approvals.load(arena, io, ws.root, &ws.report);
     try approvals.check(arena, &ws.project.schema, &ws.graph, &ws.report);
-    try signatures.check(io, arena, ws.root, &ws.project, &ws.graph, &approvals, &ws.report);
+    try signatures.check(arena, io, ws.root, &ws.project, &ws.graph, &approvals, &ws.report);
     try reviews.check(arena, &ws.project.schema, &ws.graph, &ws.report);
     try reviews.checkCitations(arena, &ws.project, &ws.graph, &ws.citations, &ws.report);
-    try maturity.check(io, arena, ws.root, &ws.project, &ws.graph, &ws.report);
+    try maturity.check(arena, io, ws.root, &ws.project, &ws.graph, &ws.report);
     try template_documents.check(io, arena, ws.root, &ws.project, &ws.report);
     try workflow_checks.run(io, arena, ws.root, &ws.project, &ws.report);
     const resources = try Resources.of(io, arena, ws, &ws.report);

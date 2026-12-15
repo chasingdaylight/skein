@@ -118,7 +118,7 @@ pub fn snapshotIn(arena: std.mem.Allocator, io: Io, root: Io.Dir, revision: []co
     }
     dir.deleteTree(io, Project.dir_name) catch return error.SnapshotFailed;
     _ = try extract(arena, io, root, dir, commit, try outermost(arena, paths.items));
-    out.graph = try Graph.load(io, arena, dir, &out.project, &ignored);
+    out.graph = try Graph.load(arena, io, dir, &out.project, &ignored);
     return out;
 }
 

@@ -36,7 +36,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Coverage) !Workspace.O
     const summaries = try summary.compute(arena, &results, &idx, &ws.project, &ws.graph, profile);
     const methods = try summary.byMethod(arena, &results, &idx, &ws.project, &ws.graph, profile);
     // the gate of the milestone the project is at, when it has one
-    const measured = try maturity.measure(io, arena, ws.root, &ws.project, &ws.graph);
+    const measured = try maturity.measure(arena, io, ws.root, &ws.project, &ws.graph);
     if (options.gitlab_requirements) |path| {
         const map = try gitlab_requirements.loadMap(io, arena, ws.root);
         if (map.len == 0) return .{ .text = try arena.print("skein: {s} maps no item to a GitLab requirement: run skein import gitlab-requirements first\n", .{gitlab_requirements.map_file}), .status = .misuse };

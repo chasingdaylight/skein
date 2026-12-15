@@ -100,7 +100,7 @@ pub fn save(self: *const JournalLinks, io: Io, arena: Allocator, root: Io.Dir) !
             try write.string(arena, l.entry),
         }));
     }
-    try record_files.write(io, arena, root, file, header, lines.items);
+    try record_files.write(arena, io, root, file, header, lines.items);
 }
 
 /// What tells an entry from the others of its task: its date, time and headline (`2027-03-05 14:00 Started`)

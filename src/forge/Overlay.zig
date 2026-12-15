@@ -113,7 +113,7 @@ pub fn save(self: *const Overlay, io: Io, arena: Allocator, root: Io.Dir) !void 
     for (self.entries.items) |e| {
         try lines.append(arena, try arena.print("\"{s}\".{t} = {{ base = {s}, value = {s} }}\n", .{ try record_files.escape(arena, e.issue), e.field, try write.string(arena, e.base), try write.string(arena, e.value) }));
     }
-    try record_files.write(io, arena, root, file, header, lines.items);
+    try record_files.write(arena, io, root, file, header, lines.items);
 }
 
 /// The value of `field` of an issue as the forge gives it, in the form an

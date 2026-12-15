@@ -176,7 +176,7 @@ fn read(io: Io, arena: std.mem.Allocator, root: Io.Dir, root_path: []const u8, g
     var ignored: Report = .{ .arena = arena };
     if (options.state == .working and !o.fetched) {
         m.project = try Project.load(arena, io, o.dir, &ignored);
-        m.graph = try Graph.load(io, arena, o.dir, &m.project, &ignored);
+        m.graph = try Graph.load(arena, io, o.dir, &m.project, &ignored);
         if (m.graph.plan) |*plan| plan.settle(&m.project);
         m.recorded = try record.read(io, arena, o.dir, &ignored);
         m.resources = try resourcesOf(io, arena, o.dir, m);

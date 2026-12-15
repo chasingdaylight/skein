@@ -45,7 +45,7 @@ pub const max_hours_a_day = 24;
 /// Reads every record under `.skein/time/`; files that cannot be read are reported
 pub fn load(io: Io, arena: Allocator, root: Io.Dir, report: *Report) Allocator.Error!Time {
     var out: Time = .{};
-    for (try record_files.load(io, arena, root, dir, report)) |file| {
+    for (try record_files.load(arena, io, root, dir, report)) |file| {
         out.read(arena, file.path, file.table) catch |e| switch (e) {
             error.OutOfMemory => return error.OutOfMemory,
             error.NotRecords => try report.add(file.path, 0, 0, "this is no file of time spent; skein writes them, with 'skein time'", .{}),
@@ -101,7 +101,7 @@ pub fn log(self: *Time, io: Io, arena: Allocator, root: Io.Dir, file: []const u8
         if (!std.mem.eql(u8, e.file, file)) continue;
         try lines.append(arena, try line(arena, e));
     }
-    try record_files.write(io, arena, root, file, header, lines.items);
+    try record_files.write(arena, io, root, file, header, lines.items);
     return .{ .total = rounded(total) };
 }
 

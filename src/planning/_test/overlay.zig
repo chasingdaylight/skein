@@ -163,5 +163,5 @@ fn loadProject(a: std.mem.Allocator, dir: std.Io.Dir) !Project {
 fn loadGraph(a: std.mem.Allocator, dir: std.Io.Dir) !Graph {
     var ignored: Report = .{ .arena = a };
     const project = try loadProject(a, dir);
-    return Graph.load(testing.io, a, dir, &project, &ignored);
+    return Graph.load(a, testing.io, dir, &project, &ignored);
 }

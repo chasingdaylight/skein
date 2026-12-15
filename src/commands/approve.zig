@@ -40,7 +40,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Approve) !Workspace.Ou
     }
     // the records must be readable, or writing them again would lose some
     const before = ws.report.problems.items.len;
-    var approvals = try Approvals.load(io, arena, ws.root, &ws.report);
+    var approvals = try Approvals.load(arena, io, ws.root, &ws.report);
     if (ws.report.problems.items.len > before) return ws.problems();
 
     var files: std.ArrayList([]const u8) = .empty;
@@ -71,7 +71,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Approve) !Workspace.Ou
         const file = try Approvals.fileOf(arena, item);
         if (!Schema.names.contains(files.items, file)) try files.append(arena, file);
     }
-    try approvals.write(io, arena, ws.root, &ws.graph, files.items);
+    try approvals.write(arena, io, ws.root, &ws.graph, files.items);
     const n = options.ids.len;
     const said = try arena.print("skein: {d} item{s} approved by {s}{s} on {d:0>4}-{d:0>2}-{d:0>2}\n", .{ n, if (n == 1) "" else "s", by, if (options.as) |r| try arena.print(" as {s}", .{r}) else "", on.year, on.month, on.day });
     if (options.sign) {

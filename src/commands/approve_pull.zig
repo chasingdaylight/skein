@@ -50,7 +50,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, ws: *Workspace, number: u64) !Works
 
     // the records must be readable, or writing them again would lose some
     const count = ws.report.problems.items.len;
-    var approvals = try Approvals.load(io, arena, ws.root, &ws.report);
+    var approvals = try Approvals.load(arena, io, ws.root, &ws.report);
     if (ws.report.problems.items.len > count) return ws.problems();
     // where the forge keeps its record of the approvals, and whether it asked for a sign-in again
     const evidence: Approvals.Evidence = .{ .pull = address, .reauth = pull.reauth };
@@ -80,7 +80,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, ws: *Workspace, number: u64) !Works
         if (!Schema.names.contains(files.items, file)) try files.append(arena, file);
         approved += 1;
     }
-    try approvals.write(io, arena, ws.root, &ws.graph, files.items);
+    try approvals.write(arena, io, ws.root, &ws.graph, files.items);
     var text: std.ArrayList(u8) = .empty;
     try text.print(arena, "skein: pull request {d}, merged {s}: {d} item{s} approved by {s}\n", .{ number, merged_on, approved, if (approved == 1) "" else "s", try std.mem.join(arena, ", ", pull.approvers) });
     if (left_out.items.len > 0) try text.print(arena, "skein: not recorded for items whose type does not let them approve: {s}\n", .{try std.mem.join(arena, ", ", left_out.items)});

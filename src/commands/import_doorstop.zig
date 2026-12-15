@@ -47,7 +47,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Import) !Workspace.Out
     };
     defer ws.close();
     if (!ws.items_read) return ws.problems();
-    var reviews = try Reviews.load(io, arena, root, &ws.report);
+    var reviews = try Reviews.load(arena, io, root, &ws.report);
     var files: std.ArrayList([]const u8) = .empty;
     var recorded: usize = 0;
     for (ws.graph.items) |*item| {
@@ -61,7 +61,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Import) !Workspace.Out
             recorded += 1;
         }
     }
-    try reviews.write(io, arena, root, &ws.project.schema, &ws.graph, files.items);
+    try reviews.write(arena, io, root, &ws.project.schema, &ws.graph, files.items);
 
     const headings = if (importer.headings == 0) "" else try arena.print(", and {d} heading{s} as text", .{ importer.headings, plural(importer.headings) });
     return .{ .text = try arena.print(
