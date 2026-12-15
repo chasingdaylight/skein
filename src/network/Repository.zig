@@ -36,6 +36,8 @@ pub fn readAll(r: Schema.Reader) Schema.Reader.Error![]const Repository {
             try c.complain("name", "a repository needs a name: {s}", .{Schema.names.rule});
             continue;
         }
+        const bad_url = if (url) |u| (if (address.fetchable(u)) null else u) else null;
+        const bad_ref = if (ref) |x| (if (address.isRefName(x)) null else x) else null;
         for (out.items) |other| {
             if (std.mem.eql(u8, other.name, name)) {
                 try c.complain("name", "'{s}' is the name of another repository too", .{name});
@@ -43,12 +45,12 @@ pub fn readAll(r: Schema.Reader) Schema.Reader.Error![]const Repository {
             }
         } else if ((path == null) == (url == null)) {
             try c.complain("", "a repository has a path (a checkout on disk) or a url, one of the two", .{});
-        } else if (path != null and (std.Io.Dir.path.isAbsolute(path.?) or std.mem.findScalar(u8, path.?, '\\') != null)) {
+        } else if (if (path) |had| (std.Io.Dir.path.isAbsolute(had) or std.mem.findScalar(u8, had, '\\') != null) else false) {
             try c.complain("path", "a path is written from the project's root, with forward slashes", .{});
-        } else if (url != null and !address.fetchable(url.?)) {
-            try c.complain("url", "'{s}' is not an address Skein fetches from: {s}", .{ url.?, address.rule });
-        } else if (ref != null and !address.isRefName(ref.?)) {
-            try c.complain("ref", "'{s}' is not the name of a branch or tag", .{ref.?});
+        } else if (bad_url) |u| {
+            try c.complain("url", "'{s}' is not an address Skein fetches from: {s}", .{ u, address.rule });
+        } else if (bad_ref) |x| {
+            try c.complain("ref", "'{s}' is not the name of a branch or tag", .{x});
         } else {
             try out.append(r.arena, .{
                 .name = name,

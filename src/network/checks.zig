@@ -31,7 +31,7 @@ const Context = struct {
 
     /// Checks one target, and gives the item when there is one
     fn target(self: *Context, place: Place, t: []const u8) Error!?Network.Found {
-        if (Network.split(t) == null) return null;
+        const named = Network.split(t) orelse return null;
         const found = self.network.resolve(t);
         switch (found) {
             .undeclared => |name| try self.report.add(place.file, place.line, place.column, "{s} '{s}', and no repository '{s}' is declared ([[repositories]] in .skein/config.toml)", .{ place.what, t, name }),
@@ -41,7 +41,7 @@ const Context = struct {
             },
             .missing => |m| try self.report.add(place.file, place.line, place.column, "{s} '{s}', and {s} has no such item at {s}", .{ place.what, t, m.repository.name, m.at() }),
             .item => |f| {
-                const asked = Network.split(t).?.id;
+                const asked = named.id;
                 if (!std.mem.eql(u8, asked, f.item.id)) try self.report.warn(place.file, place.line, place.column, "{s} '{s}', which is now '{s}:{s}'", .{ place.what, t, f.member.repository.name, f.item.id });
                 const target_type = f.member.project.schema.itemType(f.item.type_name) orelse return found;
                 if (f.item.isTombstone(target_type)) try self.report.add(place.file, place.line, place.column, "{s} '{s}', which is removed", .{ place.what, t });
@@ -84,7 +84,8 @@ pub fn run(arena: std.mem.Allocator, project: *const Project, graph: *const Grap
         }
     }
     for (ctx.unchecked.keys(), ctx.unchecked.values()) |name, n| {
-        const m = network.member(name).?;
-        try report.warn(Project.config_file, 0, 0, "repositories: {s}: {s}, so {d} reference{s} to it {s} not checked", .{ name, m.unavailable.?, n, if (n == 1) "" else "s", if (n == 1) "is" else "are" });
+        const m = network.member(name) orelse continue;
+        const why = m.unavailable orelse continue;
+        try report.warn(Project.config_file, 0, 0, "repositories: {s}: {s}, so {d} reference{s} to it {s} not checked", .{ name, why, n, if (n == 1) "" else "s", if (n == 1) "is" else "are" });
     }
 }
