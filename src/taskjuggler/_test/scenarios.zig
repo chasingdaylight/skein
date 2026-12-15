@@ -47,8 +47,8 @@ test "a derived scenario overrides its parent's values, and the one under it tak
     const a = arena.allocator();
     const first = try read(a, null);
     try testing.expectEqualStrings("plan", first.model.scenario);
-    try testing.expectEqualStrings("2d", first.model.tasks[0].effort.?);
-    try testing.expectEqualStrings("on time", first.model.tasks[0].attribute("Note").?.value);
+    try testing.expectEqualStrings("2d", first.model.tasks[0].effort orelse return error.TestUnexpectedNull);
+    try testing.expectEqualStrings("on time", (first.model.tasks[0].attribute("Note") orelse return error.TestUnexpectedNull).value);
     try testing.expect(!first.model.projection);
     // the plan's schedule takes every scenario: nothing is noted as not taken
     try testing.expectEqual(0, first.model.skipped.len);
@@ -56,8 +56,8 @@ test "a derived scenario overrides its parent's values, and the one under it tak
     for ([_][]const u8{ "late", "later" }) |id| {
         const m = (try read(a, id)).model;
         try testing.expectEqualStrings(id, m.scenario);
-        try testing.expectEqualStrings("5d", m.tasks[0].effort.?);
-        try testing.expectEqualStrings("slipped", m.tasks[0].attribute("Note").?.value);
+        try testing.expectEqualStrings("5d", m.tasks[0].effort orelse return error.TestUnexpectedNull);
+        try testing.expectEqualStrings("slipped", (m.tasks[0].attribute("Note") orelse return error.TestUnexpectedNull).value);
         // the tracking scenario and those under it are projected
         try testing.expect(m.projection);
     }

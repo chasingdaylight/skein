@@ -88,7 +88,7 @@ test "a scenario's value reaches those below it, in place of theirs, warned of" 
         \\}
         \\flags x, y
     );
-    try testing.expectEqualStrings("5", valueOf(plan, .task, "t", "effort", 1).?);
+    try testing.expectEqualStrings("5", valueOf(plan, .task, "t", "effort", 1) orelse return error.TestUnexpectedNull);
     try testing.expectEqualStrings("attr_overwrite@4 undecl_flag@6 ", try messages(a, plan));
 }
 
@@ -106,10 +106,10 @@ test "inherited when declared: from the parent, from the top level, not later" {
         \\}
     );
     try testing.expectEqual(null, valueOf(plan, .resource, "early", "rate.resource", 0));
-    try testing.expectEqualStrings("200", valueOf(plan, .resource, "r", "rate.resource", 0).?);
-    try testing.expectEqualStrings("100", valueOf(plan, .resource, "u", "rate.resource", 0).?);
-    try testing.expectEqualStrings("200", valueOf(plan, .resource, "v", "rate.resource", 0).?);
-    try testing.expect(plan.get(plan.find(.resource, "u").?).value("rate.resource", 0).?.inherited);
+    try testing.expectEqualStrings("200", valueOf(plan, .resource, "r", "rate.resource", 0) orelse return error.TestUnexpectedNull);
+    try testing.expectEqualStrings("100", valueOf(plan, .resource, "u", "rate.resource", 0) orelse return error.TestUnexpectedNull);
+    try testing.expectEqualStrings("200", valueOf(plan, .resource, "v", "rate.resource", 0) orelse return error.TestUnexpectedNull);
+    try testing.expect((plan.get(plan.find(.resource, "u") orelse return error.TestUnexpectedNull).value("rate.resource", 0) orelse return error.TestUnexpectedNull).inherited);
     try testing.expectEqualStrings("", try messages(a, plan));
 }
 
@@ -132,8 +132,8 @@ test "lists added to; purge; references that must exist when read" {
         \\resource s "S"
         \\task later "Later"
     );
-    const t = plan.get(plan.find(.task, "t").?);
-    try testing.expectEqual(@as(usize, 2), t.value("flags.task", 0).?.nodes.len);
+    const t = plan.get(plan.find(.task, "t") orelse return error.TestUnexpectedNull);
+    try testing.expectEqual(@as(usize, 2), (t.value("flags.task", 0) orelse return error.TestUnexpectedNull).nodes.len);
     try testing.expectEqual(null, t.value("effort", 0));
     try testing.expectEqualStrings("resource_id_expected@7 task_complete@9 ", try messages(a, plan));
 }
@@ -150,9 +150,9 @@ test "an include's prefixes, supplement, adopt" {
         \\supplement resource none { }
         \\task other "Other" { adopt top.s adopt other }
     );
-    try testing.expectEqualStrings("2", valueOf(plan, .task, "top.s", "effort", 0).?);
-    try testing.expectEqual(plan.find(.resource, "staff"), plan.get(plan.find(.resource, "r2").?).parent);
-    try testing.expectEqual(plan.find(.task, "top.s").?, plan.get(plan.find(.task, "other").?).adopted.items[0]);
+    try testing.expectEqualStrings("2", valueOf(plan, .task, "top.s", "effort", 0) orelse return error.TestUnexpectedNull);
+    try testing.expectEqual(plan.find(.resource, "staff"), plan.get(plan.find(.resource, "r2") orelse return error.TestUnexpectedNull).parent);
+    try testing.expectEqual(plan.find(.task, "top.s") orelse return error.TestUnexpectedNull, plan.get(plan.find(.task, "other") orelse return error.TestUnexpectedNull).adopted.items[0]);
     try testing.expectEqualStrings("skein_prefix_breaks_references@4 resource_id_expected@6 adopt_self@7 ", try messages(a, plan));
 }
 

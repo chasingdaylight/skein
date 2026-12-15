@@ -41,7 +41,7 @@ test "an expansion's pieces, then the file again" {
     try s.push(.expansion, "ann", .{ .file = "plan.tjp", .line = 3, .column = 15 }, null);
     try s.push(.expansion, "a ", .{ .file = "macros.tji", .line = 1, .column = 13 }, &call);
     try testing.expectEqualStrings("macros.tji:1:13", at(&s));
-    try testing.expectEqual(&call, s.current().?);
+    try testing.expectEqual(&call, s.current() orelse return error.TestUnexpectedNull);
     // reading goes on into the next piece, and past the expansion's end
     try testing.expectEqual(@as(?u8, 'n'), s.peekAt(3));
     try testing.expectEqual(@as(?u8, '!'), s.peekAt(5));

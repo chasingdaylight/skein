@@ -95,36 +95,36 @@ test "a project: its interval, calendar, accounts, resources and tasks" {
     try testing.expectEqual(day.parse("2027-04-02"), m.holidays[0].last);
 
     try testing.expectEqual(@as(usize, 3), m.accounts.len);
-    try testing.expectEqualStrings("cost", m.accounts[1].parent.?);
+    try testing.expectEqualStrings("cost", m.accounts[1].parent orelse return error.TestUnexpectedNull);
     try testing.expect(m.accounts[2].revenue);
 
     try testing.expectEqual(@as(usize, 3), m.resources.len);
     try testing.expect(m.isGroup("staff"));
-    const ann = m.resource("ann").?;
+    const ann = m.resource("ann") orelse return error.TestUnexpectedNull;
     try testing.expectEqual(@as(?f64, 640), ann.rate);
     try testing.expectEqual(@as(?f64, 6), ann.limits[0]);
     try testing.expectEqual(@as(?f64, 30), ann.limits[1]);
     try testing.expectEqual(day.parse("2027-03-12"), ann.absent[0].last);
-    try testing.expectEqual(@as(f64, 0), m.resource("ben").?.week.?.hours(4));
+    try testing.expectEqual(@as(f64, 0), ((m.resource("ben") orelse return error.TestUnexpectedNull).week orelse return error.TestUnexpectedNull).hours(4));
 
     try testing.expectEqual(@as(usize, 4), m.tasks.len);
     const design = m.tasks[1];
     try testing.expectEqualStrings("release.design", design.id);
-    try testing.expectEqualStrings("release", design.parent.?);
-    try testing.expectEqualStrings("5d", design.effort.?);
+    try testing.expectEqualStrings("release", design.parent orelse return error.TestUnexpectedNull);
+    try testing.expectEqualStrings("5d", design.effort orelse return error.TestUnexpectedNull);
     try testing.expectEqualStrings("ann", design.allocate[0]);
     try testing.expectEqual(@as(?u32, 700), design.priority);
     const build = m.tasks[2];
     try testing.expectEqualStrings("release.design", build.depends[0].target);
     try testing.expectEqual(@as(i32, 2), build.depends[0].gap);
     try testing.expectEqualStrings("ben|ann", build.allocate[0]);
-    try testing.expectEqualStrings("3d", build.effort.?);
-    try testing.expectEqualStrings("4h", build.daily.?);
+    try testing.expectEqualStrings("3d", build.effort orelse return error.TestUnexpectedNull);
+    try testing.expectEqualStrings("4h", build.daily orelse return error.TestUnexpectedNull);
     const ship = m.tasks[3];
     try testing.expect(ship.milestone and ship.late);
     try testing.expectEqual(@as(?f64, 5000), ship.end_charge);
-    try testing.expectEqualStrings("income", ship.account.?);
-    try testing.expectEqualStrings("dev", m.tasks[0].account.?);
+    try testing.expectEqualStrings("income", ship.account orelse return error.TestUnexpectedNull);
+    try testing.expectEqualStrings("dev", m.tasks[0].account orelse return error.TestUnexpectedNull);
 
     // what is not taken is listed
     var skipped: std.ArrayList(u8) = .empty;
@@ -138,7 +138,7 @@ test "the Skein ID an export kept, as written now and before #536" {
     for ([_][]const u8{ "Skein", "skein" }) |id| {
         const text = try arena.allocator().print("project p \"P\" 2027-03-01 - 2027-04-01\nextend task {{ text {s} \"Skein ID\" }}\ntask a \"A\" {{ {s} \"REQ-1\" }}\n", .{ id, id });
         const m = try readText(arena.allocator(), text);
-        try testing.expectEqualStrings("REQ-1", m.tasks[0].skein_id.?);
+        try testing.expectEqualStrings("REQ-1", m.tasks[0].skein_id orelse return error.TestUnexpectedNull);
         try testing.expectEqual(@as(usize, 0), m.skipped.len);
     }
 }
@@ -166,7 +166,7 @@ test "a plan Skein exported before #536 and #540: read, with warnings" {
     try testing.expectEqual(@as(usize, 3), loaded.messages.len);
     try testing.expectEqualSlices(u32, &.{ 2, 6, 6 }, &lines);
     try testing.expect(loaded.model.accounts[1].revenue);
-    try testing.expectEqualStrings("REQ-1", loaded.model.tasks[0].skein_id.?);
+    try testing.expectEqualStrings("REQ-1", loaded.model.tasks[0].skein_id orelse return error.TestUnexpectedNull);
 }
 
 test "a property's own values: not those it inherits, the first scenario's, working hours added up" {
@@ -191,16 +191,16 @@ test "a property's own values: not those it inherits, the first scenario's, work
         \\  }
         \\}
     );
-    const ann = m.resource("ann").?.week.?;
+    const ann = (m.resource("ann") orelse return error.TestUnexpectedNull).week orelse return error.TestUnexpectedNull;
     try testing.expectEqual(@as(f64, 4), ann.hours(0));
     try testing.expectEqual(@as(f64, 0), ann.hours(2));
     try testing.expectEqual(@as(f64, 0), ann.hours(5));
     const sub = m.tasks[1];
     try testing.expectEqual(@as(?[]const u8, null), sub.account);
     try testing.expectEqual(@as(?u32, null), sub.priority);
-    try testing.expectEqualStrings("2d", sub.effort.?);
+    try testing.expectEqualStrings("2d", sub.effort orelse return error.TestUnexpectedNull);
     try testing.expectEqual(@as(usize, 0), sub.allocate.len);
-    try testing.expectEqualStrings("dev", m.tasks[0].account.?);
+    try testing.expectEqualStrings("dev", m.tasks[0].account orelse return error.TestUnexpectedNull);
     var skipped: std.ArrayList(u8) = .empty;
     for (m.skipped) |s| try skipped.print(arena.allocator(), "{s} ({d}, line {d}); ", .{ s.what, s.count, s.line });
     try testing.expectEqualStrings("scenarios other than the first (1, line 2); values of scenarios other than the first (1, line 14); ", skipped.items);
