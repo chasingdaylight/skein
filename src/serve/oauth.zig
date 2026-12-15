@@ -48,7 +48,7 @@ fn live(io: Io, a: std.mem.Allocator, r: Request) anyerror!github.Reply {
     const host = if (uri.host) |h| switch (h) {
         .raw, .percent_encoded => |s| s,
     } else r.url;
-    return tool.httpsSendAs(io, a, r.method, r.url, headers.items, r.form, "application/x-www-form-urlencoded", host, "the sign-in provider");
+    return tool.httpsSendAs(a, io, r.method, r.url, headers.items, r.form, "application/x-www-form-urlencoded", host, "the sign-in provider");
 }
 
 pub const App = struct { id: []const u8, secret: []const u8 };

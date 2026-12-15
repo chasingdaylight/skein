@@ -203,7 +203,7 @@ pub fn load(arena: std.mem.Allocator, io: Io, root: Io.Dir, report: *Report) std
     // the standards of the templates it names, which skein provides
     try template_standards.provide(io, arena, root, &out, report);
     if (out.forge) |*f| if (f.formerly.len > 0) {
-        f.moved = try ForgeMap.load(io, arena, root);
+        f.moved = try ForgeMap.load(arena, io, root);
     };
     out.schema = .{
         .types = try loadEach(Schema.ItemType, arena, io, root, "types", out.templates, report),

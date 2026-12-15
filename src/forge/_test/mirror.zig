@@ -34,7 +34,7 @@ fn expectContains(haystack: []const u8, needle: []const u8) !void {
 /// example/spec as the test has it: #1 an open issue with a label, an
 /// assignee, a milestone and a comment; #2 a merged pull request; #3 a closed
 /// issue, with Forgejo's `"pull_request": null`
-fn fake(_: std.Io, _: std.mem.Allocator, _: *const Forge, path: []const u8) anyerror!github.Reply {
+fn fake(_: std.mem.Allocator, _: std.Io, _: *const Forge, path: []const u8) anyerror!github.Reply {
     const p = "repos/example/spec/";
     if (!std.mem.startsWith(u8, path, p)) return .missing;
     const rest = path[p.len..];
@@ -100,7 +100,7 @@ test "the mirror holds all of the forge's data, and stands in for it offline" {
     const pull = try tmp.dir.readFileAlloc(testing.io, ".skein/mirror/pulls/2.toml", a, .limited(1 << 16));
     try expectContains(pull, "merged = \"2026-11-21\"\napprovers = [\"carol\"]\n");
 
-    const data = (try Mirror.load(testing.io, a, tmp.dir)).?;
+    const data = (try Mirror.load(a, testing.io, tmp.dir)).?;
     try testing.expectEqual(3, data.issues.len);
     try testing.expectEqualStrings("Line one\nLine two", data.issues[0].body);
     try testing.expectEqual(1, data.issues[0].comments.len);
@@ -129,7 +129,7 @@ test "the mirror holds all of the forge's data, and stands in for it offline" {
 var sent: std.ArrayList([]const u8) = .empty;
 var created: u64 = 0;
 
-fn fakeSend(_: std.Io, arena: std.mem.Allocator, _: *const Forge, method: []const u8, path: []const u8, json: []const u8, _: []const u8) anyerror!github.Reply {
+fn fakeSend(arena: std.mem.Allocator, _: std.Io, _: *const Forge, method: []const u8, path: []const u8, json: []const u8, _: []const u8) anyerror!github.Reply {
     try sent.append(testing.allocator, try std.fmt.allocPrint(testing.allocator, "{s} {s} {s}", .{ method, path, json }));
     if (std.mem.endsWith(u8, path, "/milestones")) return .{ .body = "{\"id\": 7, \"iid\": 1, \"number\": 1}" };
     if (std.mem.endsWith(u8, path, "/labels")) return .{ .body = "{\"id\": 11}" };
@@ -210,7 +210,7 @@ test "publishing the mirror to another forge: what is created, and the map of re
 }
 
 /// group/project on GitLab, whose issues API gives its requirements too
-fn fakeLab(_: std.Io, _: std.mem.Allocator, _: *const Forge, path: []const u8) anyerror!github.Reply {
+fn fakeLab(_: std.mem.Allocator, _: std.Io, _: *const Forge, path: []const u8) anyerror!github.Reply {
     if (std.mem.startsWith(u8, path, "projects/group%2Fproject/issues?state=all") and std.mem.endsWith(u8, path, "page=1")) return .{ .body =
     \\[{"iid": 6, "issue_type": "requirement", "title": "r.a: A requirement.", "state": "opened", "author": {"username": "ann"}, "labels": [], "assignees": []},
     \\ {"iid": 5, "issue_type": "test_case", "title": "A test case", "state": "opened", "author": {"username": "ann"}, "labels": [], "assignees": []},
@@ -238,7 +238,7 @@ test "GitLab's requirements and test cases are not mirrored as issues" {
 
     const said = (try mirror_command.run(testing.io, a, .{ .common = .{ .root = root } })).text;
     try expectContains(said, "mirrored 2 issues, 0 pull or merge requests");
-    const data = (try Mirror.load(testing.io, a, tmp.dir)).?;
+    const data = (try Mirror.load(a, testing.io, tmp.dir)).?;
     try testing.expectEqual(2, data.issues.len);
     for (data.issues) |i| try testing.expect(i.number == 3 or i.number == 4);
 }

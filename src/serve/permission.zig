@@ -17,7 +17,7 @@ const adapter = @import("../forge/adapter.zig");
 const github = @import("../forge/github.zig");
 
 /// How the forge's API is asked: the forge itself, or recorded answers in tests
-pub var call: *const fn (Io, std.mem.Allocator, *const Forge, []const u8) anyerror!github.Reply = adapter.api;
+pub var call: *const fn (std.mem.Allocator, Io, *const Forge, []const u8) anyerror!github.Reply = adapter.api;
 
 pub const Answer = union(enum) {
     yes,
@@ -40,7 +40,7 @@ pub fn mayPush(io: Io, arena: std.mem.Allocator, forge: *const Forge, user: Peop
             break :blk try arena.print("projects/{s}/members/all/{s}", .{ project, user.subject });
         },
     };
-    const body = switch (try call(io, arena, forge, path)) {
+    const body = switch (try call(arena, io, forge, path)) {
         .body => |b| b,
         .missing => return no(arena, forge, user),
         .unreachable_ => |why| return .{ .no = try arena.print("the forge could not say whether you may push to {s} ({s})", .{ forge.repository, why }) },

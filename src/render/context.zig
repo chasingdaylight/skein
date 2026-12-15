@@ -41,7 +41,7 @@ pub fn build(io: Io, arena: std.mem.Allocator, ws: *Workspace, options: Options)
     results.* = try Results.load(io, arena, ws.root, &ws.project, &ws.graph, options.results, &ws.report);
     const idx = try arena.create(Results.Index);
     idx.* = try results.index(arena, &ws.graph, &ws.citations);
-    const known = try forge.learn(io, arena, ws.root, &ws.project, &ws.graph, options.offline);
+    const known = try forge.learn(arena, io, ws.root, &ws.project, &ws.graph, options.offline);
     const issues = if (known) |k| blk: {
         const p = try arena.create(@TypeOf(k));
         p.* = k;
@@ -80,7 +80,7 @@ pub fn build(io: Io, arena: std.mem.Allocator, ws: *Workspace, options: Options)
             const m = try arena.create(MirrorReader);
             // a broken record is reported by skein journal, which writes it
             var quiet: Report = .{ .arena = arena };
-            m.* = .{ .io = io, .arena = arena, .root = ws.root, .links = try JournalLinks.load(io, arena, ws.root, &quiet) };
+            m.* = .{ .io = io, .arena = arena, .root = ws.root, .links = try JournalLinks.load(arena, io, ws.root, &quiet) };
             break :blk .{ .ctx = m, .get = MirrorReader.get };
         },
     };
@@ -96,7 +96,7 @@ const MirrorReader = struct {
 
     fn get(ctx: *const anyopaque, r: Forge.Ref) generated.Error!?Mirror.Issue {
         const self: *const MirrorReader = @ptrCast(@alignCast(ctx));
-        var issue = try Mirror.issue(self.io, self.arena, self.root, r) orelse return null;
+        var issue = try Mirror.issue(self.arena, self.io, self.root, r) orelse return null;
         const key = try self.arena.print("{s}#{d}", .{ r.repository, r.number });
         var kept: std.ArrayList(Mirror.Comment) = .empty;
         for (issue.comments) |c| if (!self.links.hasComment(key, c.created)) try kept.append(self.arena, c);

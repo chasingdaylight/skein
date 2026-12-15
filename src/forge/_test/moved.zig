@@ -26,7 +26,7 @@ fn expectContains(haystack: []const u8, needle: []const u8) !void {
 }
 
 /// group/project as the test has it: #7 and #9 exist
-fn fake(_: std.Io, _: std.mem.Allocator, _: *const Forge, r: Forge.Ref) anyerror!github.Answer {
+fn fake(_: std.mem.Allocator, _: std.Io, _: *const Forge, r: Forge.Ref) anyerror!github.Answer {
     return switch (r.number) {
         7, 9 => .{ .found = .{ .title = "There", .open = true, .pull = false } },
         else => .missing,

@@ -23,13 +23,13 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Import) !Workspace.Out
     if (Io.Dir.cwd().openDir(io, options.common.root, .{})) |dir| {
         var root = dir;
         defer root.close(io);
-        switch (try config.load(io, arena, root)) {
+        switch (try config.load(arena, io, root)) {
             .ok => |c| url = c.url,
             .missing => {},
             .failed => |why| return misuse(arena, "{s}", .{why}),
         }
     } else |_| {}
-    const client = switch (try jama.connect(io, arena, url)) {
+    const client = switch (try jama.connect(arena, io, url)) {
         .found => |c| c,
         .missing => unreachable,
         .failed => |why| return misuse(arena, "import jama: {s}", .{why}),

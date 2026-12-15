@@ -13,7 +13,7 @@ fn path(arena: std.mem.Allocator, git_dir: []const u8, forge: *const Forge, r: F
 }
 
 /// What the cache holds of `r`; null when it holds nothing
-pub fn get(io: Io, arena: std.mem.Allocator, git_dir: []const u8, forge: *const Forge, r: Forge.Ref) !?github.Answer {
+pub fn get(arena: std.mem.Allocator, io: Io, git_dir: []const u8, forge: *const Forge, r: Forge.Ref) !?github.Answer {
     const p = try path(arena, git_dir, forge, r);
     const text = Io.Dir.cwd().readFileAlloc(io, p, arena, .limited(1 << 20)) catch return null;
     if (std.mem.eql(u8, std.mem.trim(u8, text, " \r\n"), "missing")) return .missing;
@@ -23,7 +23,7 @@ pub fn get(io: Io, arena: std.mem.Allocator, git_dir: []const u8, forge: *const 
 
 /// Keeps what the forge said of `r`; a cache that cannot be written is
 /// done without
-pub fn put(io: Io, arena: std.mem.Allocator, git_dir: []const u8, forge: *const Forge, r: Forge.Ref, answer: github.Answer) !void {
+pub fn put(arena: std.mem.Allocator, io: Io, git_dir: []const u8, forge: *const Forge, r: Forge.Ref, answer: github.Answer) !void {
     const text = switch (answer) {
         .found => |i| try issueJson(arena, i),
         .missing => "missing\n",

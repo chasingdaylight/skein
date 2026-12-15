@@ -15,8 +15,8 @@ const token = @import("token.zig");
 const tool = @import("tool.zig");
 
 /// What the forge says of issue `r`
-pub fn lookup(io: Io, arena: std.mem.Allocator, forge: *const Forge, r: Forge.Ref) !github.Answer {
-    return switch (try api(io, arena, forge, try arena.print("repos/{s}/issues/{d}", .{ r.repository, r.number }))) {
+pub fn lookup(arena: std.mem.Allocator, io: Io, forge: *const Forge, r: Forge.Ref) !github.Answer {
+    return switch (try api(arena, io, forge, try arena.print("repos/{s}/issues/{d}", .{ r.repository, r.number }))) {
         .body => |json| if (github.parse(arena, json)) |issue| .{ .found = issue } else .{ .unreachable_ = "the forge gave an answer skein cannot read" },
         .missing => .missing,
         .unreachable_ => |why| .{ .unreachable_ = why },
@@ -24,29 +24,29 @@ pub fn lookup(io: Io, arena: std.mem.Allocator, forge: *const Forge, r: Forge.Re
 }
 
 /// GET `path` (`repos/...`) of the forge's API
-pub fn api(io: Io, arena: std.mem.Allocator, forge: *const Forge, path: []const u8) anyerror!github.Reply {
-    return tool.https(io, arena, try url(arena, forge, path), try headers(arena, forge), forge.host(), "Forgejo");
+pub fn api(arena: std.mem.Allocator, io: Io, forge: *const Forge, path: []const u8) anyerror!github.Reply {
+    return tool.https(arena, io, try url(arena, forge, path), try headers(arena, forge), forge.host(), "Forgejo");
 }
 
 /// Sends `json` with `method` to `path` of the forge's API; `body_path` is
 /// not needed, since the request goes over HTTPS
-pub fn send(io: Io, arena: std.mem.Allocator, forge: *const Forge, method: []const u8, path: []const u8, json: []const u8, body_path: []const u8) !github.Reply {
+pub fn send(arena: std.mem.Allocator, io: Io, forge: *const Forge, method: []const u8, path: []const u8, json: []const u8, body_path: []const u8) !github.Reply {
     _ = body_path;
     if (token.get(forge, token_names) == null) {
         if (try token.withheld(arena, forge, token_names)) |why| return .{ .unreachable_ = try arena.print("writing to Forgejo needs a token: {s}", .{why}) };
         return .{ .unreachable_ = "writing to Forgejo needs a token in FORGEJO_TOKEN" };
     }
     const m = std.meta.stringToEnum(std.http.Method, method) orelse return .{ .unreachable_ = try arena.print("'{s}' is no HTTP method", .{method}) };
-    return tool.httpsSend(io, arena, m, try url(arena, forge, path), try headers(arena, forge), json, forge.host(), "Forgejo");
+    return tool.httpsSend(arena, io, m, try url(arena, forge, path), try headers(arena, forge), json, forge.host(), "Forgejo");
 }
 
 /// Writes `changes` to issue `r`; null when it was written, else why not
-pub fn update(io: Io, arena: std.mem.Allocator, forge: *const Forge, r: Forge.Ref, changes: github.Changes, body_path: []const u8) !?[]const u8 {
-    const body = switch (try changesJson(io, arena, forge, r, changes)) {
+pub fn update(arena: std.mem.Allocator, io: Io, forge: *const Forge, r: Forge.Ref, changes: github.Changes, body_path: []const u8) !?[]const u8 {
+    const body = switch (try changesJson(arena, io, forge, r, changes)) {
         .ok => |b| b,
         .failed => |why| return why,
     };
-    return switch (try send(io, arena, forge, "PATCH", try arena.print("repos/{s}/issues/{d}", .{ r.repository, r.number }), body, body_path)) {
+    return switch (try send(arena, io, forge, "PATCH", try arena.print("repos/{s}/issues/{d}", .{ r.repository, r.number }), body, body_path)) {
         .body => null,
         .missing => "the forge has no such issue",
         .unreachable_ => |why| why,
@@ -55,7 +55,7 @@ pub fn update(io: Io, arena: std.mem.Allocator, forge: *const Forge, r: Forge.Re
 
 /// The request of `changes`: `assignees` by login, `milestone` by id (0
 /// for none), `state`; or why it cannot be made
-fn changesJson(io: Io, arena: std.mem.Allocator, forge: *const Forge, r: Forge.Ref, changes: github.Changes) !union(enum) { ok: []const u8, failed: []const u8 } {
+fn changesJson(arena: std.mem.Allocator, io: Io, forge: *const Forge, r: Forge.Ref, changes: github.Changes) !union(enum) { ok: []const u8, failed: []const u8 } {
     var body: std.ArrayList(u8) = .empty;
     try body.append(arena, '{');
     var first = true;
@@ -71,7 +71,7 @@ fn changesJson(io: Io, arena: std.mem.Allocator, forge: *const Forge, r: Forge.R
         if (title.len == 0) {
             try body.appendSlice(arena, "\"milestone\":0");
         } else {
-            const id = try milestoneId(io, arena, forge, r.repository, title) orelse
+            const id = try milestoneId(arena, io, forge, r.repository, title) orelse
                 return .{ .failed = try arena.print("the forge has no milestone '{s}' in {s}", .{ title, r.repository }) };
             try body.print(arena, "\"milestone\":{d}", .{id});
         }
@@ -85,9 +85,9 @@ fn changesJson(io: Io, arena: std.mem.Allocator, forge: *const Forge, r: Forge.R
 }
 
 /// The id of the milestone titled `title` of `repository`
-fn milestoneId(io: Io, arena: std.mem.Allocator, forge: *const Forge, repository: []const u8, title: []const u8) !?u64 {
+fn milestoneId(arena: std.mem.Allocator, io: Io, forge: *const Forge, repository: []const u8, title: []const u8) !?u64 {
     const encoded = try std.mem.replaceOwned(u8, arena, title, " ", "%20");
-    const text = switch (try api(io, arena, forge, try arena.print("repos/{s}/milestones?state=all&name={s}", .{ repository, encoded }))) {
+    const text = switch (try api(arena, io, forge, try arena.print("repos/{s}/milestones?state=all&name={s}", .{ repository, encoded }))) {
         .body => |t| t,
         else => return null,
     };

@@ -75,7 +75,7 @@ fn freeze(io: Io, arena: std.mem.Allocator, ws: *Workspace, name: []const u8, of
     var targets: std.ArrayList([]const u8) = .empty;
     for (works) |w| if (w.issue) |i| try targets.append(arena, i);
     if (targets.items.len == 0) return .{ .ok = .{} };
-    const known = try checks.learnRefs(io, arena, ws.root, &ws.project, targets.items, offline) orelse return .{ .ok = .{} };
+    const known = try checks.learnRefs(arena, io, ws.root, &ws.project, targets.items, offline) orelse return .{ .ok = .{} };
     var entries: std.ArrayList(frozen.Entry) = .empty;
     var out: Froze = .{};
     for (known.answers.keys(), known.answers.values()) |key, answer| {

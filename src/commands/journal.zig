@@ -51,7 +51,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Journal) !Workspace.Ou
     const forge = ws.project.forge orelse return misuse(arena, "the project names no forge: no issues to write to or take from", .{});
     if (options.direction == .post and options.common.offline) return misuse(arena, "writing to the forge needs it: not with --offline", .{});
     const before = ws.report.problems.items.len;
-    var links = try JournalLinks.load(io, arena, ws.root, &ws.report);
+    var links = try JournalLinks.load(arena, io, ws.root, &ws.report);
     if (ws.report.problems.items.len > before) return ws.problems();
     const targets = switch (try targetsOf(arena, &plan.model, &forge, options.tasks)) {
         .ok => |t| t,

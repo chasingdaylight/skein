@@ -48,8 +48,8 @@ pub const Answer = union(enum) {
 };
 
 /// What the forge says of `r`
-pub fn lookup(io: Io, arena: std.mem.Allocator, forge: *const Forge, r: Forge.Ref) !Answer {
-    return switch (try api(io, arena, forge, try arena.print("repos/{s}/issues/{d}", .{ r.repository, r.number }))) {
+pub fn lookup(arena: std.mem.Allocator, io: Io, forge: *const Forge, r: Forge.Ref) !Answer {
+    return switch (try api(arena, io, forge, try arena.print("repos/{s}/issues/{d}", .{ r.repository, r.number }))) {
         .body => |json| if (parse(arena, json)) |issue| .{ .found = issue } else .{ .unreachable_ = "the forge gave an answer skein cannot read" },
         .missing => .missing,
         .unreachable_ => |why| .{ .unreachable_ = why },
@@ -68,24 +68,24 @@ pub const Reply = union(enum) {
 
 /// GET `path` (`repos/owner/repo/...`) of the forge's REST API: through
 /// `gh api` when it is installed, else over HTTPS
-pub fn api(io: Io, arena: std.mem.Allocator, forge: *const Forge, path: []const u8) !Reply {
-    if (try viaGh(io, arena, forge, path)) |reply| return reply;
-    return viaHttps(io, arena, forge, path);
+pub fn api(arena: std.mem.Allocator, io: Io, forge: *const Forge, path: []const u8) !Reply {
+    if (try viaGh(arena, io, forge, path)) |reply| return reply;
+    return viaHttps(arena, io, forge, path);
 }
 
 /// Through `gh api`; null when `gh` is not installed
-fn viaGh(io: Io, arena: std.mem.Allocator, forge: *const Forge, path: []const u8) !?Reply {
+fn viaGh(arena: std.mem.Allocator, io: Io, forge: *const Forge, path: []const u8) !?Reply {
     var argv: std.ArrayList([]const u8) = .empty;
     try argv.appendSlice(arena, &.{ "gh", "api", path });
     if (forge.url != null) try argv.appendSlice(arena, &.{ "--hostname", forge.host() });
-    return tool.cli(io, arena, argv.items, .{ .withhold = token.heldFromProgram(forge) });
+    return tool.cli(arena, io, argv.items, .{ .withhold = token.heldFromProgram(forge) });
 }
 
 /// Through GitHub's API, over HTTPS
-fn viaHttps(io: Io, arena: std.mem.Allocator, forge: *const Forge, path: []const u8) !Reply {
+fn viaHttps(arena: std.mem.Allocator, io: Io, forge: *const Forge, path: []const u8) !Reply {
     const base = if (forge.url) |u| try arena.print("{s}/api/v3", .{u}) else "https://api.github.com";
     const url = try arena.print("{s}/{s}", .{ base, path });
-    return tool.https(io, arena, url, try headers(arena, forge), forge.host(), "GitHub");
+    return tool.https(arena, io, url, try headers(arena, forge), forge.host(), "GitHub");
 }
 
 const token_names: []const []const u8 = &.{ "GH_TOKEN", "GITHUB_TOKEN" };
@@ -113,7 +113,7 @@ pub const Changes = struct {
 /// sign-in) or over HTTPS with a token (`send`); null when it was written,
 /// else why not. `body_path` is a file
 /// skein may write the request in.
-pub fn update(io: Io, arena: std.mem.Allocator, forge: *const Forge, r: Forge.Ref, changes: Changes, body_path: []const u8) !?[]const u8 {
+pub fn update(arena: std.mem.Allocator, io: Io, forge: *const Forge, r: Forge.Ref, changes: Changes, body_path: []const u8) !?[]const u8 {
     var body: std.ArrayList(u8) = .empty;
     try body.append(arena, '{');
     var first = true;
@@ -129,7 +129,7 @@ pub fn update(io: Io, arena: std.mem.Allocator, forge: *const Forge, r: Forge.Re
         if (title.len == 0) {
             try body.appendSlice(arena, "\"milestone\":null");
         } else {
-            const number = try milestoneNumber(io, arena, forge, r.repository, title) orelse
+            const number = try milestoneNumber(arena, io, forge, r.repository, title) orelse
                 return try arena.print("the forge has no milestone '{s}' in {s}", .{ title, r.repository });
             try body.print(arena, "\"milestone\":{d}", .{number});
         }
@@ -139,7 +139,7 @@ pub fn update(io: Io, arena: std.mem.Allocator, forge: *const Forge, r: Forge.Re
         try body.print(arena, "\"state\":{f}", .{std.json.fmt(state, .{})});
     }
     try body.append(arena, '}');
-    const reply = try send(io, arena, forge, "PATCH", try arena.print("repos/{s}/issues/{d}", .{ r.repository, r.number }), body.items, body_path);
+    const reply = try send(arena, io, forge, "PATCH", try arena.print("repos/{s}/issues/{d}", .{ r.repository, r.number }), body.items, body_path);
     return switch (reply) {
         .body => null,
         .missing => "the forge has no such issue",
@@ -149,9 +149,9 @@ pub fn update(io: Io, arena: std.mem.Allocator, forge: *const Forge, r: Forge.Re
 
 /// Sends `json` to `path` of the forge's REST API: through `gh` when it is
 /// installed, else over HTTPS with `GH_TOKEN` or `GITHUB_TOKEN`
-pub fn send(io: Io, arena: std.mem.Allocator, forge: *const Forge, method: []const u8, path: []const u8, json: []const u8, body_path: []const u8) !Reply {
+pub fn send(arena: std.mem.Allocator, io: Io, forge: *const Forge, method: []const u8, path: []const u8, json: []const u8, body_path: []const u8) !Reply {
     const base = if (forge.url) |u| try arena.print("{s}/api/v3", .{u}) else "https://api.github.com";
-    return tool.sendOrHttps(io, arena, "gh", if (forge.url != null) forge.host() else null, .{ .withhold = token.heldFromProgram(forge) }, &.{}, method, path, json, body_path, .{
+    return tool.sendOrHttps(arena, io, "gh", if (forge.url != null) forge.host() else null, .{ .withhold = token.heldFromProgram(forge) }, &.{}, method, path, json, body_path, .{
         .url = try arena.print("{s}/{s}", .{ base, path }),
         .headers = try headers(arena, forge),
         .has_token = token.get(forge, token_names) != null,
@@ -163,8 +163,8 @@ pub fn send(io: Io, arena: std.mem.Allocator, forge: *const Forge, method: []con
 }
 
 /// The number of the milestone titled `title` of `repository`
-fn milestoneNumber(io: Io, arena: std.mem.Allocator, forge: *const Forge, repository: []const u8, title: []const u8) !?u64 {
-    const reply = try api(io, arena, forge, try arena.print("repos/{s}/milestones?state=all&per_page=100", .{repository}));
+fn milestoneNumber(arena: std.mem.Allocator, io: Io, forge: *const Forge, repository: []const u8, title: []const u8) !?u64 {
+    const reply = try api(arena, io, forge, try arena.print("repos/{s}/milestones?state=all&per_page=100", .{repository}));
     const text = switch (reply) {
         .body => |t| t,
         else => return null,

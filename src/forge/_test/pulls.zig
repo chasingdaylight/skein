@@ -27,7 +27,7 @@ fn expectContains(haystack: []const u8, needle: []const u8) !void {
 var base: []const u8 = "";
 var merge: []const u8 = "";
 
-fn fake(_: std.Io, arena: std.mem.Allocator, _: *const Forge, path: []const u8) anyerror!github.Reply {
+fn fake(arena: std.mem.Allocator, _: std.Io, _: *const Forge, path: []const u8) anyerror!github.Reply {
     if (std.mem.endsWith(u8, path, "pulls/5")) return .{ .body = try arena.print("{{\"html_url\": \"https://github.com/example/spec/pull/5\", \"merged_at\": \"2026-11-21T20:15:00Z\", \"merge_commit_sha\": \"{s}\", \"base\": {{\"sha\": \"{s}\"}}}}", .{ merge, base }) };
     if (std.mem.endsWith(u8, path, "pulls/5/reviews?per_page=100")) return .{ .body = "[{\"user\": {\"login\": \"ann\"}, \"state\": \"APPROVED\"}, {\"user\": {\"login\": \"bob\"}, \"state\": \"COMMENTED\"}]" };
     // a forge's answer without the pull request's address
@@ -88,7 +88,7 @@ test "a merged pull request's approvals are recorded for what it changed" {
     try testing.expectEqualStrings("skein: example/spec has no pull request 7\n", missing.text);
 }
 
-fn fakeWithBot(_: std.Io, arena: std.mem.Allocator, _: *const Forge, path: []const u8) anyerror!github.Reply {
+fn fakeWithBot(arena: std.mem.Allocator, _: std.Io, _: *const Forge, path: []const u8) anyerror!github.Reply {
     if (std.mem.endsWith(u8, path, "pulls/8")) return .{ .body = try arena.print("{{\"html_url\": \"https://github.com/example/spec/pull/8\", \"merged_at\": \"2026-11-21T20:15:00Z\", \"merge_commit_sha\": \"{s}\", \"base\": {{\"sha\": \"{s}\"}}}}", .{ merge, base }) };
     if (std.mem.endsWith(u8, path, "pulls/8/reviews?per_page=100")) return .{ .body = "[{\"user\": {\"login\": \"ann\", \"type\": \"User\"}, \"state\": \"APPROVED\"}, {\"user\": {\"login\": \"lint[bot]\", \"type\": \"Bot\"}, \"state\": \"APPROVED\"}]" };
     if (std.mem.endsWith(u8, path, "pulls/9")) return .{ .body = try arena.print("{{\"html_url\": \"https://github.com/example/spec/pull/9\", \"merged_at\": \"2026-11-22T10:00:00Z\", \"merge_commit_sha\": \"{s}\", \"base\": {{\"sha\": \"{s}\"}}}}", .{ merge, base }) };

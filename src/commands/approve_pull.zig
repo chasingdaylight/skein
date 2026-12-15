@@ -18,7 +18,7 @@ const pulls = @import("../forge/pulls.zig");
 
 pub fn run(io: Io, arena: std.mem.Allocator, ws: *Workspace, number: u64) !Workspace.Outcome {
     const forge = ws.project.forge orelse return misuse(arena, "the project names no forge ([forge] in .skein/config.toml)", .{});
-    var pull = switch (try pulls.get(io, arena, &forge, number)) {
+    var pull = switch (try pulls.get(arena, io, &forge, number)) {
         .pull => |p| p,
         .missing => return misuse(arena, "{s} has no pull request {d}", .{ forge.repository, number }),
         .unreachable_ => |why| return misuse(arena, "the forge could not be asked: {s}", .{why}),

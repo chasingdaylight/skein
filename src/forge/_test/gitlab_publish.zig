@@ -69,7 +69,7 @@ const answers = [_]struct { []const u8, []const u8 }{
     .{ "\"i\":\"19\"}", one(item("19", "r.was: Moved.", "Requirement", "{\"description\":\"Moved.\"},{\"legacyIid\":9}")) },
 };
 
-fn fake(io: std.Io, arena: std.mem.Allocator, forge: *const Forge, body: []const u8, body_path: []const u8) anyerror!github.Reply {
+fn fake(arena: std.mem.Allocator, io: std.Io, forge: *const Forge, body: []const u8, body_path: []const u8) anyerror!github.Reply {
     _ = io;
     _ = arena;
     _ = forge;
@@ -209,7 +209,7 @@ test "under a profile: removed and gone items archived, others left and said so"
 /// What GitLab answers every request in `unseenFake`
 var answer: []const u8 = "";
 
-fn unseenFake(io: std.Io, arena: std.mem.Allocator, forge: *const Forge, body: []const u8, body_path: []const u8) anyerror!github.Reply {
+fn unseenFake(arena: std.mem.Allocator, io: std.Io, forge: *const Forge, body: []const u8, body_path: []const u8) anyerror!github.Reply {
     _ = .{ io, arena, forge, body, body_path };
     return .{ .body = answer };
 }

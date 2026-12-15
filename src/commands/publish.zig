@@ -23,15 +23,15 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Publish) !Workspace.Ou
     const to = options.to orelse return misuse(arena, "publish needs the forge to publish to: --to KIND:OWNER/REPO", .{});
     const target = parseTarget(to, options.url) orelse return misuse(arena, "'{s}' is no forge: write it KIND:OWNER/REPO, KIND github, gitlab or forgejo", .{to});
     if (options.common.offline) return misuse(arena, "publishing writes to the forge: not with --offline", .{});
-    const data = (try Mirror.load(io, arena, ws.root)) orelse return misuse(arena, "there is no mirror to publish: run 'skein mirror' first", .{});
+    const data = (try Mirror.load(arena, io, ws.root)) orelse return misuse(arena, "there is no mirror to publish: run 'skein mirror' first", .{});
     const git_dir = history.gitDir(arena, io, ws.root) catch return misuse(arena, "this is no git repository", .{});
     const body_path = try Io.Dir.path.join(arena, &.{ git_dir, "skein", "forge", "publish.json" });
 
-    const done = try publisher.publish(io, arena, data, &target, body_path, options.dry_run);
+    const done = try publisher.publish(arena, io, data, &target, body_path, options.dry_run);
     if (!options.dry_run and done.map.len > 0) {
         const moved = try arena.alloc(Forge.Moved, done.map.len);
         for (done.map, moved) |m, *out| out.* = .{ .from = m.from, .to = m.to };
-        try ForgeMap.save(io, arena, ws.root, moved);
+        try ForgeMap.save(arena, io, ws.root, moved);
     }
     var out: std.ArrayList(u8) = .empty;
     try out.print(arena, "skein: {s} {d} label{s}, {d} milestone{s}, {d} issue{s} and {d} comment{s} on {s}:{s}", .{

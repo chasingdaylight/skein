@@ -29,7 +29,7 @@ fn expectContains(haystack: []const u8, needle: []const u8) !void {
 var reachable = true;
 var asked: usize = 0;
 
-fn fake(_: std.Io, _: std.mem.Allocator, _: *const Forge, r: Forge.Ref) anyerror!github.Answer {
+fn fake(_: std.mem.Allocator, _: std.Io, _: *const Forge, r: Forge.Ref) anyerror!github.Answer {
     asked += 1;
     if (!reachable) return .{ .unreachable_ = "no network" };
     if (std.mem.eql(u8, r.repository, "other/repo")) return if (r.number == 4) .{ .found = .{ .title = "Elsewhere", .open = true, .pull = false } } else .missing;

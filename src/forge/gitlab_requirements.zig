@@ -102,7 +102,7 @@ fn iidOf(cell: []const u8) ?u64 {
 }
 
 /// The map kept in the project; empty when there is none
-pub fn loadMap(io: Io, arena: std.mem.Allocator, root: Io.Dir) ![]const Entry {
+pub fn loadMap(arena: std.mem.Allocator, io: Io, root: Io.Dir) ![]const Entry {
     var out: std.ArrayList(Entry) = .empty;
     const text = root.readFileAlloc(io, map_file, arena, .limited(1 << 24)) catch return out.items;
     var diag: toml.Diagnostic = .{};
@@ -118,7 +118,7 @@ pub fn loadMap(io: Io, arena: std.mem.Allocator, root: Io.Dir) ![]const Entry {
 }
 
 /// Writes the map, in the order of the IIDs
-pub fn saveMap(io: Io, arena: std.mem.Allocator, root: Io.Dir, entries: []const Entry) !void {
+pub fn saveMap(arena: std.mem.Allocator, io: Io, root: Io.Dir, entries: []const Entry) !void {
     const sorted = try arena.dupe(Entry, entries);
     std.mem.sort(Entry, sorted, {}, byIid);
     var text: std.ArrayList(u8) = .empty;

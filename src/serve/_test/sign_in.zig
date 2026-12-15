@@ -122,7 +122,7 @@ test "a sign-in comes back only to the browser that began it (#505)" {
     }
 }
 
-fn readOnly(_: Io, _: std.mem.Allocator, _: *const Forge, path: []const u8) anyerror!github.Reply {
+fn readOnly(_: std.mem.Allocator, _: Io, _: *const Forge, path: []const u8) anyerror!github.Reply {
     try testing.expectEqualStrings("repos/example/spec/collaborators/ada/permission", path);
     return .{ .body = "{\"permission\":\"read\"}" };
 }

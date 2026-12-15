@@ -25,7 +25,7 @@ pub fn propose(io: Io, a: Allocator, root: Io.Dir, forge: *const Forge, target: 
     const path, const json = try request(a, forge, target, name);
     const git_dir = history.gitDir(a, io, root) catch return .{ .failed = "this is no git repository" };
     const body_path = try Io.Dir.path.join(a, &.{ git_dir, "skein", "forge", "pull.json" });
-    const url = switch (try adapter.send(io, a, forge, "POST", path, json, body_path)) {
+    const url = switch (try adapter.send(a, io, forge, "POST", path, json, body_path)) {
         .body => |b| addressIn(a, b) orelse "",
         .missing => return .{ .failed = "the forge has no such repository" },
         .unreachable_ => |why| return .{ .failed = try a.print("the change was pushed, and the pull request could not be opened: {s}", .{why}) },

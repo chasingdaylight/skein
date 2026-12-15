@@ -24,11 +24,11 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Mirror) !Workspace.Out
 pub fn mirror(io: Io, arena: std.mem.Allocator, ws: *Workspace, offline: bool) !Workspace.Outcome {
     const forge = ws.project.forge orelse return misuse(arena, "the project names no forge: nothing to mirror", .{});
     if (offline) return misuse(arena, "mirroring reads the forge: not with --offline", .{});
-    const data = switch (try fetch.fetch(io, arena, &forge)) {
+    const data = switch (try fetch.fetch(arena, io, &forge)) {
         .data => |d| d,
         .failed => |why| return misuse(arena, "the forge could not be read: {s}", .{why}),
     };
-    try Mirror.save(io, arena, ws.root, data, forge.mirror_committed);
+    try Mirror.save(arena, io, ws.root, data, forge.mirror_committed);
     var issues: usize = 0;
     var pulls: usize = 0;
     for (data.issues) |i| {

@@ -25,7 +25,7 @@ var later = false;
 
 /// #1 in milestone v1, due 2027-03-12, assigned to ann; later in v2, due
 /// in June, assigned to bob. #2 closed. #3 the forge cannot say anything of.
-fn fake(_: std.Io, _: std.mem.Allocator, _: *const Forge, r: Forge.Ref) anyerror!github.Answer {
+fn fake(_: std.mem.Allocator, _: std.Io, _: *const Forge, r: Forge.Ref) anyerror!github.Answer {
     return switch (r.number) {
         1 => if (later)
             .{ .found = .{ .title = "Parser", .open = true, .pull = false, .assignees = &.{"bob"}, .milestone = "v2", .due = "2027-06-30" } }

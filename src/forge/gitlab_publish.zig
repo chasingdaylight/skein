@@ -21,7 +21,7 @@ const requirements = @import("gitlab_requirements.zig");
 const Found = @import("found.zig").Found;
 
 /// How the API is asked: GitLab itself, or recorded answers in tests
-pub var call: *const fn (Io, std.mem.Allocator, *const Forge, []const u8, []const u8) anyerror!github.Reply = gitlab.graphql;
+pub var call: *const fn (std.mem.Allocator, Io, *const Forge, []const u8, []const u8) anyerror!github.Reply = gitlab.graphql;
 
 pub const Wanted = struct {
     id: []const u8,
@@ -71,7 +71,7 @@ pub const Outcome = union(enum) {
 /// Brings GitLab's requirements to `wanted`, from the map `entries`; with
 /// `dry_run`, only says what it would do. An entry of the map that names
 /// no requirement of its item is refused and left as it is.
-pub fn publish(io: Io, arena: std.mem.Allocator, forge: *const Forge, wanted: []const Wanted, entries: []const requirements.Entry, dry_run: bool, body_path: []const u8) !Outcome {
+pub fn publish(arena: std.mem.Allocator, io: Io, forge: *const Forge, wanted: []const Wanted, entries: []const requirements.Entry, dry_run: bool, body_path: []const u8) !Outcome {
     var ctx: Ctx = .{ .io = io, .arena = arena, .forge = forge, .body_path = body_path };
     var map: std.array_hash_map.String(u64) = .empty;
     for (entries) |e| try map.put(arena, e.id, e.iid);
@@ -180,7 +180,7 @@ const Ctx = struct {
     /// The `data` of the answer to `query` with `variables` (JSON), or why not
     fn ask(self: *Ctx, query: []const u8, variables: []const u8) !Found(std.json.Value) {
         const body = try self.arena.print("{{\"query\":{f},\"variables\":{s}}}", .{ std.json.fmt(query, .{}), variables });
-        const text = switch (try call(self.io, self.arena, self.forge, body, self.body_path)) {
+        const text = switch (try call(self.arena, self.io, self.forge, body, self.body_path)) {
             .body => |t| t,
             .missing => return .missing,
             .unreachable_ => |why| return .{ .failed = why },

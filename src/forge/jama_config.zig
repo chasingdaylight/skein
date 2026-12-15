@@ -47,7 +47,7 @@ pub const Config = struct {
 
 pub const Loaded = union(enum) { ok: Config, missing, failed: []const u8 };
 
-pub fn load(io: Io, arena: std.mem.Allocator, root: Io.Dir) !Loaded {
+pub fn load(arena: std.mem.Allocator, io: Io, root: Io.Dir) !Loaded {
     const text = root.readFileAlloc(io, config_file, arena, .limited(1 << 20)) catch return .missing;
     return parse(arena, text);
 }
@@ -104,7 +104,7 @@ fn wrong(arena: std.mem.Allocator, key: []const u8, what: []const u8) !Loaded {
 
 pub const Entry = struct { id: []const u8, jama: i64 };
 
-pub fn loadMap(io: Io, arena: std.mem.Allocator, root: Io.Dir) ![]const Entry {
+pub fn loadMap(arena: std.mem.Allocator, io: Io, root: Io.Dir) ![]const Entry {
     var out: std.ArrayList(Entry) = .empty;
     const text = root.readFileAlloc(io, map_file, arena, .limited(1 << 24)) catch return out.items;
     var diag: toml.Diagnostic = .{};
@@ -120,7 +120,7 @@ pub fn loadMap(io: Io, arena: std.mem.Allocator, root: Io.Dir) ![]const Entry {
 }
 
 /// Writes the map, in the order of the Jama ids
-pub fn saveMap(io: Io, arena: std.mem.Allocator, root: Io.Dir, entries: []const Entry) !void {
+pub fn saveMap(arena: std.mem.Allocator, io: Io, root: Io.Dir, entries: []const Entry) !void {
     const sorted = try arena.dupe(Entry, entries);
     std.mem.sort(Entry, sorted, {}, byJama);
     var text: std.ArrayList(u8) = .empty;

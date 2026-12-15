@@ -70,7 +70,7 @@ pub fn all(io: Io, arena: std.mem.Allocator, ws: *Workspace) !void {
     try Graph.checks.run(&ws.graph, &ws.project.schema, &ws.report);
     try ws.citations.check(&ws.project, &ws.graph, &ws.report);
     try network_checks.run(arena, &ws.project, &ws.graph, &ws.citations, &ws.network, &ws.report);
-    try forge_checks.run(io, arena, ws.root, &ws.project, &ws.graph, ws.common.offline, &ws.report);
+    try forge_checks.run(arena, io, ws.root, &ws.project, &ws.graph, ws.common.offline, &ws.report);
     const reviews = try Reviews.load(arena, io, ws.root, &ws.report);
     const approvals = try Graph.Approvals.load(arena, io, ws.root, &ws.report);
     try approvals.check(arena, &ws.project.schema, &ws.graph, &ws.report);
@@ -86,7 +86,7 @@ pub fn all(io: Io, arena: std.mem.Allocator, ws: *Workspace) !void {
     try planning_checks.run(arena, &ws.project.schema, &ws.graph, calendar, ws.project.schedule_slot, &ws.report);
     if (resources) |*r| try load.check(arena, io, ws.root, &ws.project, &ws.graph, r, ws.common.offline, &ws.report);
     // the overlay's file must read; what it says is checked with the schedule
-    _ = try Overlay.load(io, arena, ws.root, &ws.report);
+    _ = try Overlay.load(arena, io, ws.root, &ws.report);
     const time = try Time.load(arena, io, ws.root, &ws.report);
     try time.check((try planning_forge.collect(arena, io, ws.root, &ws.project, &ws.graph, true)).works, &ws.report);
     try schedule_checks.run(arena, io, ws.root, &ws.project, &ws.graph, people, ws.common.offline, &ws.report);

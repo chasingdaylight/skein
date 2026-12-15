@@ -11,7 +11,7 @@ const github = @import("github.zig");
 const pulls = @import("pulls.zig");
 
 /// How the forge's API is asked: the forge itself, or something else in tests
-pub var call: *const fn (Io, std.mem.Allocator, *const Forge, []const u8) anyerror!github.Reply = adapter.api;
+pub var call: *const fn (std.mem.Allocator, Io, *const Forge, []const u8) anyerror!github.Reply = adapter.api;
 
 pub const Fetched = union(enum) {
     data: Mirror.Data,
@@ -22,16 +22,16 @@ pub const Fetched = union(enum) {
 const Json = std.json.Value;
 
 /// Everything the forge holds of `forge.repository`
-pub fn fetch(io: Io, arena: std.mem.Allocator, forge: *const Forge) !Fetched {
+pub fn fetch(arena: std.mem.Allocator, io: Io, forge: *const Forge) !Fetched {
     const lab = forge.kind == .gitlab;
     const base = try baseOf(arena, forge);
 
     var failed: []const u8 = "";
-    const raw_issues = try pages(io, arena, forge, try arena.print("{s}/issues?state=all", .{base}), &failed);
+    const raw_issues = try pages(arena, io, forge, try arena.print("{s}/issues?state=all", .{base}), &failed);
     if (failed.len > 0) return .{ .failed = failed };
-    const raw_milestones = try pages(io, arena, forge, try arena.print("{s}/milestones?state=all", .{base}), &failed);
+    const raw_milestones = try pages(arena, io, forge, try arena.print("{s}/milestones?state=all", .{base}), &failed);
     if (failed.len > 0) return .{ .failed = failed };
-    const raw_labels = try pages(io, arena, forge, try arena.print("{s}/labels", .{base}), &failed);
+    const raw_labels = try pages(arena, io, forge, try arena.print("{s}/labels", .{base}), &failed);
     if (failed.len > 0) return .{ .failed = failed };
 
     var issues: std.ArrayList(Mirror.Issue) = .empty;
@@ -45,7 +45,7 @@ pub fn fetch(io: Io, arena: std.mem.Allocator, forge: *const Forge) !Fetched {
         } else try issues.append(arena, try issueOf(arena, v, false, lab));
     }
     if (lab) {
-        const raw_merges = try pages(io, arena, forge, try arena.print("{s}/merge_requests?state=all", .{base}), &failed);
+        const raw_merges = try pages(arena, io, forge, try arena.print("{s}/merge_requests?state=all", .{base}), &failed);
         if (failed.len > 0) return .{ .failed = failed };
         for (raw_merges) |v| try issues.append(arena, try issueOf(arena, v, true, true));
     }
@@ -54,12 +54,12 @@ pub fn fetch(io: Io, arena: std.mem.Allocator, forge: *const Forge) !Fetched {
     if (lab) {
         for (issues.items) |*i| {
             const kind = if (i.pull) "merge_requests" else "issues";
-            const notes = try pages(io, arena, forge, try arena.print("{s}/{s}/{d}/notes?sort=asc", .{ base, kind, i.number }), &failed);
+            const notes = try pages(arena, io, forge, try arena.print("{s}/{s}/{d}/notes?sort=asc", .{ base, kind, i.number }), &failed);
             if (failed.len > 0) return .{ .failed = failed };
             i.comments = try notesOf(arena, notes);
         }
     } else {
-        const raw_comments = try pages(io, arena, forge, try arena.print("{s}/issues/comments", .{base}), &failed);
+        const raw_comments = try pages(arena, io, forge, try arena.print("{s}/issues/comments", .{base}), &failed);
         if (failed.len > 0) return .{ .failed = failed };
         try attach(arena, issues.items, raw_comments);
     }
@@ -67,7 +67,7 @@ pub fn fetch(io: Io, arena: std.mem.Allocator, forge: *const Forge) !Fetched {
     // who approved and when it was merged
     for (issues.items) |*i| {
         if (!i.pull) continue;
-        switch (try pulls.get(io, arena, forge, i.number)) {
+        switch (try pulls.get(arena, io, forge, i.number)) {
             .pull => |p| {
                 i.merged = p.merged_on;
                 i.approvers = p.approvers;
@@ -102,12 +102,12 @@ pub fn fetch(io: Io, arena: std.mem.Allocator, forge: *const Forge) !Fetched {
 }
 
 /// All the elements of a paged list `path` of the API; `failed` says why when it could not be read
-fn pages(io: Io, arena: std.mem.Allocator, forge: *const Forge, path: []const u8, failed: *[]const u8) ![]const Json {
+fn pages(arena: std.mem.Allocator, io: Io, forge: *const Forge, path: []const u8, failed: *[]const u8) ![]const Json {
     var out: std.ArrayList(Json) = .empty;
     const joiner: []const u8 = if (std.mem.findScalar(u8, path, '?') != null) "&" else "?";
     var page: usize = 1;
     while (page <= 1000) : (page += 1) {
-        const reply = try call(io, arena, forge, try arena.print("{s}{s}per_page=100&page={d}", .{ path, joiner, page }));
+        const reply = try call(arena, io, forge, try arena.print("{s}{s}per_page=100&page={d}", .{ path, joiner, page }));
         const text = switch (reply) {
             .body => |t| t,
             .missing => {

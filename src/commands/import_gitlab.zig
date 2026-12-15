@@ -24,7 +24,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Import) !Workspace.Out
         return misuse(arena, "cannot read '{s}' ({s})", .{ path, @errorName(e) });
     const matched = try requirements.matchExport(arena, text, &ws.graph) orelse
         return misuse(arena, "'{s}' is not a CSV of GitLab's requirements: it needs the columns 'Requirement ID' and 'Title'", .{path});
-    requirements.saveMap(io, arena, ws.root, matched.entries) catch |e|
+    requirements.saveMap(arena, io, ws.root, matched.entries) catch |e|
         return misuse(arena, "cannot write {s} ({s})", .{ requirements.map_file, @errorName(e) });
 
     var out: std.ArrayList(u8) = .empty;

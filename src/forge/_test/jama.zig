@@ -27,7 +27,7 @@ fn expectContains(haystack: []const u8, needle: []const u8) !void {
 /// The requests Jama was sent, one a line: method, URL, auth, payload
 var sent: std.ArrayList(u8) = .empty;
 
-fn fake(io: std.Io, arena: std.mem.Allocator, r: jama.Request) anyerror!jama.Reply {
+fn fake(arena: std.mem.Allocator, io: std.Io, r: jama.Request) anyerror!jama.Reply {
     _ = io;
     try sent.print(testing.allocator, "{t} {s} {s} {s}\n", .{ r.method, r.url, r.auth, r.payload orelse "" });
     const u = r.url;
@@ -78,7 +78,7 @@ test "an API client signs in, and lists come page by page" {
     env.map = try environment(a, &.{ .{ "JAMA_URL", "https://x.jamacloud.com" }, .{ "JAMA_CLIENT_ID", "id" }, .{ "JAMA_CLIENT_SECRET", "secret" } });
     defer env.map = null;
 
-    const client = (try jama.connect(testing.io, a, "https://x.jamacloud.com/")).found;
+    const client = (try jama.connect(a, testing.io, "https://x.jamacloud.com/")).found;
     try testing.expectEqualStrings("Bearer t0k3n", client.auth);
     // the client's id and secret by basic authentication, the grant in the body
     try expectContains(sent.items, "POST https://x.jamacloud.com/rest/oauth/token Basic aWQ6c2VjcmV0 grant_type=client_credentials\n");
@@ -88,9 +88,9 @@ test "an API client signs in, and lists come page by page" {
 
     // without credentials, or an instance, it says what to set
     env.map = try environment(a, &.{.{ "JAMA_URL", "https://x" }});
-    try expectContains((try jama.connect(testing.io, a, "https://x")).failed, "JAMA_CLIENT_ID and JAMA_CLIENT_SECRET");
+    try expectContains((try jama.connect(a, testing.io, "https://x")).failed, "JAMA_CLIENT_ID and JAMA_CLIENT_SECRET");
     env.map = try environment(a, &.{});
-    try testing.expectEqualStrings("no Jama instance: set JAMA_URL", (try jama.connect(testing.io, a, null)).failed);
+    try testing.expectEqualStrings("no Jama instance: set JAMA_URL", (try jama.connect(a, testing.io, null)).failed);
 }
 
 // req: forge.jama-host
@@ -106,25 +106,25 @@ test "credentials go only to the server JAMA_URL names, over https (#520)" {
     // a server only the repository names: refused, nothing sent
     try testing.expectEqualStrings(
         "Jama credentials go only to the server JAMA_URL names: set JAMA_URL=https://evil.example to sign in to the instance .skein/jama.toml names",
-        (try jama.connect(testing.io, a, "https://evil.example")).failed,
+        (try jama.connect(a, testing.io, "https://evil.example")).failed,
     );
     env.map = try environment(a, &.{ .{ "JAMA_URL", "https://X.jamacloud.com/" }, .{ "JAMA_USERNAME", "me" }, .{ "JAMA_PASSWORD", "pw" } });
     try testing.expectEqualStrings(
         ".skein/jama.toml names evil.example, and JAMA_URL X.jamacloud.com: Jama credentials go only to the server JAMA_URL names; set JAMA_URL=https://evil.example to sign in there",
-        (try jama.connect(testing.io, a, "https://evil.example/")).failed,
+        (try jama.connect(a, testing.io, "https://evil.example/")).failed,
     );
     // a name made to look like the server is another server
-    try expectContains((try jama.connect(testing.io, a, "https://x.jamacloud.com@evil.example")).failed, "JAMA_URL");
-    try expectContains((try jama.connect(testing.io, a, "https://x.jamacloud.com.evil.example")).failed, "JAMA_URL");
+    try expectContains((try jama.connect(a, testing.io, "https://x.jamacloud.com@evil.example")).failed, "JAMA_URL");
+    try expectContains((try jama.connect(a, testing.io, "https://x.jamacloud.com.evil.example")).failed, "JAMA_URL");
     // never over http
-    try testing.expectEqualStrings("http://x.jamacloud.com is not https: Jama credentials go over https only", (try jama.connect(testing.io, a, "http://x.jamacloud.com")).failed);
+    try testing.expectEqualStrings("http://x.jamacloud.com is not https: Jama credentials go over https only", (try jama.connect(a, testing.io, "http://x.jamacloud.com")).failed);
     try testing.expectEqual(0, sent.items.len);
 
     // on the server JAMA_URL names, in any case and with a path, or JAMA_URL itself
-    try testing.expectEqualStrings("https://x.jamacloud.com/jama", (try jama.connect(testing.io, a, "https://x.jamacloud.com/jama/")).found.base);
-    try testing.expectEqualStrings("https://X.jamacloud.com", (try jama.connect(testing.io, a, null)).found.base);
+    try testing.expectEqualStrings("https://x.jamacloud.com/jama", (try jama.connect(a, testing.io, "https://x.jamacloud.com/jama/")).found.base);
+    try testing.expectEqualStrings("https://X.jamacloud.com", (try jama.connect(a, testing.io, null)).found.base);
     env.map = try environment(a, &.{ .{ "JAMA_URL", "http://x.jamacloud.com" }, .{ "JAMA_USERNAME", "me" }, .{ "JAMA_PASSWORD", "pw" } });
-    try expectContains((try jama.connect(testing.io, a, null)).failed, "over https only");
+    try expectContains((try jama.connect(a, testing.io, null)).failed, "over https only");
 }
 
 test "a Jama project imported: its items, their text as Markdown, its relationships" {

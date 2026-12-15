@@ -37,10 +37,10 @@ pub fn collect(arena: std.mem.Allocator, io: Io, root: Io.Dir, project: *const P
     for (works) |w| if (w.issue) |i| try targets.append(arena, i);
     if (targets.items.len == 0) return out;
     const known = (if (project.baseline) |name| try frozenAt(arena, io, root, project, name) else null) orelse
-        try checks.learnRefs(io, arena, root, project, targets.items, offline) orelse return out;
+        try checks.learnRefs(arena, io, root, project, targets.items, offline) orelse return out;
     out.why = known.why;
     var ignored: Report = .{ .arena = arena };
-    const overlay = try Overlay.load(io, arena, root, &ignored);
+    const overlay = try Overlay.load(arena, io, root, &ignored);
     var problems: std.ArrayList([]const u8) = .empty;
     for (works) |*w| {
         const target = w.issue orelse continue;

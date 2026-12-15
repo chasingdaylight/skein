@@ -30,7 +30,7 @@ var reachable = true;
 
 /// #1: open, assigned to ann, in milestone v1 due 2027-03-12; #2: closed,
 /// assigned to bob, no milestone
-fn fake(_: std.Io, _: std.mem.Allocator, _: *const Forge, r: Forge.Ref) anyerror!github.Answer {
+fn fake(_: std.mem.Allocator, _: std.Io, _: *const Forge, r: Forge.Ref) anyerror!github.Answer {
     if (!reachable) return .{ .unreachable_ = "no network" };
     return switch (r.number) {
         1 => .{ .found = .{ .title = "Parser", .open = true, .pull = false, .assignees = &.{"ann"}, .milestone = "v1", .due = "2027-03-12" } },

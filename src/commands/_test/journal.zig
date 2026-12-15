@@ -68,7 +68,7 @@ fn expectContains(haystack: []const u8, needle: []const u8) !void {
 /// The comments the stand-in forge was sent, each its path and JSON
 var sent: std.ArrayList([2][]const u8) = .empty;
 
-fn fakeSend(_: std.Io, arena: std.mem.Allocator, _: *const Forge, method: []const u8, path: []const u8, json: []const u8, _: []const u8) anyerror!github.Reply {
+fn fakeSend(arena: std.mem.Allocator, _: std.Io, _: *const Forge, method: []const u8, path: []const u8, json: []const u8, _: []const u8) anyerror!github.Reply {
     if (!std.mem.eql(u8, method, "POST")) return .missing;
     try sent.append(arena, .{ try arena.dupe(u8, path), try arena.dupe(u8, json) });
     return .{ .body = try arena.print("{{\"user\": {{\"login\": \"skein-bot\"}}, \"created_at\": \"2027-03-10T12:00:0{d}Z\", \"body\": \"x\"}}", .{sent.items.len}) };

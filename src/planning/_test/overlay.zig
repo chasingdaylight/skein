@@ -37,12 +37,12 @@ var assignees: []const []const u8 = &.{"ann"};
 var written: ?github.Changes = null;
 var fail_write = false;
 
-fn fake(_: std.Io, _: std.mem.Allocator, _: *const Forge, r: Forge.Ref) anyerror!github.Answer {
+fn fake(_: std.mem.Allocator, _: std.Io, _: *const Forge, r: Forge.Ref) anyerror!github.Answer {
     if (r.number != 1) return .missing;
     return .{ .found = .{ .title = "Parser", .open = true, .pull = false, .assignees = assignees, .milestone = "v1", .due = "2027-03-12" } };
 }
 
-fn fakeUpdate(_: std.Io, _: std.mem.Allocator, _: *const Forge, _: Forge.Ref, changes: github.Changes, _: []const u8) anyerror!?[]const u8 {
+fn fakeUpdate(_: std.mem.Allocator, _: std.Io, _: *const Forge, _: Forge.Ref, changes: github.Changes, _: []const u8) anyerror!?[]const u8 {
     if (fail_write) return "denied";
     written = changes;
     return null;

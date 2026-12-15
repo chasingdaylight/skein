@@ -27,7 +27,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, r: journal.Run) !Workspace.Outcome 
     var taken: usize = 0;
     var left: usize = 0;
     targets: for (r.targets) |t| {
-        const issue = try Mirror.issue(io, arena, r.ws.root, t.ref) orelse {
+        const issue = try Mirror.issue(arena, io, r.ws.root, t.ref) orelse {
             try out.print(arena, "{s}: not in the mirror ('skein mirror' copies the forge's issues); {s} takes nothing from it\n", .{ t.issue, t.task.id });
             left += 1;
             continue;
@@ -72,7 +72,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, r: journal.Run) !Workspace.Outcome 
             .refused => |why| return .{ .text = try arena.print("{s}skein: {s}; nothing taken\n", .{ out.items, why }), .status = .problems },
         };
         if (try plan_task.write(io, arena, r.ws, written)) |why| return .{ .text = try arena.print("{s}skein: {s}; nothing taken\n", .{ out.items, why }), .status = .problems };
-        try r.links.save(io, arena, r.ws.root);
+        try r.links.save(arena, io, r.ws.root);
     }
     try out.print(arena, "skein: {d} comment{s} {s} as entries of the journal, {d} not\n", .{ taken, if (taken == 1) "" else "s", if (r.dry_run) "would be taken" else "taken", left });
     return .{ .text = out.items, .status = if (left > 0) .problems else .ok };
