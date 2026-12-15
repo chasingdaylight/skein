@@ -35,15 +35,15 @@ pub const State = struct {
 pub fn state(arena: Allocator, c: *Context, ws: *const Workspace) !State {
     const w = ws.project.workflow;
     const io = c.main.io;
-    const branch = try changes.current(io, arena, c.main.root);
+    const branch = try changes.current(arena, io, c.main.root);
     const start = c.main.start_branch;
-    const target = w.branch orelse if (start) |b| (if (changes.changeOf(b)) |n| try changes.targetOf(io, arena, c.main.root, n) else b) else null;
+    const target = w.branch orelse if (start) |b| (if (changes.changeOf(b)) |n| try changes.targetOf(arena, io, c.main.root, n) else b) else null;
     return .{
         .mode = w.mode(ws.project.forge != null),
         .target = target,
         .branch = branch,
         .change = c.people.changeOf(c.login()),
-        .changes = if (target != null and branch != null) try changes.list(io, arena, c.main.root, target.?) else &.{},
+        .changes = if (target != null and branch != null) try changes.list(arena, io, c.main.root, target.?) else &.{},
         .forge = ws.project.forge != null,
         .user = if (c.user) |u| u.login else null,
     };
@@ -92,7 +92,7 @@ pub fn after(arena: Allocator, c: *Context, st: State, files: []const []const u8
     saved.change = if (st.mode == .commit) null else st.change;
     saved.branch = if (saved.change) |name| try changes.branchOf(arena, name) else st.target;
     const author = if (c.user) |u| try u.author(arena) else null;
-    switch (try changes.commit(c.site.io, arena, c.site.root, files, message, author)) {
+    switch (try changes.commit(arena, c.site.io, c.site.root, files, message, author)) {
         .commit => |id| saved.commit = id,
         .unchanged => {},
         .failed => |why| {
@@ -156,7 +156,7 @@ pub fn change(arena: Allocator, c: *Context, ws: *const Workspace, value: json.V
     if (eql(u8, action, "propose")) {
         const forge = ws.project.forge orelse return .{ .failed = "skein serve: the project names no forge to propose it on" };
         if (c.main.options.common.offline) return .{ .failed = "skein serve: proposing needs the forge: not with --offline" };
-        const done = try propose.propose(io, arena, root, &forge, target, name);
+        const done = try propose.propose(arena, io, root, &forge, target, name);
         if (done == .ok) c.people.closeChange(name);
         return done;
     }

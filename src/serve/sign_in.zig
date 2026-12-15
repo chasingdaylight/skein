@@ -127,7 +127,7 @@ fn comeBack(io: Io, arena: std.mem.Allocator, setup: Setup, people: *People, see
         return failed(arena, provider, "authorization", if (said.len > 0) try arena.print("the provider gave no code ({s})", .{said}) else "the provider gave no code (was access refused?)");
     };
     const now = seen.now;
-    return switch (try oauth.exchange(io, arena, setup.provider.?, setup.app.?, try backUrl(arena, setup), code, now, pending.again)) {
+    return switch (try oauth.exchange(arena, io, setup.provider.?, setup.app.?, try backUrl(arena, setup), code, now, pending.again)) {
         .failed => |f| failed(arena, provider, f.step, f.why),
         .user => |signed| blk: {
             var u = signed;
@@ -136,7 +136,7 @@ fn comeBack(io: Io, arena: std.mem.Allocator, setup: Setup, people: *People, see
                 if (u.at_unix < now - fresh_seconds) break :blk failed(arena, provider, "sign-in again", "the provider did not ask you to sign in again (its sign-in is older than five minutes)");
                 u.again = true;
             }
-            if (setup.forge) |f| switch (try permission.mayPush(io, arena, &f, u)) {
+            if (setup.forge) |f| switch (try permission.mayPush(arena, io, &f, u)) {
                 .yes => {},
                 .no => |why| {
                     u.may_change = false;

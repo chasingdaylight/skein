@@ -23,7 +23,7 @@ pub fn run(io: Io, a: Allocator, root: Io.Dir, project: *const Project, report: 
     const w = project.workflow;
     const save = w.save orelse return;
     // the branch checked out must be the one changes go to
-    const branch = try changes.current(io, a, root) orelse return;
+    const branch = try changes.current(a, io, root) orelse return;
     if (changes.changeOf(branch) != null) return;
     if (w.branch) |b| if (!std.mem.eql(u8, b, branch)) return;
     const since_out = try git.output(a, io, root, &.{ "log", "-1", "--format=%H", "-G", "^[[:space:]]*save[[:space:]]*=", "--", Project.config_file }) orelse return;

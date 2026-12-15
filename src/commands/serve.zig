@@ -36,7 +36,7 @@ pub fn serve(gpa: std.mem.Allocator, io: Io, options: cli.Serve) !u8 {
     defer root.close(io);
     var site: Site = .init(gpa, io, options, root);
     defer site.deinit();
-    site.start_branch = try changes.current(io, a, root);
+    site.start_branch = try changes.current(a, io, root);
     try site.refresh();
 
     const setup = switch (try setUp(a, io, options)) {
@@ -107,7 +107,7 @@ fn setUp(a: std.mem.Allocator, io: Io, options: cli.Serve) !union(enum) { ok: si
             if (id.len == 0 or secret.len == 0) return .{ .failed = "serve --sign-in: set SKEIN_OAUTH_CLIENT_ID and SKEIN_OAUTH_CLIENT_SECRET, the id and secret of an OAuth or OpenID Connect app made with the provider, whose callback is URL/_skein/oauth" };
             setup.app = .{ .id = id, .secret = secret };
             if (options.sign_in == .oidc) {
-                setup.provider = switch (try oauth.discover(io, a, options.issuer.?)) {
+                setup.provider = switch (try oauth.discover(a, io, options.issuer.?)) {
                     .ok => |p| p,
                     .failed => |why| return .{ .failed = try a.print("serve --issuer: {s}", .{why}) },
                 };

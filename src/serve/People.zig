@@ -86,7 +86,7 @@ pub fn deinit(p: *People) void {
 /// A new session for `user`, signed in at `now`; its token
 pub fn signIn(p: *People, io: Io, user: User, now: i64) Error![]const u8 {
     p.prune(now);
-    const token = try newToken(io, p.gpa);
+    const token = try newToken(p.gpa, io);
     errdefer p.gpa.free(token);
     const u = try dupeUser(p.gpa, user);
     errdefer freeUser(p.gpa, u);
@@ -127,7 +127,7 @@ pub fn begin(p: *People, io: Io, page: []const u8, again: bool, now: i64) Error!
         const kv = p.pending.fetchRemove(oldest.?).?;
         p.freePending(kv.key, kv.value);
     }
-    const state = try newToken(io, p.gpa);
+    const state = try newToken(p.gpa, io);
     errdefer p.gpa.free(state);
     const copy = try p.gpa.dupe(u8, page);
     errdefer p.gpa.free(copy);
@@ -242,7 +242,7 @@ fn freePending(p: *People, state: []const u8, w: Pending) void {
 
 /// 32 random bytes, in hexadecimal; never from a generator that is not
 /// secure, which would make sessions guessable (#505)
-fn newToken(io: Io, a: Allocator) Error![]const u8 {
+fn newToken(a: Allocator, io: Io) Error![]const u8 {
     var bytes: [32]u8 = undefined;
     try io.randomSecure(&bytes);
     return a.dupe(u8, &std.fmt.bytesToHex(bytes, .lower));

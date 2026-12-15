@@ -80,9 +80,9 @@ fn forgeConfig(arena: std.mem.Allocator, io: Io, ws: *const Workspace, forge: Fo
         .gitlab => try arena.print("{s}/api/v4", .{web}),
         .forgejo => try arena.print("{s}/api/v1", .{web}),
     };
-    const start = try changes.current(io, arena, ws.root);
+    const start = try changes.current(arena, io, ws.root);
     const branch = ws.project.workflow.branch orelse if (start != null and changes.changeOf(start) == null) start else null;
-    const prefix_out = if (try changes.ignored(io, arena, ws.root)) "" else try git.output(arena, io, ws.root, &.{ "rev-parse", "--show-prefix" }) orelse "";
+    const prefix_out = if (try changes.ignored(arena, io, ws.root)) "" else try git.output(arena, io, ws.root, &.{ "rev-parse", "--show-prefix" }) orelse "";
     const prefix = std.mem.trim(u8, prefix_out, " \r\n");
     return arena.print("{f}", .{std.json.fmt(.{
         .kind = @tagName(forge.kind),

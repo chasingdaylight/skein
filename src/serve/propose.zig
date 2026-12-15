@@ -16,7 +16,7 @@ const history = @import("../history.zig");
 const worktrees = @import("worktrees.zig");
 
 /// Says the pull request's address
-pub fn propose(io: Io, a: Allocator, root: Io.Dir, forge: *const Forge, target: []const u8, name: []const u8) !changes.Done {
+pub fn propose(a: Allocator, io: Io, root: Io.Dir, forge: *const Forge, target: []const u8, name: []const u8) !changes.Done {
     const branch = try changes.branchOf(a, name);
     switch (try git.run(a, io, root, &.{ "-c", "credential.interactive=never", "push", "--quiet", "-u", "origin", branch })) {
         .ok => {},

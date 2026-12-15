@@ -41,7 +41,7 @@ test "a proxy's header is believed from the proxy alone" {
     try testing.expect(try sign_in.gate(testing.io, arena.allocator(), setup, &people, .{ .path = "/" }, u) == null);
 }
 
-fn recorded(_: Io, _: std.mem.Allocator, r: oauth.Request) anyerror!github.Reply {
+fn recorded(_: std.mem.Allocator, _: Io, r: oauth.Request) anyerror!github.Reply {
     if (std.mem.endsWith(u8, r.url, "access_token")) return .{ .body = "{\"access_token\":\"t0ken\"}" };
     return .{ .body = "{\"login\":\"ada\",\"name\":\"Ada Lovelace\",\"email\":\"ada@example.invalid\"}" };
 }
@@ -152,7 +152,7 @@ test "through the forge: whom it does not let push may sign in, and not change a
     try testing.expect(permission.pushes(a, .github, "{\"permission\":\"write\"}"));
 }
 
-fn noToken(_: Io, _: std.mem.Allocator, _: oauth.Request) anyerror!github.Reply {
+fn noToken(_: std.mem.Allocator, _: Io, _: oauth.Request) anyerror!github.Reply {
     return .{ .body = "{\"error\":\"invalid_grant\"}" };
 }
 
@@ -177,7 +177,7 @@ test "listening beyond this computer needs a sign-in and the address people use"
 /// when the ID token says the person signed in; null: it does not say
 var now_for_test: ?i64 = 0;
 
-fn freshToken(_: Io, a: std.mem.Allocator, r: oauth.Request) anyerror!github.Reply {
+fn freshToken(a: std.mem.Allocator, _: Io, r: oauth.Request) anyerror!github.Reply {
     if (!std.mem.endsWith(u8, r.url, "/token")) return .{ .missing = {} };
     const at = if (now_for_test) |t| try a.print(",\"auth_time\":{d}", .{t}) else "";
     const claims = try a.print("{{\"sub\":\"00u1\",\"preferred_username\":\"ada\",\"name\":\"Ada\",\"email\":\"ada@example.gov\"{s}}}", .{at});

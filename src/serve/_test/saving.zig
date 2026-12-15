@@ -57,7 +57,7 @@ test "changes in worktrees of their own: two people at once, merged, abandoned" 
     try setUp(&repo, "[serve]\nsave = \"branch\"\nmaintainers = [\"carol\"]\n");
     defer repo.deinit();
     const a = repo.arena.allocator();
-    const base = (try changes.current(testing.io, a, repo.tmp.dir)).?;
+    const base = (try changes.current(a, testing.io, repo.tmp.dir)).?;
     var s: Served = undefined;
     try s.init(repo.root, repo.tmp.dir);
     defer s.deinit();
@@ -76,10 +76,10 @@ test "changes in worktrees of their own: two people at once, merged, abandoned" 
     // each in their own change, as themselves; the checkout that serves is untouched
     try has(try repo.gitOutput(&.{ "log", "--format=%s by %an <%ae>", "-1", "edit/lex-a" }), "Edit spec/lex.md by Ada Lovelace <ada@example.invalid>");
     try has(try repo.gitOutput(&.{ "log", "--format=%s by %an", "-1", "edit/lex-b" }), "Edit spec/lex.md by Bob Bobson");
-    try testing.expectEqualStrings(base, (try changes.current(testing.io, a, repo.tmp.dir)).?);
+    try testing.expectEqualStrings(base, (try changes.current(a, testing.io, repo.tmp.dir)).?);
     try has(try repo.tmp.dir.readFileAlloc(testing.io, "spec/lex.md", a, .limited(1 << 20)), "%rule[lex.a] A.\n");
     // where a change goes is known to a server started on it
-    try testing.expectEqualStrings(base, (try changes.targetOf(testing.io, a, repo.tmp.dir, "lex-a")).?);
+    try testing.expectEqualStrings(base, (try changes.targetOf(a, testing.io, repo.tmp.dir, "lex-a")).?);
     try has(try s.ask(a, ada, .get, "page", "file=spec/lex.md", ""), "\"change\":\"lex-a\"");
 
     // whom the forge does not let push changes nothing; a change is closed by who started it
@@ -114,7 +114,7 @@ test "a save committed on the branch, an approval, and a commit by someone not a
 
     const on_branch = try saveFile(a, &s, null, repo.tmp.dir, "%rule[lex.a] A, said again.\n\n%rule[lex.b] B.\n");
     try has(try repo.gitOutput(&.{ "log", "--format=%s", "-1" }), "Edit spec/lex.md");
-    const branch = (try changes.current(testing.io, a, repo.tmp.dir)).?;
+    const branch = (try changes.current(a, testing.io, repo.tmp.dir)).?;
     try has(on_branch, try a.print("\"saved\":{{\"mode\":\"commit\",\"branch\":\"{s}\",\"change\":null,\"into\":\"{s}\",\"commit\":\"{s}\",\"warning\":null}}", .{ branch, branch, std.mem.trim(u8, try repo.gitOutput(&.{ "rev-parse", "--short", "HEAD" }), " \r\n") }));
     // nothing changed: nothing to commit, and no warning
     try has(try saveFile(a, &s, null, repo.tmp.dir, "%rule[lex.a] A, said again.\n\n%rule[lex.b] B.\n"), "\"commit\":null,\"warning\":null");

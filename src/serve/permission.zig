@@ -27,7 +27,7 @@ pub const Answer = union(enum) {
 
 /// Whether `user` may push to `forge`'s repository; a forge that cannot be
 /// asked says no, with why
-pub fn mayPush(io: Io, arena: std.mem.Allocator, forge: *const Forge, user: People.User) !Answer {
+pub fn mayPush(arena: std.mem.Allocator, io: Io, forge: *const Forge, user: People.User) !Answer {
     const path = switch (forge.kind) {
         .github, .forgejo => blk: {
             if (!plain(user.login)) return .{ .no = try arena.print("the forge's login '{s}' cannot be asked about", .{user.login}) };

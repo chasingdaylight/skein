@@ -63,7 +63,7 @@ pub fn close(io: Io, a: Allocator, root: Io.Dir, name: []const u8) Allocator.Err
 /// Merges the change `name` into `target`, which the checkout at `root` is
 /// on, and deletes it
 pub fn merge(io: Io, a: Allocator, root: Io.Dir, target: []const u8, name: []const u8) Allocator.Error!Done {
-    const on = try changes.current(io, a, root) orelse return .{ .failed = "the project is not in a git checkout" };
+    const on = try changes.current(a, io, root) orelse return .{ .failed = "the project is not in a git checkout" };
     if (!std.mem.eql(u8, on, target)) return .{ .failed = try a.print("the checkout that serves is on {s}, and changes go to {s}: nothing was merged", .{ on, target }) };
     const branch = try changes.branchOf(a, name);
     switch (try git.run(a, io, root, &.{ "merge", "--quiet", "--no-ff", "-m", try a.print("Merge change {s}", .{name}), branch })) {
@@ -91,7 +91,7 @@ pub fn abandon(io: Io, a: Allocator, root: Io.Dir, name: []const u8) Allocator.E
 /// when it has one; why it could not, or null
 pub fn pull(io: Io, a: Allocator, root: Io.Dir, target: []const u8) Allocator.Error!?[]const u8 {
     if (try git.output(a, io, root, &.{ "rev-parse", "--abbrev-ref", try a.print("{s}@{{upstream}}", .{target}) }) == null) return null;
-    const on = try changes.current(io, a, root) orelse return null;
+    const on = try changes.current(a, io, root) orelse return null;
     if (!std.mem.eql(u8, on, target)) return null;
     return switch (try git.run(a, io, root, &.{ "-c", "credential.interactive=never", "pull", "--quiet", "--ff-only" })) {
         .ok => null,

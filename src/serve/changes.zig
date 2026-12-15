@@ -18,15 +18,15 @@ pub const Done = union(enum) {
 /// The branch checked out; null when none is (a detached HEAD), there is
 /// no git, or git ignores the project's directory (the repository is
 /// another's, as a test's directory in a build cache)
-pub fn current(io: Io, a: Allocator, root: Io.Dir) Allocator.Error!?[]const u8 {
-    if (try ignored(io, a, root)) return null;
+pub fn current(a: Allocator, io: Io, root: Io.Dir) Allocator.Error!?[]const u8 {
+    if (try ignored(a, io, root)) return null;
     const out = try git.output(a, io, root, &.{ "symbolic-ref", "--quiet", "--short", "HEAD" }) orelse return null;
     const name = std.mem.trim(u8, out, " \r\n");
     return if (name.len > 0) name else null;
 }
 
 /// Whether git ignores the directory `root`: its repository is another's
-pub fn ignored(io: Io, a: Allocator, root: Io.Dir) Allocator.Error!bool {
+pub fn ignored(a: Allocator, io: Io, root: Io.Dir) Allocator.Error!bool {
     return try git.run(a, io, root, &.{ "check-ignore", "-q", "." }) == .ok;
 }
 
@@ -39,7 +39,7 @@ pub fn changeOf(branch: ?[]const u8) ?[]const u8 {
 pub const Change = struct { name: []const u8, commits: usize };
 
 /// The changes there are, with how many commits each has that `target` has not
-pub fn list(io: Io, a: Allocator, root: Io.Dir, target: []const u8) Allocator.Error![]const Change {
+pub fn list(a: Allocator, io: Io, root: Io.Dir, target: []const u8) Allocator.Error![]const Change {
     var out: std.ArrayList(Change) = .empty;
     const refs = try git.output(a, io, root, &.{ "for-each-ref", "--format=%(refname:short)", "refs/heads/" ++ Workflow.change_prefix }) orelse return out.items;
     var lines = std.mem.tokenizeAny(u8, refs, "\r\n");
@@ -59,7 +59,7 @@ pub const Committed = union(enum) {
 };
 
 /// Commits `files` alone, with `message`, as `author` when given (`Name <email>`)
-pub fn commit(io: Io, a: Allocator, root: Io.Dir, files: []const []const u8, message: []const u8, author: ?[]const u8) Allocator.Error!Committed {
+pub fn commit(a: Allocator, io: Io, root: Io.Dir, files: []const []const u8, message: []const u8, author: ?[]const u8) Allocator.Error!Committed {
     // a save that changed nothing has nothing to commit
     var status: std.ArrayList([]const u8) = .empty;
     try status.appendSlice(a, &.{ "status", "--porcelain", "--" });
@@ -86,7 +86,7 @@ pub fn commit(io: Io, a: Allocator, root: Io.Dir, files: []const []const u8, mes
 }
 
 /// The branch the change `name` goes to, as recorded when it was started
-pub fn targetOf(io: Io, a: Allocator, root: Io.Dir, name: []const u8) Allocator.Error!?[]const u8 {
+pub fn targetOf(a: Allocator, io: Io, root: Io.Dir, name: []const u8) Allocator.Error!?[]const u8 {
     const out = try git.output(a, io, root, &.{ "config", try a.print("branch.{s}.skein-target", .{try branchOf(a, name)}) }) orelse return null;
     const t = std.mem.trim(u8, out, " \r\n");
     return if (t.len > 0) t else null;
@@ -94,7 +94,7 @@ pub fn targetOf(io: Io, a: Allocator, root: Io.Dir, name: []const u8) Allocator.
 
 /// Who started the change `name`, as recorded when it was; null when
 /// nobody was signed in, or it was started before Skein recorded it
-pub fn ownerOf(io: Io, a: Allocator, root: Io.Dir, name: []const u8) Allocator.Error!?[]const u8 {
+pub fn ownerOf(a: Allocator, io: Io, root: Io.Dir, name: []const u8) Allocator.Error!?[]const u8 {
     const out = try git.output(a, io, root, &.{ "config", try a.print("branch.{s}.skein-owner", .{try branchOf(a, name)}) }) orelse return null;
     const t = std.mem.trim(u8, out, " \r\n");
     return if (t.len > 0) t else null;
