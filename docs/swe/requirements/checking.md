@@ -46,3 +46,6 @@ A warning shall say what could not be checked. It is shown with the problems, as
 
 %req[check.formats]
 `skein check --format github` shall write each problem and warning as a GitHub Actions workflow command (`::error file=...,line=...,col=...,title=skein::message`), which shows it on its line of a pull request, and `--format gitlab` as a GitLab Code Quality report, a JSON array of findings with a description, a severity (`major` for a problem, `minor` for a warning), a fingerprint and the file and line, which a job keeps as an artifact. Both go to standard output, and the exit status is that of `check`.
+
+%req[check.performance]
+`skein check` and `skein coverage --results results.toml` of a project of 20,000 requirements in 100 documents, with 5,000 test files citing four of them each and a result for each test file (the project `tools/bench/large-project.sh` writes), shall each finish within 3 seconds, as the released Linux program (`ReleaseSafe`) on CI's Linux runner. No user needs it yet: it makes the performance measured against a limit (SWE-199). (emanspeaks, 2026-12-06, on #441; #449.)

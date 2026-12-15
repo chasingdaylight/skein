@@ -14,6 +14,7 @@ The measurements of Skein and its work (%[SWE-090], %[SWE-093], %[SWE-094]), aft
 - **Work:** the issues of each milestone, open and closed, and their status in the Roadmap; the releases made.
 - **The plan:** the forecast of the cost and the schedule to v1.0.0 against the actuals, at each release ([cost and schedule](estimates.md)).
 - **Tests:** the tests run and passed in each CI run, on each platform.
+- **Performance:** the time of `skein check` and `skein coverage` on a large project, in each full CI run's job "Compile", against the limit of %[check.performance].
 
 ## Functionality and quality
 

@@ -112,6 +112,19 @@ pub fn build(b: *std.Build) void {
     b.step("pdftext", "Write the text of a PDF: -- FILE.pdf OUT.txt").dependOn(&pdf_run.step);
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = pdf })).step);
 
+    // the time of check and coverage on a large project, against its limit (#449)
+    const bench = b.createModule(.{
+        .root_source_file = b.path("tools/bench/__main__.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    const bench_run = b.addRunArtifact(b.addExecutable(.{ .name = "bench", .root_module = bench }));
+    bench_run.addPassthruArgs();
+    // the project it times is not an input of the step
+    bench_run.has_side_effects = true;
+    b.step("bench", "Time check and coverage on a large project: -- SKEIN DIR [SECONDS]").dependOn(&bench_run.step);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = bench })).step);
+
     // the rules of the coding standard that the compiler and the analyzers leave
     const codestyle = b.createModule(.{
         .root_source_file = b.path("tools/codestyle/__main__.zig"),
