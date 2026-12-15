@@ -12,6 +12,8 @@ pub fn build(b: *std.Build) void {
     options.addOptionPathUntracked("examples_dir", b.path("examples"));
     options.addOptionPathUntracked("templates_dir", b.path("templates"));
     // for the test that the VS Code extension's TaskJuggler grammar is the one written
+    // for the test that the release's SBOM matches the components table (#493)
+    options.addOptionPathUntracked("root_dir", b.path("."));
     options.addOptionPathUntracked("textmate_grammar", b.path("editors/vscode/syntaxes/taskjuggler.tmLanguage.json"));
 
     // the templates, built into the program
@@ -82,6 +84,22 @@ pub fn build(b: *std.Build) void {
     const textmate_run = b.addRunArtifact(b.addExecutable(.{ .name = "textmate", .root_module = textmate }));
     textmate_run.setCwd(b.path("."));
     b.step("textmate", "Write the VS Code extension's TaskJuggler grammar from Skein's keywords").dependOn(&textmate_run.step);
+
+    // the release's software bill of materials, written by CI's release job (#493)
+    const sbom = b.createModule(.{
+        .root_source_file = b.path("tools/sbom/__main__.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    sbom.addOptions("build_options", options);
+    const sbom_run = b.addRunArtifact(b.addExecutable(.{ .name = "sbom", .root_module = sbom }));
+    sbom_run.setCwd(b.path("."));
+    sbom_run.addPassthruArgs();
+    b.step("sbom", "Write the release's SBOM: -- OUT.spdx.json COMMIT CREATED").dependOn(&sbom_run.step);
+    const sbom_tests = b.addRunArtifact(b.addTest(.{ .root_module = sbom }));
+    // it reads the repository's files, which are not inputs of the step
+    sbom_tests.has_side_effects = true;
+    test_step.dependOn(&sbom_tests.step);
 
     // the text of a PDF, for the generators of templates from standards published as PDF
     const pdf = b.createModule(.{

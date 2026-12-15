@@ -77,7 +77,7 @@ How Skein meets each practice of the SSDF (SWE-156), in its order. A practice no
 | PO.5 Secure environments | CI runs on GitHub's hosted runners, a fresh machine per job, with every action pinned to a commit; secret scanning with push protection is on; the agents' GitHub access is an app's, with tokens that last an hour. | |
 | PS.1 Protect the code | `main` takes only pull requests whose CI passed; neither `main` nor `dev` can be deleted or rewritten. | |
 | PS.2 Integrity of releases | Each release has `SHA256SUMS`, its GPG signature and GitHub's attestations, and code-signed programs ([configuration management plan](scmp.md)); its notes say what it is not signed with. The Action checks what it downloads, and `tools/verify-release.sh` does the same for anyone. | |
-| PS.3 Archive and provenance | Releases and their tags stay on GitHub; the attestations are their provenance. A software bill of materials is to come. | #493 |
+| PS.3 Archive and provenance | Releases and their tags stay on GitHub; the attestations are their provenance. Each release carries its software bill of materials in SPDX 2.3, summed and attested with its files, which names every component that ships (%[release.sbom]). | |
 | PW.1 Design for security | The surfaces above; local by default; no shell; nothing fetched at build or run time but the repositories a project declares. | |
 | PW.2 Design review | The release review, by someone other than the author of each change, with this assessment; Copilot's review for changes to sign-in, signing and releases ([peer reviews](peer-reviews.md)). | |
 | PW.4 Components | The components are listed, tested and watched ([development plan](sdp.md), components; `tools/agent/components.sh`). | |

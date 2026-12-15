@@ -1116,6 +1116,17 @@ jobs:
           n=$(grep -c '^## ' "$report")
           [ "$n" -ge 7 ] || { echo "::error::the test report has $n sections"; exit 1; }
 
+      - uses: randyos-org/setup-zig@bd9719185e5350e25dfaed832f37f7e869f47469  # node24: v2.2.1 on Node.js 24, until upstream releases it
+        with:
+          version: ${{ env.ZIG_VERSION }}
+
+      # the software bill of materials (#493), dated by the commit so that it is the same for the same commit
+      - name: The SBOM
+        run: |
+          created=$(TZ=UTC git show -s --format=%cd --date=format-local:%Y-%m-%dT%H:%M:%SZ "$SHA")
+          zig build sbom -- "dist/skein-v$VERSION.spdx.json" "$SHA" "$created"
+          grep -q '"spdxVersion": "SPDX-2.3"' "dist/skein-v$VERSION.spdx.json"
+
       - name: The sums of the release files
         run: (cd dist && sha256sum -- * > SHA256SUMS)
 

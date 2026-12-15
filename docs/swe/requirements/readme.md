@@ -28,6 +28,7 @@ A requirement that names no status is implemented, and is cited by a test. One m
 | [forge](forge.md) | Issues and pull requests on the forge, the mirror, GitLab's requirements and Jama Connect. |
 | [templates](templates.md) | Templates built into Skein. |
 | [importing](importing.md) | `import doorstop`, `csv`, `reqif`, `jama`, `gitlab-requirements`. |
+| [releases](releases.md) | What each release carries: its software bill of materials. |
 | [planned](planned.md) | What is to come. |
 
 How these are written: one requirement, one paragraph, one marker. An ID says what the requirement is about and never changes. A requirement that is dropped keeps its marker, with the status `removed`. A change to a requirement is made by a pull request, and merging the pull request accepts the change.

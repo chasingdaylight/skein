@@ -18,6 +18,7 @@ The release is named by its version and tagged `vX.Y.Z` on the commit it was bui
 - `skein` for Linux, macOS and Windows on x86-64 and ARM64 (archives), and for WebAssembly (`wasm32-wasi`);
 - the VS Code extension: one package per platform, with that platform's `skein`, and a universal one without it; also published to the Visual Studio Marketplace and Open VSX;
 - the GitHub Action, `chasingdaylight/skein` at the tag, listed in the GitHub Marketplace;
+- its software bill of materials, `skein-vVERSION.spdx.json` (SPDX 2.3): the program, Zig's standard library and mermaid.js, and the extension with its npm packages, each with its version and license;
 - `SHA256SUMS` of the files; and, when the release's signing is turned on, a detached GPG signature of it (the key is `SIGNING-KEY.asc` in the repository) and build attestations.
 
 The life-cycle data that defines a release is the repository at its tag: these documents, the requirements, the tests and their CI run.
