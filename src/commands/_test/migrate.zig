@@ -79,7 +79,7 @@ const Run = struct {
     }
 
     fn migrated(self: *Run, write_it: bool, single_file: bool) ![]const u8 {
-        const said = try migrate.run(testing.io, self.arena.allocator(), .{ .common = .{ .root = self.root }, .write = write_it, .single_file = single_file });
+        const said = try migrate.run(self.arena.allocator(), testing.io, .{ .common = .{ .root = self.root }, .write = write_it, .single_file = single_file });
         try testing.expectEqual(.ok, said.status);
         return said.text;
     }
@@ -178,7 +178,7 @@ test "a project with a plan already is refused" {
     try r.init(as_of ++ "file = \"plan.tjp\"\n");
     defer r.deinit();
     try r.write("plan.tjp", "project p \"P\" 2027-03-01 - 2027-06-01\n");
-    const said = try migrate.run(testing.io, r.arena.allocator(), .{ .common = .{ .root = r.root }, .write = true });
+    const said = try migrate.run(r.arena.allocator(), testing.io, .{ .common = .{ .root = r.root }, .write = true });
     try testing.expectEqual(.misuse, said.status);
     try expectContains(said.text, "the plan is plan.tjp already");
 }

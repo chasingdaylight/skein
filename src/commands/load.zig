@@ -14,7 +14,7 @@ const planning_forge = @import("../planning/forge.zig");
 const tracking = @import("../planning/tracking.zig");
 const planning_load = @import("../planning/load.zig");
 
-pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Load) !Workspace.Outcome {
+pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Load) !Workspace.Outcome {
     var ws = switch (try Workspace.open(io, arena, options.common)) {
         .ok => |ws| ws,
         .failed => |outcome| return outcome,

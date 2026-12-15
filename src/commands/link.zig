@@ -12,7 +12,7 @@ const Workspace = @import("Workspace.zig");
 const cli = @import("../cli.zig");
 const link_plan = @import("link_plan.zig");
 
-pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Link) !Workspace.Outcome {
+pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Link) !Workspace.Outcome {
     var ws = switch (try Workspace.open(io, arena, options.common)) {
         .ok => |ws| ws,
         .failed => |outcome| return outcome,
@@ -44,7 +44,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Link) !Workspace.Outco
     }
 
     // a task of the plan alone: its attribute of the link type
-    if (item.inPlan()) switch (try link_plan.add(io, arena, &ws, item, link_type.name, options.to)) {
+    if (item.inPlan()) switch (try link_plan.add(arena, io, &ws, item, link_type.name, options.to)) {
         .refused => |why| return misuse(arena, "{s}: {s}", .{ item.id, why }),
         .file => return .{ .text = try arena.print("skein: {s} {s} {s}\n", .{ item.id, link_type.name, options.to }) },
     };

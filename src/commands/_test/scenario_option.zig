@@ -13,7 +13,7 @@ const Run = plan_time.Run;
 fn load(r: *Run, scenario: ?[]const u8) ![]const u8 {
     const a = r.arena.allocator();
     const root = try r.tmp.dir.realPathFileAlloc(testing.io, ".", a);
-    return (try load_command.run(testing.io, a, .{ .common = .{ .root = root, .scenario = scenario } })).text;
+    return (try load_command.run(a, testing.io, .{ .common = .{ .root = root, .scenario = scenario } })).text;
 }
 
 test "--scenario reads the plan's scenario of that name; one not there or not active is refused" {

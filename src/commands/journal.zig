@@ -59,8 +59,8 @@ pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Journal) !Workspace.Ou
     };
     const r: Run = .{ .ws = &ws, .model = &plan.model, .plan_file = plan.file, .forge = &forge, .links = &links, .targets = targets, .dry_run = options.dry_run };
     return switch (options.direction) {
-        .post => journal_post.run(io, arena, r),
-        .take => journal_take.run(io, arena, r),
+        .post => journal_post.run(arena, io, r),
+        .take => journal_take.run(arena, io, r),
     };
 }
 

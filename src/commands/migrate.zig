@@ -12,7 +12,7 @@ const cli = @import("../cli.zig");
 const git = @import("../git.zig");
 const migrate_plan = @import("../migrate/plan.zig");
 
-pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Migrate) !Workspace.Outcome {
+pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Migrate) !Workspace.Outcome {
     var ws = switch (try Workspace.open(io, arena, options.common)) {
         .ok => |ws| ws,
         .failed => |outcome| return outcome,
@@ -25,7 +25,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Migrate) !Workspace.Ou
         .refused => |why| return .{ .text = try arena.print("skein: migrate plan: {s}\n", .{why}), .status = .misuse },
     };
     if (options.write) {
-        if (try uncommitted(io, arena, ws.root, m)) |files| return .{
+        if (try uncommitted(arena, io, ws.root, m)) |files| return .{
             .text = try arena.print("skein: migrate plan: these files it changes have changes not committed; commit or stash them first:\n{s}", .{files}),
             .status = .misuse,
         };
@@ -57,7 +57,7 @@ fn writeFile(io: Io, root: Io.Dir, f: migrate_plan.File) !void {
 
 /// `git status` of the files `m` touches, when any has changes not
 /// committed; null when none has, or outside a repository
-fn uncommitted(io: Io, arena: std.mem.Allocator, root: Io.Dir, m: migrate_plan.Migration) !?[]const u8 {
+fn uncommitted(arena: std.mem.Allocator, io: Io, root: Io.Dir, m: migrate_plan.Migration) !?[]const u8 {
     var args: std.ArrayList([]const u8) = .empty;
     try args.appendSlice(arena, &.{ "status", "--porcelain", "--untracked-files=all", "--" });
     for (m.writes) |f| try args.append(arena, f.path);

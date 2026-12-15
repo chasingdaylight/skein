@@ -57,7 +57,7 @@ pub fn call(io: Io, a: Allocator, root: []const u8, name: []const u8, args: json
         return outcome(a, try diff.run(a, io, .{ .common = common, .revisions = revisions, .impact = true, .json = true }), true);
     }
     if (std.mem.eql(u8, name, "new")) return outcome(a, try new.run(io, a, .{ .common = common, .type_name = text(args, "type") orelse return missing(a, "type"), .id = text(args, "id"), .to = text(args, "to") }), false);
-    if (std.mem.eql(u8, name, "link")) return outcome(a, try link.run(io, a, .{
+    if (std.mem.eql(u8, name, "link")) return outcome(a, try link.run(a, io, .{
         .common = common,
         .from = text(args, "from") orelse return missing(a, "from"),
         .type_name = text(args, "type") orelse return missing(a, "type"),

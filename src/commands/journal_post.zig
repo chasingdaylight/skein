@@ -23,7 +23,7 @@ pub var send: *const fn (std.mem.Allocator, Io, *const Forge, []const u8, []cons
 /// Between writes to GitHub, which limits how fast content is created
 pub var pause: Io.Duration = .fromSeconds(1);
 
-pub fn run(io: Io, arena: std.mem.Allocator, r: journal.Run) !Workspace.Outcome {
+pub fn run(arena: std.mem.Allocator, io: Io, r: journal.Run) !Workspace.Outcome {
     const git_dir = history.gitDir(arena, io, r.ws.root) catch return journal.misuse(arena, "this is no git repository", .{});
     const body_path = try Io.Dir.path.join(arena, &.{ git_dir, "skein", "forge", "comment.json" });
     const lab = r.forge.kind == .gitlab;

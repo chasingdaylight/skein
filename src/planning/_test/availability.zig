@@ -110,7 +110,7 @@ test "effort is finished when its people have put it in: half time takes twice a
     // 13:00, and ben works from then, then on Monday (#472)
     try expectContains(out, "[items.\"t.b\"]\nstart = 2027-03-12\nstart_time = \"13:00\"\nfinish = 2027-03-15\nend_time = \"13:00\"\n");
     try expectContains(try r.check(), "no problems");
-    const load = (try load_command.run(testing.io, r.arena.allocator(), .{ .common = .{ .root = r.root } })).text;
+    const load = (try load_command.run(r.arena.allocator(), testing.io, .{ .common = .{ .root = r.root } })).text;
     try expectContains(load, "ann\n  2027-W09  2027-03-01    20.0 h of  20.0 h\n  2027-W10  2027-03-08    20.0 h of  20.0 h\n");
 }
 

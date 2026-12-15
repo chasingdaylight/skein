@@ -92,7 +92,7 @@ test "the cost of work: its booked hours at its people's rates, in the schedule 
     try expectContains(out, "hours = 8.0\ncost = 80.00\n");
     try expectContains(try r.check(), "no problems");
 
-    const load = (try load_command.run(testing.io, a, .{ .common = .{ .root = r.root } })).text;
+    const load = (try load_command.run(a, testing.io, .{ .common = .{ .root = r.root } })).text;
     try expectContains(load, "ann\n  2027-W09  2027-03-01    16.0 h of  40.0 h  1280.00 EUR\n");
 
     // what was spent, against what is planned

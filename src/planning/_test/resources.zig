@@ -85,7 +85,7 @@ const Run = struct {
     }
 
     fn load(self: *Run, json: bool) ![]const u8 {
-        return (try load_command.run(testing.io, self.arena.allocator(), .{ .common = .{ .root = self.root }, .json = json })).text;
+        return (try load_command.run(self.arena.allocator(), testing.io, .{ .common = .{ .root = self.root }, .json = json })).text;
     }
 };
 

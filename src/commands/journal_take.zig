@@ -19,7 +19,7 @@ const edit = @import("../taskjuggler/edit/edit.zig");
 const journal = @import("journal.zig");
 const plan_task = @import("../edit/plan_task.zig");
 
-pub fn run(io: Io, arena: std.mem.Allocator, r: journal.Run) !Workspace.Outcome {
+pub fn run(arena: std.mem.Allocator, io: Io, r: journal.Run) !Workspace.Outcome {
     var files: Files = .{ .io = io, .root = r.ws.root };
     const opened = try files.open(arena, r.plan_file) orelse return journal.misuse(arena, "cannot read the plan {s}", .{r.plan_file});
     var changes: std.ArrayList(edit.Change) = .empty;
