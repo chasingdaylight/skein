@@ -1,7 +1,7 @@
 //! A standard skein provides, opened in the editor: its items are at a
 //! `skein-standard` URI, whose text the server gives (#495).
 
-// req: templates.standards-provided
+// req: templates.standards-provided, lsp.standards
 const std = @import("std");
 const testing = std.testing;
 const Io = std.Io;

@@ -108,7 +108,8 @@ fn retire(arena: std.mem.Allocator, io: Io, root: Io.Dir, all: []const Template.
         return;
     };
     // the directory of the standards, when nothing else is in it
-    // zwanzig-disable-next-line swallowed-error -- a directory that holds more stays
+    // ziglint-ignore: Z026 a directory that holds more stays
+    // zwanzig-disable-next-line empty-catch-engine -- a directory that holds more stays
     if (Io.Dir.path.dirnamePosix(dir)) |parent| root.deleteDir(io, parent) catch {};
     try report.warn(dir, 0, 0, "removed {s}, the copy an earlier skein wrote: skein provides the standard without one", .{dir});
 }
@@ -118,7 +119,8 @@ fn retire(arena: std.mem.Allocator, io: Io, root: Io.Dir, all: []const Template.
 /// are the project's to commit. False when it cannot.
 fn write(arena: std.mem.Allocator, io: Io, root: Io.Dir, all: []const Template.File, dir: []const u8, at: []const u8) std.mem.Allocator.Error!bool {
     const marker = try arena.print("{s}/.gitignore", .{at});
-    // zwanzig-disable-next-line swallowed-error -- a .gitignore that stays keeps the copies out of git, nothing worse
+    // ziglint-ignore: Z026 a .gitignore that stays keeps the copies out of git, nothing worse
+    // zwanzig-disable-next-line empty-catch-engine -- a .gitignore that stays keeps the copies out of git, nothing worse
     if (try same(arena, io, root, marker, ignore)) root.deleteFile(io, marker) catch {};
     for (all) |f| {
         const from = f.path[prefix.len..];
