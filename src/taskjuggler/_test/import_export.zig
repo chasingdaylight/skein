@@ -35,7 +35,7 @@ fn importInto(a: std.mem.Allocator, dir: std.Io.Dir, file: []const u8) ![]const 
 
 fn schedule(a: std.mem.Allocator, dir: std.Io.Dir) ![]const u8 {
     const root = try dir.realPathFileAlloc(testing.io, ".", a);
-    try testing.expectEqual(.ok, (try schedule_command.run(testing.io, a, .{ .common = .{ .root = root } })).status);
+    try testing.expectEqual(.ok, (try schedule_command.run(a, testing.io, .{ .common = .{ .root = root } })).status);
     return read(a, dir, ".skein/schedule.toml");
 }
 

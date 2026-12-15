@@ -28,7 +28,7 @@ const schedule = @import("../planning/schedule.zig");
 const scenario_schedules = @import("../planning/scenario_schedules.zig");
 const stored = @import("../planning/stored.zig");
 
-pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Schedule) !Workspace.Outcome {
+pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Schedule) !Workspace.Outcome {
     var ws = switch (try Workspace.open(io, arena, options.common)) {
         .ok => |ws| ws,
         .failed => |outcome| return outcome,
@@ -104,7 +104,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Schedule) !Workspace.O
     }
     try out.print(arena, "; wrote {s}\n", .{try std.mem.join(arena, ", ", files.items)});
     if (options.baseline orelse ws.project.schedule_baseline) |name| {
-        const result = try earnedOf(io, arena, &ws, works, all, name, options.common.offline) orelse return noBaseline(arena, name);
+        const result = try earnedOf(arena, io, &ws, works, all, name, options.common.offline) orelse return noBaseline(arena, name);
         if (options.json) return .{ .text = try earned_report.json(arena, result, name, all.currency) };
         try out.appendSlice(arena, try earned_report.text(arena, result, name, all.currency));
     } else if (options.json) return .{ .text = "skein: --json gives earned value, which takes a baseline: --baseline NAME or [schedule] baseline\n", .status = .misuse };
@@ -116,7 +116,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Schedule) !Workspace.O
 
 /// Earned value against the baseline `name` as of the plan's day, else
 /// today; null when there is no such baseline
-pub fn earnedOf(io: Io, arena: std.mem.Allocator, ws: *Workspace, works: []const Work, all: *const Resources, name: []const u8, offline: bool) !?earned.Result {
+pub fn earnedOf(arena: std.mem.Allocator, io: Io, ws: *Workspace, works: []const Work, all: *const Resources, name: []const u8, offline: bool) !?earned.Result {
     const as_of = ws.project.schedule_as_of orelse if (ws.project.schedule_now) |m| Clock.dayOf(m) else todayOf(io);
     const base = try baseline_schedule.load(arena, io, ws.root, &ws.project, &ws.graph, offline, name) orelse return null;
     const logged = (try Time.load(arena, io, ws.root, &ws.report)).all.items;

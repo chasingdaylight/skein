@@ -164,7 +164,7 @@ test "models and simulations under NASA-STD-7009B, with their factors in a list"
 
     // `list model columns=...`: the example model with its criticality
     const out_dir = try std.Io.Dir.path.join(a, &.{ root, "out" });
-    try testing.expectEqual(.ok, (try render_command.run(testing.io, a, .{ .common = .{ .root = root }, .out = out_dir })).status);
+    try testing.expectEqual(.ok, (try render_command.run(a, testing.io, .{ .common = .{ .root = root }, .out = out_dir })).status);
     const page = try tmp.dir.readFileAlloc(testing.io, "out/docs/swe/models.md", a, .limited(1 << 20));
     try expectContains(page, "| Item | Status | Consequence | Influence | Criticality | Intended_use |\n");
     try expectContains(page, "[`MDL-001`](#MDL-001) | planned | III | 4 | red | Predict the peak load on the bracket during ascent |");
@@ -185,7 +185,7 @@ test "AI risk management under the NIST AI RMF, with its inventory in a list" {
     try expectContains((try coverage_command.run(a, testing.io, .{ .common = .{ .root = root } })).text, "ai-rmf-addresses links to ai-rmf items: 0 of 72");
 
     const out_dir = try std.Io.Dir.path.join(a, &.{ root, "out" });
-    try testing.expectEqual(.ok, (try render_command.run(testing.io, a, .{ .common = .{ .root = root }, .out = out_dir })).status);
+    try testing.expectEqual(.ok, (try render_command.run(a, testing.io, .{ .common = .{ .root = root }, .out = out_dir })).status);
     const page = try tmp.dir.readFileAlloc(testing.io, "out/docs/swe/ai-inventory.md", a, .limited(1 << 20));
     try expectContains(page, "| Item | Status | Ai_kind | Third_party | Risk_tier | Purpose |\n");
     try expectContains(page, "[`AIS-001`](#AIS-001) | planned | generative | yes | moderate | Summarize anomaly reports for the review board |");
@@ -235,7 +235,7 @@ test "IT project management under NPR 7120.7A: the matrix is expected of the kin
 
     // the reviews in a list
     const out_dir = try std.Io.Dir.path.join(a, &.{ root, "out" });
-    try testing.expectEqual(.ok, (try render_command.run(testing.io, a, .{ .common = .{ .root = root }, .out = out_dir })).status);
+    try testing.expectEqual(.ok, (try render_command.run(a, testing.io, .{ .common = .{ .root = root }, .out = out_dir })).status);
     const page = try tmp.dir.readFileAlloc(testing.io, "out/docs/swe/it-life-cycle.md", a, .limited(1 << 20));
     try expectContains(page, "[`ITR-001`](#ITR-001) | SRR | planned | 2027-03-01 | SE DA |");
 }
@@ -325,7 +325,7 @@ test "NPR 7150.2D brings along the standards it defers to, by its options" {
     // class C: software assurance and the safety-critical determination come along
     try set(tmp.dir, a, config, "\"class\" = \"C\"");
     try expectContains((try check_command.run(a, testing.io, .{ .root = root })).text, "the template nasa-std-8739.8b, which npr7150.2d brings along, has none of its 6 documents in docs/swe/");
-    try expectContains((try template_command.run(testing.io, a, .{ .common = .{ .root = root }, .what = .documents })).text, "6 documents of nasa-std-8739.8b, which npr7150.2d brings along");
+    try expectContains((try template_command.run(a, testing.io, .{ .common = .{ .root = root }, .what = .documents })).text, "6 documents of nasa-std-8739.8b, which npr7150.2d brings along");
     _ = try tmp.dir.readFileAlloc(testing.io, "docs/swe/safety-criticality.md", a, .limited(1 << 16));
     _ = try tmp.dir.readFileAlloc(testing.io, "standards/nasa-std-8739.8b/tasks.md", a, .limited(1 << 20));
     try expectContains((try check_command.run(a, testing.io, .{ .root = root })).text, "no problems");
@@ -335,7 +335,7 @@ test "NPR 7150.2D brings along the standards it defers to, by its options" {
     all = try std.mem.replaceOwned(u8, a, all, "\"models-and-simulations\" = \"false\"", "\"models-and-simulations\" = \"true\"");
     all = try std.mem.replaceOwned(u8, a, all, "\"crewed\" = \"false\"", "\"crewed\" = \"true\"");
     try set(tmp.dir, a, all, "\"class\" = \"A\"");
-    try expectContains((try template_command.run(testing.io, a, .{ .common = .{ .root = root }, .what = .documents })).text, "of npr7120.5f, which npr7150.2d brings along");
+    try expectContains((try template_command.run(a, testing.io, .{ .common = .{ .root = root }, .what = .documents })).text, "of npr7120.5f, which npr7150.2d brings along");
     for ([_][]const u8{ "npr7120.5f", "npr7123.1d", "nasa-std-7009b", "human-rating" }) |t| {
         _ = try tmp.dir.readFileAlloc(testing.io, try a.print("standards/{s}/.gitignore", .{t}), a, .limited(1 << 16));
     }
@@ -349,7 +349,7 @@ test "NPR 7150.2D brings along the standards it defers to, by its options" {
     try set(tmp2.dir, a, config, "\"class\" = \"F\"");
     try testing.expect(std.mem.find(u8, (try check_command.run(a, testing.io, .{ .root = root2 })).text, "brings along") == null);
 
-    const shown = (try template_command.run(testing.io, a, .{ .what = .show, .name = "npr7150.2d" })).text;
+    const shown = (try template_command.run(a, testing.io, .{ .what = .show, .name = "npr7150.2d" })).text;
     try expectContains(shown, "Brings along:\n  nasa-std-8739.8b, when class is A or B or C or D or E: SWE-022");
 }
 
@@ -367,7 +367,7 @@ test "the templates' documents in the directory [project] documents names" {
     try tmp.dir.writeFile(testing.io, .{ .sub_path = ".skein/config.toml", .data = config });
 
     try expectContains((try check_command.run(a, testing.io, .{ .root = root })).text, "the template nasa-std-8739.8b, which npr7150.2d brings along, has none of its 6 documents in plans/");
-    try expectContains((try template_command.run(testing.io, a, .{ .common = .{ .root = root }, .what = .documents })).text, "documents of nasa-std-8739.8b, which npr7150.2d brings along");
+    try expectContains((try template_command.run(a, testing.io, .{ .common = .{ .root = root }, .what = .documents })).text, "documents of nasa-std-8739.8b, which npr7150.2d brings along");
     _ = try tmp.dir.readFileAlloc(testing.io, "plans/safety-criticality.md", a, .limited(1 << 16));
     try testing.expectError(error.FileNotFound, tmp.dir.readFileAlloc(testing.io, "docs/swe/safety-criticality.md", a, .limited(1 << 16)));
     try testing.expect(std.mem.find(u8, (try check_command.run(a, testing.io, .{ .root = root })).text, "brings along") == null);
@@ -394,7 +394,7 @@ test "a project that names no place for its documents and has them in docs/, as 
     try expectContains(checked, "the documents of npr7150.2d and nasa-std-8739.8b are in docs/, where they were before v0.3.0: move them to docs/swe/, or give documents = \"docs\" in [project]");
     try testing.expect(std.mem.find(u8, checked, "brings along") == null);
     // the others are written beside them, and none twice
-    try expectContains((try template_command.run(testing.io, a, .{ .common = .{ .root = root }, .what = .documents })).text, "5 documents of nasa-std-8739.8b, which npr7150.2d brings along");
+    try expectContains((try template_command.run(a, testing.io, .{ .common = .{ .root = root }, .what = .documents })).text, "5 documents of nasa-std-8739.8b, which npr7150.2d brings along");
     try testing.expectError(error.FileNotFound, tmp.dir.access(testing.io, "docs/swe", .{}));
     _ = try tmp.dir.readFileAlloc(testing.io, "docs/sa-rmm.md", a, .limited(1 << 20));
 
@@ -496,7 +496,7 @@ test "eject writes the template's files into .skein/ and keeps the project's own
     try tmp.dir.createDirPath(testing.io, ".skein/types");
     try tmp.dir.writeFile(testing.io, .{ .sub_path = ".skein/types/rule.toml", .data = "description = \"Ours\"\ncategories = [\"syntax\"]\n" });
 
-    const ejected = try template_command.run(testing.io, a, .{ .common = .{ .root = root }, .what = .eject, .name = "langspec" });
+    const ejected = try template_command.run(a, testing.io, .{ .common = .{ .root = root }, .what = .eject, .name = "langspec" });
     try testing.expectEqual(.ok, ejected.status);
     try expectContains(ejected.text, "6 files of 'langspec' written");
     try expectContains(ejected.text, "1 the project has already, left as it is");
@@ -504,7 +504,7 @@ test "eject writes the template's files into .skein/ and keeps the project's own
     try expectContains(rule, "Ours");
     _ = try tmp.dir.readFileAlloc(testing.io, ".skein/links/shows.toml", a, .limited(1 << 16));
 
-    const unused = try template_command.run(testing.io, a, .{ .common = .{ .root = root }, .what = .eject, .name = "other" });
+    const unused = try template_command.run(a, testing.io, .{ .common = .{ .root = root }, .what = .eject, .name = "other" });
     try testing.expectEqual(.misuse, unused.status);
     try expectContains(unused.text, "does not use the template 'other'");
 }

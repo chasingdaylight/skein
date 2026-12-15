@@ -43,7 +43,7 @@ test "markers in bold are read, linked, moved and rendered bold once" {
     try expectContains(doc, "- **%rule[lex.bee syntax]** The second.\n");
 
     const out_dir = try std.Io.Dir.path.join(a, &.{ root, "out" });
-    try testing.expectEqual(.ok, (try render_command.run(testing.io, a, .{ .common = .{ .root = root }, .out = out_dir })).status);
+    try testing.expectEqual(.ok, (try render_command.run(a, testing.io, .{ .common = .{ .root = root }, .out = out_dir })).status);
     const page = try tmp.dir.readFileAlloc(testing.io, "out/spec/lex.md", a, .limited(1 << 16));
     try expectContains(page, "<a id=\"lex.a\"></a>**[lex.a](#lex.a)** *(syntax)* The *first* rule.\n");
     try expectContains(page, "- <a id=\"lex.bee\"></a>**[lex.bee](#lex.bee)** *(syntax)* The second.\n");

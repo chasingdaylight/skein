@@ -22,7 +22,7 @@ pub const Direction = enum {
     to,
 };
 
-pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Review, direction: Direction) !Workspace.Outcome {
+pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Review, direction: Direction) !Workspace.Outcome {
     var ws = switch (try Workspace.open(io, arena, options.common)) {
         .ok => |ws| ws,
         .failed => |outcome| return outcome,

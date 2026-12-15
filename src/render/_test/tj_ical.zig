@@ -53,7 +53,7 @@ test "an iCalendar report: to-dos, events and journal entries" {
     const dir = r.tmp.dir;
     const root = try dir.realPathFileAlloc(testing.io, ".", a);
     const out = try std.Io.Dir.path.join(a, &.{ root, "out" });
-    try testing.expectEqual(.ok, (try render_command.run(testing.io, a, .{ .common = .{ .root = root }, .out = out })).status);
+    try testing.expectEqual(.ok, (try render_command.run(a, testing.io, .{ .common = .{ .root = root }, .out = out })).status);
     const cal = try dir.readFileAlloc(testing.io, "out/reports/Calendar.ics", a, .limited(1 << 16));
     try expectContains(cal, "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Skein//TaskJuggler report//EN\r\nX-WR-CALNAME:Pilot\r\n");
     // the to-do: escaped, its description with who is booked, how much is done as of now

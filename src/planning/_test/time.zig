@@ -61,7 +61,7 @@ test "time is logged, reported against the estimate, and shown in a document" {
     // in a document
     try write(dir, "plan/report.md", "# Time\n\n```skein\ntime task\n```\n");
     const out_dir = try std.Io.Dir.path.join(a, &.{ root, "out" });
-    _ = try render_command.run(testing.io, a, .{ .common = common, .out = out_dir });
+    _ = try render_command.run(a, testing.io, .{ .common = common, .out = out_dir });
     const page = try dir.readFileAlloc(testing.io, "out/plan/report.md", a, .limited(1 << 16));
     try expectContains(page, "| [`t.a`](plan.md#t.a) | 12.0 | 13.5 | +1.5 | ann 7.5, bob 6.0 |\n");
     try expectContains(page, "| **In all** | 18.0 | 14.5 | -3.5 | |\n");

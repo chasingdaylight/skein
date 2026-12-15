@@ -141,7 +141,7 @@ test "skein schedule schedules the plan" {
     try project(tmp.dir, try std.mem.replaceOwned(u8, a, plan, "    scheduling alap\n", ""));
     const root = try tmp.dir.realPathFileAlloc(testing.io, ".", a);
 
-    const said = (try schedule_command.run(testing.io, a, .{ .common = .{ .root = root } })).text;
+    const said = (try schedule_command.run(a, testing.io, .{ .common = .{ .root = root } })).text;
     try expectContains(said, "skein: 4 work items scheduled, 4 on the critical path; wrote .skein/schedule.toml\n");
     const stored = try tmp.dir.readFileAlloc(testing.io, ".skein/schedule.toml", a, .limited(1 << 20));
     // the design from the project's start, three days of Ann's; the build a working day after it

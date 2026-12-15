@@ -109,7 +109,7 @@ test "rendered, an issue is a link to its page, with its title and state" {
     checks.lookup = fake;
     reachable = true;
     const out_dir = try std.Io.Dir.path.join(a, &.{ root, "out" });
-    _ = try render_command.run(testing.io, a, .{ .common = .{ .root = root }, .out = out_dir });
+    _ = try render_command.run(a, testing.io, .{ .common = .{ .root = root }, .out = out_dir });
     const page = try tmp.dir.readFileAlloc(testing.io, "out/spec/lex.md", a, .limited(1 << 16));
     try expectContains(page, "See [#2](https://github.com/example/spec/issues/2) *(Done, closed)*, [the open one](https://github.com/example/spec/issues/1) and <span class=\"skein-unresolved\" title=\"unresolved: #7\">#7</span>.");
 }

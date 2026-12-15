@@ -96,7 +96,7 @@ test "a planning repository: work ordered across repositories, shared people, vi
     const site: cli.Common = .{ .root = site_root, .state = .working };
 
     // the plan's schedule places the others' work after its kickoff, two days from the 1st
-    const said = (try schedule_command.run(testing.io, a, .{ .common = plan })).text;
+    const said = (try schedule_command.run(a, testing.io, .{ .common = plan })).text;
     try expectContains(said, "3 work items scheduled");
     const toml = try dir.readFileAlloc(testing.io, "plan/.skein/schedule.toml", a, .limited(1 << 16));
     try expectContains(toml, "[items.\"compiler:t.parse\"]\nstart = 2027-03-03\nfinish = 2027-03-05\nmode = \"float\"\nsource = \"computed\"\n");
@@ -108,7 +108,7 @@ test "a planning repository: work ordered across repositories, shared people, vi
 
     // views over all of it
     const out_dir = try std.Io.Dir.path.join(a, &.{ plan_root, "out" });
-    _ = try render_command.run(testing.io, a, .{ .common = plan, .out = out_dir });
+    _ = try render_command.run(a, testing.io, .{ .common = plan, .out = out_dir });
     const page = try dir.readFileAlloc(testing.io, "plan/out/plan/views.md", a, .limited(1 << 16));
     try expectContains(page, "  compiler/t.parse :crit, t2, 2027-03-03, 2027-03-06\n  site/t.docs :t3, 2027-03-03, 2027-03-05\n");
     try expectContains(page, "| `compiler:t.parse` | 2027-03-03 | 2027-03-05 |");

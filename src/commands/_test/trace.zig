@@ -51,7 +51,7 @@ test "an item as text: itself, its links both ways, references, citations, above
     defer tmp.cleanup();
     try project(tmp.dir);
     const root = try tmp.dir.realPathFileAlloc(testing.io, ".", a);
-    _ = try review.run(testing.io, a, .{ .common = .{ .root = root }, .ids = &.{"c.comment"} }, .from);
+    _ = try review.run(a, testing.io, .{ .common = .{ .root = root }, .ids = &.{"c.comment"} }, .from);
 
     const out = try trace.run(testing.io, a, .{ .common = .{ .root = root }, .id = "lex.comment" });
     try testing.expectEqual(.ok, out.status);

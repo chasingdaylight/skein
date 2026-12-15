@@ -390,7 +390,7 @@ test "a reviewed link into another repository is suspect when its target changes
     _ = try f.pin(null, null);
     try expectContains(try f.check(.recorded), "intro: explains: the link to 'other:lex.token' was never reviewed");
     const a = f.arena.allocator();
-    const reviewed = try review_command.run(testing.io, a, .{ .common = .{ .root = f.site }, .ids = &.{"intro"} }, .from);
+    const reviewed = try review_command.run(a, testing.io, .{ .common = .{ .root = f.site }, .ids = &.{"intro"} }, .from);
     try expectContains(reviewed.text, "1 link recorded as reviewed");
     try expectContains(try f.check(.recorded), "no problems (");
 
@@ -420,7 +420,7 @@ test "render: links to another repository's site, and unresolved references mark
     try f.write("site/pages/more.md", "%page[more] See %[other:lex.token] and %[other:lex.none].\n");
     const a = f.arena.allocator();
     const out_dir = try std.Io.Dir.path.join(a, &.{ f.site, "..", "out" });
-    const plain = try render_command.run(testing.io, a, .{ .common = .{ .root = f.site }, .out = out_dir });
+    const plain = try render_command.run(a, testing.io, .{ .common = .{ .root = f.site }, .out = out_dir });
     try testing.expectEqual(.ok, plain.status);
     try expectContains(try f.tmp.dir.readFileAlloc(testing.io, "out/pages/more.md", a, .limited(1 << 16)),
         \\See other:lex.token and <span class="skein-unresolved" title="unresolved: other:lex.none">other:lex.none</span>.
@@ -435,7 +435,7 @@ test "render: links to another repository's site, and unresolved references mark
         \\site = "https://example.org/other/"
         \\
     );
-    _ = try render_command.run(testing.io, a, .{ .common = .{ .root = f.site }, .out = out_dir });
+    _ = try render_command.run(a, testing.io, .{ .common = .{ .root = f.site }, .out = out_dir });
     try expectContains(try f.tmp.dir.readFileAlloc(testing.io, "out/pages/more.md", a, .limited(1 << 16)), "See [other:lex.token](https://example.org/other/spec/lex.html#lex.token) and <span");
 }
 

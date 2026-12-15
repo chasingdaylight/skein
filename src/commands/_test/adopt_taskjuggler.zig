@@ -63,7 +63,7 @@ test "a TaskJuggler project in the project becomes its plan, with Skein IDs wher
     try testing.expectEqualStrings("[planning]\n", try read(a, tmp.dir, ".skein/types/task.toml"));
 
     // the project schedules and checks clean
-    try testing.expectEqual(.ok, (try schedule_command.run(testing.io, a, .{ .common = .{ .root = root } })).status);
+    try testing.expectEqual(.ok, (try schedule_command.run(a, testing.io, .{ .common = .{ .root = root } })).status);
     const checked = try check_command.run(a, testing.io, .{ .root = root });
     try testing.expectEqual(.ok, checked.status);
     try testing.expect(std.mem.find(u8, try read(a, tmp.dir, ".skein/schedule.toml"), "release.design") != null);

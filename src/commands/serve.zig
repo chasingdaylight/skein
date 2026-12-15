@@ -24,7 +24,7 @@ const stdio = @import("../stdio.zig");
 const workers = 8;
 
 /// Serves until the process is stopped; the exit code when it cannot start
-pub fn serve(io: Io, gpa: std.mem.Allocator, options: cli.Serve) !u8 {
+pub fn serve(gpa: std.mem.Allocator, io: Io, options: cli.Serve) !u8 {
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const a = arena.allocator();
@@ -39,7 +39,7 @@ pub fn serve(io: Io, gpa: std.mem.Allocator, options: cli.Serve) !u8 {
     site.start_branch = try changes.current(io, a, root);
     try site.refresh();
 
-    const setup = switch (try setUp(io, a, options)) {
+    const setup = switch (try setUp(a, io, options)) {
         .ok => |s| s,
         .failed => |why| {
             try say(io, try a.print("skein: {s}\n", .{why}));
@@ -91,7 +91,7 @@ pub fn serve(io: Io, gpa: std.mem.Allocator, options: cli.Serve) !u8 {
 
 /// How people sign in, from the options, the project's forge and the
 /// environment; or why it cannot be set up
-fn setUp(io: Io, a: std.mem.Allocator, options: cli.Serve) !union(enum) { ok: sign_in.Setup, failed: []const u8 } {
+fn setUp(a: std.mem.Allocator, io: Io, options: cli.Serve) !union(enum) { ok: sign_in.Setup, failed: []const u8 } {
     var setup: sign_in.Setup = .{ .mode = options.sign_in, .url = options.url orelse "", .user_header = options.user_header, .email_header = options.email_header };
     switch (options.sign_in) {
         .none => {},

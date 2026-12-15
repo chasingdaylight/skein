@@ -44,7 +44,7 @@ test "the journal by task, with the task's issue and its comments" {
     const a = r.arena.allocator();
     const root = try dir.realPathFileAlloc(testing.io, ".", a);
     const out = try std.Io.Dir.path.join(a, &.{ root, "out" });
-    try testing.expectEqual(.ok, (try render_command.run(testing.io, a, .{ .common = .{ .root = root, .offline = true }, .out = out })).status);
+    try testing.expectEqual(.ok, (try render_command.run(a, testing.io, .{ .common = .{ .root = root, .offline = true }, .out = out })).status);
     const page = try dir.readFileAlloc(testing.io, "out/docs/journal.md", a, .limited(1 << 16));
     const parts = [_][]const u8{
         "**P**\n\n- **2027-03-01: Kickoff**\n",

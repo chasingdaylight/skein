@@ -48,7 +48,7 @@ pub const Run = struct {
     pub fn schedule(self: *Run) ![]const u8 {
         const a = self.arena.allocator();
         const root = try self.tmp.dir.realPathFileAlloc(testing.io, ".", a);
-        _ = try schedule_command.run(testing.io, a, .{ .common = .{ .root = root } });
+        _ = try schedule_command.run(a, testing.io, .{ .common = .{ .root = root } });
         return self.tmp.dir.readFileAlloc(testing.io, ".skein/schedule.toml", a, .limited(1 << 20));
     }
 

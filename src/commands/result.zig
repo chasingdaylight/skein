@@ -19,7 +19,7 @@ const write = @import("../toml/write.zig");
 /// The file a recorded result goes to, in a results directory
 pub const recorded_file = "recorded.toml";
 
-pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Result) !Workspace.Outcome {
+pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Result) !Workspace.Outcome {
     var ws = switch (try Workspace.open(io, arena, options.common)) {
         .ok => |ws| ws,
         .failed => |outcome| return outcome,

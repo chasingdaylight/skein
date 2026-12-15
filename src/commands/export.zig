@@ -114,7 +114,7 @@ fn xlsx(arena: std.mem.Allocator, io: Io, ws: *Workspace, options: cli.Export) !
     if (p.works.len == 0) return .{ .text = "skein: there are no work items: no item type has [planning]\n", .status = .misuse };
     var ev: ?workbook.Input.Earned = null;
     if (options.baseline orelse ws.project.schedule_baseline) |name| {
-        const result = try schedule_command.earnedOf(io, arena, ws, p.works, p.resources, name, options.common.offline) orelse return schedule_command.noBaseline(arena, name);
+        const result = try schedule_command.earnedOf(arena, io, ws, p.works, p.resources, name, options.common.offline) orelse return schedule_command.noBaseline(arena, name);
         ev = .{ .result = result, .baseline = name, .unit = earned_report.unitOf(result, p.resources.currency) };
     }
     const bytes = try workbook.write(arena, .{ .entries = p.entries, .resources = p.resources, .earned = ev });

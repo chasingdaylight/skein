@@ -24,7 +24,7 @@ const edit_mode = @import("../render/edit_mode.zig");
 const xml = @import("../xml.zig");
 const Results = @import("../results/Results.zig");
 
-pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Render) !Workspace.Outcome {
+pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Render) !Workspace.Outcome {
     // a module that cannot be used is refused before anything is written
     const wasm: ?[]const u8 = if (options.wasm) |path| switch (try edit_mode.read(io, arena, path)) {
         .ok => |bytes| bytes,
@@ -35,21 +35,21 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Render) !Workspace.Out
         .failed => |outcome| return outcome,
     };
     defer ws.close();
-    const current = try renderInto(io, arena, &ws, options, options.out, wasm);
+    const current = try renderInto(arena, io, &ws, options, options.out, wasm);
     if (!options.editions or current.status != .ok) return current;
-    return editions(io, arena, &ws, options, current.text);
+    return editions(arena, io, &ws, options, current.text);
 }
 
 /// The project of `ws`, rendered to `out_path`; with the edit mode where
 /// `wasm_module` is skein for WebAssembly
-fn renderInto(io: Io, arena: std.mem.Allocator, ws: *Workspace, options: cli.Render, out_path: []const u8, wasm_module: ?[]const u8) !Workspace.Outcome {
-    const ctx = switch (try prepare(io, arena, ws, options.profile, options.results)) {
+fn renderInto(arena: std.mem.Allocator, io: Io, ws: *Workspace, options: cli.Render, out_path: []const u8, wasm_module: ?[]const u8) !Workspace.Outcome {
+    const ctx = switch (try prepare(arena, io, ws, options.profile, options.results)) {
         .ok => |c| c,
         .failed => |outcome| return outcome,
     };
     // the files left out, each said after what was rendered (#451)
     const warned = ws.report.warnings.items.len;
-    var outcome = try renderWith(io, arena, ws, ctx, options, out_path, wasm_module);
+    var outcome = try renderWith(arena, io, ws, ctx, options, out_path, wasm_module);
     if (ws.report.warnings.items.len > warned) {
         var left_out: Report = .{ .arena = arena };
         try left_out.warnings.appendSlice(arena, ws.report.warnings.items[warned..]);
@@ -58,7 +58,7 @@ fn renderInto(io: Io, arena: std.mem.Allocator, ws: *Workspace, options: cli.Ren
     return outcome;
 }
 
-fn renderWith(io: Io, arena: std.mem.Allocator, ws: *Workspace, ctx: markdown.Context, options: cli.Render, out_path: []const u8, wasm_module: ?[]const u8) !Workspace.Outcome {
+fn renderWith(arena: std.mem.Allocator, io: Io, ws: *Workspace, ctx: markdown.Context, options: cli.Render, out_path: []const u8, wasm_module: ?[]const u8) !Workspace.Outcome {
     var out = Io.Dir.cwd().createDirPathOpen(io, out_path, .{}) catch |e| return .{
         .text = try arena.print("skein: cannot make the directory '{s}' ({s})\n", .{ out_path, @errorName(e) }),
         .status = .misuse,
@@ -118,7 +118,7 @@ fn sizeOf(arena: std.mem.Allocator, bytes: usize) ![]const u8 {
 
 /// What the pages of `ws` are rendered with: the profile named, the
 /// results; or why they cannot be
-pub fn prepare(io: Io, arena: std.mem.Allocator, ws: *Workspace, profile_name: ?[]const u8, results: Results.Given) !union(enum) { ok: markdown.Context, failed: Workspace.Outcome } {
+pub fn prepare(arena: std.mem.Allocator, io: Io, ws: *Workspace, profile_name: ?[]const u8, results: Results.Given) !union(enum) { ok: markdown.Context, failed: Workspace.Outcome } {
     // what is wrong with the items is for `check`; the schema must be sound
     if (!ws.items_read) return .{ .failed = try ws.problems() };
     const profile = if (profile_name) |name| ws.project.schema.profile(name) orelse return .{ .failed = .{
@@ -135,7 +135,7 @@ pub fn prepare(io: Io, arena: std.mem.Allocator, ws: *Workspace, profile_name: ?
 /// Each baseline, rendered from its snapshot under `editions/NAME/`, and
 /// the page that lists them; results are of the files now, so an edition
 /// has none, and it is not edited, so it has no edit mode
-fn editions(io: Io, arena: std.mem.Allocator, ws: *Workspace, options: cli.Render, current: []const u8) !Workspace.Outcome {
+fn editions(arena: std.mem.Allocator, io: Io, ws: *Workspace, options: cli.Render, current: []const u8) !Workspace.Outcome {
     var text: std.ArrayList(u8) = .empty;
     try text.appendSlice(arena, current);
     const list = try history.baselines(arena, io, ws.root);
@@ -161,7 +161,7 @@ fn editions(io: Io, arena: std.mem.Allocator, ws: *Workspace, options: cli.Rende
         o.results = .{};
         const sub = try Io.Dir.path.join(arena, &.{ options.out, "editions", b.name });
         // an edition is a baseline as it was: read only, no edit mode
-        const r = try renderInto(io, arena, &old, o, sub, null);
+        const r = try renderInto(arena, io, &old, o, sub, null);
         if (r.status != .ok) {
             try text.print(arena, "skein: edition {s} cannot be rendered:\n{s}", .{ b.name, r.text });
             continue;

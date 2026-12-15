@@ -87,7 +87,7 @@ const Run = struct {
     /// Reviews every link and approves the rule that needs it, so that `check` is clean
     fn settle(self: *Run) !void {
         const a = self.arena.allocator();
-        _ = try review_command.run(testing.io, a, .{ .common = .{ .root = self.root }, .all = true }, .from);
+        _ = try review_command.run(a, testing.io, .{ .common = .{ .root = self.root }, .all = true }, .from);
         _ = try approve.run(a, testing.io, .{ .common = .{ .root = self.root }, .ids = &.{"lex.token"}, .by = "A. Reviewer", .on = "2027-03-01" });
     }
 
@@ -178,7 +178,7 @@ test "reviews and approvals that were current stay current" {
     try run.init();
     defer run.deinit();
     const a = run.arena.allocator();
-    _ = try review_command.run(testing.io, a, .{ .common = .{ .root = run.root }, .all = true }, .from);
+    _ = try review_command.run(a, testing.io, .{ .common = .{ .root = run.root }, .all = true }, .from);
     _ = try approve.run(a, testing.io, .{ .common = .{ .root = run.root }, .ids = &.{"lex.token"}, .by = "A. Reviewer", .on = "2027-03-01" });
     try testing.expect(std.mem.startsWith(u8, try run.check(), "skein: example: no problems"));
 

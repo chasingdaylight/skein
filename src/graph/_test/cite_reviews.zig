@@ -58,7 +58,7 @@ test "a citation is reviewed, and suspect once the rule it cites has changed" {
     const review = struct {
         fn run(al: std.mem.Allocator, r: []const u8, direction: review_command.Direction, ids: []const []const u8) ![]const u8 {
             const options: cli.Review = .{ .common = .{ .root = r }, .ids = ids };
-            return (try review_command.run(testing.io, al, options, direction)).text;
+            return (try review_command.run(al, testing.io, options, direction)).text;
         }
     }.run;
 

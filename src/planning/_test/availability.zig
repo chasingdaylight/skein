@@ -86,7 +86,7 @@ pub const Run = struct {
 
     /// The stored schedule, once `skein schedule` has written it
     pub fn stored(self: *Run) ![]const u8 {
-        const said = try schedule_command.run(testing.io, self.arena.allocator(), .{ .common = .{ .root = self.root } });
+        const said = try schedule_command.run(self.arena.allocator(), testing.io, .{ .common = .{ .root = self.root } });
         try testing.expectEqual(.ok, said.status);
         return self.tmp.dir.readFileAlloc(testing.io, ".skein/schedule.toml", self.arena.allocator(), .limited(1 << 20));
     }

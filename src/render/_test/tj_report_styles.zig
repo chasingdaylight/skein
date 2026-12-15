@@ -56,7 +56,7 @@ test "column colors, alignment, tooltips, widths and lists" {
     const dir = r.tmp.dir;
     const root = try dir.realPathFileAlloc(testing.io, ".", a);
     const out = try std.Io.Dir.path.join(a, &.{ root, "out" });
-    try testing.expectEqual(.ok, (try render_command.run(testing.io, a, .{ .common = .{ .root = root }, .out = out })).status);
+    try testing.expectEqual(.ok, (try render_command.run(a, testing.io, .{ .common = .{ .root = root }, .out = out })).status);
     const page = try dir.readFileAlloc(testing.io, "out/reports/Styled.md", a, .limited(1 << 16));
     try expectContains(page, "| <span style=\"display:inline-block;min-width:200px\">Name</span> | Resources |\n");
     try expectContains(page, "| <span style=\"display:block;text-align:right;\">Design</span> | 1. *ann*<br>2. *bob* |\n");

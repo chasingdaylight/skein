@@ -10,7 +10,7 @@ const apply = @import("apply.zig");
 const cli = @import("../cli.zig");
 const mirror = @import("mirror.zig");
 
-pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Sync) !Workspace.Outcome {
+pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Sync) !Workspace.Outcome {
     const written = try apply.run(arena, io, .{ .common = options.common, .dry_run = options.dry_run, .force = options.force });
     if (written.status == .misuse) return written;
     if (options.dry_run) return written;

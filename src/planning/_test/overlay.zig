@@ -124,7 +124,7 @@ test "a what-if plan: deviations recorded, applied in views, checked, and writte
     try testing.expectEqualStrings("bob", works[0].assignees[0]);
 
     // check is clean while the forge still says what the overlay is based on
-    _ = try schedule_command.run(testing.io, a, .{ .common = common });
+    _ = try schedule_command.run(a, testing.io, .{ .common = common });
     try expectContains((try check_command.run(a, testing.io, .{ .root = root })).text, "no problems");
     // and reports the overlay once the forge has moved
     assignees = &.{"carol"};

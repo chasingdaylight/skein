@@ -98,7 +98,7 @@ test "burndown and burnup requests in a document" {
     try write(dir, "plan/charts.md", try a.print("# Charts\n\n```skein\nburndown v1 from={s} to={s}\n```\n\n```skein\nburnup v1 weight from={s} to={s}\n```\n\n```skein\nburndown v9\n```\n", .{ &from, &to, &from, &to }));
     const root = try dir.realPathFileAlloc(testing.io, ".", a);
     const out_dir = try std.Io.Dir.path.join(a, &.{ root, "out" });
-    _ = try render_command.run(testing.io, a, .{ .common = .{ .root = root }, .out = out_dir });
+    _ = try render_command.run(a, testing.io, .{ .common = .{ .root = root }, .out = out_dir });
     const page = try dir.readFileAlloc(testing.io, "out/plan/charts.md", a, .limited(1 << 16));
     // nothing committed: yesterday has none of it; today has the files
     try expectContains(page, "xychart-beta\n  title \"Burndown of v1\"\n");
@@ -129,7 +129,7 @@ test "the work's own days win over from= and to=, which fill in only what it lac
     const to = day.format(today + 3);
     try write(dir, "plan/charts.md", try a.print("# Charts\n\n```skein\nburndown v1 from={s} to={s}\n```\n", .{ &asked, &to }));
     const root = try dir.realPathFileAlloc(testing.io, ".", a);
-    _ = try render_command.run(testing.io, a, .{ .common = .{ .root = root }, .out = try std.Io.Dir.path.join(a, &.{ root, "out" }) });
+    _ = try render_command.run(a, testing.io, .{ .common = .{ .root = root }, .out = try std.Io.Dir.path.join(a, &.{ root, "out" }) });
     const page = try dir.readFileAlloc(testing.io, "out/plan/charts.md", a, .limited(1 << 16));
     // the days begin at the work's start, not at from=
     try expectContains(page, try a.print("| {s} |", .{&begins}));

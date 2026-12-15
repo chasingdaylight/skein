@@ -73,7 +73,7 @@ const Run = struct {
 
     fn review(self: *Run, direction: review_command.Direction, ids: []const []const u8) ![]const u8 {
         const options: cli.Review = .{ .common = .{ .root = self.root }, .ids = ids, .all = ids.len == 0 };
-        return (try review_command.run(testing.io, self.arena.allocator(), options, direction)).text;
+        return (try review_command.run(self.arena.allocator(), testing.io, options, direction)).text;
     }
 
     fn read(self: *Run, path: []const u8) ![]const u8 {

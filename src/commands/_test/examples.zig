@@ -112,7 +112,7 @@ test "an example renders as its label, then its fence with the language alone" {
     defer f.deinit();
     const a = f.arena.allocator();
     const out_dir = try std.Io.Dir.path.join(a, &.{ f.root, "site" });
-    _ = try render_command.run(testing.io, a, .{ .common = .{ .root = f.root }, .out = out_dir });
+    _ = try render_command.run(a, testing.io, .{ .common = .{ .root = f.root }, .out = out_dir });
     const page = try f.tmp.dir.readFileAlloc(testing.io, "site/spec/lex.md", a, .limited(1 << 16));
     try expectContains(page, "<a id=\"lex.comment.example-1\"></a>**[lex.comment.example-1](#lex.comment.example-1)**\n```cesium\n// fine\n```");
     try expectContains(page, "<a id=\"lex.comment.open\"></a>**[lex.comment.open](#lex.comment.open)** *(rejects)*\n```cesium\n/* open\n```");

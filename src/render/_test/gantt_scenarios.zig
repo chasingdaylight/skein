@@ -22,7 +22,7 @@ fn chart(r: *Run, scenario: ?[]const u8) ![]const u8 {
     const a = r.arena.allocator();
     const root = try r.tmp.dir.realPathFileAlloc(testing.io, ".", a);
     const out = try std.Io.Dir.path.join(a, &.{ root, "out" });
-    try testing.expectEqual(.ok, (try render_command.run(testing.io, a, .{ .common = .{ .root = root, .scenario = scenario }, .out = out })).status);
+    try testing.expectEqual(.ok, (try render_command.run(a, testing.io, .{ .common = .{ .root = root, .scenario = scenario }, .out = out })).status);
     return r.tmp.dir.readFileAlloc(testing.io, "out/docs/chart.md", a, .limited(1 << 16));
 }
 

@@ -46,7 +46,7 @@ test "the site's pages carry skein for WebAssembly and the project's files" {
     const out_dir = try a.print("{s}/site", .{root});
     const wasm = try a.print("{s}/skein.wasm", .{root});
 
-    const outcome = try render.run(testing.io, a, .{ .common = .{ .root = root }, .out = out_dir, .format = .html, .wasm = wasm });
+    const outcome = try render.run(a, testing.io, .{ .common = .{ .root = root }, .out = out_dir, .format = .html, .wasm = wasm });
     try testing.expectEqual(.ok, outcome.status);
     try has(outcome.text, "the pages edit 4 files (");
     try has(outcome.text, " bytes, in _skein/files.json), with skein for WebAssembly");
@@ -65,7 +65,7 @@ test "the site's pages carry skein for WebAssembly and the project's files" {
     try has(try read(a, dir, "site/index.html"), "<script src=\"_skein/static.js\"></script>");
 
     // a module that is not one is refused before anything is written
-    const refused = try render.run(testing.io, a, .{ .common = .{ .root = root }, .out = try a.print("{s}/refused", .{root}), .format = .html, .wasm = try a.print("{s}/not.wasm", .{root}) });
+    const refused = try render.run(a, testing.io, .{ .common = .{ .root = root }, .out = try a.print("{s}/refused", .{root}), .format = .html, .wasm = try a.print("{s}/not.wasm", .{root}) });
     try has(refused.text, "is not a WebAssembly module");
     try testing.expectEqual(.misuse, refused.status);
     try testing.expectError(error.FileNotFound, dir.access(testing.io, "refused", .{}));
@@ -92,7 +92,7 @@ test "the pages carry the plan's files: the plan and those it includes" {
     try write(dir, "plan/parts/unused.tji", "task b \"B\"\n");
     try write(dir, "skein.wasm", "\x00asm\x01\x00\x00\x00");
     const root = try dir.realPathFileAlloc(testing.io, ".", a);
-    const outcome = try render.run(testing.io, a, .{ .common = .{ .root = root }, .out = try a.print("{s}/site", .{root}), .format = .html, .wasm = try a.print("{s}/skein.wasm", .{root}) });
+    const outcome = try render.run(a, testing.io, .{ .common = .{ .root = root }, .out = try a.print("{s}/site", .{root}), .format = .html, .wasm = try a.print("{s}/skein.wasm", .{root}) });
     try testing.expectEqual(.ok, outcome.status);
     const carried = try read(a, dir, "site/_skein/files.json");
     try has(carried, "\"plan/plan.tjp\":\"project p");
@@ -113,7 +113,7 @@ test "where the project names its forge, the site says where its changes are sav
     try repo.write("skein.wasm", "\x00asm\x01\x00\x00\x00");
     try repo.commit("a project below the top");
     const root = try std.Io.Dir.path.join(a, &.{ repo.root, "req" });
-    const out = try render.run(testing.io, a, .{ .common = .{ .root = root }, .out = try std.Io.Dir.path.join(a, &.{ repo.root, "site" }), .format = .html, .wasm = try std.Io.Dir.path.join(a, &.{ repo.root, "skein.wasm" }) });
+    const out = try render.run(a, testing.io, .{ .common = .{ .root = root }, .out = try std.Io.Dir.path.join(a, &.{ repo.root, "site" }), .format = .html, .wasm = try std.Io.Dir.path.join(a, &.{ repo.root, "skein.wasm" }) });
     try testing.expectEqual(.ok, out.status);
     try testing.expectEqualStrings(
         "{\"kind\":\"gitlab\",\"repository\":\"group/spec\",\"url\":\"https://gitlab.example.com\",\"api\":\"https://gitlab.example.com/api/v4\",\"branch\":\"dev\",\"prefix\":\"req/\",\"save\":\"commit\"}",

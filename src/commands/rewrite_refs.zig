@@ -12,7 +12,7 @@ const Workspace = @import("Workspace.zig");
 const cli = @import("../cli.zig");
 const sources = @import("../sources.zig");
 
-pub fn run(io: Io, arena: std.mem.Allocator, options: cli.RewriteRefs) !Workspace.Outcome {
+pub fn run(arena: std.mem.Allocator, io: Io, options: cli.RewriteRefs) !Workspace.Outcome {
     var ws = switch (try Workspace.open(io, arena, options.common)) {
         .ok => |ws| ws,
         .failed => |outcome| return outcome,

@@ -49,7 +49,7 @@ fn project(a: std.mem.Allocator, tmp: *testing.TmpDir, plan: []const u8) ![]cons
     try write(tmp.dir, ".skein/links/part_of.toml", "from = [\"task\"]\n[planning]\nrole = \"parent\"\n");
     try write(tmp.dir, "plan/plan.md", plan);
     const root = try tmp.dir.realPathFileAlloc(testing.io, ".", a);
-    _ = try schedule_command.run(testing.io, a, .{ .common = .{ .root = root } });
+    _ = try schedule_command.run(a, testing.io, .{ .common = .{ .root = root } });
     return (try check_command.run(a, testing.io, .{ .root = root })).text;
 }
 
@@ -131,7 +131,7 @@ test "check: a mode that is none, a loop of parents, any scheduling link to what
         \\
     );
     const root = try tmp.dir.realPathFileAlloc(testing.io, ".", a);
-    _ = try schedule_command.run(testing.io, a, .{ .common = .{ .root = root } });
+    _ = try schedule_command.run(a, testing.io, .{ .common = .{ .root = root } });
     const out = (try check_command.run(a, testing.io, .{ .root = root })).text;
     try expectContains(out, "t.a: 'soon' is no scheduling mode");
     try expectContains(out, "a loop of parents");

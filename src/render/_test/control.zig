@@ -51,7 +51,7 @@ test "a controlled document, its change record, and the register of documents" {
     try testing.expectEqual(.ok, (try baseline_command.run(a, testing.io, .{ .common = .{ .root = root }, .name = "v2", .message = "Second issue" })).status);
 
     const out_dir = try std.Io.Dir.path.join(a, &.{ root, "out" });
-    const done = try render_command.run(testing.io, a, .{ .common = .{ .root = root }, .out = out_dir });
+    const done = try render_command.run(a, testing.io, .{ .common = .{ .root = root }, .out = out_dir });
     try testing.expectEqual(.ok, done.status);
     const sdp = try tmp.dir.readFileAlloc(testing.io, "out/spec/sdp.md", a, .limited(1 << 16));
     try expectContains(sdp, "# Development plan\n\n| Document | Revision | Last changed |\n| --- | --- | --- |\n| EX-SDP | B | ");

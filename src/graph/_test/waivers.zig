@@ -60,7 +60,7 @@ test "a waiver counts as compliance, or excuses from it, while it is in force" {
     try expectContains(out, "complies-with links to swe items: 2 of 3 (66%), 1 waived\n  without:\n    swe.three\n  waived:\n    swe.two\n");
 
     const out_dir = try std.Io.Dir.path.join(a, &.{ root, "out" });
-    _ = try render_command.run(testing.io, a, .{ .common = .{ .root = root }, .out = out_dir });
+    _ = try render_command.run(a, testing.io, .{ .common = .{ .root = root }, .out = out_dir });
     const page = try tmp.dir.readFileAlloc(testing.io, "out/spec/npr.md", a, .limited(1 << 16));
     try expectContains(page, "| [`swe.two`](#swe.two) |  | waived by [`w.two`](#w.two) |");
     try expectContains(page, "| [`swe.four`](#swe.four) |  | tailors by [`w.four`](#w.four) |");

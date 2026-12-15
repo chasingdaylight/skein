@@ -162,7 +162,7 @@ pub fn plan(s: *Server, a: Allocator, id: json.Value, params: json.Value) Server
 
 /// After a drag's changes: the stored schedule written again, the answer, the problems
 pub fn done(s: *Server, a: Allocator, id: json.Value, ws: *const Workspace, changed: usize) Server.Error!void {
-    _ = schedule_command.run(s.io, a, .{ .common = .{ .root = ws.root_path } }) catch |e| switch (e) {
+    _ = schedule_command.run(a, s.io, .{ .common = .{ .root = ws.root_path } }) catch |e| switch (e) {
         error.OutOfMemory => return error.OutOfMemory,
         else => {},
     };

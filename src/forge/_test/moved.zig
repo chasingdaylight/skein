@@ -66,7 +66,7 @@ test "references to a former forge resolve through the map, and are rewritten" {
     try expectContains(out, "skein: 1 problem, 2 warnings");
 
     // the numbers are written, in the places that are references, and nowhere else
-    const said = (try rewrite_command.run(testing.io, a, .{ .common = .{ .root = root } })).text;
+    const said = (try rewrite_command.run(a, testing.io, .{ .common = .{ .root = root } })).text;
     try expectContains(said, "spec/lex.md: 1 reference");
     const lex = try tmp.dir.readFileAlloc(testing.io, "spec/lex.md", a, .limited(1 << 16));
     try expectContains(lex, "%rule[lex.a tracked-by=#7] Old number, and the forge's own #9: see %[#9].");
@@ -74,5 +74,5 @@ test "references to a former forge resolve through the map, and are rewritten" {
 
     // a project that declares no former forge is refused
     try write(tmp.dir, ".skein/config.toml", "[[sources]]\npath = \"spec\"\n\n[forge]\nkind = \"gitlab\"\nrepository = \"group/project\"\n");
-    try testing.expectEqual(.misuse, (try rewrite_command.run(testing.io, a, .{ .common = .{ .root = root } })).status);
+    try testing.expectEqual(.misuse, (try rewrite_command.run(a, testing.io, .{ .common = .{ .root = root } })).status);
 }

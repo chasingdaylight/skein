@@ -149,7 +149,7 @@ test "comments taken as entries and entries posted as comments, each once" {
     try dir.writeFile(testing.io, .{ .sub_path = "docs/journal.md", .data = "# Journal\n\n```skein\njournal task=design\n```\n" });
     const root = try dir.realPathFileAlloc(testing.io, ".", a);
     const out = try std.Io.Dir.path.join(a, &.{ root, "out" });
-    try testing.expectEqual(.ok, (try render_command.run(testing.io, a, .{ .common = .{ .root = root, .offline = true }, .out = out })).status);
+    try testing.expectEqual(.ok, (try render_command.run(a, testing.io, .{ .common = .{ .root = root, .offline = true }, .out = out })).status);
     const page = try read(&r, "out/docs/journal.md");
     try expectContains(page, "- **2027-03-04 10:30: First draft** (by ann)\n\n  The parser reads **tasks**.\n\n  Next: resources.\n");
     try expectContains(page, "a comment on #12** (by dave)");

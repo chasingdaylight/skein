@@ -51,7 +51,7 @@ test "calendar columns, nested rows, celltext and a chart" {
     const a = r.arena.allocator();
     const root = try r.tmp.dir.realPathFileAlloc(testing.io, ".", a);
     const out = try std.Io.Dir.path.join(a, &.{ root, "out" });
-    try testing.expectEqual(.ok, (try render_command.run(testing.io, a, .{ .common = .{ .root = root }, .out = out })).status);
+    try testing.expectEqual(.ok, (try render_command.run(a, testing.io, .{ .common = .{ .root = root }, .out = out })).status);
     const dir = r.tmp.dir;
     // a column a week and one a month, in the period; each task's resources under it
     try testing.expectEqualStrings(

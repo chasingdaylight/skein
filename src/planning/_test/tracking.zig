@@ -107,12 +107,12 @@ test "skein schedule --as-of sets the day in the configuration" {
     try setUp(&r, plan, start);
     defer r.deinit();
     const a = r.arena.allocator();
-    const said = try schedule_command.run(testing.io, a, .{ .common = .{ .root = r.root }, .as_of = "2027-03-08" });
+    const said = try schedule_command.run(a, testing.io, .{ .common = .{ .root = r.root }, .as_of = "2027-03-08" });
     try testing.expectEqual(.ok, said.status);
     try expectContains(said.text, "skein: the plan is as of 2027-03-08 ([schedule] as_of in .skein/config.toml)");
     try expectContains(try r.tmp.dir.readFileAlloc(testing.io, ".skein/config.toml", a, .limited(1 << 20)), "[schedule]\nstart = 2027-03-01\nas_of = 2027-03-08\n");
     try expectContains(try r.tmp.dir.readFileAlloc(testing.io, ".skein/schedule.toml", a, .limited(1 << 20)), "logged = 24.0");
-    const bad = try schedule_command.run(testing.io, a, .{ .common = .{ .root = r.root }, .as_of = "soon" });
+    const bad = try schedule_command.run(a, testing.io, .{ .common = .{ .root = r.root }, .as_of = "soon" });
     try expectContains(bad.text, "'soon' is no date; write it like 2027-03-01");
     try expectContains((try cli.parse(a, &.{ "schedule", "--as-of", "2027-03-08", "--today" })).misuse, "give --as-of DATE or --today, not both");
 }

@@ -87,7 +87,7 @@ const Run = struct {
     /// The stored schedule, without criticalness, which a plan's tasks have as TaskJuggler gives it
     fn scheduled(self: *Run) ![]const u8 {
         const a = self.arena.allocator();
-        _ = try schedule_command.run(testing.io, a, .{ .common = .{ .root = self.root } });
+        _ = try schedule_command.run(a, testing.io, .{ .common = .{ .root = self.root } });
         var out: std.ArrayList(u8) = .empty;
         var lines = std.mem.splitScalar(u8, try self.read(".skein/schedule.toml"), '\n');
         while (lines.next()) |line| if (!std.mem.startsWith(u8, line, "criticalness") and !std.mem.startsWith(u8, line, "critical =") and !std.mem.startsWith(u8, line, "slack")) {

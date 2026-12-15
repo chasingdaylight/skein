@@ -39,7 +39,7 @@ test "every document and item file is a page, with an index of the items" {
 
     const root = try dir.realPathFileAlloc(testing.io, ".", a);
     const out_dir = try a.print("{s}/site", .{root});
-    const outcome = try render.run(testing.io, a, .{ .common = .{ .root = root }, .out = out_dir, .format = .html });
+    const outcome = try render.run(a, testing.io, .{ .common = .{ .root = root }, .out = out_dir, .format = .html });
     try testing.expectEqualStrings(try a.print("skein: 4 pages rendered to {s}\n", .{out_dir}), outcome.text);
 
     const doc = try read(a, dir, "site/spec/lex/comments.html");
@@ -86,7 +86,7 @@ test "a source's item files are in the order of an attribute it names" {
     try write(dir, "requirements/SRS-003.md", "+++\nid = \"SRS-003\"\n+++\n\nNo level.\n");
     try write(dir, "requirements/SRS-004.md", "+++\nid = \"SRS-004\"\nlevel = \"1\"\n+++\n\nOne.\n");
     const root = try dir.realPathFileAlloc(testing.io, ".", a);
-    _ = try render.run(testing.io, a, .{ .common = .{ .root = root }, .out = try a.print("{s}/site", .{root}), .format = .html });
+    _ = try render.run(a, testing.io, .{ .common = .{ .root = root }, .out = try a.print("{s}/site", .{root}), .format = .html });
     const front = try read(a, dir, "site/index.html");
     const one = std.mem.find(u8, front, ">SRS-004<").?;
     const nine = std.mem.find(u8, front, ">SRS-002<").?;

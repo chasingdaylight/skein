@@ -84,7 +84,7 @@ test "work that is an issue: assignees, a due day for its finish, closed as done
     reachable = true;
 
     // the schedule: the parser finishes when its milestone is due, three working days
-    const said = (try schedule_command.run(testing.io, a, .{ .common = .{ .root = root } })).text;
+    const said = (try schedule_command.run(a, testing.io, .{ .common = .{ .root = root } })).text;
     try expectContains(said, "work items scheduled");
     const toml = try dir.readFileAlloc(testing.io, ".skein/schedule.toml", a, .limited(1 << 16));
     try expectContains(toml, "[items.\"t.parser\"]\nstart = 2027-03-10\nfinish = 2027-03-12\nmode = \"float\"\nsource = \"forge\"\n");
@@ -96,7 +96,7 @@ test "work that is an issue: assignees, a due day for its finish, closed as done
 
     // the roadmap: the closed issue is done work, in the milestone the forge names
     const out_dir = try std.Io.Dir.path.join(a, &.{ root, "out" });
-    _ = try render_command.run(testing.io, a, .{ .common = .{ .root = root }, .out = out_dir });
+    _ = try render_command.run(a, testing.io, .{ .common = .{ .root = root }, .out = out_dir });
     const page = try dir.readFileAlloc(testing.io, "out/plan/views.md", a, .limited(1 << 16));
     try expectContains(page, "| [`v1`](plan.md#v1) | 2027-03-10 | ");
 

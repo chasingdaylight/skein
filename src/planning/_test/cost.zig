@@ -127,7 +127,7 @@ test "the cost in the table under a Gantt chart" {
     _ = try git_program.output(a, testing.io, r.tmp.dir, &.{ "init", "--quiet" });
     try write(r.tmp.dir, "plan/chart.md", "# Chart\n\n```skein\ngantt task\n```\n");
     const out_dir = try std.Io.Dir.path.join(a, &.{ r.root, "out" });
-    try testing.expectEqual(.ok, (try render_command.run(testing.io, a, .{ .common = .{ .root = r.root }, .out = out_dir })).status);
+    try testing.expectEqual(.ok, (try render_command.run(a, testing.io, .{ .common = .{ .root = r.root }, .out = out_dir })).status);
     const chart = try r.tmp.dir.readFileAlloc(testing.io, "out/plan/chart.md", a, .limited(1 << 16));
     try expectContains(chart, "| Item | Start | Finish | Slack | After | Cost EUR |\n| --- | --- | --- | ---: | --- | ---: |\n");
     try expectContains(chart, "| 2027-03-01 | 2027-03-02 | **critical** 0 |  | 1280.00 |\n");

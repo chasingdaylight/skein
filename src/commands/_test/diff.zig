@@ -85,7 +85,7 @@ const Repo = struct {
             \\Rests on the case above.
         );
         try self.write("tests/token.zig", "// spec: lex.token\n");
-        _ = try review.run(testing.io, self.arena.allocator(), .{ .common = .{ .root = self.root }, .all = true }, .from);
+        _ = try review.run(self.arena.allocator(), testing.io, .{ .common = .{ .root = self.root }, .all = true }, .from);
         try self.commit("first");
     }
 

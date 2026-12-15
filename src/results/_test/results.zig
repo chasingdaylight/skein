@@ -128,7 +128,7 @@ test "a generated coverage page shows the results" {
     const a = f.arena.allocator();
     try write(f.tmp.dir, "spec/status.md", "# Status\n\n```skein\ncoverage\n```\n");
     const out_dir = try std.Io.Dir.path.join(a, &.{ f.root, "out" });
-    const rendered = try render_command.run(testing.io, a, .{ .common = .{ .root = f.root }, .out = out_dir });
+    const rendered = try render_command.run(a, testing.io, .{ .common = .{ .root = f.root }, .out = out_dir });
     try testing.expectEqual(.ok, rendered.status);
     const page = try f.tmp.dir.readFileAlloc(testing.io, "out/spec/status.md", a, .limited(1 << 16));
     try expectContains(page, "| Results | Passed | Failed | Untested |\n| --- | ---: | ---: | ---: |\n| cesium0 0.3.1 | 2 of 5 | 2 | 1 |\n");
@@ -156,7 +156,7 @@ test "items are verified as their method requires: by a test, or by a record" {
     );
     try write(f.tmp.dir, "tests/two.zig", "// spec: lex.b\ntest \"b\" {}\n");
     try write(f.tmp.dir, "reports/listing.txt", "Looked at it.\n");
-    const recorded = try result_command.run(testing.io, a, .{ .common = .{ .root = f.root }, .id = "tp.inspect", .outcome = .pass, .by = "A. Tester", .on = "2026-11-22", .evidence = &.{ "reports/listing.txt", "reports/missing.txt" } });
+    const recorded = try result_command.run(a, testing.io, .{ .common = .{ .root = f.root }, .id = "tp.inspect", .outcome = .pass, .by = "A. Tester", .on = "2026-11-22", .evidence = &.{ "reports/listing.txt", "reports/missing.txt" } });
     try testing.expectEqual(.ok, recorded.status);
     try expectContains(try f.tmp.dir.readFileAlloc(testing.io, "verification/results/recorded.toml", a, .limited(1 << 16)), "evidence = [\"reports/listing.txt\", \"reports/missing.txt\"]\n");
 
@@ -173,7 +173,7 @@ test "a result a person records, which is stale once what it verified changes" {
     defer f.deinit();
     const a = f.arena.allocator();
     try write(f.tmp.dir, "spec/more.md", "%procedure[tp.two verifies=lex.d] Read it out loud.\n");
-    const recorded = try result_command.run(testing.io, a, .{ .common = .{ .root = f.root }, .id = "tp.two", .outcome = .pass, .by = "A. Tester", .on = "2026-11-22", .note = "Fine.", .implementation = "cesium0" });
+    const recorded = try result_command.run(a, testing.io, .{ .common = .{ .root = f.root }, .id = "tp.two", .outcome = .pass, .by = "A. Tester", .on = "2026-11-22", .note = "Fine.", .implementation = "cesium0" });
     try testing.expectEqualStrings("skein: recorded that tp.two passed, by A. Tester, in verification/results/recorded.toml\n", recorded.text);
     const text = try f.tmp.dir.readFileAlloc(testing.io, "verification/results/recorded.toml", a, .limited(1 << 16));
     try expectContains(text, "[[result]]\nitem = \"tp.two\"\nresult = \"pass\"\nby = \"A. Tester\"\ndate = 2026-11-22\n");
@@ -194,20 +194,20 @@ test "a result is refused for an item that is not there, a project that keeps no
     try f.init();
     defer f.deinit();
     const a = f.arena.allocator();
-    const none = try result_command.run(testing.io, a, .{ .common = .{ .root = f.root }, .id = "no.such", .outcome = .pass, .by = "A. Tester" });
+    const none = try result_command.run(a, testing.io, .{ .common = .{ .root = f.root }, .id = "no.such", .outcome = .pass, .by = "A. Tester" });
     try testing.expectEqual(.misuse, none.status);
     try expectContains(none.text, "there is no item 'no.such'");
 
     // the first path is a JSON file: results are recorded in TOML
     const config = try f.tmp.dir.readFileAlloc(testing.io, ".skein/config.toml", a, .limited(1 << 16));
     try write(f.tmp.dir, ".skein/config.toml", try std.mem.replaceOwned(u8, a, config, "verification/results", "verification/results.json"));
-    const json = try result_command.run(testing.io, a, .{ .common = .{ .root = f.root }, .id = "tp.inspect", .outcome = .pass, .by = "A. Tester" });
+    const json = try result_command.run(a, testing.io, .{ .common = .{ .root = f.root }, .id = "tp.inspect", .outcome = .pass, .by = "A. Tester" });
     try testing.expectEqual(.misuse, json.status);
     try expectContains(json.text, "results are recorded in TOML");
 
     // no [results] paths at all
     try write(f.tmp.dir, ".skein/config.toml", try std.mem.replaceOwned(u8, a, config, "[results]\npaths = [\"verification/results\"]\n", ""));
-    const unkept = try result_command.run(testing.io, a, .{ .common = .{ .root = f.root }, .id = "tp.inspect", .outcome = .pass, .by = "A. Tester" });
+    const unkept = try result_command.run(a, testing.io, .{ .common = .{ .root = f.root }, .id = "tp.inspect", .outcome = .pass, .by = "A. Tester" });
     try testing.expectEqual(.misuse, unkept.status);
     try expectContains(unkept.text, "the project keeps no results");
 }
@@ -227,8 +227,8 @@ test "a recorded result: by git's user, today, at the commit; fail and skip; a f
     const config = try f.tmp.dir.readFileAlloc(testing.io, ".skein/config.toml", a, .limited(1 << 16));
     try write(f.tmp.dir, ".skein/config.toml", try std.mem.replaceOwned(u8, a, config, "paths = [\"verification/results\"]", "paths = [\"verification/mine.toml\", \"verification/results\"]"));
 
-    _ = try result_command.run(testing.io, a, .{ .common = .{ .root = f.root }, .id = "tp.inspect", .outcome = .fail });
-    _ = try result_command.run(testing.io, a, .{ .common = .{ .root = f.root }, .id = "tp.inspect", .outcome = .skip });
+    _ = try result_command.run(a, testing.io, .{ .common = .{ .root = f.root }, .id = "tp.inspect", .outcome = .fail });
+    _ = try result_command.run(a, testing.io, .{ .common = .{ .root = f.root }, .id = "tp.inspect", .outcome = .skip });
     const text = try f.tmp.dir.readFileAlloc(testing.io, "verification/mine.toml", a, .limited(1 << 16));
     const today = approve.today(testing.io);
     try expectContains(text, try a.print("item = \"tp.inspect\"\nresult = \"fail\"\nby = \"Default Tester\"\ndate = {d:0>4}-{d:0>2}-{d:0>2}\ncommit = \"{s}\"\n", .{ today.year, today.month, today.day, head }));
@@ -326,7 +326,7 @@ test "a recorded result does not verify a tested item, and the latest recorded r
     try write(f.tmp.dir, "tests/two.zig", "// spec: lex.b\ntest \"b\" {}\n");
     const record = struct {
         fn run(al: std.mem.Allocator, root: []const u8, id: []const u8, outcome: Results.Outcome, on: []const u8) !void {
-            const said = try result_command.run(testing.io, al, .{ .common = .{ .root = root }, .id = id, .outcome = outcome, .by = "A. Tester", .on = on, .implementation = "cesium0" });
+            const said = try result_command.run(al, testing.io, .{ .common = .{ .root = root }, .id = id, .outcome = outcome, .by = "A. Tester", .on = on, .implementation = "cesium0" });
             try testing.expectEqual(.ok, said.status);
         }
     }.run;
