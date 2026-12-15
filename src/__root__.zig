@@ -169,5 +169,6 @@ test {
     _ = @import("import/_test/fuzz.zig");
     _ = @import("lsp/_test/fuzz.zig");
     _ = @import("serve/_test/fuzz.zig");
+    _ = @import("serve/_test/server.zig");
     _ = @import("taskjuggler/_test/fuzz.zig");
 }
