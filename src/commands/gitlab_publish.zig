@@ -14,7 +14,7 @@ const history = @import("../history.zig");
 const publish = @import("../forge/gitlab_publish.zig");
 const requirements = @import("../forge/gitlab_requirements.zig");
 
-pub fn run(io: Io, arena: std.mem.Allocator, options: cli.GitlabRequirements) !Workspace.Outcome {
+pub fn run(arena: std.mem.Allocator, io: Io, options: cli.GitlabRequirements) !Workspace.Outcome {
     var ws = switch (try Workspace.open(io, arena, options.common)) {
         .ok => |ws| ws,
         .failed => |outcome| return outcome,

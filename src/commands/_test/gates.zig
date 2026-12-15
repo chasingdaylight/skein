@@ -72,7 +72,7 @@ test "undecided items and volatility against the gate of the milestone" {
     const out = (try check_command.run(a, testing.io, .{ .root = repo.root })).text;
     try expectContains(out, "warning: at pdr, 1 of the 5 items (20%) are undecided (tbd, tbr); the gate is at most 10%");
     try expectContains(out, "warning: at pdr, 2 of the 5 items of baseline b1 (40%) were added, changed or removed since; the gate is under 20%");
-    const cov = (try coverage_command.run(testing.io, a, .{ .common = .{ .root = repo.root } })).text;
+    const cov = (try coverage_command.run(a, testing.io, .{ .common = .{ .root = repo.root } })).text;
     try expectContains(cov, "gate at pdr:\n  undecided (tbd, tbr): 1 of 5 (20%), at most 10%\n  changed since baseline b1: 2 of 5 (40%), under 20%\n");
 
     // another milestone without a gate: nothing to say of it

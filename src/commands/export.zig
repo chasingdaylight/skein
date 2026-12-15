@@ -36,7 +36,7 @@ const build_options = @import("build_options");
 
 pub const What = cli.Export.What;
 
-pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Export) !Workspace.Outcome {
+pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Export) !Workspace.Outcome {
     var ws = switch (try Workspace.open(io, arena, options.common)) {
         .ok => |ws| ws,
         .failed => |outcome| return outcome,
@@ -60,8 +60,8 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Export) !Workspace.Out
         .approvals = &approvals,
     };
     const exporter: Exporter = .{ .ctx = ctx, .profile = profile };
-    if (options.what == .tjp) if (ws.graph.plan) |p| return flattened(io, arena, &ws, p.file);
-    if (options.what == .xlsx) return xlsx(io, arena, &ws, options);
+    if (options.what == .tjp) if (ws.graph.plan) |p| return flattened(arena, io, &ws, p.file);
+    if (options.what == .xlsx) return xlsx(arena, io, &ws, options);
     return .{ .text = switch (options.what) {
         .json => try exporter.json(),
         .items => try exporter.items(),
@@ -69,13 +69,13 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Export) !Workspace.Out
         .citations => try exporter.citations(),
         .@"gitlab-requirements" => try exporter.gitlabRequirements(),
         .reqif => try exporter.reqif(io, ws.root),
-        .tjp => try tjp(io, arena, &ws, options.common.offline),
+        .tjp => try tjp(arena, io, &ws, options.common.offline),
         .xlsx => unreachable,
     } };
 }
 
 /// The project's plan in one file, as tj3 reads it (taskjuggler/flatten.zig)
-fn flattened(io: Io, arena: std.mem.Allocator, ws: *Workspace, file: []const u8) !Workspace.Outcome {
+fn flattened(arena: std.mem.Allocator, io: Io, ws: *Workspace, file: []const u8) !Workspace.Outcome {
     var files: TjFiles = .{ .io = io, .root = ws.root, .project = &ws.project };
     const opened = try files.open(arena, file) orelse return .{ .text = try arena.print("skein: cannot read the plan {s}\n", .{file}), .status = .misuse };
     const text = try flatten.plan(arena, opened.nodes, opened.plan.prefixed.items);
@@ -85,7 +85,7 @@ fn flattened(io: Io, arena: std.mem.Allocator, ws: *Workspace, file: []const u8)
 const Planned = struct { works: []const Work, resources: *const Resources, settings: schedule.Settings, entries: []const schedule.Entry };
 
 /// The work items, scheduled as `skein schedule` schedules them
-fn planned(io: Io, arena: std.mem.Allocator, ws: *const Workspace, offline: bool) !Planned {
+fn planned(arena: std.mem.Allocator, io: Io, ws: *const Workspace, offline: bool) !Planned {
     var ignored: Report = .{ .arena = arena };
     const resources = try arena.create(Resources);
     resources.* = try Resources.of(arena, io, ws, &ignored) orelse Resources.none;
@@ -95,8 +95,8 @@ fn planned(io: Io, arena: std.mem.Allocator, ws: *const Workspace, offline: bool
 }
 
 /// The work items as a TaskJuggler project file (taskjuggler/write.zig)
-fn tjp(io: Io, arena: std.mem.Allocator, ws: *const Workspace, offline: bool) ![]const u8 {
-    const p = try planned(io, arena, ws, offline);
+fn tjp(arena: std.mem.Allocator, io: Io, ws: *const Workspace, offline: bool) ![]const u8 {
+    const p = try planned(arena, io, ws, offline);
     return tjp_write.project(arena, .{
         .name = ws.project.name,
         .works = p.works,
@@ -108,9 +108,9 @@ fn tjp(io: Io, arena: std.mem.Allocator, ws: *const Workspace, offline: bool) ![
 
 /// The plan as a workbook with formulas, written to `--out`, with earned
 /// value where there is a baseline (planning/workbook.zig)
-fn xlsx(io: Io, arena: std.mem.Allocator, ws: *Workspace, options: cli.Export) !Workspace.Outcome {
+fn xlsx(arena: std.mem.Allocator, io: Io, ws: *Workspace, options: cli.Export) !Workspace.Outcome {
     const out = options.out.?;
-    const p = try planned(io, arena, ws, options.common.offline);
+    const p = try planned(arena, io, ws, options.common.offline);
     if (p.works.len == 0) return .{ .text = "skein: there are no work items: no item type has [planning]\n", .status = .misuse };
     var ev: ?workbook.Input.Earned = null;
     if (options.baseline orelse ws.project.schedule_baseline) |name| {
@@ -126,7 +126,7 @@ fn xlsx(io: Io, arena: std.mem.Allocator, ws: *Workspace, options: cli.Export) !
 /// The time of the last commit of each file of `items`, and of the last
 /// commit at all; a fixed time outside a repository, so that the export
 /// stays the same for the same files
-fn commitTimes(io: Io, arena: std.mem.Allocator, root: Io.Dir, items: []const *const Graph.Item) !struct { std.StringHashMapUnmanaged([]const u8), []const u8 } {
+fn commitTimes(arena: std.mem.Allocator, io: Io, root: Io.Dir, items: []const *const Graph.Item) !struct { std.StringHashMapUnmanaged([]const u8), []const u8 } {
     var times: std.StringHashMapUnmanaged([]const u8) = .empty;
     const last = try git.output(arena, io, root, &.{ "log", "-1", "--format=%cI" });
     const fallback = if (last) |t| std.mem.trim(u8, t, " \r\n") else "";
@@ -212,7 +212,7 @@ const Exporter = struct {
     fn reqif(self: Exporter, io: Io, root: Io.Dir) ![]const u8 {
         var list: std.ArrayList(*const Graph.Item) = .empty;
         for (self.ctx.graph.items) |*item| if (self.included(item)) try list.append(self.ctx.arena, item);
-        const times, const default = try commitTimes(io, self.ctx.arena, root, list.items);
+        const times, const default = try commitTimes(self.ctx.arena, io, root, list.items);
         return reqif_output.write(self.ctx.arena, .{
             .project = self.ctx.project,
             .graph = self.ctx.graph,

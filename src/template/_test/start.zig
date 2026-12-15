@@ -96,7 +96,7 @@ test "a project under NPR 7150.2D: its class chooses the requirements and the tr
     const given = try std.mem.replaceOwned(u8, a, config, "# \"class\" = \"\"", "\"class\" = \"C\"");
     try tmp.dir.writeFile(testing.io, .{ .sub_path = ".skein/config.toml", .data = given });
     try expectContains((try check_command.run(a, testing.io, .{ .root = root })).text, "no problems");
-    const plain = (try coverage_command.run(testing.io, a, .{ .common = .{ .root = root } })).text;
+    const plain = (try coverage_command.run(a, testing.io, .{ .common = .{ .root = root } })).text;
     try expectContains(plain, "complies links to swe items: 0 of 88");
     // class C traces requirements to design; the example procedure verifies the example requirement
     try expectContains(plain, "satisfies links to requirement items: 0 of 1");
@@ -104,7 +104,7 @@ test "a project under NPR 7150.2D: its class chooses the requirements and the tr
 
     const safety = try std.mem.replaceOwned(u8, a, given, "\"safety-critical\" = \"false\"", "\"safety-critical\" = \"true\"");
     try tmp.dir.writeFile(testing.io, .{ .sub_path = ".skein/config.toml", .data = safety });
-    try expectContains((try coverage_command.run(testing.io, a, .{ .common = .{ .root = root } })).text, "complies links to swe items: 0 of 92");
+    try expectContains((try coverage_command.run(a, testing.io, .{ .common = .{ .root = root } })).text, "complies links to swe items: 0 of 92");
 
     // at PDR, the development plan is expected updated; the skeleton is a draft
     const at_pdr = try std.mem.replaceOwned(u8, a, given, "# milestone = \"pdr\"", "milestone = \"pdr\"");
@@ -121,7 +121,7 @@ test "a project under NPR 7150.2D: its class chooses the requirements and the tr
     // class D does not trace to design
     const d = try std.mem.replaceOwned(u8, a, given, "\"class\" = \"C\"", "\"class\" = \"D\"");
     try tmp.dir.writeFile(testing.io, .{ .sub_path = ".skein/config.toml", .data = d });
-    const class_d = (try coverage_command.run(testing.io, a, .{ .common = .{ .root = root } })).text;
+    const class_d = (try coverage_command.run(a, testing.io, .{ .common = .{ .root = root } })).text;
     try testing.expect(std.mem.find(u8, class_d, "satisfies links") == null);
 }
 
@@ -143,7 +143,7 @@ test "software assurance under NASA-STD-8739.8B, with the NPR 7150.2D template" 
     const given = try std.mem.replaceOwned(u8, a, config, "# \"class\" = \"\"", "\"class\" = \"C\"");
     try tmp.dir.writeFile(testing.io, .{ .sub_path = ".skein/config.toml", .data = given });
     try expectContains((try check_command.run(a, testing.io, .{ .root = root })).text, "no problems");
-    const coverage = (try coverage_command.run(testing.io, a, .{ .common = .{ .root = root } })).text;
+    const coverage = (try coverage_command.run(a, testing.io, .{ .common = .{ .root = root } })).text;
     // a group of tasks for each requirement of the class, and no IV&V without the option
     try expectContains(coverage, "performs links to satask items: 0 of 88");
     try testing.expect(std.mem.find(u8, coverage, "ivv-performs") == null);
@@ -160,7 +160,7 @@ test "models and simulations under NASA-STD-7009B, with their factors in a list"
 
     try testing.expectEqual(.ok, (try init_command.run(testing.io, a, .{ .root = root, .templates = &.{"nasa-std-7009b"} })).status);
     try expectContains((try check_command.run(a, testing.io, .{ .root = root })).text, "no problems");
-    try expectContains((try coverage_command.run(testing.io, a, .{ .common = .{ .root = root } })).text, "meets links to ms items: 0 of 42");
+    try expectContains((try coverage_command.run(a, testing.io, .{ .common = .{ .root = root } })).text, "meets links to ms items: 0 of 42");
 
     // `list model columns=...`: the example model with its criticality
     const out_dir = try std.Io.Dir.path.join(a, &.{ root, "out" });
@@ -182,7 +182,7 @@ test "AI risk management under the NIST AI RMF, with its inventory in a list" {
     try testing.expectEqual(.ok, (try init_command.run(testing.io, a, .{ .root = root, .templates = &.{"nist-ai-rmf"} })).status);
     try expectContains((try check_command.run(a, testing.io, .{ .root = root })).text, "no problems");
     // the 72 subcategories, each expected to be addressed by a row of the profile
-    try expectContains((try coverage_command.run(testing.io, a, .{ .common = .{ .root = root } })).text, "ai-rmf-addresses links to ai-rmf items: 0 of 72");
+    try expectContains((try coverage_command.run(a, testing.io, .{ .common = .{ .root = root } })).text, "ai-rmf-addresses links to ai-rmf items: 0 of 72");
 
     const out_dir = try std.Io.Dir.path.join(a, &.{ root, "out" });
     try testing.expectEqual(.ok, (try render_command.run(testing.io, a, .{ .common = .{ .root = root }, .out = out_dir })).status);
@@ -224,14 +224,14 @@ test "IT project management under NPR 7120.7A: the matrix is expected of the kin
     try testing.expectEqual(.ok, (try init_command.run(testing.io, a, .{ .root = root, .templates = &.{"npr7120.7a"} })).status);
     try expectContains((try check_command.run(a, testing.io, .{ .root = root })).text, "no problems");
     // a project: its chapter and what both kinds share
-    try expectContains((try coverage_command.run(testing.io, a, .{ .common = .{ .root = root } })).text, "complies-it links to it-action items: 0 of 134");
+    try expectContains((try coverage_command.run(a, testing.io, .{ .common = .{ .root = root } })).text, "complies-it links to it-action items: 0 of 134");
 
     // a service line instead
     const config = try tmp.dir.readFileAlloc(testing.io, ".skein/config.toml", a, .limited(1 << 16));
     const lined = try std.mem.replaceOwned(u8, a, config, "\"kind\" = \"project\"", "\"kind\" = \"service-line\"");
     try tmp.dir.writeFile(testing.io, .{ .sub_path = ".skein/config.toml", .data = lined });
     try expectContains((try check_command.run(a, testing.io, .{ .root = root })).text, "no problems");
-    try expectContains((try coverage_command.run(testing.io, a, .{ .common = .{ .root = root } })).text, "complies-it links to it-action items: 0 of 39");
+    try expectContains((try coverage_command.run(a, testing.io, .{ .common = .{ .root = root } })).text, "complies-it links to it-action items: 0 of 39");
 
     // the reviews in a list
     const out_dir = try std.Io.Dir.path.join(a, &.{ root, "out" });
@@ -251,7 +251,7 @@ test "systems engineering under NPR 7123.1D: its requirements and its reviews" {
 
     try testing.expectEqual(.ok, (try init_command.run(testing.io, a, .{ .root = root, .templates = &.{"npr7123.1d"} })).status);
     try expectContains((try check_command.run(a, testing.io, .{ .root = root })).text, "no problems");
-    try expectContains((try coverage_command.run(testing.io, a, .{ .common = .{ .root = root } })).text, "complies-se links to se items: 0 of 62");
+    try expectContains((try coverage_command.run(a, testing.io, .{ .common = .{ .root = root } })).text, "complies-se links to se items: 0 of 62");
     // the criteria of the 21 reviews, each criterion a part
     const criteria = try tmp.dir.readFileAlloc(testing.io, "standards/npr7123.1d/review-criteria.md", a, .limited(1 << 20));
     try testing.expectEqual(21, std.mem.count(u8, criteria, "\n%criteria[G-"));
@@ -424,7 +424,7 @@ test "a template's standards come from skein, kept out of git, and a copy of the
     try expectContains(try tmp.dir.readFileAlloc(testing.io, "standards/npr7123.1d/.gitignore", a, .limited(1 << 16)), "\n*\n");
     // read as a read-only source, though the configuration names none
     try expectContains((try check_command.run(a, testing.io, .{ .root = root })).text, "no problems");
-    try expectContains((try coverage_command.run(testing.io, a, .{ .common = .{ .root = root } })).text, "complies-se links to se items: 0 of 62");
+    try expectContains((try coverage_command.run(a, testing.io, .{ .common = .{ .root = root } })).text, "complies-se links to se items: 0 of 62");
     // gone, it is written again
     try tmp.dir.deleteTree(testing.io, "standards");
     try expectContains((try check_command.run(a, testing.io, .{ .root = root })).text, "no problems");
@@ -450,7 +450,7 @@ test "human-rating under NPR 8705.2C and NASA-STD-8719.29, alone and with NPR 71
 
     try testing.expectEqual(.ok, (try init_command.run(testing.io, a, .{ .root = root, .templates = &.{"human-rating"} })).status);
     try expectContains((try check_command.run(a, testing.io, .{ .root = root })).text, "no problems");
-    const coverage = (try coverage_command.run(testing.io, a, .{ .common = .{ .root = root } })).text;
+    const coverage = (try coverage_command.run(a, testing.io, .{ .common = .{ .root = root } })).text;
     try expectContains(coverage, "complies-hr links to hrc items: 0 of ");
     try expectContains(coverage, "complies-hr links to hr items: 0 of ");
     const npr = try tmp.dir.readFileAlloc(testing.io, "standards/human-rating/npr8705.2c.md", a, .limited(1 << 20));
@@ -480,7 +480,7 @@ test "program and project management under NPR 7120.5F, with NPR 7123.1D" {
 
     try testing.expectEqual(.ok, (try init_command.run(testing.io, a, .{ .root = root, .templates = &.{ "npr7120.5f", "npr7123.1d" } })).status);
     try expectContains((try check_command.run(a, testing.io, .{ .root = root })).text, "no problems");
-    const coverage = (try coverage_command.run(testing.io, a, .{ .common = .{ .root = root } })).text;
+    const coverage = (try coverage_command.run(a, testing.io, .{ .common = .{ .root = root } })).text;
     try expectContains(coverage, "complies-pm links to pm items: 0 of 51");
     try expectContains(coverage, "complies-se links to se items: 0 of 62");
 }

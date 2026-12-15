@@ -57,7 +57,7 @@ fn project(dir: std.Io.Dir) !void {
 
 fn run(a: std.mem.Allocator, dir: std.Io.Dir, profile: ?[]const u8, json: bool) ![]const u8 {
     const root = try dir.realPathFileAlloc(testing.io, ".", a);
-    const out = try coverage_command.run(testing.io, a, .{ .common = .{ .root = root }, .profile = profile, .json = json });
+    const out = try coverage_command.run(a, testing.io, .{ .common = .{ .root = root }, .profile = profile, .json = json });
     return out.text;
 }
 
@@ -209,7 +209,7 @@ test "coverage as Markdown" {
     defer tmp.cleanup();
     try project(tmp.dir);
     const root = try tmp.dir.realPathFileAlloc(testing.io, ".", a);
-    const out = try coverage_command.run(testing.io, a, .{ .common = .{ .root = root }, .profile = "s0", .markdown = true });
+    const out = try coverage_command.run(a, testing.io, .{ .common = .{ .root = root }, .profile = "s0", .markdown = true });
     try testing.expectEqualStrings(
         \\## Coverage of example, profile s0
         \\

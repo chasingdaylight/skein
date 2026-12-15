@@ -88,10 +88,10 @@ test "examples are items: parts of the item they are in, or on their own" {
     const a = f.arena.allocator();
     try expectContains((try check_command.run(a, testing.io, .{ .root = f.root })).text, "no problems (5 items");
     // the parts show their whole, and the one on its own shows two rules
-    try expectContains((try coverage_command.run(testing.io, a, .{ .common = .{ .root = f.root } })).text, "2 of 2 (100%)");
+    try expectContains((try coverage_command.run(a, testing.io, .{ .common = .{ .root = f.root } })).text, "2 of 2 (100%)");
 
     const out_dir = try std.Io.Dir.path.join(a, &.{ f.root, "out" });
-    const written = try examples_command.run(testing.io, a, .{ .common = .{ .root = f.root }, .out = out_dir });
+    const written = try examples_command.run(a, testing.io, .{ .common = .{ .root = f.root }, .out = out_dir });
     try testing.expectEqualStrings(try a.print("skein: wrote 3 examples and examples.json to {s}\n", .{out_dir}), written.text);
     const read = struct {
         fn file(dir: std.Io.Dir, al: std.mem.Allocator, path: []const u8) ![]const u8 {
@@ -173,7 +173,7 @@ test "a rejected example may state the messages it must give" {
     );
     try expectContains((try check_command.run(a, testing.io, .{ .root = f.root })).text, "no problems");
     const out_dir = try std.Io.Dir.path.join(a, &.{ f.root, "out" });
-    _ = try examples_command.run(testing.io, a, .{ .common = .{ .root = f.root }, .out = out_dir });
+    _ = try examples_command.run(a, testing.io, .{ .common = .{ .root = f.root }, .out = out_dir });
     const index = try f.tmp.dir.readFileAlloc(testing.io, "out/examples.json", a, .limited(1 << 16));
     try expectContains(index, "\"source\": \"spec/msg.md\",\n    \"line\": 3,\n    \"messages\": [\n      \"unterminated string\",\n      \"E0012\"\n    ]");
     try expectContains(index, "\"source\": \"spec/msg.md\",\n    \"line\": 7,\n    \"messages\": []");

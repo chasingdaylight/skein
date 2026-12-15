@@ -40,7 +40,7 @@ test "a project that declares nothing of its own but its template" {
     );
     const root = try tmp.dir.realPathFileAlloc(testing.io, ".", a);
     try expectContains((try check_command.run(a, testing.io, .{ .root = root })).text, "no problems (3 items of 4 types, 3 link types");
-    try expectContains((try coverage_command.run(testing.io, a, .{ .common = .{ .root = root } })).text, "shows links to rule items: 1 of 1 (100%)");
+    try expectContains((try coverage_command.run(a, testing.io, .{ .common = .{ .root = root } })).text, "shows links to rule items: 1 of 1 (100%)");
 
     // the project's own file of a name replaces the template's
     try write(tmp.dir, ".skein/types/rule.toml", "categories = [\"syntax\", \"semantics\"]\n");
@@ -74,7 +74,7 @@ test "a template's options: their values written in, a value not allowed, one no
     try expectContains((try check_command.run(a, testing.io, .{ .root = root })).text, "the template 'npr7150.2d' needs the option 'class'");
     // the class profile, `{{class}}` and the set's `{{applies}}` written in: the 88 requirements of class C
     try write(tmp.dir, ".skein/config.toml", "[template.npr]\nname = \"npr7150.2d\"\nclass = \"C\"\n");
-    try expectContains((try coverage_command.run(testing.io, a, .{ .common = .{ .root = root } })).text, "complies links to swe items: 0 of 88");
+    try expectContains((try coverage_command.run(a, testing.io, .{ .common = .{ .root = root } })).text, "complies links to swe items: 0 of 88");
 }
 
 test "a name two templates declare: reported, until the project declares it" {

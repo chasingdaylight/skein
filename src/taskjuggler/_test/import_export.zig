@@ -164,7 +164,7 @@ test "a plan exported to TaskJuggler and imported again has the same work" {
     try write(first.dir, "plan/plan.md", plan);
     const before = try schedule(a, first.dir);
     const root = try first.dir.realPathFileAlloc(testing.io, ".", a);
-    const tjp = try export_command.run(testing.io, a, .{ .common = .{ .root = root }, .what = .tjp });
+    const tjp = try export_command.run(a, testing.io, .{ .common = .{ .root = root }, .what = .tjp });
     try testing.expectEqual(.ok, tjp.status);
     // in the header, where tj3 takes it (#540)
     try expectContains(tjp.text, "  extend task {\n    text Skein \"Skein ID\"\n  }\n}\n");

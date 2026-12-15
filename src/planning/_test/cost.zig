@@ -108,13 +108,13 @@ test "accounts: a tree, charges on a work's first and last day, and income on re
     try setUp(&r);
     defer r.deinit();
     const a = r.arena.allocator();
-    const said = (try cost_command.run(testing.io, a, .{ .common = .{ .root = r.root } })).text;
+    const said = (try cost_command.run(a, testing.io, .{ .common = .{ .root = r.root } })).text;
     try expectContains(said, "dev (Development)\n  2027-03  cost 1680.00 EUR\n\n  web\n    2027-03  cost 1280.00 EUR\n");
     try expectContains(said, "sales\n  2027-03  cost 0.00 EUR, revenue 5000.50 EUR\n");
     // the fee and cy's hours at the default rate
     try expectContains(said, "no account\n  2027-03  cost 180.00 EUR\n");
     try expectContains(said, "In all: cost 1860.00 EUR, revenue 5000.50 EUR, balance 3140.50 EUR\n");
-    const json = (try cost_command.run(testing.io, a, .{ .common = .{ .root = r.root }, .json = true })).text;
+    const json = (try cost_command.run(a, testing.io, .{ .common = .{ .root = r.root }, .json = true })).text;
     try expectContains(json, "\"account\": \"web\",\n      \"parent\": \"dev\",\n      \"cost\": 1280.00,\n      \"revenue\": 0.00,\n      \"months\": [\n        {\n          \"month\": \"2027-03\",\n          \"cost\": 1280.00,\n");
     try expectContains(json, "\"account\": null,\n      \"parent\": null,\n      \"cost\": 180.00,\n");
 }

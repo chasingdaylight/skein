@@ -41,7 +41,7 @@ const Repo = struct {
     }
 
     fn run(self: *Repo, options: struct { revisions: []const []const u8 = &.{}, impact: bool = false, json: bool = false, markdown: bool = false }) ![]const u8 {
-        const out = try diff.run(testing.io, self.arena.allocator(), .{
+        const out = try diff.run(self.arena.allocator(), testing.io, .{
             .common = .{ .root = self.root },
             .revisions = options.revisions,
             .impact = options.impact,

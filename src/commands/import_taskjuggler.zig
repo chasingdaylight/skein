@@ -196,7 +196,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Import) !Workspace.Out
         if (t.note.len > 0) try w.out.print(arena, "\n{s}\n", .{t.note});
         try dir.writeFile(io, .{ .sub_path = try arena.print("{s}.md", .{ids.get(t.id).?}), .data = w.out.items });
     }
-    try import_csv.addSource(io, arena, root, &project, to, type_name);
+    try import_csv.addSource(arena, io, root, &project, to, type_name);
 
     // the resources, and where the plan starts
     var kept_resources = false;

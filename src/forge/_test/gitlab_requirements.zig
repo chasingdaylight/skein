@@ -44,7 +44,7 @@ test "export for GitLab's import, map from its export, report from the results" 
     try write(dir, "tests/write.zig", "// req: io.write\n");
     const root = try dir.realPathFileAlloc(testing.io, ".", a);
 
-    const exported = (try export_command.run(testing.io, a, .{ .common = .{ .root = root }, .what = .@"gitlab-requirements" })).text;
+    const exported = (try export_command.run(a, testing.io, .{ .common = .{ .root = root }, .what = .@"gitlab-requirements" })).text;
     try testing.expectEqualStrings(
         \\title,description,type
         \\io.read: Skein shall read files.,"Skein shall read files. All of them, ""quoted"".",requirement
@@ -78,12 +78,12 @@ test "export for GitLab's import, map from its export, report from the results" 
     try write(dir, "run.toml", "[[result]]\nfile = \"tests/read.zig\"\nresult = \"pass\"\n\n[[result]]\nfile = \"tests/write.zig\"\nresult = \"fail\"\nimplementation = \"other\"\n");
     const report_path = try std.Io.Dir.path.join(a, &.{ root, "requirements.json" });
     const files = [_][]const u8{try std.Io.Dir.path.join(a, &.{ root, "run.toml" })};
-    _ = try coverage_command.run(testing.io, a, .{ .common = .{ .root = root }, .results = .{ .files = &files }, .gitlab_requirements = report_path });
+    _ = try coverage_command.run(a, testing.io, .{ .common = .{ .root = root }, .results = .{ .files = &files }, .gitlab_requirements = report_path });
     try testing.expectEqualStrings("{\"1\":\"passed\",\"2\":\"failed\"}\n", try dir.readFileAlloc(testing.io, "requirements.json", a, .limited(1 << 16)));
 
     // without a map there is nothing to report
     try dir.deleteFile(testing.io, ".skein/gitlab-requirements.toml");
-    const refused = try coverage_command.run(testing.io, a, .{ .common = .{ .root = root }, .gitlab_requirements = report_path });
+    const refused = try coverage_command.run(a, testing.io, .{ .common = .{ .root = root }, .gitlab_requirements = report_path });
     try testing.expectEqual(.misuse, refused.status);
     try expectContains(refused.text, "run skein import gitlab-requirements first");
     const not_gitlab = try import_gitlab.run(testing.io, a, .{ .common = .{ .root = root }, .format = .@"gitlab-requirements", .paths = &.{try std.Io.Dir.path.join(a, &.{ root, "run.toml" })} });

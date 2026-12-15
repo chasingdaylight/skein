@@ -15,7 +15,7 @@ const changes = @import("../graph/changes.zig");
 const history = @import("../history.zig");
 const Report = @import("../Report.zig");
 
-pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Diff) !Workspace.Outcome {
+pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Diff) !Workspace.Outcome {
     var ws = switch (try Workspace.open(io, arena, options.common)) {
         .ok => |ws| ws,
         .failed => |outcome| return outcome,

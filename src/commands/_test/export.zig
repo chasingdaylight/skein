@@ -43,7 +43,7 @@ fn project(dir: std.Io.Dir) !void {
 
 fn run(a: std.mem.Allocator, dir: std.Io.Dir, what: exporter.What, profile: ?[]const u8) ![]const u8 {
     const root = try dir.realPathFileAlloc(testing.io, ".", a);
-    return (try exporter.run(testing.io, a, .{ .common = .{ .root = root }, .what = what, .profile = profile })).text;
+    return (try exporter.run(a, testing.io, .{ .common = .{ .root = root }, .what = what, .profile = profile })).text;
 }
 
 /// `text` with every fingerprint (32 hexadecimal characters) replaced

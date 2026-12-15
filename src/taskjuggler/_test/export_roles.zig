@@ -53,7 +53,7 @@ test "the slot, the select mode, a login, effort left, a milestone's work, work 
         \\
     );
     const root = try tmp.dir.realPathFileAlloc(testing.io, ".", a);
-    const out = (try export_command.run(testing.io, a, .{ .common = .{ .root = root }, .what = .tjp })).text;
+    const out = (try export_command.run(a, testing.io, .{ .common = .{ .root = root }, .what = .tjp })).text;
     try expectContains(out, "  timingresolution 30min\n");
     try expectContains(out, "  extend task {\n    text Skein \"Skein ID\"\n    text Issue \"Issue\"\n  }\n  extend resource {\n    text Login \"Login\"\n  }\n}\n");
     try expectContains(out, "resource ann_lee \"ann.lee\" {\n  Login \"ann.lee\"\n");

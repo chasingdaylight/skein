@@ -35,7 +35,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Import) !Workspace.Out
         .failed => |why| return misuse(arena, "import jama: {s}", .{why}),
     };
     const read = try rows(arena, &client, project, jama_type);
-    return import_csv.importFrom(io, arena, options, "jama", .{ .given = .{ .name = try arena.print("Jama project {d}", .{project}), .rows = read } });
+    return import_csv.importFrom(arena, io, options, "jama", .{ .given = .{ .name = try arena.print("Jama project {d}", .{project}), .rows = read } });
 }
 
 fn misuse(arena: std.mem.Allocator, comptime fmt: []const u8, args: anytype) !Workspace.Outcome {

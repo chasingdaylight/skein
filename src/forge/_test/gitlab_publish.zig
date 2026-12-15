@@ -117,7 +117,7 @@ test "requirements created, updated and archived through the API, and the map ke
     }
 
     // a dry run asks, and changes nothing
-    const dry = try publish_command.run(testing.io, a, .{ .common = .{ .root = root }, .dry_run = true });
+    const dry = try publish_command.run(a, testing.io, .{ .common = .{ .root = root }, .dry_run = true });
     try testing.expectEqual(.problems, dry.status);
     try testing.expectEqualStrings(
         \\r.a: updated (REQ-1)
@@ -131,7 +131,7 @@ test "requirements created, updated and archived through the API, and the map ke
     try testing.expect(std.mem.find(u8, sent.items, "mutation") == null);
     sent.clearRetainingCapacity();
 
-    const done = (try publish_command.run(testing.io, a, .{ .common = .{ .root = root } })).text;
+    const done = (try publish_command.run(a, testing.io, .{ .common = .{ .root = root } })).text;
     try expectContains(done, "r.new: created (REQ-7)\n");
     try expectContains(done, "1 created, 1 updated, 0 reopened, 1 archived, 2 as they are, 1 refused; 1 entry of the map held a work item IID, rewritten as the requirement IID; the map is in .skein/gitlab-requirements.toml");
     // the work items written are the requirements', never those the numbers name
@@ -147,7 +147,7 @@ test "requirements created, updated and archived through the API, and the map ke
 
     // the forge must be GitLab
     try write(dir, ".skein/config.toml", "[[sources]]\npath = \"spec\"\n");
-    try testing.expectEqual(.misuse, (try publish_command.run(testing.io, a, .{ .common = .{ .root = root } })).status);
+    try testing.expectEqual(.misuse, (try publish_command.run(a, testing.io, .{ .common = .{ .root = root } })).status);
 }
 
 test "under a profile: removed and gone items archived, others left and said so" {
@@ -180,7 +180,7 @@ test "under a profile: removed and gone items archived, others left and said so"
         sent = .empty;
     }
 
-    const run = try publish_command.run(testing.io, a, .{ .common = .{ .root = root }, .profile = "done" });
+    const run = try publish_command.run(a, testing.io, .{ .common = .{ .root = root }, .profile = "done" });
     try testing.expectEqualStrings(
         \\r.gone: archived (REQ-3)
         \\r.plan: REQ-8 left as it is: the item is not in the profile
@@ -199,7 +199,7 @@ test "under a profile: removed and gone items archived, others left and said so"
 
     // with --archive-outside, the requirement of the item outside the profile is archived too (#419)
     sent.clearRetainingCapacity();
-    const outside = try publish_command.run(testing.io, a, .{ .common = .{ .root = root }, .profile = "done", .archive_outside = true });
+    const outside = try publish_command.run(a, testing.io, .{ .common = .{ .root = root }, .profile = "done", .archive_outside = true });
     try expectContains(outside.text, "r.plan: archived (REQ-8): the item is not in the profile\n");
     try testing.expect(std.mem.find(u8, outside.text, "left as it is") == null);
     try expectContains(sent.items, "\"in\":{\"id\":\"gid://gitlab/WorkItem/918\",\"stateEvent\":\"CLOSE\"}");
@@ -232,20 +232,20 @@ test "a project GitLab does not show, one without requirements, and a dry run th
 
     // a dry run of creations asks for the type, and fails as the run would
     answer = "{\"data\":{\"namespace\":null}}";
-    const dry = try publish_command.run(testing.io, a, .{ .common = .{ .root = root }, .dry_run = true });
+    const dry = try publish_command.run(a, testing.io, .{ .common = .{ .root = root }, .dry_run = true });
     try testing.expectEqual(.problems, dry.status);
     try testing.expectEqualStrings(unseen, dry.text);
 
     // a project without the type
     answer = "{\"data\":{\"namespace\":{\"workItemTypes\":{\"nodes\":[{\"id\":\"gid://gitlab/WorkItems::Type/1\",\"name\":\"Issue\"}]}}}}";
-    try testing.expectEqualStrings("skein: the project has no work item type 'Requirement' (GitLab Ultimate, with requirements)\n", (try publish_command.run(testing.io, a, .{ .common = .{ .root = root }, .dry_run = true })).text);
+    try testing.expectEqualStrings("skein: the project has no work item type 'Requirement' (GitLab Ultimate, with requirements)\n", (try publish_command.run(a, testing.io, .{ .common = .{ .root = root }, .dry_run = true })).text);
 
     // an entry of the map, looked up in a project GitLab does not show
     try write(dir, ".skein/gitlab-requirements.toml", "\"r.new\" = 1\n");
     answer = "{\"data\":{\"project\":null,\"namespace\":null}}";
-    try testing.expectEqualStrings(unseen, (try publish_command.run(testing.io, a, .{ .common = .{ .root = root } })).text);
+    try testing.expectEqualStrings(unseen, (try publish_command.run(a, testing.io, .{ .common = .{ .root = root } })).text);
 
     // and in one that is there, without such a requirement
     answer = "{\"data\":{\"project\":{\"requirement\":null},\"namespace\":{\"workItem\":null}}}";
-    try expectContains((try publish_command.run(testing.io, a, .{ .common = .{ .root = root } })).text, "r.new: neither REQ-1 nor work item 1 is a requirement titled with its ID");
+    try expectContains((try publish_command.run(a, testing.io, .{ .common = .{ .root = root } })).text, "r.new: neither REQ-1 nor work item 1 is a requirement titled with its ID");
 }

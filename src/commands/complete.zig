@@ -26,11 +26,11 @@ pub fn script(shell: cli.Shell) Workspace.Outcome {
 }
 
 /// The candidates for the words on standard input
-pub fn fromStdin(io: Io, arena: std.mem.Allocator) std.mem.Allocator.Error!Workspace.Outcome {
+pub fn fromStdin(arena: std.mem.Allocator, io: Io) std.mem.Allocator.Error!Workspace.Outcome {
     var buf: [4096]u8 = undefined;
     var reader = stdio.stdin().readerStreaming(io, &buf);
     const input = reader.interface.allocRemaining(arena, .limited(1 << 20)) catch "";
-    return run(io, arena, try wordsOf(arena, input));
+    return run(arena, io, try wordsOf(arena, input));
 }
 
 /// The words of `input`, one a line (CR LF or LF), the last maybe empty;
@@ -48,14 +48,14 @@ pub fn wordsOf(arena: std.mem.Allocator, input: []const u8) std.mem.Allocator.Er
 /// The candidates for the last of `line`, one a line; `:files` when the
 /// shell is to complete a path itself. Never fails: a project that cannot
 /// be read has no names to offer.
-pub fn run(io: Io, arena: std.mem.Allocator, line: []const []const u8) std.mem.Allocator.Error!Workspace.Outcome {
+pub fn run(arena: std.mem.Allocator, io: Io, line: []const []const u8) std.mem.Allocator.Error!Workspace.Outcome {
     const plan = try complete.plan(arena, line);
     if (plan.need == .files) return .{ .text = ":files\n" };
     const candidates = switch (plan.need) {
         .none => plan.words,
         .templates => try Template.names(arena),
         .files => unreachable,
-        else => namesIn(io, arena, rootOf(line), plan.need) catch &.{},
+        else => namesIn(arena, io, rootOf(line), plan.need) catch &.{},
     };
     const current = if (line.len > 0) line[line.len - 1] else "";
     var out: std.ArrayList(u8) = .empty;
@@ -64,7 +64,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, line: []const []const u8) std.mem.A
 }
 
 /// The project's names of a kind: item IDs, item types, link types, profiles
-fn namesIn(io: Io, arena: std.mem.Allocator, from: []const u8, need: complete.Need) ![]const []const u8 {
+fn namesIn(arena: std.mem.Allocator, io: Io, from: []const u8, need: complete.Need) ![]const []const u8 {
     const root_path = try Project.findRoot(arena, io, from) orelse return &.{};
     var root = try Io.Dir.cwd().openDir(io, root_path, .{});
     defer root.close(io);

@@ -28,7 +28,7 @@ const Options = struct {
 
 fn run(a: std.mem.Allocator, dir: std.Io.Dir, options: Options) ![]const u8 {
     const root = try dir.realPathFileAlloc(testing.io, ".", a);
-    return (try import_csv.run(testing.io, a, .{
+    return (try import_csv.run(a, testing.io, .{
         .common = .{ .root = root },
         .format = .csv,
         .paths = &.{options.file},

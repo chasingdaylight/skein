@@ -56,7 +56,7 @@ test "a waiver counts as compliance, or excuses from it, while it is in force" {
         \\
     );
     const root = try tmp.dir.realPathFileAlloc(testing.io, ".", a);
-    const out = (try coverage_command.run(testing.io, a, .{ .common = .{ .root = root } })).text;
+    const out = (try coverage_command.run(a, testing.io, .{ .common = .{ .root = root } })).text;
     try expectContains(out, "complies-with links to swe items: 2 of 3 (66%), 1 waived\n  without:\n    swe.three\n  waived:\n    swe.two\n");
 
     const out_dir = try std.Io.Dir.path.join(a, &.{ root, "out" });

@@ -51,10 +51,10 @@ pub fn call(io: Io, a: Allocator, root: []const u8, name: []const u8, args: json
     if (std.mem.eql(u8, name, "items")) return items(io, a, common, args);
     if (std.mem.eql(u8, name, "check")) return checkTool(io, a, common);
     if (std.mem.eql(u8, name, "trace")) return outcome(a, try trace.run(io, a, .{ .common = common, .id = text(args, "id") orelse return missing(a, "id"), .json = true }), true);
-    if (std.mem.eql(u8, name, "coverage")) return outcome(a, try coverage.run(io, a, .{ .common = common, .profile = text(args, "profile"), .json = true }), true);
+    if (std.mem.eql(u8, name, "coverage")) return outcome(a, try coverage.run(a, io, .{ .common = common, .profile = text(args, "profile"), .json = true }), true);
     if (std.mem.eql(u8, name, "impact")) {
         const revisions: []const []const u8 = if (text(args, "revision")) |r| try a.dupe([]const u8, &.{r}) else &.{};
-        return outcome(a, try diff.run(io, a, .{ .common = common, .revisions = revisions, .impact = true, .json = true }), true);
+        return outcome(a, try diff.run(a, io, .{ .common = common, .revisions = revisions, .impact = true, .json = true }), true);
     }
     if (std.mem.eql(u8, name, "new")) return outcome(a, try new.run(io, a, .{ .common = common, .type_name = text(args, "type") orelse return missing(a, "type"), .id = text(args, "id"), .to = text(args, "to") }), false);
     if (std.mem.eql(u8, name, "link")) return outcome(a, try link.run(io, a, .{
