@@ -1,9 +1,9 @@
 //! `skein init [--template NAME]...`: starts a project here: `.skein/` with
 //! its configuration, and, from each template, what the template's
 //! `config.toml` adds to it, its document skeletons (`documents/`) under
-//! `docs/swe/`, and its standards (`project/standards/`, which skein provides and
-//! git leaves out: template/standards.zig); and what coding agents
-//! should know of Skein, in the project's agent instructions (agents.zig).
+//! `docs/swe/` (its standards are skein's, never written here:
+//! template/standards.zig); and what coding agents should know of Skein, in
+//! the project's agent instructions (agents.zig).
 
 const std = @import("std");
 const Io = std.Io;
@@ -11,7 +11,6 @@ const Io = std.Io;
 const Project = @import("../Project.zig");
 const Template = @import("../template/Template.zig");
 const files = @import("../files.zig");
-const standards = @import("../template/standards.zig");
 const template_documents = @import("../template/documents.zig");
 const todo = @import("../agents/todo.zig");
 const Workspace = @import("Workspace.zig");
@@ -46,8 +45,6 @@ pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Init) !Workspace.Outco
             const path = try template_documents.pathOf(arena, Project.default_documents, f);
             if (try files.writeNew(io, root, path, try Template.substitute(arena, f.data, values))) written += 1;
         }
-        // the standards it carries, which skein provides, kept out of git
-        _ = try standards.writeFor(arena, io, root, name);
     }
     try root.createDirPath(io, "docs");
     // on GitHub: the workflow that checks the documents and collects them as PDFs

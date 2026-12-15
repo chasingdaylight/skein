@@ -87,7 +87,7 @@ fn renderWith(arena: std.mem.Allocator, io: Io, ws: *Workspace, ctx: markdown.Co
         const paths = if (source.order_by) |attribute| try order.sortFiles(arena, &ws.graph, listed, attribute) else listed;
         for (paths) |file| {
             if (source.kind == .items and !markdown.fileIncluded(ctx, file)) continue;
-            const text = try files.readOrWarn(arena, io, ws.root, file, .limited(1 << 26), &ws.report, "it is not rendered") orelse continue;
+            const text = try sources.readOrWarn(arena, io, ws.root, &ws.project, file, .limited(1 << 26), &ws.report, "it is not rendered") orelse continue;
             const rendered = switch (source.kind) {
                 .documents => try markdown.document(ctx, file, text),
                 .items => try markdown.itemFile(ctx, file, text),

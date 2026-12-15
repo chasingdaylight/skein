@@ -1,11 +1,18 @@
 //! Which source holds a file: a source inside another, or naming one file
 //! of its directory, holds its own files, which the outer one does not read.
+//! The text of a source's file comes from here too: a template's standard
+//! is read from the template skein carries, never from the disk (#495).
 
 const std = @import("std");
 const Io = std.Io;
 
 const Project = @import("Project.zig");
+const Report = @import("Report.zig");
+const Template = @import("template/Template.zig");
 const files = @import("files.zig");
+
+/// where a template's files for the project are, in the template
+const in_template = "project/";
 
 /// Whether `file` is `path` or under it; everything is under "."
 pub fn inside(file: []const u8, path: []const u8) bool {
@@ -44,9 +51,23 @@ pub fn holds(arena: std.mem.Allocator, io: Io, root: Io.Dir, project: *const Pro
 }
 
 /// The Markdown files source `i` holds, by path: those of its directory, or
-/// the one file it names, less those a source inside it holds
+/// the one file it names, less those a source inside it holds. A source a
+/// template provides lists the template's files, sorted.
 pub fn filesOf(arena: std.mem.Allocator, io: Io, root: Io.Dir, project: *const Project, i: usize) ![]const []const u8 {
     const path = project.sources[i].path;
+    if (project.sources[i].provided_by) |name| {
+        var out: std.ArrayList([]const u8) = .empty;
+        for (try Template.filesOf(arena, name, in_template)) |f| {
+            const file = f.path[in_template.len..];
+            if (std.mem.endsWith(u8, file, ".md") and inside(file, path) and holding(project, file) == i) try out.append(arena, file);
+        }
+        std.mem.sort([]const u8, out.items, {}, struct {
+            fn lt(_: void, a: []const u8, b: []const u8) bool {
+                return std.mem.order(u8, a, b) == .lt;
+            }
+        }.lt);
+        return out.items;
+    }
     const listed = files.list(arena, io, root, path, &.{".md"}) catch |e| switch (e) {
         error.NotDir => return arena.dupe([]const u8, &.{path}),
         else => return e,
@@ -54,6 +75,30 @@ pub fn filesOf(arena: std.mem.Allocator, io: Io, root: Io.Dir, project: *const P
     var out: std.ArrayList([]const u8) = .empty;
     for (listed) |file| if (holding(project, file) == i) try out.append(arena, file);
     return out.items;
+}
+
+/// The text a template provides for `file`, when a source it provides holds
+/// it; null for a file of the project's own
+pub fn provided(project: *const Project, file: []const u8) ?[]const u8 {
+    const i = holding(project, file) orelse return null;
+    const name = project.sources[i].provided_by orelse return null;
+    return Template.dataOf(name, in_template, file);
+}
+
+/// The text of `file`, a file of the project's sources: what is given
+/// unsaved, what a template provides, or what is on disk
+pub fn read(arena: std.mem.Allocator, io: Io, root: Io.Dir, project: *const Project, file: []const u8, limit: Io.Limit) Io.Dir.ReadFileAllocError![]const u8 {
+    if (project.unsavedText(file)) |given| return given;
+    if (provided(project, file)) |data| return data;
+    return root.readFileAlloc(io, file, arena, limit);
+}
+
+/// The text of `file`, as `read` gives it; null when it cannot be read,
+/// with a warning that says what is left undone (`files.readOrWarn`)
+pub fn readOrWarn(arena: std.mem.Allocator, io: Io, root: Io.Dir, project: *const Project, file: []const u8, limit: Io.Limit, report: *Report, undone: []const u8) std.mem.Allocator.Error!?[]const u8 {
+    if (project.unsavedText(file)) |given| return given;
+    if (provided(project, file)) |data| return data;
+    return files.readOrWarn(arena, io, root, file, limit, report, undone);
 }
 
 test {

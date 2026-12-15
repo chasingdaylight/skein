@@ -129,6 +129,7 @@ test {
     _ = @import("template/Template.zig");
     _ = @import("template/_test/use.zig");
     _ = @import("template/_test/start.zig");
+    _ = @import("template/_test/standards.zig");
     _ = @import("graph/_test/maturity.zig");
     _ = @import("commands/new.zig");
     _ = @import("commands/rewrite_refs.zig");

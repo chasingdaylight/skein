@@ -8,7 +8,6 @@
 //! baseline (`volatility`, under), as the handbook's review checklists ask.
 
 const std = @import("std");
-const file_reads = @import("../files.zig");
 const Io = std.Io;
 
 const Control = @import("../render/Control.zig");
@@ -100,7 +99,7 @@ fn documents(arena: std.mem.Allocator, io: Io, root: Io.Dir, project: *const Pro
         // zwanzig-disable-next-line swallowed-error -- a source that cannot be read was reported when the items were
         const found = sources.filesOf(arena, io, root, project, i) catch continue;
         for (found) |file| {
-            const text = try file_reads.readOrWarn(arena, io, root, file, .limited(1 << 26), report, "its maturity is not checked") orelse continue;
+            const text = try sources.readOrWarn(arena, io, root, project, file, .limited(1 << 26), report, "its maturity is not checked") orelse continue;
             const doc = try Control.documentOf(arena, file, text) orelse continue;
             if (doc.item.len == 0) continue;
             const item = graph.find(doc.item) orelse {
