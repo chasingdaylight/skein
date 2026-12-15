@@ -26,7 +26,7 @@ const Results = @import("../results/Results.zig");
 
 pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Render) !Workspace.Outcome {
     // a module that cannot be used is refused before anything is written
-    const wasm: ?[]const u8 = if (options.wasm) |path| switch (try edit_mode.read(io, arena, path)) {
+    const wasm: ?[]const u8 = if (options.wasm) |path| switch (try edit_mode.read(arena, io, path)) {
         .ok => |bytes| bytes,
         .failed => |why| return .{ .text = try arena.print("skein: {s}\n", .{why}), .status = .misuse },
     } else null;
@@ -66,15 +66,15 @@ fn renderWith(arena: std.mem.Allocator, io: Io, ws: *Workspace, ctx: markdown.Co
     defer out.close(io);
 
     if (options.format == .document) {
-        const written = try site.documents(io, arena, ws, ctx, out, options.controlled);
+        const written = try site.documents(arena, io, ws, ctx, out, options.controlled);
         return .{ .text = try arena.print("skein: {d} document{s} rendered to {s}\n", .{ written, if (written == 1) "" else "s", out_path }) };
     }
     if (options.format == .html) {
-        const pages = try site.build(io, arena, ws, ctx, .{ .dir = out });
+        const pages = try site.build(arena, io, ws, ctx, .{ .dir = out });
         const said = try arena.print("skein: {d} page{s} rendered to {s}\n", .{ pages, if (pages == 1) "" else "s", out_path });
         const wasm = wasm_module orelse return .{ .text = said };
         const html = try files.list(arena, io, out, ".", &.{".html"});
-        return switch (try edit_mode.write(io, arena, ws, out, wasm, html)) {
+        return switch (try edit_mode.write(arena, io, ws, out, wasm, html)) {
             .ok => |c| .{ .text = try arena.print("{s}skein: the pages edit {d} file{s} ({s}, in _skein/files.json), with skein for WebAssembly\n", .{ said, c.count, if (c.count == 1) "" else "s", try sizeOf(arena, c.bytes) }) },
             .failed => |why| .{ .text = try arena.print("skein: {s}\n", .{why}), .status = .misuse },
         };
@@ -127,7 +127,7 @@ pub fn prepare(arena: std.mem.Allocator, io: Io, ws: *Workspace, profile_name: ?
     } } else null;
     // results that cannot be read are the command's to report
     const before = ws.report.problems.items.len;
-    const ctx = try context.build(io, arena, ws, .{ .profile = profile, .results = results, .offline = ws.common.offline });
+    const ctx = try context.build(arena, io, ws, .{ .profile = profile, .results = results, .offline = ws.common.offline });
     if (ws.report.problems.items.len > before) return .{ .failed = try ws.problems() };
     return .{ .ok = ctx };
 }

@@ -70,7 +70,7 @@ pub fn refresh(self: *Site) !void {
             read = try reading.of(a, &ws.project, ws.graph.planFiles(), .site);
             switch (try render.prepare(a, self.io, &ws, self.options.profile, self.options.results)) {
                 .failed => |outcome| failed = outcome.text,
-                .ok => |ctx| _ = try site.build(self.io, a, &ws, ctx, .{ .memory = &files }),
+                .ok => |ctx| _ = try site.build(a, self.io, &ws, ctx, .{ .memory = &files }),
             }
         },
     }

@@ -32,7 +32,7 @@ pub const Options = struct {
 };
 
 /// The context; results that cannot be read are in the report of `ws`
-pub fn build(io: Io, arena: std.mem.Allocator, ws: *Workspace, options: Options) !markdown.Context {
+pub fn build(arena: std.mem.Allocator, io: Io, ws: *Workspace, options: Options) !markdown.Context {
     var item_sources: std.ArrayList([]const u8) = .empty;
     for (ws.project.sources) |source| {
         if (source.kind == .items) try item_sources.append(arena, source.path);
@@ -56,7 +56,7 @@ pub fn build(io: Io, arena: std.mem.Allocator, ws: *Workspace, options: Options)
             try all_files.appendSlice(arena, found);
         }
         const c = try arena.create(Control);
-        c.* = try Control.load(io, arena, ws.root, &ws.project, all_files.items, &ws.report);
+        c.* = try Control.load(arena, io, ws.root, &ws.project, all_files.items, &ws.report);
         control = c;
     }
     return .{
@@ -70,7 +70,7 @@ pub fn build(io: Io, arena: std.mem.Allocator, ws: *Workspace, options: Options)
         .results = if (results.all.len > 0) .{ .results = results, .index = idx } else null,
         .issues = issues,
         .control = control,
-        .planning = try plan.load(io, arena, ws, options.offline),
+        .planning = try plan.load(arena, io, ws, options.offline),
         .history = blk: {
             const h = try arena.create(measures.History);
             h.* = .{ .io = io, .arena = arena, .ws = ws };

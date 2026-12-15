@@ -26,7 +26,7 @@ const stored = @import("../planning/stored.zig");
 
 /// The plan of the project; null when it has no work items. All of it is
 /// in `arena`.
-pub fn load(io: Io, arena: std.mem.Allocator, ws: *const Workspace, offline: bool) !?*const gantt.Plan {
+pub fn load(arena: std.mem.Allocator, io: Io, ws: *const Workspace, offline: bool) !?*const gantt.Plan {
     const works = (try planning_forge.collect(arena, io, ws.root, &ws.project, &ws.graph, offline)).works;
     if (works.len == 0) return null;
     // the resources file's mistakes are `check`'s to report
