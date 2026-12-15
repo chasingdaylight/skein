@@ -92,7 +92,7 @@ fn safeName(arena: std.mem.Allocator, s: []const u8) ![]const u8 {
 fn renderAll(arena: std.mem.Allocator, io: Io, ws: *Workspace, ctx: markdown.Context, out: ?Out) ![]const Rendered {
     var rendered: std.ArrayList(Rendered) = .empty;
     for (ws.project.sources) |source| {
-        // a source that cannot be read was reported when the items were
+        // zwanzig-disable-next-line swallowed-error -- a source that cannot be read was reported when the items were
         const listed = files.list(arena, io, ws.root, source.path, &.{".md"}) catch continue;
         const paths = if (source.order_by) |attribute| try order.sortFiles(arena, &ws.graph, listed, attribute) else listed;
         for (paths) |file| {

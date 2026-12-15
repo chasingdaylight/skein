@@ -98,6 +98,7 @@ fn column(header: []const []const u8, name: []const u8) ?usize {
 fn iidOf(cell: []const u8) ?u64 {
     var s = std.mem.trim(u8, cell, " ");
     if (std.ascii.startsWithIgnoreCase(s, "REQ-")) s = s[4..];
+    // zwanzig-disable-next-line swallowed-error -- not a number: none
     return std.fmt.parseInt(u64, s, 10) catch null;
 }
 

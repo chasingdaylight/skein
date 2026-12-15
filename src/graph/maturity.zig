@@ -97,6 +97,7 @@ fn documents(arena: std.mem.Allocator, io: Io, root: Io.Dir, project: *const Pro
     const milestone = m.milestone orelse return;
     if (m.order.len == 0) return;
     for (project.sources, 0..) |_, i| {
+        // zwanzig-disable-next-line swallowed-error -- a source that cannot be read was reported when the items were
         const found = sources.filesOf(arena, io, root, project, i) catch continue;
         for (found) |file| {
             const text = try file_reads.readOrWarn(arena, io, root, file, .limited(1 << 26), report, "its maturity is not checked") orelse continue;

@@ -39,6 +39,7 @@ pub fn drag(s: *Server, a: Allocator, id: json.Value, ws: *Workspace, item: *con
         };
         // the change is made in the files, so what the editor shows must be saved
         for (files) |f| if (s.docs.get(try s.uriOf(a, ws, f.path))) |shown| {
+            // zwanzig-disable-next-line swallowed-error -- a file not on disk is empty there
             const on_disk = ws.root.readFileAlloc(s.io, f.path, a, .limited(1 << 26)) catch "";
             if (!std.mem.eql(u8, on_disk, shown)) return s.respondError(a, id, invalid, try a.print("skein: save {s} first: the change is made in the file", .{f.path}));
         };

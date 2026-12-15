@@ -47,7 +47,9 @@ pub fn compare(a: []const u8, b: []const u8) std.math.Order {
         if (x == null and y == null) return .eq;
         const xs = x orelse return .lt;
         const ys = y orelse return .gt;
+        // zwanzig-disable-next-line swallowed-error -- not a number: compared as text
         const xn = std.fmt.parseInt(u64, xs, 10) catch null;
+        // zwanzig-disable-next-line swallowed-error -- not a number: compared as text
         const yn = std.fmt.parseInt(u64, ys, 10) catch null;
         const numbers: ?[2]u64 = if (xn) |xv| (if (yn) |yv| .{ xv, yv } else null) else null;
         const order = if (numbers) |n| std.math.order(n[0], n[1]) else std.mem.order(u8, xs, ys);

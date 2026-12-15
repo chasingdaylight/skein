@@ -214,7 +214,7 @@ fn describe(s: *Server, a: Allocator, o: *plan_file.Opened, prop: *Property, out
             if (t.call != null) continue;
             const file_text = o.textOf(t.at.file) orelse continue;
             const start = place.offsetOf(file_text, t.at);
-            const end = place.nodeEnd(a, file_text, n) catch start;
+            const end = try place.nodeEnd(a, file_text, n);
             if (end <= start) continue;
             const piece = file_text[start..end];
             if (written.items.len > 0) try written.append(a, '\n');

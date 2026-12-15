@@ -9,6 +9,7 @@ const Source = @import("../Source.zig");
 
 fn at(s: *Source) []const u8 {
     const p = s.here();
+    // zwanzig-disable-next-line swallowed-error -- a test's label
     return s.arena.print("{s}:{d}:{d}", .{ p.file, p.line, p.column }) catch "";
 }
 

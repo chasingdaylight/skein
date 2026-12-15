@@ -113,6 +113,7 @@ pub fn markdown(a: Allocator, io: Io, ws: *Workspace, item: *const Item, results
 
     try p.ids("Above (all it rests on)", try walk.reach(a, &ws.graph, item.id, .above));
     try p.ids("Below (all that rests on it)", try walk.reach(a, &ws.graph, item.id, .below));
+    // zwanzig-disable-next-line stack-escape-engine -- the list's items are in the allocator's memory, not the stack
     return out.items;
 }
 

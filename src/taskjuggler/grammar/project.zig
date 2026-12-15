@@ -57,6 +57,7 @@ pub const strict_projection: Keyword = .{ .word = "strict", .id = "strict.projec
 
 // attributes of a user's own, `extend task { text ... }`; their values in Parser.zig
 fn extension(comptime w: []const u8) Keyword {
+    // zwanzig-disable-next-line stack-escape-engine -- called only at compile time: the list is static
     return .{ .word = w, .id = w ++ ".extend", .parts = &.{ id("id"), string("name"), block(.extension) } };
 }
 pub const date_extend = extension("date");

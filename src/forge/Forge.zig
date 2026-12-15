@@ -125,10 +125,12 @@ fn movedTo(self: *const Forge, former: []const u8, number: u64) ?Ref {
     for (self.moved) |m| {
         const from_hash = std.mem.findScalarLast(u8, m.from, '#') orelse continue;
         if (!std.mem.eql(u8, m.from[0..from_hash], former)) continue;
+        // zwanzig-disable-next-line swallowed-error -- not a number: no move of this forge's
         const old = std.fmt.parseInt(u64, m.from[from_hash + 1 ..], 10) catch continue;
         if (old != number) continue;
         const to_hash = std.mem.findScalarLast(u8, m.to, '#') orelse continue;
         if (!self.isOwn(m.to[0..to_hash])) continue;
+        // zwanzig-disable-next-line swallowed-error -- not a number: no move of this forge's
         const now = std.fmt.parseInt(u64, m.to[to_hash + 1 ..], 10) catch continue;
         // the same number on both forges: the reference means the same either way
         if (now == number) return .{ .repository = self.repository, .number = now };

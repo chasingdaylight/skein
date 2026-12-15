@@ -142,6 +142,7 @@ pub const Document = struct {
         if (ordered) {
             var n: usize = 0;
             while (n < first.len and std.ascii.isDigit(first[n])) n += 1;
+            // zwanzig-disable-next-line swallowed-error -- a start too large for a number starts at 1
             const start = std.fmt.parseInt(usize, first[0..n], 10) catch 1;
             if (start == 1) try self.out.appendSlice(a, "<ol>\n") else try self.out.print(a, "<ol start=\"{d}\">\n", .{start});
         } else try self.out.appendSlice(a, "<ul>\n");

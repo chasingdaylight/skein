@@ -79,6 +79,7 @@ pub fn build(a: Allocator, io: Io, ws: *Workspace, want_id: ?[]const u8, want_ty
             if (if (src.item_type) |had| std.mem.eql(u8, had, t.name) else true) item_files = true;
             continue;
         }
+        // zwanzig-disable-next-line swallowed-error -- a source that cannot be read was reported when the items were
         const found = source_files.filesOf(a, io, ws.root, &ws.project, i) catch continue;
         try documents.appendSlice(a, found);
     }

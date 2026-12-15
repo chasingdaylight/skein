@@ -29,6 +29,7 @@ pub fn run(gpa: std.mem.Allocator, arena: std.mem.Allocator, io: Io, options: cl
     if (options.method == .post) {
         var buf: [16 * 1024]u8 = undefined;
         var reader = stdio.stdin().readerStreaming(io, &buf);
+        // zwanzig-disable-next-line swallowed-error -- standard input that cannot be read is an empty body
         body = reader.interface.allocRemaining(arena, .limited(1 << 26)) catch "";
     }
     var o: cli.Serve = .{ .common = options.common };

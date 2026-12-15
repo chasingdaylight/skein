@@ -27,6 +27,7 @@ pub fn run(arena: std.mem.Allocator, io: Io, options: cli.RewriteRefs) !Workspac
     var out: std.ArrayList(u8) = .empty;
     for (ws.project.sources, 0..) |source, i| {
         if (source.read_only) continue;
+        // zwanzig-disable-next-line swallowed-error -- a source that cannot be read was reported when the items were
         const paths = sources.filesOf(arena, io, ws.root, &ws.project, i) catch continue;
         for (paths) |path| {
             const text = ws.root.readFileAlloc(io, path, arena, .limited(1 << 26)) catch |e| switch (e) {

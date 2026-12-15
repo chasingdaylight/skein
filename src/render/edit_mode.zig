@@ -49,6 +49,7 @@ pub fn write(arena: std.mem.Allocator, io: Io, ws: *Workspace, out: Io.Dir, wasm
     const carried = try projectFiles(arena, io, ws);
     try out.writeFile(io, .{ .sub_path = dir ++ "/files.json", .data = carried.json });
     for (pages) |page| {
+        // zwanzig-disable-next-line swallowed-error -- a page that cannot be read gets no edit mode
         const html = out.readFileAlloc(io, page, arena, .limited(1 << 28)) catch continue;
         try out.writeFile(io, .{ .sub_path = page, .data = try withScripts(arena, page, html) });
     }

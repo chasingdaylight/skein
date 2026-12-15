@@ -18,6 +18,7 @@ pub fn of(gpa: std.mem.Allocator, io: Io, root: Io.Dir, places: ?[]const places_
         var arena: std.heap.ArenaAllocator = .init(gpa);
         defer arena.deinit();
         for (try places_.list(arena.allocator(), io, root, given)) |file| {
+            // zwanzig-disable-next-line swallowed-error -- a file gone since it was listed has no stamp
             const st = root.statFile(io, file, .{}) catch continue;
             add(&hash, file, st);
         }
@@ -45,6 +46,7 @@ fn all(gpa: std.mem.Allocator, io: Io, root: Io.Dir, hash: *std.hash.Wyhash) !vo
             continue;
         }
         if (entry.kind != .file) continue;
+        // zwanzig-disable-next-line swallowed-error -- a file gone since it was listed has no stamp
         const st = entry.dir.statFile(io, entry.basename, .{}) catch continue;
         // forward slashes, as the places' files are written
         const path = try gpa.dupe(u8, entry.path);

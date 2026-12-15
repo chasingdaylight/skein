@@ -177,7 +177,7 @@ fn failed(arena: std.mem.Allocator, provider: []const u8, step: []const u8, why:
 /// host), no backslash or control character (#500)
 pub fn ownPage(back: []const u8) bool {
     if (back.len == 0 or back[0] != '/') return false;
-    if (back.len > 1 and (back[1] == '/' or back[1] == '\\')) return false;
+    if (std.mem.startsWith(u8, back, "//") or std.mem.startsWith(u8, back, "/\\")) return false;
     for (back) |c| if (c < ' ' or c == 0x7f or c == '\\') return false;
     return true;
 }

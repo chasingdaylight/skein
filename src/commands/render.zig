@@ -82,7 +82,7 @@ fn renderWith(arena: std.mem.Allocator, io: Io, ws: *Workspace, ctx: markdown.Co
 
     var count: usize = 0;
     for (ws.project.sources, 0..) |source, i| {
-        // a source that cannot be read was reported when the items were
+        // zwanzig-disable-next-line swallowed-error -- a source that cannot be read was reported when the items were
         const listed = sources.filesOf(arena, io, ws.root, &ws.project, i) catch continue;
         const paths = if (source.order_by) |attribute| try order.sortFiles(arena, &ws.graph, listed, attribute) else listed;
         for (paths) |file| {

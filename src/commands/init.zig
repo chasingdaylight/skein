@@ -33,6 +33,7 @@ pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Init) !Workspace.Outco
         g.* = .{ .name = o[0..eq], .value = o[eq + 1 ..] };
     }
 
+    // zwanzig-disable-next-line swallowed-error -- a folder whose path cannot be had gets the default name
     const full = root.realPathFileAlloc(io, ".", arena) catch "";
     const config = try configuration(arena, try projectName(arena, Io.Dir.path.basename(full)), options.templates, given);
     if (config.problem) |p| return misuse(arena, "{s}", .{p});

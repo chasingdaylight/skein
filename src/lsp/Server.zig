@@ -319,6 +319,7 @@ pub fn fileOf(s: *Server, a: Allocator, ws: *const Workspace, uri: []const u8) A
 /// What the editor shows of `uri` (the file `file` of the project), which
 /// may not be saved yet; null when it cannot be read
 pub fn textOf(s: *Server, a: Allocator, ws: *const Workspace, uri: []const u8, file: []const u8) ?[]const u8 {
+    // zwanzig-disable-next-line swallowed-error -- a file that cannot be read has no text
     return s.docs.get(uri) orelse ws.root.readFileAlloc(s.io, file, a, .limited(1 << 26)) catch null;
 }
 
@@ -427,6 +428,7 @@ fn fmtJson(v: anytype) json.Formatter(@TypeOf(v)) {
 
 /// `params` as a `T`, or null when they do not fit
 pub fn parse(comptime T: type, a: Allocator, params: json.Value) ?T {
+    // zwanzig-disable-next-line swallowed-error -- parameters of another shape are none
     return json.parseFromValueLeaky(T, a, params, .{ .ignore_unknown_fields = true }) catch null;
 }
 

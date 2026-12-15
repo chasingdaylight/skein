@@ -247,7 +247,7 @@ const Reader = struct {
                 if (std.mem.startsWith(u8, p, prefix)) n += 1;
             }
             id = try self.arena.print("{s}{d}", .{ prefix, n });
-        } else if (id[0] == '.') {
+        } else if (std.mem.startsWith(u8, id, ".")) {
             const w = whole orelse return self.report.add(self.file, line, column, "{s}: an ID that starts with a dot extends the ID of a containing item, and this example is not in one", .{id});
             id = try self.arena.print("{s}{s}", .{ w.item.id, id });
         }

@@ -63,6 +63,7 @@ pub const FromDir = struct {
 
     /// The text of the file at `path`; null for none, or one that cannot be read
     pub fn readFile(self: FromDir, path: []const u8) ?[]const u8 {
+        // zwanzig-disable-next-line swallowed-error -- a file that cannot be read is not there
         return self.dir.readFileAlloc(self.io, path, self.arena, .limited(1 << 26)) catch null;
     }
 };

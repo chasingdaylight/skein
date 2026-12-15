@@ -214,6 +214,7 @@ fn prepare(self: *Scanner, file: []const u8, text: []const u8) Error![]const u8 
         var line: u32 = 1;
         var i: usize = 0;
         while (i < t.len) {
+            // zwanzig-disable-next-line swallowed-error -- the first byte that starts no sequence is the line sought
             const len = std.unicode.utf8ByteSequenceLength(t[i]) catch break;
             if (i + len > t.len) break;
             if (!std.unicode.utf8ValidateSlice(t[i .. i + len])) break;

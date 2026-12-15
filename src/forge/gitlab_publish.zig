@@ -322,6 +322,7 @@ fn numberOf(value: ?std.json.Value) ?u64 {
     const v = value orelse return null;
     return switch (v) {
         .integer => |n| if (n > 0) @intCast(n) else null,
+        // zwanzig-disable-next-line swallowed-error -- not a number: none
         .string => |s| std.fmt.parseInt(u64, s, 10) catch null,
         else => null,
     };
