@@ -79,7 +79,7 @@ const History = struct {
         const self: *const History = @ptrCast(@alignCast(ctx));
         // a name git could take for an option is no tag
         if (name.len == 0 or name[0] == '-') return null;
-        const text = try git.output(self.io, self.arena, self.root, &.{ "show", try self.arena.print("refs/tags/{s}:{s}", .{ name, stored.toml_file }) }) orelse return null;
+        const text = try git.output(self.arena, self.io, self.root, &.{ "show", try self.arena.print("refs/tags/{s}:{s}", .{ name, stored.toml_file }) }) orelse return null;
         return gantt.barsOf(self.arena, text);
     }
 

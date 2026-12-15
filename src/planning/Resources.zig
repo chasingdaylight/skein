@@ -135,7 +135,7 @@ pub fn person(self: *const Resources, handle: []const u8) ?*const Person {
 /// The resources of the project; null when it has no resources file
 pub fn load(io: Io, arena: std.mem.Allocator, root: Io.Dir, report: *Report) std.mem.Allocator.Error!?Resources {
     root.access(io, file, .{}) catch return null;
-    const table = try Project.readToml(io, arena, root, file, report) orelse return .{};
+    const table = try Project.readToml(arena, io, root, file, report) orelse return .{};
     return try fromTable(arena, table, file, report);
 }
 

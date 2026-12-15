@@ -39,7 +39,7 @@ test "references to a former forge resolve through the map, and are rewritten" {
     const a = arena.allocator();
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
-    _ = try git_program.output(testing.io, a, tmp.dir, &.{ "init", "--quiet" });
+    _ = try git_program.output(a, testing.io, tmp.dir, &.{ "init", "--quiet" });
     try write(tmp.dir, ".skein/config.toml", "[[sources]]\npath = \"spec\"\n\n[forge]\nkind = \"gitlab\"\nrepository = \"group/project\"\nformerly = [\"github:example/spec\"]\n");
     try write(tmp.dir, ".skein/types/rule.toml", "");
     try write(tmp.dir, ".skein/links/tracked-by.toml", "");

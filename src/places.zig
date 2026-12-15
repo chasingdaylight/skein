@@ -41,12 +41,12 @@ pub fn of(arena: Allocator, project: *const Project, plan: []const []const u8, p
 
 /// The files of `places` under `root`, each once, in their order; a place
 /// that is a file is itself, and one that cannot be read has none
-pub fn list(io: Io, arena: Allocator, root: Io.Dir, places: []const Place) Allocator.Error![]const []const u8 {
+pub fn list(arena: Allocator, io: Io, root: Io.Dir, places: []const Place) Allocator.Error![]const []const u8 {
     var seen: std.StringHashMapUnmanaged(void) = .empty;
     var out: std.ArrayList([]const u8) = .empty;
     for (places) |place| {
         const endings: []const []const u8 = if (place.endings.len > 0) place.endings else &.{""};
-        const found: []const []const u8 = files.list(io, arena, root, place.path, endings) catch |e| switch (e) {
+        const found: []const []const u8 = files.list(arena, io, root, place.path, endings) catch |e| switch (e) {
             error.OutOfMemory => return error.OutOfMemory,
             // a results file, not a directory; or nothing there
             else => if (root.access(io, place.path, .{})) |_| &.{place.path} else |_| &.{},

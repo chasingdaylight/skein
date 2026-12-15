@@ -79,7 +79,7 @@ pub fn build(io: Io, a: Allocator, ws: *Workspace, want_id: ?[]const u8, want_ty
             if (src.item_type == null or std.mem.eql(u8, src.item_type.?, t.name)) item_files = true;
             continue;
         }
-        const found = source_files.filesOf(io, a, ws.root, &ws.project, i) catch continue;
+        const found = source_files.filesOf(a, io, ws.root, &ws.project, i) catch continue;
         try documents.appendSlice(a, found);
     }
     return .{ .ok = .{

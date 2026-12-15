@@ -18,12 +18,12 @@ const worktrees = @import("worktrees.zig");
 /// Says the pull request's address
 pub fn propose(io: Io, a: Allocator, root: Io.Dir, forge: *const Forge, target: []const u8, name: []const u8) !changes.Done {
     const branch = try changes.branchOf(a, name);
-    switch (try git.run(io, a, root, &.{ "-c", "credential.interactive=never", "push", "--quiet", "-u", "origin", branch })) {
+    switch (try git.run(a, io, root, &.{ "-c", "credential.interactive=never", "push", "--quiet", "-u", "origin", branch })) {
         .ok => {},
         .failed => |why| return .{ .failed = try a.print("the change could not be pushed: {s}", .{why}) },
     }
     const path, const json = try request(a, forge, target, name);
-    const git_dir = history.gitDir(io, a, root) catch return .{ .failed = "this is no git repository" };
+    const git_dir = history.gitDir(a, io, root) catch return .{ .failed = "this is no git repository" };
     const body_path = try Io.Dir.path.join(a, &.{ git_dir, "skein", "forge", "pull.json" });
     const url = switch (try adapter.send(io, a, forge, "POST", path, json, body_path)) {
         .body => |b| addressIn(a, b) orelse "",

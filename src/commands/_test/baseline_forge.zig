@@ -78,7 +78,7 @@ test "a baseline freezes the forge's values its plan uses, and an edition reads 
 
     // the forge changes; the edition of v1 still has what it said then
     later = true;
-    var snap = try history.snapshot(testing.io, a, repo.tmp.dir, "v1");
+    var snap = try history.snapshot(a, testing.io, repo.tmp.dir, "v1");
     defer snap.deinit();
     var old = switch (try Workspace.open(testing.io, a, .{ .root = snap.path, .offline = true, .baseline = "v1" })) {
         .ok => |w| w,

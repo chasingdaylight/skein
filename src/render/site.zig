@@ -65,7 +65,7 @@ pub fn documents(io: Io, arena: std.mem.Allocator, ws: *Workspace, ctx: markdown
     for (try renderAll(io, arena, ws, ctx, null)) |r| {
         var path = r.page.path;
         if (controlled) {
-            const text = try files.readOrWarn(io, arena, ws.root, r.file, .limited(1 << 26), &ws.report, "it is not among the controlled documents") orelse continue;
+            const text = try files.readOrWarn(arena, io, ws.root, r.file, .limited(1 << 26), &ws.report, "it is not among the controlled documents") orelse continue;
             const doc = try Control.documentOf(arena, r.file, text) orelse continue;
             path = try arena.print("{s}-{s}.html", .{ try safeName(arena, doc.id), try safeName(arena, doc.revision) });
             try listed.print(arena, "{s}\t{s}\t{s}\t{s}\t{s}\n", .{ path, doc.id, doc.revision, r.page.title, r.file });
@@ -93,11 +93,11 @@ fn renderAll(io: Io, arena: std.mem.Allocator, ws: *Workspace, ctx: markdown.Con
     var rendered: std.ArrayList(Rendered) = .empty;
     for (ws.project.sources) |source| {
         // a source that cannot be read was reported when the items were
-        const listed = files.list(io, arena, ws.root, source.path, &.{".md"}) catch continue;
+        const listed = files.list(arena, io, ws.root, source.path, &.{".md"}) catch continue;
         const paths = if (source.order_by) |attribute| try order.sortFiles(arena, &ws.graph, listed, attribute) else listed;
         for (paths) |file| {
             if (source.kind == .items and !markdown.fileIncluded(ctx, file)) continue;
-            const text = try files.readOrWarn(io, arena, ws.root, file, .limited(1 << 26), &ws.report, "it is not rendered") orelse continue;
+            const text = try files.readOrWarn(arena, io, ws.root, file, .limited(1 << 26), &ws.report, "it is not rendered") orelse continue;
             var doc: html.Document = .{ .arena = arena, .options = .{ .md_links_to_html = true } };
             var title: []const u8 = Io.Dir.path.basenamePosix(file);
             switch (source.kind) {
@@ -150,7 +150,7 @@ fn embedImages(io: Io, arena: std.mem.Allocator, root: Io.Dir, file: []const u8,
         const kind = mimeOf(src);
         const embedded = if (kind == null or std.mem.findScalar(u8, src, ':') != null or std.mem.startsWith(u8, src, "/")) null else blk: {
             const path = try fromRoot(arena, Io.Dir.path.dirnamePosix(file) orelse ".", src) orelse break :blk null;
-            if (!try files.staysInside(io, arena, root, path)) break :blk null;
+            if (!try files.staysInside(arena, io, root, path)) break :blk null;
             const data = root.readFileAlloc(io, path, arena, .limited(1 << 26)) catch break :blk null;
             const encoded = try arena.alloc(u8, std.base64.standard.Encoder.calcSize(data.len));
             break :blk try arena.print("data:{s};base64,{s}", .{ kind.?, std.base64.standard.Encoder.encode(encoded, data) });
@@ -246,9 +246,9 @@ fn plain(arena: std.mem.Allocator, s: []const u8) ![]const u8 {
 }
 
 fn copyAssets(io: Io, arena: std.mem.Allocator, ws: *Workspace, dir: []const u8, out: Out) !void {
-    const paths = files.list(io, arena, ws.root, dir, &assets) catch return;
+    const paths = files.list(arena, io, ws.root, dir, &assets) catch return;
     for (paths) |file| {
-        const data = try files.readOrWarn(io, arena, ws.root, file, .limited(1 << 28), &ws.report, "it is not copied to the site") orelse continue;
+        const data = try files.readOrWarn(arena, io, ws.root, file, .limited(1 << 28), &ws.report, "it is not copied to the site") orelse continue;
         try write(io, arena, out, file, data);
     }
 }

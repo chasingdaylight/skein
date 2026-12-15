@@ -23,7 +23,7 @@ pub fn discover(io: Io, gpa: Allocator, folders: []const []const u8, out: *std.A
     defer arena_state.deinit();
     const arena = arena_state.allocator();
     for (folders) |folder| {
-        if (Project.findRoot(io, arena, folder) catch null) |root| try add(gpa, out, root);
+        if (Project.findRoot(arena, io, folder) catch null) |root| try add(gpa, out, root);
         var inside: std.ArrayList([]const u8) = .empty;
         nested(io, arena, folder, &inside) catch |e| switch (e) {
             error.OutOfMemory => return error.OutOfMemory,
@@ -75,7 +75,7 @@ fn nested(io: Io, arena: Allocator, folder: []const u8, out: *std.ArrayList([]co
 /// The root of the project the file or directory `path` is in, the nearest
 /// `.skein/` above it; null when there is none
 pub fn rootOf(io: Io, arena: Allocator, path: []const u8) ?[]const u8 {
-    return Project.findRoot(io, arena, path) catch null;
+    return Project.findRoot(arena, io, path) catch null;
 }
 
 test {

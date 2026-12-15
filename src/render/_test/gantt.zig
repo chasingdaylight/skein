@@ -23,8 +23,8 @@ fn expectContains(haystack: []const u8, needle: []const u8) !void {
 }
 
 fn commit(a: std.mem.Allocator, dir: std.Io.Dir) !void {
-    _ = try git_program.output(testing.io, a, dir, &.{ "add", "--all" });
-    _ = try git_program.output(testing.io, a, dir, &.{ "-c", "user.name=A. Author", "-c", "user.email=a@example.invalid", "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "change" });
+    _ = try git_program.output(a, testing.io, dir, &.{ "add", "--all" });
+    _ = try git_program.output(a, testing.io, dir, &.{ "-c", "user.name=A. Author", "-c", "user.email=a@example.invalid", "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "change" });
 }
 
 const task_type =
@@ -61,7 +61,7 @@ test "a gantt request: the chart, its sections, the critical path, a baseline's 
     const a = arena.allocator();
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
-    _ = try git_program.output(testing.io, a, tmp.dir, &.{ "init", "--quiet" });
+    _ = try git_program.output(a, testing.io, tmp.dir, &.{ "init", "--quiet" });
     try write(tmp.dir, ".skein/config.toml", "[[sources]]\npath = \"plan\"\n");
     try write(tmp.dir, ".skein/types/task.toml", task_type);
     try write(tmp.dir, ".skein/links/precedes.toml", "[planning]\nrole = \"precedes\"\n");
@@ -72,7 +72,7 @@ test "a gantt request: the chart, its sections, the critical path, a baseline's 
     const root = try tmp.dir.realPathFileAlloc(testing.io, ".", a);
     _ = try schedule_command.run(testing.io, a, .{ .common = .{ .root = root } });
     try commit(a, tmp.dir);
-    _ = try git_program.output(testing.io, a, tmp.dir, &.{ "tag", "b1" });
+    _ = try git_program.output(a, testing.io, tmp.dir, &.{ "tag", "b1" });
     // the build takes a day more since the baseline
     try write(tmp.dir, "plan/plan.md", try std.mem.replaceOwned(u8, a, try tmp.dir.readFileAlloc(testing.io, "plan/plan.md", a, .limited(1 << 16)), "t.build days=3", "t.build days=4"));
 
@@ -99,7 +99,7 @@ test "a gantt chart with times of day, where work starts or ends within a workin
     const a = arena.allocator();
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
-    _ = try git_program.output(testing.io, a, tmp.dir, &.{ "init", "--quiet" });
+    _ = try git_program.output(a, testing.io, tmp.dir, &.{ "init", "--quiet" });
     try write(tmp.dir, ".skein/config.toml", "[[sources]]\npath = \"plan\"\n\n[schedule]\nstart = 2027-03-01\n");
     try write(tmp.dir, ".skein/types/task.toml", "[attributes.size]\n[planning]\nduration = \"size\"\n");
     try write(tmp.dir, ".skein/links/precedes.toml", "[planning]\nrole = \"precedes\"\n");

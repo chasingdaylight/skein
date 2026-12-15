@@ -23,7 +23,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Approve) !Workspace.Ou
     if (!ws.items_read) return ws.problems();
     if (options.from_pull_request) |number| return approve_pull.run(io, arena, &ws, number);
 
-    const by = options.by orelse try git.userName(io, arena, ws.root) orelse return .{
+    const by = options.by orelse try git.userName(arena, io, ws.root) orelse return .{
         .text = "skein: who approves? Give --by NAME (git has no user.name to take it from)\n",
         .status = .misuse,
     };
@@ -79,14 +79,14 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Approve) !Workspace.Ou
         var args: std.ArrayList([]const u8) = .empty;
         try args.appendSlice(arena, &.{ "add", "--" });
         try args.appendSlice(arena, files.items);
-        switch (try git.run(io, arena, ws.root, args.items)) {
+        switch (try git.run(arena, io, ws.root, args.items)) {
             .ok => {},
             .failed => |why| return .{ .text = try arena.print("{s}skein: the approval is written, and not committed: {s}\n", .{ said, why }), .status = .problems },
         }
         args.clearRetainingCapacity();
         try args.appendSlice(arena, &.{ "commit", "--quiet", "-S", "-m", try arena.print("Approve {s}", .{try std.mem.join(arena, ", ", options.ids)}), "--" });
         try args.appendSlice(arena, files.items);
-        return switch (try git.run(io, arena, ws.root, args.items)) {
+        return switch (try git.run(arena, io, ws.root, args.items)) {
             .ok => .{ .text = try arena.print("{s}skein: committed, signed\n", .{said}) },
             .failed => |why| .{ .text = try arena.print("{s}skein: the approval is written, and not committed signed: {s}\n", .{ said, why }), .status = .problems },
         };

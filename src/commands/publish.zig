@@ -24,7 +24,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Publish) !Workspace.Ou
     const target = parseTarget(to, options.url) orelse return misuse(arena, "'{s}' is no forge: write it KIND:OWNER/REPO, KIND github, gitlab or forgejo", .{to});
     if (options.common.offline) return misuse(arena, "publishing writes to the forge: not with --offline", .{});
     const data = (try Mirror.load(io, arena, ws.root)) orelse return misuse(arena, "there is no mirror to publish: run 'skein mirror' first", .{});
-    const git_dir = history.gitDir(io, arena, ws.root) catch return misuse(arena, "this is no git repository", .{});
+    const git_dir = history.gitDir(arena, io, ws.root) catch return misuse(arena, "this is no git repository", .{});
     const body_path = try Io.Dir.path.join(arena, &.{ git_dir, "skein", "forge", "publish.json" });
 
     const done = try publisher.publish(io, arena, data, &target, body_path, options.dry_run);

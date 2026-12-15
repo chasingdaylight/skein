@@ -55,7 +55,7 @@ test "apply: what the forge says already is taken out, also when the write is re
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     const dir = tmp.dir;
-    _ = try git_program.output(testing.io, a, dir, &.{ "init", "--quiet" });
+    _ = try git_program.output(a, testing.io, dir, &.{ "init", "--quiet" });
     try write(dir, ".skein/config.toml", "[[sources]]\npath = \"plan\"\n\n[forge]\nrepository = \"example/plan\"\n");
     try write(dir, ".skein/types/task.toml", "[attributes.owner]\n[attributes.due]\n[attributes.issue]\n[planning]\nassignees = \"owner\"\nmilestone = \"due\"\nissue = \"issue\"\n");
     try write(dir, "plan/plan.md", "%task[t.parser issue=#1] The parser.\n");
@@ -93,7 +93,7 @@ test "a what-if plan: deviations recorded, applied in views, checked, and writte
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     const dir = tmp.dir;
-    _ = try git_program.output(testing.io, a, dir, &.{ "init", "--quiet" });
+    _ = try git_program.output(a, testing.io, dir, &.{ "init", "--quiet" });
     try write(dir, ".skein/config.toml", "[[sources]]\npath = \"plan\"\n\n[forge]\nrepository = \"example/plan\"\n");
     try write(dir, ".skein/types/task.toml", "statuses = [\"open\", \"done\"]\n[attributes.days]\ntype = \"integer\"\n[attributes.owner]\n[attributes.due]\n[attributes.issue]\n[planning]\nduration = \"days\"\nassignees = \"owner\"\nmilestone = \"due\"\nissue = \"issue\"\n");
     try write(dir, "plan/plan.md", "%task[t.parser days=3 issue=#1] The parser.\n");
@@ -157,7 +157,7 @@ test "a what-if plan: deviations recorded, applied in views, checked, and writte
 
 fn loadProject(a: std.mem.Allocator, dir: std.Io.Dir) !Project {
     var ignored: Report = .{ .arena = a };
-    return Project.load(testing.io, a, dir, &ignored);
+    return Project.load(a, testing.io, dir, &ignored);
 }
 
 fn loadGraph(a: std.mem.Allocator, dir: std.Io.Dir) !Graph {

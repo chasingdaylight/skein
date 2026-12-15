@@ -56,8 +56,8 @@ pub fn list(io: Io, arena: std.mem.Allocator, ws: *const Workspace) ![]const []c
 fn hasCi(io: Io, arena: std.mem.Allocator, root: Io.Dir) !bool {
     if (try runsSkein(io, arena, root)) return true;
     // a project in a directory git ignores is not the repository's
-    if (try git.output(io, arena, root, &.{ "check-ignore", "-q", "." }) != null) return false;
-    const top_out = try git.output(io, arena, root, &.{ "rev-parse", "--show-toplevel" }) orelse return false;
+    if (try git.output(arena, io, root, &.{ "check-ignore", "-q", "." }) != null) return false;
+    const top_out = try git.output(arena, io, root, &.{ "rev-parse", "--show-toplevel" }) orelse return false;
     var top = Io.Dir.cwd().openDir(io, std.mem.trim(u8, top_out, " \r\n"), .{}) catch return false;
     defer top.close(io);
     return runsSkein(io, arena, top);

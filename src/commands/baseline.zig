@@ -31,15 +31,15 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Baseline) !Workspace.O
         .failed => |outcome| return outcome,
     };
     defer ws.close();
-    if (try git.output(io, arena, ws.root, &.{ "rev-parse", "--git-dir" }) == null) return misuse(arena, "the project is not in a git repository", .{});
+    if (try git.output(arena, io, ws.root, &.{ "rev-parse", "--git-dir" }) == null) return misuse(arena, "the project is not in a git repository", .{});
     const name = options.name orelse return list(io, arena, &ws);
 
     if (!validName(name)) return misuse(arena, "'{s}' cannot be the name of a tag", .{name});
-    if (try git.output(io, arena, ws.root, &.{ "rev-parse", "--verify", "--quiet", try arena.print("refs/tags/{s}", .{name}) })) |_| {
+    if (try git.output(arena, io, ws.root, &.{ "rev-parse", "--verify", "--quiet", try arena.print("refs/tags/{s}", .{name}) })) |_| {
         return misuse(arena, "there is a tag '{s}' already", .{name});
     }
     // a tag holds what is committed: the project must be all of it
-    const changes = try git.output(io, arena, ws.root, &.{ "status", "--porcelain", "--", "." }) orelse "";
+    const changes = try git.output(arena, io, ws.root, &.{ "status", "--porcelain", "--", "." }) orelse "";
     if (std.mem.trim(u8, changes, " \r\n").len > 0) return misuse(arena, "there are changes that are not committed; a baseline is of what is committed", .{});
     // and sound: a baseline is a state that can be built on
     try check.all(io, arena, &ws);
@@ -55,10 +55,10 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Baseline) !Workspace.O
         .failed => |why| return misuse(arena, "{s}", .{why}),
     };
     const message = try summary(arena, &ws, name, options.message);
-    if (try git.output(io, arena, ws.root, &.{ "tag", "--annotate", "--no-sign", "--message", message, name, "HEAD" }) == null) {
+    if (try git.output(arena, io, ws.root, &.{ "tag", "--annotate", "--no-sign", "--message", message, name, "HEAD" }) == null) {
         return misuse(arena, "git could not make the tag '{s}'", .{name});
     }
-    const commit = std.mem.trim(u8, try git.output(io, arena, ws.root, &.{ "rev-parse", "--short", "HEAD" }) orelse "", " \r\n");
+    const commit = std.mem.trim(u8, try git.output(arena, io, ws.root, &.{ "rev-parse", "--short", "HEAD" }) orelse "", " \r\n");
     var said: std.ArrayList(u8) = .empty;
     if (froze.issues > 0) try said.print(arena, "skein: the forge's values of {d} issue{s} frozen in {s}{s}\n", .{ froze.issues, if (froze.issues == 1) "" else "s", try frozen.fileOf(arena, name), if (options.common.offline) ", as the forge last said them" else "" });
     if (froze.unknown > 0) try said.print(arena, "skein: {d} issue{s} the forge could say nothing of: not frozen\n", .{ froze.unknown, if (froze.unknown == 1) "" else "s" });
@@ -93,11 +93,11 @@ fn freeze(io: Io, arena: std.mem.Allocator, ws: *Workspace, name: []const u8, of
     const file = try frozen.fileOf(arena, name);
     ws.root.createDirPath(io, frozen.dir) catch return .{ .failed = try arena.print("cannot make {s}", .{frozen.dir}) };
     ws.root.writeFile(io, .{ .sub_path = file, .data = try frozen.text(arena, name, offline, entries.items) }) catch return .{ .failed = try arena.print("cannot write {s}", .{file}) };
-    switch (try git.run(io, arena, ws.root, &.{ "add", "--", file })) {
+    switch (try git.run(arena, io, ws.root, &.{ "add", "--", file })) {
         .ok => {},
         .failed => |why| return .{ .failed = why },
     }
-    return switch (try git.run(io, arena, ws.root, &.{ "commit", "--quiet", "-m", try arena.print("Baseline {s}: the forge's values its plan uses", .{name}), "--", file })) {
+    return switch (try git.run(arena, io, ws.root, &.{ "commit", "--quiet", "-m", try arena.print("Baseline {s}: the forge's values its plan uses", .{name}), "--", file })) {
         .ok => .{ .ok = out },
         .failed => |why| .{ .failed = try arena.print("the forge's values could not be committed: {s}", .{why}) },
     };
@@ -136,7 +136,7 @@ fn summary(arena: std.mem.Allocator, ws: *const Workspace, name: []const u8, mes
 /// The baselines, oldest first
 fn list(io: Io, arena: std.mem.Allocator, ws: *const Workspace) !Workspace.Outcome {
     var out: std.ArrayList(u8) = .empty;
-    for (try history.baselines(io, arena, ws.root)) |b| try out.print(arena, "{s}  {s}\n", .{ b.name, b.date });
+    for (try history.baselines(arena, io, ws.root)) |b| try out.print(arena, "{s}  {s}\n", .{ b.name, b.date });
     if (out.items.len == 0) return .{ .text = "skein: there is no baseline yet\n" };
     return .{ .text = out.items };
 }

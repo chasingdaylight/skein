@@ -24,7 +24,7 @@ pub var send: *const fn (Io, std.mem.Allocator, *const Forge, []const u8, []cons
 pub var pause: Io.Duration = .fromSeconds(1);
 
 pub fn run(io: Io, arena: std.mem.Allocator, r: journal.Run) !Workspace.Outcome {
-    const git_dir = history.gitDir(io, arena, r.ws.root) catch return journal.misuse(arena, "this is no git repository", .{});
+    const git_dir = history.gitDir(arena, io, r.ws.root) catch return journal.misuse(arena, "this is no git repository", .{});
     const body_path = try Io.Dir.path.join(arena, &.{ git_dir, "skein", "forge", "comment.json" });
     const lab = r.forge.kind == .gitlab;
     const base = try mirror_fetch.baseOf(arena, r.forge);

@@ -63,6 +63,6 @@ fn uncommitted(io: Io, arena: std.mem.Allocator, root: Io.Dir, m: migrate_plan.M
     for (m.writes) |f| try args.append(arena, f.path);
     for (m.changes) |f| try args.append(arena, f.path);
     try args.appendSlice(arena, m.removes);
-    const status = try git.output(io, arena, root, args.items) orelse return null;
+    const status = try git.output(arena, io, root, args.items) orelse return null;
     return if (std.mem.trim(u8, status, " \r\n").len > 0) status else null;
 }

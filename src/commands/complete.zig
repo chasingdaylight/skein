@@ -65,11 +65,11 @@ pub fn run(io: Io, arena: std.mem.Allocator, line: []const []const u8) std.mem.A
 
 /// The project's names of a kind: item IDs, item types, link types, profiles
 fn namesIn(io: Io, arena: std.mem.Allocator, from: []const u8, need: complete.Need) ![]const []const u8 {
-    const root_path = try Project.findRoot(io, arena, from) orelse return &.{};
+    const root_path = try Project.findRoot(arena, io, from) orelse return &.{};
     var root = try Io.Dir.cwd().openDir(io, root_path, .{});
     defer root.close(io);
     var report: Report = .{ .arena = arena };
-    var project = try Project.load(io, arena, root, &report);
+    var project = try Project.load(arena, io, root, &report);
     var out: std.ArrayList([]const u8) = .empty;
     switch (need) {
         .item_types => for (project.schema.types) |t| try out.append(arena, t.name),

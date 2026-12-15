@@ -76,7 +76,7 @@ pub fn write(io: Io, a: Allocator, ws: *Workspace, p: form.Save) Allocator.Error
     if (t.planning != null) if (ws.graph.plan) |plan| return refuse(a, "work is a task of the plan: add it with skein new {s}, or in {s}", .{ t.name, plan.file });
     // a new item: its file, or its marker at the end of a document, which
     // must be one of the sources (#498)
-    if (p.document.len > 0 and !sources.holds(io, a, ws.root, &ws.project, p.document)) return refuse(a, "{s} is not a document of the project's sources", .{p.document});
+    if (p.document.len > 0 and !sources.holds(a, io, ws.root, &ws.project, p.document)) return refuse(a, "{s} is not a document of the project's sources", .{p.document});
     const started = new_command.run(io, a, .{ .common = .{ .root = ws.root_path }, .type_name = t.name, .id = if (p.id.len > 0) p.id else null }) catch return refuse(a, "the item could not be started", .{});
     if (started.status != .ok) return .{ .refused = std.mem.trimEnd(u8, started.text, "\n") };
     const said = std.mem.trimEnd(u8, started.text, "\n");

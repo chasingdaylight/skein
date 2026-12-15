@@ -31,11 +31,11 @@ pub fn deinit(self: *Repo) void {
 }
 
 pub fn git(self: *Repo, args: []const []const u8) !void {
-    if (try git_program.output(testing.io, self.arena.allocator(), self.tmp.dir, args) == null) return error.GitFailed;
+    if (try git_program.output(self.arena.allocator(), testing.io, self.tmp.dir, args) == null) return error.GitFailed;
 }
 
 pub fn gitOutput(self: *Repo, args: []const []const u8) ![]const u8 {
-    return try git_program.output(testing.io, self.arena.allocator(), self.tmp.dir, args) orelse error.GitFailed;
+    return try git_program.output(self.arena.allocator(), testing.io, self.tmp.dir, args) orelse error.GitFailed;
 }
 
 pub fn write(self: *Repo, path: []const u8, data: []const u8) !void {

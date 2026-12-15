@@ -74,7 +74,7 @@ const Fixture = struct {
     fn git(self: *Fixture, repo: []const u8, args: []const []const u8) !void {
         var dir = try self.tmp.dir.openDir(testing.io, repo, .{});
         defer dir.close(testing.io);
-        if (try git_program.output(testing.io, self.arena.allocator(), dir, args) == null) return error.GitFailed;
+        if (try git_program.output(self.arena.allocator(), testing.io, dir, args) == null) return error.GitFailed;
     }
 
     fn write(self: *Fixture, path: []const u8, data: []const u8) !void {

@@ -74,7 +74,7 @@ pub fn importFrom(io: Io, arena: std.mem.Allocator, options: cli.Import, format:
     var root = try Io.Dir.cwd().openDir(io, root_path, .{});
     defer root.close(io);
     var report: Report = .{ .arena = arena };
-    const project = try Project.load(io, arena, root, &report);
+    const project = try Project.load(arena, io, root, &report);
 
     const file, const read = switch (from) {
         .file => |reader| blk: {
@@ -170,7 +170,7 @@ pub fn importFrom(io: Io, arena: std.mem.Allocator, options: cli.Import, format:
 /// sources unless it is one
 pub fn addSource(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Project, to: []const u8, type_name: []const u8) !void {
     for (project.sources) |source| if (std.mem.eql(u8, source.path, to)) return;
-    const before = try file_reads.readOrEmpty(io, arena, root, Project.config_file, .limited(1 << 24));
+    const before = try file_reads.readOrEmpty(arena, io, root, Project.config_file, .limited(1 << 24));
     const gap: []const u8 = if (before.len == 0 or std.mem.endsWith(u8, before, "\n\n")) "" else if (std.mem.endsWith(u8, before, "\n")) "\n" else "\n\n";
     try root.createDirPath(io, Project.dir_name);
     try root.writeFile(io, .{

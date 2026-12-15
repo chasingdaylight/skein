@@ -80,7 +80,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Import) !Workspace.Out
     var root = try Io.Dir.cwd().openDir(io, root_path, .{});
     defer root.close(io);
     var report: Report = .{ .arena = arena };
-    var project = try Project.load(io, arena, root, &report);
+    var project = try Project.load(arena, io, root, &report);
 
     const path = options.paths[0];
     var files: Files = .{ .io = io, .root = root };
@@ -203,7 +203,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Import) !Workspace.Out
     if (!options.replace and (if (root.access(io, Resources.file, .{})) |_| true else |_| false)) {
         kept_resources = true;
     } else try root.writeFile(io, .{ .sub_path = Resources.file, .data = try resources_file.text(arena, &m) });
-    var config = try file_reads.readOrEmpty(io, arena, root, Project.config_file, .limited(1 << 24));
+    var config = try file_reads.readOrEmpty(arena, io, root, Project.config_file, .limited(1 << 24));
     if (m.start) |s| config = try config_key.set(arena, config, "schedule", "start", &day.format(s));
     if (m.now) |n| config = try config_key.set(arena, config, "schedule", "as_of", &day.format(n));
     if (m.slot != 60) config = try config_key.set(arena, config, "schedule", "slot", try arena.print("{d}", .{m.slot}));

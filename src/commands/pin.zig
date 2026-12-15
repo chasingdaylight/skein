@@ -38,7 +38,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Pin) !Workspace.Outcom
             if (std.mem.eql(u8, r.name, name)) break;
         } else return misuse(arena, "the project declares no repository '{s}'", .{name});
     }
-    const git_dir = history.gitDir(io, arena, ws.root) catch |e| switch (e) {
+    const git_dir = history.gitDir(arena, io, ws.root) catch |e| switch (e) {
         error.OutOfMemory => return error.OutOfMemory,
         else => return misuse(arena, "pinning needs the project to be in a git repository", .{}),
     };
@@ -106,7 +106,7 @@ fn pinOne(
             return null;
         }
     } else if (revision == null) {
-        const status = try git.output(io, arena, dir, &.{ "status", "--porcelain" }) orelse "";
+        const status = try git.output(arena, io, dir, &.{ "status", "--porcelain" }) orelse "";
         if (std.mem.trim(u8, status, " \r\n").len > 0) {
             try ws.report.add(Project.config_file, 0, 0, "repositories: {s}: '{s}' has changes that are not committed; commit them, or name the commit to pin", .{ name, where_from });
             return null;
@@ -115,7 +115,7 @@ fn pinOne(
     // in a cache, a branch or tag fetched is read from where `tip` put it
     const read_at = if (o.fetched and !(revision != null and fetch.isHash(revision.?))) fetch.current_ref else revision orelse "HEAD";
     const where = try Io.Dir.path.join(arena, &.{ git_dir, "skein", "snapshots", name });
-    var snap = history.snapshotIn(io, arena, dir, read_at, where) catch |e| {
+    var snap = history.snapshotIn(arena, io, dir, read_at, where) catch |e| {
         switch (e) {
             error.OutOfMemory => return error.OutOfMemory,
             error.NoGit => try ws.report.add(Project.config_file, 0, 0, "repositories: {s}: '{s}' is not a git repository", .{ name, where_from }),
@@ -141,7 +141,7 @@ fn pinOne(
         return entry;
     }
     if (o.fetched) _ = try fetch.commit(io, arena, dir, repository.url.?, was.commit, offline);
-    var prior = history.snapshotIn(io, arena, dir, was.commit, where) catch {
+    var prior = history.snapshotIn(arena, io, dir, was.commit, where) catch {
         try out.print(arena, "{s}: {s} to {s}; the commit pinned before is not in its checkout, so what changed is not known\n", .{ name, was.commit[0..@min(was.commit.len, 12)], short });
         return entry;
     };

@@ -34,7 +34,7 @@ const Repos = struct {
         try self.tmp.dir.createDirPath(testing.io, repo);
         var dir = try self.tmp.dir.openDir(testing.io, repo, .{});
         defer dir.close(testing.io);
-        const out = try git_program.output(testing.io, self.arena.allocator(), dir, args) orelse return error.GitFailed;
+        const out = try git_program.output(self.arena.allocator(), testing.io, dir, args) orelse return error.GitFailed;
         return std.mem.trim(u8, out, " \r\n");
     }
 
@@ -155,7 +155,7 @@ test "a revision that git would read as an option is unknown" {
     _ = try r.other();
     var dir = try r.tmp.dir.openDir(testing.io, "other", .{});
     defer dir.close(testing.io);
-    try testing.expectError(error.UnknownRevision, history.snapshot(testing.io, r.arena.allocator(), dir, "--output=ran"));
+    try testing.expectError(error.UnknownRevision, history.snapshot(r.arena.allocator(), testing.io, dir, "--output=ran"));
     try testing.expectError(error.FileNotFound, dir.access(testing.io, "ran", .{}));
 }
 

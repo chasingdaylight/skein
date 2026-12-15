@@ -25,9 +25,9 @@ pub const Baseline = struct { name: []const u8, date: []const u8 };
 
 /// The baselines, oldest first: the tags whose message starts with the
 /// mark; none when there is no git
-pub fn baselines(io: Io, arena: std.mem.Allocator, root: Io.Dir) std.mem.Allocator.Error![]const Baseline {
+pub fn baselines(arena: std.mem.Allocator, io: Io, root: Io.Dir) std.mem.Allocator.Error![]const Baseline {
     var out: std.ArrayList(Baseline) = .empty;
-    const refs = try git.output(io, arena, root, &.{ "for-each-ref", "--sort=creatordate", "--format=%(refname:short)%09%(creatordate:short)%09%(contents:subject)", "refs/tags" }) orelse return out.items;
+    const refs = try git.output(arena, io, root, &.{ "for-each-ref", "--sort=creatordate", "--format=%(refname:short)%09%(creatordate:short)%09%(contents:subject)", "refs/tags" }) orelse return out.items;
     var lines = std.mem.splitScalar(u8, refs, '\n');
     while (lines.next()) |line| {
         var fields = std.mem.splitScalar(u8, std.mem.trimEnd(u8, line, "\r"), '\t');
@@ -40,8 +40,8 @@ pub fn baselines(io: Io, arena: std.mem.Allocator, root: Io.Dir) std.mem.Allocat
 }
 
 /// The newest baseline; null when there is none or no git
-pub fn lastBaseline(io: Io, arena: std.mem.Allocator, root: Io.Dir) std.mem.Allocator.Error!?[]const u8 {
-    const all = try baselines(io, arena, root);
+pub fn lastBaseline(arena: std.mem.Allocator, io: Io, root: Io.Dir) std.mem.Allocator.Error!?[]const u8 {
+    const all = try baselines(arena, io, root);
     return if (all.len > 0) all[all.len - 1].name else null;
 }
 
@@ -72,24 +72,24 @@ pub const Snapshot = struct {
 /// hash, a tag, a branch, `HEAD~2`). A commit without a `.skein/` gives
 /// an empty project. What is wrong with the old project is not reported:
 /// it is history.
-pub fn snapshot(io: Io, arena: std.mem.Allocator, root: Io.Dir, revision: []const u8) Error!Snapshot {
+pub fn snapshot(arena: std.mem.Allocator, io: Io, root: Io.Dir, revision: []const u8) Error!Snapshot {
     // inside git's own directory: never tracked, and there whenever git is
-    return snapshotIn(io, arena, root, revision, try Io.Dir.path.join(arena, &.{ try gitDir(io, arena, root), "skein-snapshots" }));
+    return snapshotIn(arena, io, root, revision, try Io.Dir.path.join(arena, &.{ try gitDir(arena, io, root), "skein-snapshots" }));
 }
 
 /// The absolute path of the git directory of the repository `root` is in
-pub fn gitDir(io: Io, arena: std.mem.Allocator, root: Io.Dir) Error![]const u8 {
-    return trimmed(try git.output(io, arena, root, &.{ "rev-parse", "--absolute-git-dir" }) orelse return error.NoGit);
+pub fn gitDir(arena: std.mem.Allocator, io: Io, root: Io.Dir) Error![]const u8 {
+    return trimmed(try git.output(arena, io, root, &.{ "rev-parse", "--absolute-git-dir" }) orelse return error.NoGit);
 }
 
 /// As `snapshot`, with the files unpacked under `scratch` (an absolute
 /// path), so that another repository's own directory is left alone
-pub fn snapshotIn(io: Io, arena: std.mem.Allocator, root: Io.Dir, revision: []const u8, scratch: []const u8) Error!Snapshot {
-    _ = try gitDir(io, arena, root);
+pub fn snapshotIn(arena: std.mem.Allocator, io: Io, root: Io.Dir, revision: []const u8, scratch: []const u8) Error!Snapshot {
+    _ = try gitDir(arena, io, root);
     // never an option to git
     if (revision.len == 0 or revision[0] == '-') return error.UnknownRevision;
     const spec = try arena.print("{s}^{{commit}}", .{revision});
-    const commit = trimmed(try git.output(io, arena, root, &.{ "rev-parse", "--verify", "--quiet", spec }) orelse return error.UnknownRevision);
+    const commit = trimmed(try git.output(arena, io, root, &.{ "rev-parse", "--verify", "--quiet", spec }) orelse return error.UnknownRevision);
 
     var parent = Io.Dir.cwd().createDirPathOpen(io, scratch, .{}) catch return error.SnapshotFailed;
     errdefer parent.close(io);
@@ -98,10 +98,10 @@ pub fn snapshotIn(io: Io, arena: std.mem.Allocator, root: Io.Dir, revision: []co
     errdefer dir.close(io);
 
     var out: Snapshot = .{ .io = io, .dir = dir, .parent = parent, .name = commit, .path = try Io.Dir.path.join(arena, &.{ scratch, commit }), .commit = commit, .project = .{}, .graph = .{} };
-    if (!try extract(io, arena, root, dir, commit, &.{Project.dir_name})) return out;
+    if (!try extract(arena, io, root, dir, commit, &.{Project.dir_name})) return out;
 
     var ignored: Report = .{ .arena = arena };
-    out.project = try Project.load(io, arena, dir, &ignored);
+    out.project = try Project.load(arena, io, dir, &ignored);
     // .skein/ again, with the sources and the files that cite items (for
     // what coverage was then), each once: one inside another, as everything
     // is inside ".", would be unpacked twice, which fails
@@ -109,26 +109,26 @@ pub fn snapshotIn(io: Io, arena: std.mem.Allocator, root: Io.Dir, revision: []co
     try paths.append(arena, Project.dir_name);
     for (out.project.sources) |source| {
         // a path that is not in the commit would make git refuse them all
-        const listed = try git.output(io, arena, root, &.{ "ls-tree", "--name-only", commit, "--", source.path }) orelse continue;
+        const listed = try git.output(arena, io, root, &.{ "ls-tree", "--name-only", commit, "--", source.path }) orelse continue;
         if (trimmed(listed).len > 0) try paths.append(arena, normalized(source.path));
     }
     for (out.project.citations) |c| {
-        const listed = try git.output(io, arena, root, &.{ "ls-tree", "--name-only", commit, "--", c.path }) orelse continue;
+        const listed = try git.output(arena, io, root, &.{ "ls-tree", "--name-only", commit, "--", c.path }) orelse continue;
         if (trimmed(listed).len > 0) try paths.append(arena, normalized(c.path));
     }
     dir.deleteTree(io, Project.dir_name) catch return error.SnapshotFailed;
-    _ = try extract(io, arena, root, dir, commit, try outermost(arena, paths.items));
+    _ = try extract(arena, io, root, dir, commit, try outermost(arena, paths.items));
     out.graph = try Graph.load(io, arena, dir, &out.project, &ignored);
     return out;
 }
 
 /// Unpacks `paths` of `commit` into `dir`; false when the commit has none
 /// of them
-fn extract(io: Io, arena: std.mem.Allocator, root: Io.Dir, dir: Io.Dir, commit: []const u8, paths: []const []const u8) Error!bool {
+fn extract(arena: std.mem.Allocator, io: Io, root: Io.Dir, dir: Io.Dir, commit: []const u8, paths: []const []const u8) Error!bool {
     var args: std.ArrayList([]const u8) = .empty;
     try args.appendSlice(arena, &.{ "archive", "--format=tar", commit, "--" });
     try args.appendSlice(arena, paths);
-    const tar = try git.output(io, arena, root, args.items) orelse return false;
+    const tar = try git.output(arena, io, root, args.items) orelse return false;
     var reader: Io.Reader = .fixed(tar);
     std.tar.extract(io, dir, &reader, .{ .mode_mode = .ignore }) catch return error.SnapshotFailed;
     return true;

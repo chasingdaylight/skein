@@ -50,7 +50,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.TimeSpent) !Workspace.
     const text = options.hours orelse return misuse(arena, "say how many hours", .{});
     const hours = std.fmt.parseFloat(f64, text) catch return misuse(arena, "'{s}' is no number of hours", .{text});
     if (!(hours > 0) or hours > Time.max_hours_a_day) return misuse(arena, "hours are more than 0 and at most {d}", .{@as(u32, Time.max_hours_a_day)});
-    const by = options.by orelse try git.userName(io, arena, ws.root) orelse return misuse(arena, "who spent it? Give --by NAME (git has no user.name to take it from)", .{});
+    const by = options.by orelse try git.userName(arena, io, ws.root) orelse return misuse(arena, "who spent it? Give --by NAME (git has no user.name to take it from)", .{});
     const on = if (options.on) |d| approve.parseDate(d) orelse return misuse(arena, "'{s}' is no date; write it like 2027-03-01", .{d}) else approve.today(io);
     const on_text = try arena.print("{d:0>4}-{d:0>2}-{d:0>2}", .{ on.year, on.month, on.day });
 

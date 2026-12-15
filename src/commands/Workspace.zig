@@ -56,7 +56,7 @@ pub const Opened = union(enum) {
 /// schema and items. Their problems are in the workspace's report; the
 /// items are read only when the configuration and schema have none.
 pub fn open(io: Io, arena: std.mem.Allocator, common: cli.Common) !Opened {
-    const found = Project.findRoot(io, arena, common.root) catch |e| return .{ .failed = .{
+    const found = Project.findRoot(arena, io, common.root) catch |e| return .{ .failed = .{
         .text = try arena.print("skein: cannot look for a project from '{s}' ({s})\n", .{ common.root, @errorName(e) }),
         .status = .misuse,
     } };
@@ -74,7 +74,7 @@ pub fn open(io: Io, arena: std.mem.Allocator, common: cli.Common) !Opened {
         .report = .{ .arena = arena },
         .common = common,
     };
-    self.project = try Project.load(io, arena, self.root, &self.report);
+    self.project = try Project.load(arena, io, self.root, &self.report);
     self.project.unsaved = common.unsaved;
     self.project.baseline = common.baseline;
     self.project.scenario = common.scenario;

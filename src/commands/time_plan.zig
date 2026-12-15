@@ -37,7 +37,7 @@ pub fn log(io: Io, arena: std.mem.Allocator, root: Io.Dir, plan: *const Graph.Pl
     try line.print(arena, "supplement task {s} {{ booking {s} {s} }}\n", .{ t.id, r.id, intervals });
 
     const file = bookings_file;
-    const before = try file_reads.readOrEmpty(io, arena, root, file, .limited(1 << 26));
+    const before = try file_reads.readOrEmpty(arena, io, root, file, .limited(1 << 26));
     const sep = if (before.len > 0 and before[before.len - 1] != '\n') "\n" else "";
     try root.createDirPath(io, ".skein");
     try root.writeFile(io, .{ .sub_path = file, .data = try std.mem.concat(arena, u8, &.{ before, sep, line.items }) });

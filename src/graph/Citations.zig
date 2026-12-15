@@ -42,7 +42,7 @@ pub fn load(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Proj
         var suffixes: std.ArrayList([]const u8) = .empty;
         try suffixes.appendSlice(arena, set.files);
         try suffixes.append(arena, directory_file);
-        const paths = files.list(io, arena, root, set.path, suffixes.items) catch |e| switch (e) {
+        const paths = files.list(arena, io, root, set.path, suffixes.items) catch |e| switch (e) {
             error.OutOfMemory => return error.OutOfMemory,
             else => {
                 try report.add(Project.config_file, 0, 0, "citations: cannot read the directory '{s}' ({s})", .{ set.path, @errorName(e) });

@@ -39,12 +39,12 @@ pub fn run(io: Io, arena: std.mem.Allocator, ws: *Workspace, number: u64) !Works
     // both ends must be in the repository
     for ([_][]const u8{ pull.base, merge }) |commit| {
         if (!fetch.isHash(commit)) return misuse(arena, "pull request {d}: the forge gave '{s}', not a commit hash", .{ number, commit });
-        if (try git.output(io, arena, ws.root, &.{ "cat-file", "-e", try arena.print("{s}^{{commit}}", .{commit}) }) != null) continue;
-        _ = try git.remote(io, arena, ws.root, &.{ "fetch", "--quiet", "--end-of-options", "origin", commit }, 30);
+        if (try git.output(arena, io, ws.root, &.{ "cat-file", "-e", try arena.print("{s}^{{commit}}", .{commit}) }) != null) continue;
+        _ = try git.remote(arena, io, ws.root, &.{ "fetch", "--quiet", "--end-of-options", "origin", commit }, 30);
     }
-    var before = history.snapshot(io, arena, ws.root, pull.base) catch |e| return gone(arena, pull.base, e);
+    var before = history.snapshot(arena, io, ws.root, pull.base) catch |e| return gone(arena, pull.base, e);
     defer before.deinit();
-    var after = history.snapshot(io, arena, ws.root, merge) catch |e| return gone(arena, merge, e);
+    var after = history.snapshot(arena, io, ws.root, merge) catch |e| return gone(arena, merge, e);
     defer after.deinit();
     const changed = try changes.compute(arena, .{ .graph = &before.graph, .schema = &before.project.schema }, .{ .graph = &after.graph, .schema = &after.project.schema });
 

@@ -73,7 +73,7 @@ fn renderWith(io: Io, arena: std.mem.Allocator, ws: *Workspace, ctx: markdown.Co
         const pages = try site.build(io, arena, ws, ctx, .{ .dir = out });
         const said = try arena.print("skein: {d} page{s} rendered to {s}\n", .{ pages, if (pages == 1) "" else "s", out_path });
         const wasm = wasm_module orelse return .{ .text = said };
-        const html = try files.list(io, arena, out, ".", &.{".html"});
+        const html = try files.list(arena, io, out, ".", &.{".html"});
         return switch (try edit_mode.write(io, arena, ws, out, wasm, html)) {
             .ok => |c| .{ .text = try arena.print("{s}skein: the pages edit {d} file{s} ({s}, in _skein/files.json), with skein for WebAssembly\n", .{ said, c.count, if (c.count == 1) "" else "s", try sizeOf(arena, c.bytes) }) },
             .failed => |why| .{ .text = try arena.print("skein: {s}\n", .{why}), .status = .misuse },
@@ -83,11 +83,11 @@ fn renderWith(io: Io, arena: std.mem.Allocator, ws: *Workspace, ctx: markdown.Co
     var count: usize = 0;
     for (ws.project.sources, 0..) |source, i| {
         // a source that cannot be read was reported when the items were
-        const listed = sources.filesOf(io, arena, ws.root, &ws.project, i) catch continue;
+        const listed = sources.filesOf(arena, io, ws.root, &ws.project, i) catch continue;
         const paths = if (source.order_by) |attribute| try order.sortFiles(arena, &ws.graph, listed, attribute) else listed;
         for (paths) |file| {
             if (source.kind == .items and !markdown.fileIncluded(ctx, file)) continue;
-            const text = try files.readOrWarn(io, arena, ws.root, file, .limited(1 << 26), &ws.report, "it is not rendered") orelse continue;
+            const text = try files.readOrWarn(arena, io, ws.root, file, .limited(1 << 26), &ws.report, "it is not rendered") orelse continue;
             const rendered = switch (source.kind) {
                 .documents => try markdown.document(ctx, file, text),
                 .items => try markdown.itemFile(ctx, file, text),
@@ -138,10 +138,10 @@ pub fn prepare(io: Io, arena: std.mem.Allocator, ws: *Workspace, profile_name: ?
 fn editions(io: Io, arena: std.mem.Allocator, ws: *Workspace, options: cli.Render, current: []const u8) !Workspace.Outcome {
     var text: std.ArrayList(u8) = .empty;
     try text.appendSlice(arena, current);
-    const list = try history.baselines(io, arena, ws.root);
+    const list = try history.baselines(arena, io, ws.root);
     var rendered: std.ArrayList(history.Baseline) = .empty;
     for (list) |b| {
-        var snap = history.snapshot(io, arena, ws.root, b.name) catch |e| switch (e) {
+        var snap = history.snapshot(arena, io, ws.root, b.name) catch |e| switch (e) {
             error.OutOfMemory => return error.OutOfMemory,
             else => {
                 try text.print(arena, "skein: edition {s}: could not take it out of git ({t})\n", .{ b.name, e });

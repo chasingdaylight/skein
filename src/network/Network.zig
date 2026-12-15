@@ -128,7 +128,7 @@ pub fn load(io: Io, arena: std.mem.Allocator, root: Io.Dir, root_path: []const u
     const own = try record.read(io, arena, root, report);
     const entries = own.entries;
     // snapshots and caches go into this repository's git directory, never another's
-    const git_dir: ?[]const u8 = history.gitDir(io, arena, root) catch |e| switch (e) {
+    const git_dir: ?[]const u8 = history.gitDir(arena, io, root) catch |e| switch (e) {
         error.OutOfMemory => return error.OutOfMemory,
         else => null,
     };
@@ -154,7 +154,7 @@ pub fn load(io: Io, arena: std.mem.Allocator, root: Io.Dir, root_path: []const u
 /// index; null when `path` is no submodule
 pub fn submoduleCommit(io: Io, arena: std.mem.Allocator, root: Io.Dir, path: []const u8) !?[]const u8 {
     if (std.mem.find(u8, path, "..") != null) return null;
-    const out = try git.output(io, arena, root, &.{ "ls-files", "--stage", "--", path }) orelse return null;
+    const out = try git.output(arena, io, root, &.{ "ls-files", "--stage", "--", path }) orelse return null;
     // "160000 <commit> 0\t<path>" for a gitlink
     if (!std.mem.startsWith(u8, out, "160000 ")) return null;
     var words = std.mem.tokenizeAny(u8, out, " \t\n");
@@ -175,7 +175,7 @@ fn read(io: Io, arena: std.mem.Allocator, root: Io.Dir, root_path: []const u8, g
     defer o.dir.close(io);
     var ignored: Report = .{ .arena = arena };
     if (options.state == .working and !o.fetched) {
-        m.project = try Project.load(io, arena, o.dir, &ignored);
+        m.project = try Project.load(arena, io, o.dir, &ignored);
         m.graph = try Graph.load(io, arena, o.dir, &m.project, &ignored);
         if (m.graph.plan) |*plan| plan.settle(&m.project);
         m.recorded = try record.read(io, arena, o.dir, &ignored);
@@ -209,7 +209,7 @@ fn read(io: Io, arena: std.mem.Allocator, root: Io.Dir, root_path: []const u8, g
         m.unavailable = "the project is not in a git repository, which reading a commit needs";
         return;
     }, "skein", "snapshots", name });
-    var snap = history.snapshotIn(io, arena, o.dir, revision, scratch) catch |e| {
+    var snap = history.snapshotIn(arena, io, o.dir, revision, scratch) catch |e| {
         m.unavailable = switch (e) {
             error.OutOfMemory => return error.OutOfMemory,
             error.NoGit => try arena.print("'{s}' is not a git repository", .{m.repository.path orelse name}),

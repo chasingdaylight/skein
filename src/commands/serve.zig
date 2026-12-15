@@ -28,7 +28,7 @@ pub fn serve(io: Io, gpa: std.mem.Allocator, options: cli.Serve) !u8 {
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const a = arena.allocator();
-    const root_path = (Project.findRoot(io, a, options.common.root) catch null) orelse {
+    const root_path = (Project.findRoot(a, io, options.common.root) catch null) orelse {
         try say(io, try a.print("skein: no project here: no '{s}' directory in '{s}' or above it\n", .{ Project.dir_name, options.common.root }));
         return 2;
     };

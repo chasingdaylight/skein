@@ -52,8 +52,8 @@ pub const History = struct {
     pub fn points(self: *History) Error![]const Point {
         if (self.cached) |c| return c;
         var out: std.ArrayList(Point) = .empty;
-        for (try history.baselines(self.io, self.arena, self.ws.root)) |b| {
-            var snap = history.snapshot(self.io, self.arena, self.ws.root, b.name) catch |e| switch (e) {
+        for (try history.baselines(self.arena, self.io, self.ws.root)) |b| {
+            var snap = history.snapshot(self.arena, self.io, self.ws.root, b.name) catch |e| switch (e) {
                 error.OutOfMemory => return error.OutOfMemory,
                 else => continue,
             };

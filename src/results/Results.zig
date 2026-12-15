@@ -88,7 +88,7 @@ pub fn load(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Proj
 fn loadFiles(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Project, extra: Given, report: *Report) !Results {
     var out: std.ArrayList(Result) = .empty;
     for (project.results) |path| {
-        const found = if (read.formatOf(path) != null) &.{path} else files.list(io, arena, root, path, &extensions) catch |e| switch (e) {
+        const found = if (read.formatOf(path) != null) &.{path} else files.list(arena, io, root, path, &extensions) catch |e| switch (e) {
             error.OutOfMemory => return error.OutOfMemory,
             else => {
                 try report.add(Project.config_file, 0, 0, "results: cannot read '{s}' ({s})", .{ path, @errorName(e) });

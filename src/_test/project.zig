@@ -36,7 +36,7 @@ test "a project's configuration and schema are loaded from its files" {
     try write(tmp.dir, ".skein/profiles/core.toml", "types = [\"rule\"]\n");
 
     var report: Report = .{ .arena = a };
-    const project = try Project.load(testing.io, a, tmp.dir, &report);
+    const project = try Project.load(a, testing.io, tmp.dir, &report);
     try testing.expectEqualStrings("", try report.render(a));
     try testing.expectEqualStrings("example", project.name);
     try testing.expectEqual(2, project.sources.len);
@@ -78,7 +78,7 @@ test "mistakes in a project's files are reported with their files" {
     try write(tmp.dir, ".skein/links/verifies.toml", "to = [\"rule\"]\n");
 
     var report: Report = .{ .arena = a };
-    _ = try Project.load(testing.io, a, tmp.dir, &report);
+    _ = try Project.load(a, testing.io, tmp.dir, &report);
     try testing.expectEqualStrings(
         \\.skein/config.toml: error: sources: there is no item type 'need'
         \\.skein/config.toml:2:1: error: project.title: unknown key
@@ -101,7 +101,7 @@ test "a project without a configuration file says so" {
     try tmp.dir.createDirPath(testing.io, ".skein");
 
     var report: Report = .{ .arena = a };
-    _ = try Project.load(testing.io, a, tmp.dir, &report);
+    _ = try Project.load(a, testing.io, tmp.dir, &report);
     try testing.expectEqualStrings(
         \\.skein/config.toml: error: cannot read the file (FileNotFound)
         \\
@@ -120,5 +120,5 @@ test "the root is found from a directory inside the project" {
     const base = try tmp.dir.realPathFileAlloc(testing.io, ".", a);
     const inside = try std.Io.Dir.path.join(a, &.{ base, "project", "docs", "spec" });
     const expected = try std.Io.Dir.path.join(a, &.{ base, "project" });
-    try testing.expectEqualStrings(expected, (try Project.findRoot(testing.io, a, inside)).?);
+    try testing.expectEqualStrings(expected, (try Project.findRoot(a, testing.io, inside)).?);
 }

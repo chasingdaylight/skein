@@ -13,13 +13,13 @@ const Repo = @import("_test/Repo.zig");
 
 /// The workflow's path when it was written; null when it was not
 pub fn write(io: Io, arena: std.mem.Allocator, root: Io.Dir, version: []const u8) !?[]const u8 {
-    const origin = try git.output(io, arena, root, &.{ "remote", "get-url", "origin" }) orelse return null;
+    const origin = try git.output(arena, io, root, &.{ "remote", "get-url", "origin" }) orelse return null;
     if (std.mem.find(u8, origin, "github.com") == null) return null;
     // a project in a directory git ignores is not the repository's
-    if (try git.output(io, arena, root, &.{ "check-ignore", "-q", "." }) != null) return null;
-    const top_out = try git.output(io, arena, root, &.{ "rev-parse", "--show-toplevel" }) orelse return null;
+    if (try git.output(arena, io, root, &.{ "check-ignore", "-q", "." }) != null) return null;
+    const top_out = try git.output(arena, io, root, &.{ "rev-parse", "--show-toplevel" }) orelse return null;
     const top = std.mem.trim(u8, top_out, " \r\n");
-    const prefix_out = try git.output(io, arena, root, &.{ "rev-parse", "--show-prefix" }) orelse "";
+    const prefix_out = try git.output(arena, io, root, &.{ "rev-parse", "--show-prefix" }) orelse "";
     const prefix = std.mem.trimEnd(u8, std.mem.trim(u8, prefix_out, " \r\n"), "/");
     const path = try Io.Dir.path.join(arena, &.{ top, ".github", "workflows", "skein.yml" });
     if (Io.Dir.cwd().access(io, path, .{})) |_| return null else |_| {}

@@ -40,6 +40,6 @@ pub fn closing(arena: Allocator, c: *const Context, name: []const u8) !?[]const 
 
 fn workflowOf(arena: Allocator, c: *const Context) !Workflow {
     var report: Report = .{ .arena = arena };
-    const project = try Project.load(c.main.io, arena, c.main.root, &report);
+    const project = try Project.load(arena, c.main.io, c.main.root, &report);
     return project.workflow;
 }

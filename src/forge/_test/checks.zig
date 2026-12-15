@@ -47,7 +47,7 @@ test "issues and pull requests are checked against the forge, and cached" {
     const a = arena.allocator();
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
-    _ = try git_program.output(testing.io, a, tmp.dir, &.{ "init", "--quiet" });
+    _ = try git_program.output(a, testing.io, tmp.dir, &.{ "init", "--quiet" });
     try write(tmp.dir, ".skein/config.toml", "[[sources]]\npath = \"spec\"\n\n[forge]\nrepository = \"example/spec\"\n");
     try write(tmp.dir, ".skein/types/rule.toml", "");
     try write(tmp.dir, ".skein/links/tracked-by.toml", "open = true\n");
@@ -99,7 +99,7 @@ test "rendered, an issue is a link to its page, with its title and state" {
     const a = arena.allocator();
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
-    _ = try git_program.output(testing.io, a, tmp.dir, &.{ "init", "--quiet" });
+    _ = try git_program.output(a, testing.io, tmp.dir, &.{ "init", "--quiet" });
     try write(tmp.dir, ".skein/config.toml", "[[sources]]\npath = \"spec\"\n\n[forge]\nrepository = \"example/spec\"\n");
     try write(tmp.dir, ".skein/types/rule.toml", "");
     try write(tmp.dir, "spec/lex.md", "%rule[lex.a] See %[#2], %[#1 the open one] and %[#7].\n");

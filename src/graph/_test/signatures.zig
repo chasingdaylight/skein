@@ -40,7 +40,7 @@ const types =
 fn signing(repo: *Repo) !?[]const u8 {
     const a = repo.arena.allocator();
     const key = try std.Io.Dir.path.join(a, &.{ repo.root, ".git", "test-key" });
-    switch (try git.run(testing.io, a, repo.tmp.dir, &.{"version"})) {
+    switch (try git.run(a, testing.io, repo.tmp.dir, &.{"version"})) {
         .ok => {},
         .failed => return null,
     }

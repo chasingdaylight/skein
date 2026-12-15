@@ -39,9 +39,9 @@ fn fake(_: std.Io, arena: std.mem.Allocator, _: *const Forge, path: []const u8) 
 }
 
 fn commit(a: std.mem.Allocator, dir: std.Io.Dir) ![]const u8 {
-    _ = try git_program.output(testing.io, a, dir, &.{ "add", "--all" });
-    _ = try git_program.output(testing.io, a, dir, &.{ "-c", "user.name=Tester", "-c", "user.email=tester@example.invalid", "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "change" });
-    return std.mem.trim(u8, (try git_program.output(testing.io, a, dir, &.{ "rev-parse", "HEAD" })).?, " \r\n");
+    _ = try git_program.output(a, testing.io, dir, &.{ "add", "--all" });
+    _ = try git_program.output(a, testing.io, dir, &.{ "-c", "user.name=Tester", "-c", "user.email=tester@example.invalid", "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "change" });
+    return std.mem.trim(u8, (try git_program.output(a, testing.io, dir, &.{ "rev-parse", "HEAD" })).?, " \r\n");
 }
 
 test "a merged pull request's approvals are recorded for what it changed" {
@@ -50,7 +50,7 @@ test "a merged pull request's approvals are recorded for what it changed" {
     const a = arena.allocator();
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
-    _ = try git_program.output(testing.io, a, tmp.dir, &.{ "init", "--quiet" });
+    _ = try git_program.output(a, testing.io, tmp.dir, &.{ "init", "--quiet" });
     try write(tmp.dir, ".skein/config.toml", "[[sources]]\npath = \"spec\"\n\n[forge]\nrepository = \"example/spec\"\n");
     try write(tmp.dir, ".skein/types/rule.toml", "");
     try write(tmp.dir, "spec/lex.md", "%rule[lex.a] First.\n\n%rule[lex.c] Unchanged.\n");
@@ -103,7 +103,7 @@ test "a bot's approval is taken only when the project allows it, and said" {
     const a = arena.allocator();
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
-    _ = try git_program.output(testing.io, a, tmp.dir, &.{ "init", "--quiet" });
+    _ = try git_program.output(a, testing.io, tmp.dir, &.{ "init", "--quiet" });
     try write(tmp.dir, ".skein/config.toml", "[[sources]]\npath = \"spec\"\n\n[forge]\nrepository = \"example/spec\"\n");
     try write(tmp.dir, ".skein/types/rule.toml", "");
     try write(tmp.dir, "spec/lex.md", "%rule[lex.a] First.\n");

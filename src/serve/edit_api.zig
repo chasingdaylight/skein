@@ -225,7 +225,7 @@ fn writable(arena: Allocator, s: *Site, ws: *Workspace, file: []const u8) !?[]co
 }
 
 fn isSource(ws: *Workspace, file: []const u8) bool {
-    return source_files.holds(ws.io, ws.arena, ws.root, &ws.project, file);
+    return source_files.holds(ws.arena, ws.io, ws.root, &ws.project, file);
 }
 
 /// Why a save must not go ahead: `file` changed since it was read as `hash`

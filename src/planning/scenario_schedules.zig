@@ -48,7 +48,7 @@ fn read(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Project,
     // what is wrong with the files was reported as the first was read
     var ignored: Report = .{ .arena = arena };
     const p = try arena.create(Project);
-    p.* = try Project.load(io, arena, root, &ignored);
+    p.* = try Project.load(arena, io, root, &ignored);
     p.unsaved = project.unsaved;
     p.baseline = project.baseline;
     p.scenario = id;

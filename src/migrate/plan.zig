@@ -121,7 +121,7 @@ pub fn compute(io: Io, arena: std.mem.Allocator, ws: *const Workspace, offline: 
     try writes.insert(arena, 0, .{ .path = plan_file, .text = plan.items, .what = try arena.print("{d} task{s}", .{ works.len, if (works.len == 1) "" else "s" }) });
 
     // the configuration
-    var config: []const u8 = try file_reads.readOrEmpty(io, arena, ws.root, Project.config_file, .limited(1 << 24));
+    var config: []const u8 = try file_reads.readOrEmpty(arena, io, ws.root, Project.config_file, .limited(1 << 24));
     const config_before = config;
     config = try config_key.set(arena, config, "schedule", "file", try toml_write.string(arena, plan_file));
     for (moved_keys) |key| config = try config_key.remove(arena, config, "schedule", key);

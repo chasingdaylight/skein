@@ -17,7 +17,7 @@ pub fn of(io: Io, gpa: std.mem.Allocator, root: Io.Dir, places: ?[]const places_
     if (places) |given| {
         var arena: std.heap.ArenaAllocator = .init(gpa);
         defer arena.deinit();
-        for (try places_.list(io, arena.allocator(), root, given)) |file| {
+        for (try places_.list(arena.allocator(), io, root, given)) |file| {
             const st = root.statFile(io, file, .{}) catch continue;
             add(&hash, file, st);
         }

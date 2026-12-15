@@ -19,7 +19,7 @@ const edit_api = @import("../serve/edit_api.zig");
 const stdio = @import("../stdio.zig");
 
 pub fn run(io: Io, gpa: std.mem.Allocator, arena: std.mem.Allocator, options: cli.Api) !Workspace.Outcome {
-    const root_path = (Project.findRoot(io, arena, options.common.root) catch null) orelse return .{
+    const root_path = (Project.findRoot(arena, io, options.common.root) catch null) orelse return .{
         .text = try arena.print("skein: no project here: no '{s}' directory in '{s}' or above it\n", .{ Project.dir_name, options.common.root }),
         .status = .misuse,
     };

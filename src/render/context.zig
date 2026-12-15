@@ -52,7 +52,7 @@ pub fn build(io: Io, arena: std.mem.Allocator, ws: *Workspace, options: Options)
         // document control, from git: every file of every source
         var all_files: std.ArrayList([]const u8) = .empty;
         for (ws.project.sources) |source| {
-            const found = files.list(io, arena, ws.root, source.path, &.{".md"}) catch continue;
+            const found = files.list(arena, io, ws.root, source.path, &.{".md"}) catch continue;
             try all_files.appendSlice(arena, found);
         }
         const c = try arena.create(Control);

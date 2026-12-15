@@ -82,7 +82,7 @@ fn forgeConfig(io: Io, arena: std.mem.Allocator, ws: *const Workspace, forge: Fo
     };
     const start = try changes.current(io, arena, ws.root);
     const branch = ws.project.workflow.branch orelse if (start != null and changes.changeOf(start) == null) start else null;
-    const prefix_out = if (try changes.ignored(io, arena, ws.root)) "" else try git.output(io, arena, ws.root, &.{ "rev-parse", "--show-prefix" }) orelse "";
+    const prefix_out = if (try changes.ignored(io, arena, ws.root)) "" else try git.output(arena, io, ws.root, &.{ "rev-parse", "--show-prefix" }) orelse "";
     const prefix = std.mem.trim(u8, prefix_out, " \r\n");
     return arena.print("{f}", .{std.json.fmt(.{
         .kind = @tagName(forge.kind),
@@ -104,8 +104,8 @@ fn projectFiles(io: Io, arena: std.mem.Allocator, ws: *Workspace) !struct { json
     const w = &out.writer;
     try w.writeAll("{");
     var count: usize = 0;
-    for (try places.list(io, arena, ws.root, try places.of(arena, &ws.project, ws.graph.planFiles(), .check))) |file| {
-        const text = try file_reads.readOrWarn(io, arena, ws.root, file, .limited(largest), &ws.report, "the pages do not edit it") orelse continue;
+    for (try places.list(arena, io, ws.root, try places.of(arena, &ws.project, ws.graph.planFiles(), .check))) |file| {
+        const text = try file_reads.readOrWarn(arena, io, ws.root, file, .limited(largest), &ws.report, "the pages do not edit it") orelse continue;
         if (!std.unicode.utf8ValidateSlice(text)) continue;
         if (count > 0) try w.writeAll(",");
         try w.print("{f}:{f}", .{ std.json.fmt(file, .{}), std.json.fmt(text, .{}) });

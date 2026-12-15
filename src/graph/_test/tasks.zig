@@ -39,7 +39,7 @@ const header =
 
 fn load(a: std.mem.Allocator, dir: std.Io.Dir, report: *Report) !Graph {
     const p = try a.create(Project);
-    p.* = try Project.load(testing.io, a, dir, report);
+    p.* = try Project.load(a, testing.io, dir, report);
     const graph = try Graph.load(testing.io, a, dir, p, report);
     try Graph.checks.run(&graph, &p.schema, report);
     return graph;

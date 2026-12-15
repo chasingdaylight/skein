@@ -61,8 +61,8 @@ pub fn measure(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const P
         };
     }
     if (g.volatility == null) return out;
-    const b = try history.lastBaseline(io, arena, root) orelse return out;
-    var old = history.snapshot(io, arena, root, b) catch |e| switch (e) {
+    const b = try history.lastBaseline(arena, io, root) orelse return out;
+    var old = history.snapshot(arena, io, root, b) catch |e| switch (e) {
         error.OutOfMemory => return error.OutOfMemory,
         else => return out,
     };
@@ -97,9 +97,9 @@ fn documents(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Pro
     const milestone = m.milestone orelse return;
     if (m.order.len == 0) return;
     for (project.sources, 0..) |_, i| {
-        const found = sources.filesOf(io, arena, root, project, i) catch continue;
+        const found = sources.filesOf(arena, io, root, project, i) catch continue;
         for (found) |file| {
-            const text = try file_reads.readOrWarn(io, arena, root, file, .limited(1 << 26), report, "its maturity is not checked") orelse continue;
+            const text = try file_reads.readOrWarn(arena, io, root, file, .limited(1 << 26), report, "its maturity is not checked") orelse continue;
             const doc = try Control.documentOf(arena, file, text) orelse continue;
             if (doc.item.len == 0) continue;
             const item = graph.find(doc.item) orelse {

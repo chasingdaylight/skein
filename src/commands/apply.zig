@@ -27,7 +27,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Apply) !Workspace.Outc
     const forge = ws.project.forge orelse return misuse(arena, "the project names no forge: nothing to write to", .{});
     if (overlay.entries.items.len == 0) return .{ .text = "The plan deviates from the forge nowhere: nothing to write.\n" };
     if (options.common.offline) return misuse(arena, "writing to the forge needs it: not with --offline", .{});
-    const git_dir = history.gitDir(io, arena, ws.root) catch return misuse(arena, "this is no git repository", .{});
+    const git_dir = history.gitDir(arena, io, ws.root) catch return misuse(arena, "this is no git repository", .{});
     const body_path = try Io.Dir.path.join(arena, &.{ git_dir, "skein", "forge", "update.json" });
 
     // the issues, in order of first mention

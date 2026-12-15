@@ -27,7 +27,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.RewriteRefs) !Workspac
     var out: std.ArrayList(u8) = .empty;
     for (ws.project.sources, 0..) |source, i| {
         if (source.read_only) continue;
-        const paths = sources.filesOf(io, arena, ws.root, &ws.project, i) catch continue;
+        const paths = sources.filesOf(arena, io, ws.root, &ws.project, i) catch continue;
         for (paths) |path| {
             const text = ws.root.readFileAlloc(io, path, arena, .limited(1 << 26)) catch |e| switch (e) {
                 error.OutOfMemory => return error.OutOfMemory,

@@ -38,7 +38,7 @@ test "items are read from every source, in the order of the files" {
     try write(tmp.dir, "requirements/SRS-001.md", "+++\nid = \"SRS-001\"\n+++\nOne.\n");
 
     var report: Report = .{ .arena = a };
-    const project = try Project.load(testing.io, a, tmp.dir, &report);
+    const project = try Project.load(a, testing.io, tmp.dir, &report);
     const graph = try Graph.load(testing.io, a, tmp.dir, &project, &report);
     try Graph.checks.run(&graph, &project.schema, &report);
     try testing.expectEqualStrings("", try report.render(a));
@@ -63,7 +63,7 @@ test "a source that is not there, and a file that is not text" {
     try write(tmp.dir, "spec/bad.md", "%rule[a.b]\n\xff\xfe\n");
 
     var report: Report = .{ .arena = a };
-    const project = try Project.load(testing.io, a, tmp.dir, &report);
+    const project = try Project.load(a, testing.io, tmp.dir, &report);
     const graph = try Graph.load(testing.io, a, tmp.dir, &project, &report);
     try testing.expectEqual(0, graph.items.len);
     try testing.expectEqualStrings(

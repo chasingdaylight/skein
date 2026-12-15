@@ -39,7 +39,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.GitlabRequirements) !W
         try wanted.append(arena, .{ .id = e.id, .item = null, .state = .gone });
     };
     // the request is written in git's directory, never in the project
-    const git_dir = history.gitDir(io, arena, ws.root) catch try arena.dupe(u8, ".");
+    const git_dir = history.gitDir(arena, io, ws.root) catch try arena.dupe(u8, ".");
     const body_path = try Io.Dir.path.join(arena, &.{ git_dir, "skein", "forge", "graphql.json" });
     const outcome = try publish.publish(io, arena, &forge, wanted.items, map, options.dry_run, body_path);
     const done = switch (outcome) {

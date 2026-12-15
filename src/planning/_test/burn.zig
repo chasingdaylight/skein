@@ -21,8 +21,8 @@ fn write(dir: std.Io.Dir, path: []const u8, data: []const u8) !void {
 }
 
 fn commit(a: std.mem.Allocator, dir: std.Io.Dir, date: []const u8) !void {
-    _ = try git.output(testing.io, a, dir, &.{ "add", "--all" });
-    _ = (try git.output(testing.io, a, dir, &.{ "commit", "--quiet", "--no-gpg-sign", "-m", "plan", try a.print("--date={s}T12:00:00", .{date}) })) orelse return error.CommitFailed;
+    _ = try git.output(a, testing.io, dir, &.{ "add", "--all" });
+    _ = (try git.output(a, testing.io, dir, &.{ "commit", "--quiet", "--no-gpg-sign", "-m", "plan", try a.print("--date={s}T12:00:00", .{date}) })) orelse return error.CommitFailed;
 }
 
 const task_type =
@@ -43,9 +43,9 @@ test "a milestone's scope and work done, from each day's commit and from today's
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     const dir = tmp.dir;
-    _ = try git.output(testing.io, a, dir, &.{ "init", "--quiet" });
-    _ = try git.output(testing.io, a, dir, &.{ "config", "user.name", "A. Author" });
-    _ = try git.output(testing.io, a, dir, &.{ "config", "user.email", "a@example.invalid" });
+    _ = try git.output(a, testing.io, dir, &.{ "init", "--quiet" });
+    _ = try git.output(a, testing.io, dir, &.{ "config", "user.name", "A. Author" });
+    _ = try git.output(a, testing.io, dir, &.{ "config", "user.email", "a@example.invalid" });
     try write(dir, ".skein/config.toml", "[[sources]]\npath = \"plan\"\n");
     try write(dir, ".skein/types/task.toml", task_type);
 
@@ -56,12 +56,12 @@ test "a milestone's scope and work done, from each day's commit and from today's
     try write(dir, "plan/plan.md", "%task[t.a days=2 due=v1 done] A.\n\n%task[t.b days=3 due=v1] B.\n\n%task[t.c days=1 due=v1] C.\n\n%task[t.e days=4 due=v1] E.\n\n%task[t.d due=v2] Not of v1.\n");
     try commit(a, dir, "2027-03-03");
     // the commit dates as the author dates, so that each day has its commit
-    _ = try git.output(testing.io, a, dir, &.{ "rebase", "--quiet", "--root", "--committer-date-is-author-date" });
+    _ = try git.output(a, testing.io, dir, &.{ "rebase", "--quiet", "--root", "--committer-date-is-author-date" });
     // today, in the files: another done, not committed
     try write(dir, "plan/plan.md", "%task[t.a days=2 due=v1 done] A.\n\n%task[t.b days=3 due=v1 done] B.\n\n%task[t.c days=1 due=v1] C.\n\n%task[t.e days=4 due=v1] E.\n\n%task[t.d due=v2] Not of v1.\n");
 
     var ignored: Report = .{ .arena = a };
-    const project = try Project.load(testing.io, a, dir, &ignored);
+    const project = try Project.load(a, testing.io, dir, &ignored);
     const graph = try Graph.load(testing.io, a, dir, &project, &ignored);
     const first = day.parse("2027-02-28").?;
     const today = day.parse("2027-03-05").?;
@@ -88,7 +88,7 @@ test "burndown and burnup requests in a document" {
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     const dir = tmp.dir;
-    _ = try git.output(testing.io, a, dir, &.{ "init", "--quiet" });
+    _ = try git.output(a, testing.io, dir, &.{ "init", "--quiet" });
     try write(dir, ".skein/config.toml", "[[sources]]\npath = \"plan\"\n");
     try write(dir, ".skein/types/task.toml", task_type);
     try write(dir, "plan/plan.md", "%task[t.a days=2 due=v1 done] A.\n\n%task[t.b days=3 due=v1] B.\n");
@@ -119,7 +119,7 @@ test "the work's own days win over from= and to=, which fill in only what it lac
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     const dir = tmp.dir;
-    _ = try git.output(testing.io, a, dir, &.{ "init", "--quiet" });
+    _ = try git.output(a, testing.io, dir, &.{ "init", "--quiet" });
     try write(dir, ".skein/config.toml", "[[sources]]\npath = \"plan\"\n");
     try write(dir, ".skein/types/task.toml", task_type ++ "start = \"begins\"\n[attributes.begins]\ntype = \"date\"\n");
     const today = @as(day.Day, @intCast(@divFloor(std.Io.Clock.real.now(testing.io).toSeconds(), 86400)));

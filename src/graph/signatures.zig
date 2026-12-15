@@ -94,7 +94,7 @@ pub const servers_key = "servers";
 pub fn problem(io: Io, a: Allocator, root: Io.Dir, signers: *const Signers, file: []const u8, line: []const u8, ap: Approvals.Approval, again: bool) !?[]const u8 {
     const by = ap.by;
     const attested = ap.evidence.signed_in != null or ap.evidence.pull != null;
-    const out = try git.output(io, a, root, &.{ "log", "-1", "--format=%G?%x1f%GS%x1f%GF%x1f%GP%x1f%GK", "-S", line, "--", file }) orelse return "it is not in git: its signature is that of the commit that records it";
+    const out = try git.output(a, io, root, &.{ "log", "-1", "--format=%G?%x1f%GS%x1f%GF%x1f%GP%x1f%GK", "-S", line, "--", file }) orelse return "it is not in git: its signature is that of the commit that records it";
     const text = std.mem.trim(u8, out, " \r\n");
     if (text.len == 0) return "it is not committed yet: its signature is that of the commit that records it ('skein approve --sign')";
     var parts = std.mem.splitScalar(u8, text, 0x1f);

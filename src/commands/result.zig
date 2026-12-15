@@ -34,14 +34,14 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Result) !Workspace.Out
         (if (format == .toml) first else return misuse(arena, "results are recorded in TOML: the first of [results] paths is to be a directory or a .toml file", .{}))
     else
         try arena.print("{s}/{s}", .{ first, recorded_file });
-    const named = options.by orelse try git.userName(io, arena, ws.root);
+    const named = options.by orelse try git.userName(arena, io, ws.root);
     // an agent's result says it is one, whatever name it was given (#505)
     const by = if (options.agent)
         (if (named) |n| try arena.print("agent for {s}", .{n}) else "agent")
     else
         named orelse return misuse(arena, "who obtained it? Give --by NAME (git has no user.name to take it from)", .{});
     const on = if (options.on) |text| approve.parseDate(text) orelse return misuse(arena, "'{s}' is no date; write it like 2027-03-01", .{text}) else approve.today(io);
-    const commit = std.mem.trim(u8, try git.output(io, arena, ws.root, &.{ "rev-parse", "HEAD" }) orelse "", " \r\n");
+    const commit = std.mem.trim(u8, try git.output(arena, io, ws.root, &.{ "rev-parse", "HEAD" }) orelse "", " \r\n");
 
     // what was verified, as it is now
     var prints: std.ArrayList([]const u8) = .empty;

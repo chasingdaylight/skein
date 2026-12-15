@@ -93,7 +93,7 @@ pub fn learnRefs(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const
 fn learnOf(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Project, places: []const Place, offline: bool) !?Known {
     var known: Known = .{ .forge = project.forge orelse return null };
     if (places.len == 0) return known;
-    const git_dir: ?[]const u8 = history.gitDir(io, arena, root) catch |e| switch (e) {
+    const git_dir: ?[]const u8 = history.gitDir(arena, io, root) catch |e| switch (e) {
         error.OutOfMemory => return error.OutOfMemory,
         else => null,
     };

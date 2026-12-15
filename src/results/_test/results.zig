@@ -218,11 +218,11 @@ test "a recorded result: by git's user, today, at the commit; fail and skip; a f
     try f.init();
     defer f.deinit();
     const a = f.arena.allocator();
-    _ = try git_program.output(testing.io, a, f.tmp.dir, &.{ "init", "--quiet" });
-    _ = try git_program.output(testing.io, a, f.tmp.dir, &.{ "config", "user.name", "Default Tester" });
-    _ = try git_program.output(testing.io, a, f.tmp.dir, &.{ "add", "--all" });
-    _ = try git_program.output(testing.io, a, f.tmp.dir, &.{ "-c", "user.email=tester@example.invalid", "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "start" });
-    const head = std.mem.trim(u8, (try git_program.output(testing.io, a, f.tmp.dir, &.{ "rev-parse", "HEAD" })).?, " \r\n");
+    _ = try git_program.output(a, testing.io, f.tmp.dir, &.{ "init", "--quiet" });
+    _ = try git_program.output(a, testing.io, f.tmp.dir, &.{ "config", "user.name", "Default Tester" });
+    _ = try git_program.output(a, testing.io, f.tmp.dir, &.{ "add", "--all" });
+    _ = try git_program.output(a, testing.io, f.tmp.dir, &.{ "-c", "user.email=tester@example.invalid", "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "start" });
+    const head = std.mem.trim(u8, (try git_program.output(a, testing.io, f.tmp.dir, &.{ "rev-parse", "HEAD" })).?, " \r\n");
     // the first path a TOML file of its own
     const config = try f.tmp.dir.readFileAlloc(testing.io, ".skein/config.toml", a, .limited(1 << 16));
     try write(f.tmp.dir, ".skein/config.toml", try std.mem.replaceOwned(u8, a, config, "paths = [\"verification/results\"]", "paths = [\"verification/mine.toml\", \"verification/results\"]"));

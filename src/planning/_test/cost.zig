@@ -124,7 +124,7 @@ test "the cost in the table under a Gantt chart" {
     try setUp(&r);
     defer r.deinit();
     const a = r.arena.allocator();
-    _ = try git_program.output(testing.io, a, r.tmp.dir, &.{ "init", "--quiet" });
+    _ = try git_program.output(a, testing.io, r.tmp.dir, &.{ "init", "--quiet" });
     try write(r.tmp.dir, "plan/chart.md", "# Chart\n\n```skein\ngantt task\n```\n");
     const out_dir = try std.Io.Dir.path.join(a, &.{ r.root, "out" });
     try testing.expectEqual(.ok, (try render_command.run(testing.io, a, .{ .common = .{ .root = r.root }, .out = out_dir })).status);

@@ -91,7 +91,7 @@ test "comments taken as entries and entries posted as comments, each once" {
     try r.init(plan);
     const a = r.arena.allocator();
     const dir = r.tmp.dir;
-    _ = try git_program.output(testing.io, a, dir, &.{ "init", "--quiet" });
+    _ = try git_program.output(a, testing.io, dir, &.{ "init", "--quiet" });
     try dir.writeFile(testing.io, .{ .sub_path = ".skein/config.toml", .data = "[schedule]\nfile = \"plan.tjp\"\n\n[forge]\nrepository = \"example/plan\"\n\n[[sources]]\npath = \"docs\"\n" });
     try dir.createDirPath(testing.io, ".skein/mirror/issues");
     try dir.writeFile(testing.io, .{ .sub_path = ".skein/mirror/mirror.toml", .data = "kind = \"github\"\nrepository = \"example/plan\"\n" });

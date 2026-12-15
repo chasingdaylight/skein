@@ -62,7 +62,7 @@ pub const Run = struct {
     fn graph(self: *Run, report: *Report) !struct { project: *Project, graph: Graph } {
         const a = self.arena.allocator();
         const p = try a.create(Project);
-        p.* = try Project.load(testing.io, a, self.tmp.dir, report);
+        p.* = try Project.load(a, testing.io, self.tmp.dir, report);
         const g = try Graph.load(testing.io, a, self.tmp.dir, p, report);
         if (g.plan) |*plan| plan.settle(p);
         return .{ .project = p, .graph = g };

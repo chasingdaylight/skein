@@ -128,13 +128,13 @@ fn xlsx(io: Io, arena: std.mem.Allocator, ws: *Workspace, options: cli.Export) !
 /// stays the same for the same files
 fn commitTimes(io: Io, arena: std.mem.Allocator, root: Io.Dir, items: []const *const Graph.Item) !struct { std.StringHashMapUnmanaged([]const u8), []const u8 } {
     var times: std.StringHashMapUnmanaged([]const u8) = .empty;
-    const last = try git.output(io, arena, root, &.{ "log", "-1", "--format=%cI" });
+    const last = try git.output(arena, io, root, &.{ "log", "-1", "--format=%cI" });
     const fallback = if (last) |t| std.mem.trim(u8, t, " \r\n") else "";
     const default = if (fallback.len > 0) fallback else "1970-01-01T00:00:00Z";
     if (last == null) return .{ times, default };
     for (items) |item| {
         if (times.contains(item.file)) continue;
-        const t = try git.output(io, arena, root, &.{ "log", "-1", "--format=%cI", "--", item.file }) orelse continue;
+        const t = try git.output(arena, io, root, &.{ "log", "-1", "--format=%cI", "--", item.file }) orelse continue;
         const trimmed = std.mem.trim(u8, t, " \r\n");
         if (trimmed.len > 0) try times.put(arena, item.file, trimmed);
     }

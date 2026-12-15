@@ -61,7 +61,7 @@ test "work that is an issue: assignees, a due day for its finish, closed as done
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     const dir = tmp.dir;
-    _ = try git_program.output(testing.io, a, dir, &.{ "init", "--quiet" });
+    _ = try git_program.output(a, testing.io, dir, &.{ "init", "--quiet" });
     try write(dir, ".skein/config.toml", "[[sources]]\npath = \"plan\"\n\n[forge]\nrepository = \"example/plan\"\n");
     try write(dir, ".skein/types/task.toml", task_type);
     try write(dir, ".skein/resources.toml", "[people.ann]\n[people.bob]\n");
