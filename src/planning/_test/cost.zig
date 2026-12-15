@@ -92,13 +92,13 @@ test "the cost of work: its booked hours at its people's rates, in the schedule 
     try expectContains(out, "hours = 8.0\ncost = 80.00\n");
     try expectContains(try r.check(), "no problems");
 
-    const load = (try load_command.run(testing.io, a, .{ .common = .{ .root = r.root } })).text;
+    const load = (try load_command.run(a, testing.io, .{ .common = .{ .root = r.root } })).text;
     try expectContains(load, "ann\n  2027-W09  2027-03-01    16.0 h of  40.0 h  1280.00 EUR\n");
 
     // what was spent, against what is planned
-    const logged = try time_command.run(testing.io, a, .{ .common = .{ .root = r.root }, .id = "t.a", .hours = "3", .by = "ann", .on = "2027-03-01" });
+    const logged = try time_command.run(a, testing.io, .{ .common = .{ .root = r.root }, .id = "t.a", .hours = "3", .by = "ann", .on = "2027-03-01" });
     try testing.expectEqual(.ok, logged.status);
-    const spent = (try time_command.run(testing.io, a, .{ .common = .{ .root = r.root } })).text;
+    const spent = (try time_command.run(a, testing.io, .{ .common = .{ .root = r.root } })).text;
     try expectContains(spent, "t.a  estimate 16.0 h  spent 3.0 h  (-13.0 h)  by ann 3.0  cost planned 1280.00 EUR, spent 240.00 EUR\n");
     try expectContains(spent, "; cost planned 1760.00 EUR, spent 240.00 EUR\n");
 }
@@ -108,13 +108,13 @@ test "accounts: a tree, charges on a work's first and last day, and income on re
     try setUp(&r);
     defer r.deinit();
     const a = r.arena.allocator();
-    const said = (try cost_command.run(testing.io, a, .{ .common = .{ .root = r.root } })).text;
+    const said = (try cost_command.run(a, testing.io, .{ .common = .{ .root = r.root } })).text;
     try expectContains(said, "dev (Development)\n  2027-03  cost 1680.00 EUR\n\n  web\n    2027-03  cost 1280.00 EUR\n");
     try expectContains(said, "sales\n  2027-03  cost 0.00 EUR, revenue 5000.50 EUR\n");
     // the fee and cy's hours at the default rate
     try expectContains(said, "no account\n  2027-03  cost 180.00 EUR\n");
     try expectContains(said, "In all: cost 1860.00 EUR, revenue 5000.50 EUR, balance 3140.50 EUR\n");
-    const json = (try cost_command.run(testing.io, a, .{ .common = .{ .root = r.root }, .json = true })).text;
+    const json = (try cost_command.run(a, testing.io, .{ .common = .{ .root = r.root }, .json = true })).text;
     try expectContains(json, "\"account\": \"web\",\n      \"parent\": \"dev\",\n      \"cost\": 1280.00,\n      \"revenue\": 0.00,\n      \"months\": [\n        {\n          \"month\": \"2027-03\",\n          \"cost\": 1280.00,\n");
     try expectContains(json, "\"account\": null,\n      \"parent\": null,\n      \"cost\": 180.00,\n");
 }
@@ -124,10 +124,10 @@ test "the cost in the table under a Gantt chart" {
     try setUp(&r);
     defer r.deinit();
     const a = r.arena.allocator();
-    _ = try git_program.output(testing.io, a, r.tmp.dir, &.{ "init", "--quiet" });
+    _ = try git_program.output(a, testing.io, r.tmp.dir, &.{ "init", "--quiet" });
     try write(r.tmp.dir, "plan/chart.md", "# Chart\n\n```skein\ngantt task\n```\n");
     const out_dir = try std.Io.Dir.path.join(a, &.{ r.root, "out" });
-    try testing.expectEqual(.ok, (try render_command.run(testing.io, a, .{ .common = .{ .root = r.root }, .out = out_dir })).status);
+    try testing.expectEqual(.ok, (try render_command.run(a, testing.io, .{ .common = .{ .root = r.root }, .out = out_dir })).status);
     const chart = try r.tmp.dir.readFileAlloc(testing.io, "out/plan/chart.md", a, .limited(1 << 16));
     try expectContains(chart, "| Item | Start | Finish | Slack | After | Cost EUR |\n| --- | --- | --- | ---: | --- | ---: |\n");
     try expectContains(chart, "| 2027-03-01 | 2027-03-02 | **critical** 0 |  | 1280.00 |\n");

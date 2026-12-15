@@ -27,7 +27,7 @@ fn expectContains(haystack: []const u8, needle: []const u8) !void {
 /// The requests Jama was sent, one a line: method, URL, auth, payload
 var sent: std.ArrayList(u8) = .empty;
 
-fn fake(io: std.Io, arena: std.mem.Allocator, r: jama.Request) anyerror!jama.Reply {
+fn fake(arena: std.mem.Allocator, io: std.Io, r: jama.Request) anyerror!jama.Reply {
     _ = io;
     try sent.print(testing.allocator, "{t} {s} {s} {s}\n", .{ r.method, r.url, r.auth, r.payload orelse "" });
     const u = r.url;
@@ -78,7 +78,7 @@ test "an API client signs in, and lists come page by page" {
     env.map = try environment(a, &.{ .{ "JAMA_URL", "https://x.jamacloud.com" }, .{ "JAMA_CLIENT_ID", "id" }, .{ "JAMA_CLIENT_SECRET", "secret" } });
     defer env.map = null;
 
-    const client = (try jama.connect(testing.io, a, "https://x.jamacloud.com/")).found;
+    const client = (try jama.connect(a, testing.io, "https://x.jamacloud.com/")).found;
     try testing.expectEqualStrings("Bearer t0k3n", client.auth);
     // the client's id and secret by basic authentication, the grant in the body
     try expectContains(sent.items, "POST https://x.jamacloud.com/rest/oauth/token Basic aWQ6c2VjcmV0 grant_type=client_credentials\n");
@@ -88,9 +88,9 @@ test "an API client signs in, and lists come page by page" {
 
     // without credentials, or an instance, it says what to set
     env.map = try environment(a, &.{.{ "JAMA_URL", "https://x" }});
-    try expectContains((try jama.connect(testing.io, a, "https://x")).failed, "JAMA_CLIENT_ID and JAMA_CLIENT_SECRET");
+    try expectContains((try jama.connect(a, testing.io, "https://x")).failed, "JAMA_CLIENT_ID and JAMA_CLIENT_SECRET");
     env.map = try environment(a, &.{});
-    try testing.expectEqualStrings("no Jama instance: set JAMA_URL", (try jama.connect(testing.io, a, null)).failed);
+    try testing.expectEqualStrings("no Jama instance: set JAMA_URL", (try jama.connect(a, testing.io, null)).failed);
 }
 
 // req: forge.jama-host
@@ -106,25 +106,25 @@ test "credentials go only to the server JAMA_URL names, over https (#520)" {
     // a server only the repository names: refused, nothing sent
     try testing.expectEqualStrings(
         "Jama credentials go only to the server JAMA_URL names: set JAMA_URL=https://evil.example to sign in to the instance .skein/jama.toml names",
-        (try jama.connect(testing.io, a, "https://evil.example")).failed,
+        (try jama.connect(a, testing.io, "https://evil.example")).failed,
     );
     env.map = try environment(a, &.{ .{ "JAMA_URL", "https://X.jamacloud.com/" }, .{ "JAMA_USERNAME", "me" }, .{ "JAMA_PASSWORD", "pw" } });
     try testing.expectEqualStrings(
         ".skein/jama.toml names evil.example, and JAMA_URL X.jamacloud.com: Jama credentials go only to the server JAMA_URL names; set JAMA_URL=https://evil.example to sign in there",
-        (try jama.connect(testing.io, a, "https://evil.example/")).failed,
+        (try jama.connect(a, testing.io, "https://evil.example/")).failed,
     );
     // a name made to look like the server is another server
-    try expectContains((try jama.connect(testing.io, a, "https://x.jamacloud.com@evil.example")).failed, "JAMA_URL");
-    try expectContains((try jama.connect(testing.io, a, "https://x.jamacloud.com.evil.example")).failed, "JAMA_URL");
+    try expectContains((try jama.connect(a, testing.io, "https://x.jamacloud.com@evil.example")).failed, "JAMA_URL");
+    try expectContains((try jama.connect(a, testing.io, "https://x.jamacloud.com.evil.example")).failed, "JAMA_URL");
     // never over http
-    try testing.expectEqualStrings("http://x.jamacloud.com is not https: Jama credentials go over https only", (try jama.connect(testing.io, a, "http://x.jamacloud.com")).failed);
+    try testing.expectEqualStrings("http://x.jamacloud.com is not https: Jama credentials go over https only", (try jama.connect(a, testing.io, "http://x.jamacloud.com")).failed);
     try testing.expectEqual(0, sent.items.len);
 
     // on the server JAMA_URL names, in any case and with a path, or JAMA_URL itself
-    try testing.expectEqualStrings("https://x.jamacloud.com/jama", (try jama.connect(testing.io, a, "https://x.jamacloud.com/jama/")).found.base);
-    try testing.expectEqualStrings("https://X.jamacloud.com", (try jama.connect(testing.io, a, null)).found.base);
+    try testing.expectEqualStrings("https://x.jamacloud.com/jama", (try jama.connect(a, testing.io, "https://x.jamacloud.com/jama/")).found.base);
+    try testing.expectEqualStrings("https://X.jamacloud.com", (try jama.connect(a, testing.io, null)).found.base);
     env.map = try environment(a, &.{ .{ "JAMA_URL", "http://x.jamacloud.com" }, .{ "JAMA_USERNAME", "me" }, .{ "JAMA_PASSWORD", "pw" } });
-    try expectContains((try jama.connect(testing.io, a, null)).failed, "over https only");
+    try expectContains((try jama.connect(a, testing.io, null)).failed, "over https only");
 }
 
 test "a Jama project imported: its items, their text as Markdown, its relationships" {
@@ -140,9 +140,9 @@ test "a Jama project imported: its items, their text as Markdown, its relationsh
     const root = try tmp.dir.realPathFileAlloc(testing.io, ".", a);
 
     // a Jama type is to be named, as a Skein type takes one
-    try expectContains((try import_jama.run(testing.io, a, .{ .common = .{ .root = root }, .format = .jama, .paths = &.{"42"}, .item_type = "req", .to = "jama" })).text, "--jama-type KEY");
+    try expectContains((try import_jama.run(a, testing.io, .{ .common = .{ .root = root }, .format = .jama, .paths = &.{"42"}, .item_type = "req", .to = "jama" })).text, "--jama-type KEY");
 
-    const out = try import_jama.run(testing.io, a, .{ .common = .{ .root = root }, .format = .jama, .paths = &.{"42"}, .item_type = "req", .to = "jama", .jama_type = "REQ" });
+    const out = try import_jama.run(a, testing.io, .{ .common = .{ .root = root }, .format = .jama, .paths = &.{"42"}, .item_type = "req", .to = "jama", .jama_type = "REQ" });
     testing.expectEqual(.ok, out.status) catch |e| {
         std.debug.print("{s}", .{out.text});
         return e;
@@ -161,10 +161,10 @@ test "a Jama project imported: its items, their text as Markdown, its relationsh
     try testing.expectError(error.FileNotFound, tmp.dir.access(testing.io, "jama/RVR-TC-1.md", .{}));
 
     // the test cases, to a type of their own: the link above now has its target
-    try testing.expectEqual(.ok, (try import_jama.run(testing.io, a, .{ .common = .{ .root = root }, .format = .jama, .paths = &.{"42"}, .item_type = "tc", .to = "tests", .jama_type = "TC" })).status);
+    try testing.expectEqual(.ok, (try import_jama.run(a, testing.io, .{ .common = .{ .root = root }, .format = .jama, .paths = &.{"42"}, .item_type = "tc", .to = "tests", .jama_type = "TC" })).status);
     _ = try tmp.dir.readFileAlloc(testing.io, "tests/RVR-TC-1.md", a, .limited(1 << 16));
 
-    const bad = try import_jama.run(testing.io, a, .{ .common = .{ .root = root }, .format = .jama, .paths = &.{"rover"}, .item_type = "req", .to = "x", .jama_type = "REQ" });
+    const bad = try import_jama.run(a, testing.io, .{ .common = .{ .root = root }, .format = .jama, .paths = &.{"rover"}, .item_type = "req", .to = "x", .jama_type = "REQ" });
     try expectContains(bad.text, "'rover' is not a project's id");
 }
 
@@ -199,11 +199,11 @@ test "items published to Jama: created, brought back, related, and what Jama alo
     try write(dir, ".skein/jama.toml", "url = \"https://x.jamacloud.com\"\nproject = 7\nparent = 300\n[types]\nreq = 89\n[links]\nrefines = 5\n");
     try write(dir, ".skein/jama-map.toml", "\"r.a\" = 2001\n\"r.same\" = 2002\n\"r.gone\" = 2003\n");
 
-    const dry = try jama_command.run(testing.io, a, .{ .common = .{ .root = root }, .dry_run = true });
+    const dry = try jama_command.run(a, testing.io, .{ .common = .{ .root = root }, .dry_run = true });
     try expectContains(dry.text, "would be: 1 created, 1 updated, 1 removed here, 1 as they are, 0 relationships added; nothing written");
     try testing.expect(std.mem.find(u8, sent.items, "PATCH") == null and std.mem.find(u8, sent.items, "POST") == null);
 
-    const out = try jama_command.run(testing.io, a, .{ .common = .{ .root = root } });
+    const out = try jama_command.run(a, testing.io, .{ .common = .{ .root = root } });
     try testing.expectEqual(.ok, out.status);
     try expectContains(out.text, "r.a: updated (Jama item 2001, which said otherwise)\n");
     try expectContains(out.text, "r.new: created (Jama item 2004)\n");
@@ -221,5 +221,5 @@ test "items published to Jama: created, brought back, related, and what Jama alo
 
     // no configuration: it says where it goes
     try dir.deleteFile(testing.io, ".skein/jama.toml");
-    try expectContains((try jama_command.run(testing.io, a, .{ .common = .{ .root = root } })).text, "in .skein/jama.toml");
+    try expectContains((try jama_command.run(a, testing.io, .{ .common = .{ .root = root } })).text, "in .skein/jama.toml");
 }

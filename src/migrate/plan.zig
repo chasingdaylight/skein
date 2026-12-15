@@ -55,7 +55,7 @@ pub const Outcome = union(enum) { ok: Migration, refused: []const u8 };
 /// The `[schedule]` keys the plan says in its own terms
 const moved_keys = [_][]const u8{ "as_of", "slot", "start", "select" };
 
-pub fn compute(io: Io, arena: std.mem.Allocator, ws: *const Workspace, offline: bool, single_file: bool) !Outcome {
+pub fn compute(arena: std.mem.Allocator, io: Io, ws: *const Workspace, offline: bool, single_file: bool) !Outcome {
     const project = &ws.project;
     if (project.schedule_file) |f| return .{ .refused = try arena.print("the plan is {s} already ([schedule] file): there is nothing to migrate", .{f}) };
     if (project.planning_span or project.planning_repository != null)
@@ -65,11 +65,11 @@ pub fn compute(io: Io, arena: std.mem.Allocator, ws: *const Workspace, offline: 
     }
 
     var ignored: Report = .{ .arena = arena };
-    const own = try Resources.load(io, arena, ws.root, &ignored);
+    const own = try Resources.load(arena, io, ws.root, &ignored);
     const resources = own orelse Resources.none;
-    const works = (try planning_forge.collect(io, arena, ws.root, project, &ws.graph, offline)).works;
+    const works = (try planning_forge.collect(arena, io, ws.root, project, &ws.graph, offline)).works;
     if (works.len == 0 and own == null) return .{ .refused = "the project has no work items and no .skein/resources.toml: there is no plan to migrate" };
-    const settings = try tracking.settings(io, arena, ws.root, project);
+    const settings = try tracking.settings(arena, io, ws.root, project);
     const in: write.Input = .{
         .name = project.name,
         .works = works,
@@ -77,7 +77,7 @@ pub fn compute(io: Io, arena: std.mem.Allocator, ws: *const Workspace, offline: 
         .settings = settings,
         .entries = try schedule.compute(arena, works, &resources, settings),
     };
-    const time = try Time.load(io, arena, ws.root, &ignored);
+    const time = try Time.load(arena, io, ws.root, &ignored);
     const booked = try bookings.of(arena, works, (try write.parts(arena, in)).tj, &resources, time.all.items, settings.as_of);
 
     var notes: std.ArrayList([]const u8) = .empty;
@@ -121,7 +121,7 @@ pub fn compute(io: Io, arena: std.mem.Allocator, ws: *const Workspace, offline: 
     try writes.insert(arena, 0, .{ .path = plan_file, .text = plan.items, .what = try arena.print("{d} task{s}", .{ works.len, if (works.len == 1) "" else "s" }) });
 
     // the configuration
-    var config: []const u8 = try file_reads.readOrEmpty(io, arena, ws.root, Project.config_file, .limited(1 << 24));
+    var config: []const u8 = try file_reads.readOrEmpty(arena, io, ws.root, Project.config_file, .limited(1 << 24));
     const config_before = config;
     config = try config_key.set(arena, config, "schedule", "file", try toml_write.string(arena, plan_file));
     for (moved_keys) |key| config = try config_key.remove(arena, config, "schedule", key);
@@ -146,7 +146,7 @@ pub fn compute(io: Io, arena: std.mem.Allocator, ws: *const Workspace, offline: 
     }
 
     // the items lose their schedule attributes
-    const stripped = try strip.strip(io, arena, ws.root, &project.schema, ws.graph.items);
+    const stripped = try strip.strip(arena, io, ws.root, &project.schema, ws.graph.items);
     try notes.appendSlice(arena, stripped.notes);
     for (stripped.files) |f| try changes.append(arena, .{ .path = f.path, .text = f.text, .what = "schedule attributes" });
 

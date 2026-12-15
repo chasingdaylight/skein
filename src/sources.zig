@@ -33,10 +33,10 @@ fn longer(a: []const u8, b: []const u8) bool {
 /// Whether `file` (from the root, with forward slashes) is a Markdown file
 /// of one of the project's sources: what an edit may write to, and never a
 /// path that leaves them
-pub fn holds(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Project, file: []const u8) bool {
+pub fn holds(arena: std.mem.Allocator, io: Io, root: Io.Dir, project: *const Project, file: []const u8) bool {
     if (file.len == 0 or file[0] == '/' or std.mem.find(u8, file, "..") != null or std.mem.findScalar(u8, file, '\\') != null or std.mem.findScalar(u8, file, ':') != null) return false;
     for (project.sources, 0..) |_, i| {
-        const listed = filesOf(io, arena, root, project, i) catch continue;
+        const listed = filesOf(arena, io, root, project, i) catch continue;
         for (listed) |f| if (std.mem.eql(u8, f, file)) return true;
     }
     return false;
@@ -44,9 +44,9 @@ pub fn holds(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Pro
 
 /// The Markdown files source `i` holds, by path: those of its directory, or
 /// the one file it names, less those a source inside it holds
-pub fn filesOf(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Project, i: usize) ![]const []const u8 {
+pub fn filesOf(arena: std.mem.Allocator, io: Io, root: Io.Dir, project: *const Project, i: usize) ![]const []const u8 {
     const path = project.sources[i].path;
-    const listed = files.list(io, arena, root, path, &.{".md"}) catch |e| switch (e) {
+    const listed = files.list(arena, io, root, path, &.{".md"}) catch |e| switch (e) {
         error.NotDir => return arena.dupe([]const u8, &.{path}),
         else => return e,
     };

@@ -53,13 +53,13 @@ pub const Document = struct {
 
 /// What git knows of `files` (documents and item files, from the root);
 /// empty when the project is not in a git repository
-pub fn load(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Project, files: []const []const u8, report: *Report) !Control {
+pub fn load(arena: std.mem.Allocator, io: Io, root: Io.Dir, project: *const Project, files: []const []const u8, report: *Report) !Control {
     var out: Control = .{ .forge = project.forge };
     // one walk of the log: the first time a file is named is its last change
     var args: std.ArrayList([]const u8) = .empty;
     try args.appendSlice(arena, &.{ "log", "--format=@%H%x09%an%x09%ad", "--date=short", "--name-only", "--" });
     try args.appendSlice(arena, files);
-    const log = try git.output(io, arena, root, args.items) orelse return out;
+    const log = try git.output(arena, io, root, args.items) orelse return out;
     var current: ?Change = null;
     var lines = std.mem.splitScalar(u8, log, '\n');
     while (lines.next()) |raw| {
@@ -78,14 +78,14 @@ pub fn load(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Proj
     // the controlled documents
     var docs: std.ArrayList(Document) = .empty;
     for (files) |file| {
-        const text = try file_reads.readOrWarn(io, arena, root, file, .limited(1 << 26), report, "its control is not shown") orelse continue;
+        const text = try file_reads.readOrWarn(arena, io, root, file, .limited(1 << 26), report, "its control is not shown") orelse continue;
         if (try documentOf(arena, file, text)) |d| try docs.append(arena, d);
     }
     out.documents = docs.items;
     if (docs.items.len == 0) return out;
 
     // the baselines, each read once
-    const refs = try git.output(io, arena, root, &.{ "for-each-ref", "--sort=creatordate", "--format=%(refname:short)%09%(creatordate:short)%09%(contents:subject)%09%(contents:body)", "refs/tags" }) orelse "";
+    const refs = try git.output(arena, io, root, &.{ "for-each-ref", "--sort=creatordate", "--format=%(refname:short)%09%(creatordate:short)%09%(contents:subject)%09%(contents:body)", "refs/tags" }) orelse "";
     var found: std.ArrayList(Baseline) = .empty;
     var tags = std.mem.splitScalar(u8, refs, '\n');
     while (tags.next()) |raw| {
@@ -96,7 +96,7 @@ pub fn load(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Proj
         if (!std.mem.startsWith(u8, subject, baseline.mark ++ " ")) continue;
         const body = std.mem.trim(u8, f.rest(), " \r\n");
         const first = std.mem.trim(u8, body[0 .. std.mem.findScalar(u8, body, '\n') orelse body.len], " \r");
-        var snap = history.snapshot(io, arena, root, name) catch continue;
+        var snap = history.snapshot(arena, io, root, name) catch continue;
         defer snap.deinit();
         try found.append(arena, .{ .name = name, .date = date, .message = first, .graph = snap.graph });
     }

@@ -14,8 +14,8 @@ const describe = @import("../output/describe.zig");
 const walk = @import("../graph/walk.zig");
 const Report = @import("../Report.zig");
 
-pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Trace) !Workspace.Outcome {
-    var ws = switch (try Workspace.open(io, arena, options.common)) {
+pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Trace) !Workspace.Outcome {
+    var ws = switch (try Workspace.open(arena, io, options.common)) {
         .ok => |ws| ws,
         .failed => |outcome| return outcome,
     };
@@ -28,11 +28,11 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Trace) !Workspace.Outc
         .status = .misuse,
     };
     var ignored: Report = .{ .arena = arena };
-    const reviews = try Reviews.load(io, arena, ws.root, &ignored);
-    const approvals = try Approvals.load(io, arena, ws.root, &ignored);
+    const reviews = try Reviews.load(arena, io, ws.root, &ignored);
+    const approvals = try Approvals.load(arena, io, ws.root, &ignored);
     // results that cannot be read are the command's to report
     const before = ws.report.problems.items.len;
-    const results = try Results.load(io, arena, ws.root, &ws.project, &ws.graph, options.results, &ws.report);
+    const results = try Results.load(arena, io, ws.root, &ws.project, &ws.graph, options.results, &ws.report);
     if (ws.report.problems.items.len > before) return ws.problems();
     const idx = try results.index(arena, &ws.graph, &ws.citations);
     const mine: []const usize = if (idx.by_item.get(item.id)) |l| l.items else &.{};

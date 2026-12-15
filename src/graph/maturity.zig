@@ -20,9 +20,9 @@ const sources = @import("../sources.zig");
 const history = @import("../history.zig");
 const Schema = @import("../schema/Schema.zig");
 
-pub fn check(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Project, graph: *const Graph, report: *Report) !void {
-    try documents(io, arena, root, project, graph, report);
-    const m = try measure(io, arena, root, project, graph) orelse return;
+pub fn check(arena: std.mem.Allocator, io: Io, root: Io.Dir, project: *const Project, graph: *const Graph, report: *Report) !void {
+    try documents(arena, io, root, project, graph, report);
+    const m = try measure(arena, io, root, project, graph) orelse return;
     const g = m.gate;
     if (g.tbd) |most| if (m.tbd * 100 > @as(usize, @intCast(most)) * m.items) {
         try report.warn(Project.config_file, 0, 0, "at {s}, {d} of the {d} items ({d}%) are undecided ({s}); the gate is at most {d}%", .{ g.milestone, m.tbd, m.items, percent(m.tbd, m.items), try std.mem.join(arena, ", ", project.maturity.tbd), most });
@@ -47,7 +47,7 @@ pub const Measured = struct {
 };
 
 /// What the gate of the milestone is about; null when it has no gate
-pub fn measure(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Project, graph: *const Graph) !?Measured {
+pub fn measure(arena: std.mem.Allocator, io: Io, root: Io.Dir, project: *const Project, graph: *const Graph) !?Measured {
     const m = project.maturity;
     const g = m.gate() orelse return null;
     var out: Measured = .{ .gate = g, .items = 0, .tbd = 0 };
@@ -61,8 +61,8 @@ pub fn measure(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const P
         };
     }
     if (g.volatility == null) return out;
-    const b = try history.lastBaseline(io, arena, root) orelse return out;
-    var old = history.snapshot(io, arena, root, b) catch |e| switch (e) {
+    const b = try history.lastBaseline(arena, io, root) orelse return out;
+    var old = history.snapshot(arena, io, root, b) catch |e| switch (e) {
         error.OutOfMemory => return error.OutOfMemory,
         else => return out,
     };
@@ -92,14 +92,14 @@ pub fn percent(part: usize, whole: usize) usize {
 }
 
 /// Documents below the maturity their item expects at the milestone
-fn documents(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Project, graph: *const Graph, report: *Report) !void {
+fn documents(arena: std.mem.Allocator, io: Io, root: Io.Dir, project: *const Project, graph: *const Graph, report: *Report) !void {
     const m = project.maturity;
     const milestone = m.milestone orelse return;
     if (m.order.len == 0) return;
     for (project.sources, 0..) |_, i| {
-        const found = sources.filesOf(io, arena, root, project, i) catch continue;
+        const found = sources.filesOf(arena, io, root, project, i) catch continue;
         for (found) |file| {
-            const text = try file_reads.readOrWarn(io, arena, root, file, .limited(1 << 26), report, "its maturity is not checked") orelse continue;
+            const text = try file_reads.readOrWarn(arena, io, root, file, .limited(1 << 26), report, "its maturity is not checked") orelse continue;
             const doc = try Control.documentOf(arena, file, text) orelse continue;
             if (doc.item.len == 0) continue;
             const item = graph.find(doc.item) orelse {

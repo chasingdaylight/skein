@@ -32,16 +32,16 @@ pub const Options = struct {
 };
 
 /// The context; results that cannot be read are in the report of `ws`
-pub fn build(io: Io, arena: std.mem.Allocator, ws: *Workspace, options: Options) !markdown.Context {
+pub fn build(arena: std.mem.Allocator, io: Io, ws: *Workspace, options: Options) !markdown.Context {
     var item_sources: std.ArrayList([]const u8) = .empty;
     for (ws.project.sources) |source| {
         if (source.kind == .items) try item_sources.append(arena, source.path);
     }
     const results = try arena.create(Results);
-    results.* = try Results.load(io, arena, ws.root, &ws.project, &ws.graph, options.results, &ws.report);
+    results.* = try Results.load(arena, io, ws.root, &ws.project, &ws.graph, options.results, &ws.report);
     const idx = try arena.create(Results.Index);
     idx.* = try results.index(arena, &ws.graph, &ws.citations);
-    const known = try forge.learn(io, arena, ws.root, &ws.project, &ws.graph, options.offline);
+    const known = try forge.learn(arena, io, ws.root, &ws.project, &ws.graph, options.offline);
     const issues = if (known) |k| blk: {
         const p = try arena.create(@TypeOf(k));
         p.* = k;
@@ -52,11 +52,11 @@ pub fn build(io: Io, arena: std.mem.Allocator, ws: *Workspace, options: Options)
         // document control, from git: every file of every source
         var all_files: std.ArrayList([]const u8) = .empty;
         for (ws.project.sources) |source| {
-            const found = files.list(io, arena, ws.root, source.path, &.{".md"}) catch continue;
+            const found = files.list(arena, io, ws.root, source.path, &.{".md"}) catch continue;
             try all_files.appendSlice(arena, found);
         }
         const c = try arena.create(Control);
-        c.* = try Control.load(io, arena, ws.root, &ws.project, all_files.items, &ws.report);
+        c.* = try Control.load(arena, io, ws.root, &ws.project, all_files.items, &ws.report);
         control = c;
     }
     return .{
@@ -70,7 +70,7 @@ pub fn build(io: Io, arena: std.mem.Allocator, ws: *Workspace, options: Options)
         .results = if (results.all.len > 0) .{ .results = results, .index = idx } else null,
         .issues = issues,
         .control = control,
-        .planning = try plan.load(io, arena, ws, options.offline),
+        .planning = try plan.load(arena, io, ws, options.offline),
         .history = blk: {
             const h = try arena.create(measures.History);
             h.* = .{ .io = io, .arena = arena, .ws = ws };
@@ -80,7 +80,7 @@ pub fn build(io: Io, arena: std.mem.Allocator, ws: *Workspace, options: Options)
             const m = try arena.create(MirrorReader);
             // a broken record is reported by skein journal, which writes it
             var quiet: Report = .{ .arena = arena };
-            m.* = .{ .io = io, .arena = arena, .root = ws.root, .links = try JournalLinks.load(io, arena, ws.root, &quiet) };
+            m.* = .{ .io = io, .arena = arena, .root = ws.root, .links = try JournalLinks.load(arena, io, ws.root, &quiet) };
             break :blk .{ .ctx = m, .get = MirrorReader.get };
         },
     };
@@ -96,7 +96,7 @@ const MirrorReader = struct {
 
     fn get(ctx: *const anyopaque, r: Forge.Ref) generated.Error!?Mirror.Issue {
         const self: *const MirrorReader = @ptrCast(@alignCast(ctx));
-        var issue = try Mirror.issue(self.io, self.arena, self.root, r) orelse return null;
+        var issue = try Mirror.issue(self.arena, self.io, self.root, r) orelse return null;
         const key = try self.arena.print("{s}#{d}", .{ r.repository, r.number });
         var kept: std.ArrayList(Mirror.Comment) = .empty;
         for (issue.comments) |c| if (!self.links.hasComment(key, c.created)) try kept.append(self.arena, c);

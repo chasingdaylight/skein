@@ -84,7 +84,7 @@ pub fn who(setup: Setup, people: *People, seen: Seen) ?People.User {
 
 /// The answer for someone who has not signed in, and to the sign-in's own
 /// requests; null when the request goes on to be answered
-pub fn gate(io: Io, arena: std.mem.Allocator, setup: Setup, people: *People, seen: Seen, user: ?People.User) !?answer.Answer {
+pub fn gate(arena: std.mem.Allocator, io: Io, setup: Setup, people: *People, seen: Seen, user: ?People.User) !?answer.Answer {
     if (setup.mode == .none) return null;
     if (setup.mode == .forge or setup.mode == .oidc) {
         if (std.mem.eql(u8, seen.path, sign_in_path)) {
@@ -98,7 +98,7 @@ pub fn gate(io: Io, arena: std.mem.Allocator, setup: Setup, people: *People, see
                 .set_cookie = try arena.print("{s}={s}; Path={s}; Max-Age={d}; HttpOnly; SameSite=Lax{s}", .{ state_cookie, state, back_path, people.limits.pending, secure(setup) }),
             };
         }
-        if (std.mem.eql(u8, seen.path, back_path)) return try comeBack(io, arena, setup, people, seen);
+        if (std.mem.eql(u8, seen.path, back_path)) return try comeBack(arena, io, setup, people, seen);
     }
     // reading needs nobody to sign in; changing or approving anything does
     if (user != null or !seen.change) return null;
@@ -110,7 +110,7 @@ pub fn gate(io: Io, arena: std.mem.Allocator, setup: Setup, people: *People, see
 
 /// The forge sent the person back with a code: who they are, a session,
 /// and the page they began on
-fn comeBack(io: Io, arena: std.mem.Allocator, setup: Setup, people: *People, seen: Seen) !answer.Answer {
+fn comeBack(arena: std.mem.Allocator, io: Io, setup: Setup, people: *People, seen: Seen) !answer.Answer {
     const state = try query.param(arena, seen.query, "state") orelse "";
     const provider = setup.provider.?.name;
     const pending = try people.finish(arena, state, seen.now) orelse return failed(arena, provider, "state", "this sign-in was not begun here, was used already, or was begun more than ten minutes ago; sign in again");
@@ -127,7 +127,7 @@ fn comeBack(io: Io, arena: std.mem.Allocator, setup: Setup, people: *People, see
         return failed(arena, provider, "authorization", if (said.len > 0) try arena.print("the provider gave no code ({s})", .{said}) else "the provider gave no code (was access refused?)");
     };
     const now = seen.now;
-    return switch (try oauth.exchange(io, arena, setup.provider.?, setup.app.?, try backUrl(arena, setup), code, now, pending.again)) {
+    return switch (try oauth.exchange(arena, io, setup.provider.?, setup.app.?, try backUrl(arena, setup), code, now, pending.again)) {
         .failed => |f| failed(arena, provider, f.step, f.why),
         .user => |signed| blk: {
             var u = signed;
@@ -136,7 +136,7 @@ fn comeBack(io: Io, arena: std.mem.Allocator, setup: Setup, people: *People, see
                 if (u.at_unix < now - fresh_seconds) break :blk failed(arena, provider, "sign-in again", "the provider did not ask you to sign in again (its sign-in is older than five minutes)");
                 u.again = true;
             }
-            if (setup.forge) |f| switch (try permission.mayPush(io, arena, &f, u)) {
+            if (setup.forge) |f| switch (try permission.mayPush(arena, io, &f, u)) {
                 .yes => {},
                 .no => |why| {
                     u.may_change = false;

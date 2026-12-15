@@ -86,13 +86,13 @@ pub const Run = struct {
 
     /// The stored schedule, once `skein schedule` has written it
     pub fn stored(self: *Run) ![]const u8 {
-        const said = try schedule_command.run(testing.io, self.arena.allocator(), .{ .common = .{ .root = self.root } });
+        const said = try schedule_command.run(self.arena.allocator(), testing.io, .{ .common = .{ .root = self.root } });
         try testing.expectEqual(.ok, said.status);
         return self.tmp.dir.readFileAlloc(testing.io, ".skein/schedule.toml", self.arena.allocator(), .limited(1 << 20));
     }
 
     pub fn check(self: *Run) ![]const u8 {
-        return (try check_command.run(testing.io, self.arena.allocator(), .{ .root = self.root })).text;
+        return (try check_command.run(self.arena.allocator(), testing.io, .{ .root = self.root })).text;
     }
 };
 
@@ -110,7 +110,7 @@ test "effort is finished when its people have put it in: half time takes twice a
     // 13:00, and ben works from then, then on Monday (#472)
     try expectContains(out, "[items.\"t.b\"]\nstart = 2027-03-12\nstart_time = \"13:00\"\nfinish = 2027-03-15\nend_time = \"13:00\"\n");
     try expectContains(try r.check(), "no problems");
-    const load = (try load_command.run(testing.io, r.arena.allocator(), .{ .common = .{ .root = r.root } })).text;
+    const load = (try load_command.run(r.arena.allocator(), testing.io, .{ .common = .{ .root = r.root } })).text;
     try expectContains(load, "ann\n  2027-W09  2027-03-01    20.0 h of  20.0 h\n  2027-W10  2027-03-08    20.0 h of  20.0 h\n");
 }
 

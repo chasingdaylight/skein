@@ -11,19 +11,19 @@ const cli = @import("../cli.zig");
 const instructions = @import("../agents/instructions.zig");
 const todo = @import("../agents/todo.zig");
 
-pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Agents) !Workspace.Outcome {
-    var ws = switch (try Workspace.open(io, arena, options.common)) {
+pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Agents) !Workspace.Outcome {
+    var ws = switch (try Workspace.open(arena, io, options.common)) {
         .ok => |ws| ws,
         .failed => |outcome| return outcome,
     };
     defer ws.close();
-    const file = try write(io, arena, &ws, options.skill, options.file);
+    const file = try write(arena, io, &ws, options.skill, options.file);
     return .{ .text = try arena.print("skein: wrote what agents should know of Skein into {s}\n", .{file}) };
 }
 
 /// Writes the section, or the skill file; the path written
-pub fn write(io: Io, arena: std.mem.Allocator, ws: *const Workspace, as_skill: bool, file: ?[]const u8) ![]const u8 {
-    const text = try instructions.body(arena, &ws.project, try todo.list(io, arena, ws));
+pub fn write(arena: std.mem.Allocator, io: Io, ws: *const Workspace, as_skill: bool, file: ?[]const u8) ![]const u8 {
+    const text = try instructions.body(arena, &ws.project, try todo.list(arena, io, ws));
     if (as_skill) {
         const path = file orelse instructions.skill_file;
         if (Io.Dir.path.dirnamePosix(path)) |parent| try ws.root.createDirPath(io, parent);

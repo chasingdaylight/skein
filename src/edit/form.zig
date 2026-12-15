@@ -46,7 +46,7 @@ pub const Built = union(enum) { ok: Form, refused: []const u8 };
 
 /// The form of the item `want_id`, or of a new item of `want_type` (the
 /// first type when null)
-pub fn build(io: Io, a: Allocator, ws: *Workspace, want_id: ?[]const u8, want_type: ?[]const u8) Allocator.Error!Built {
+pub fn build(a: Allocator, io: Io, ws: *Workspace, want_id: ?[]const u8, want_type: ?[]const u8) Allocator.Error!Built {
     if (!ws.items_read) return .{ .refused = "skein: the project has problems that stop it being read" };
     const schema = &ws.project.schema;
     const item: ?*const Item = if (want_id) |w| ws.graph.find(w) else null;
@@ -79,7 +79,7 @@ pub fn build(io: Io, a: Allocator, ws: *Workspace, want_id: ?[]const u8, want_ty
             if (src.item_type == null or std.mem.eql(u8, src.item_type.?, t.name)) item_files = true;
             continue;
         }
-        const found = source_files.filesOf(io, a, ws.root, &ws.project, i) catch continue;
+        const found = source_files.filesOf(a, io, ws.root, &ws.project, i) catch continue;
         try documents.appendSlice(a, found);
     }
     return .{ .ok = .{

@@ -68,7 +68,7 @@ fn expectContains(haystack: []const u8, needle: []const u8) !void {
 /// The comments the stand-in forge was sent, each its path and JSON
 var sent: std.ArrayList([2][]const u8) = .empty;
 
-fn fakeSend(_: std.Io, arena: std.mem.Allocator, _: *const Forge, method: []const u8, path: []const u8, json: []const u8, _: []const u8) anyerror!github.Reply {
+fn fakeSend(arena: std.mem.Allocator, _: std.Io, _: *const Forge, method: []const u8, path: []const u8, json: []const u8, _: []const u8) anyerror!github.Reply {
     if (!std.mem.eql(u8, method, "POST")) return .missing;
     try sent.append(arena, .{ try arena.dupe(u8, path), try arena.dupe(u8, json) });
     return .{ .body = try arena.print("{{\"user\": {{\"login\": \"skein-bot\"}}, \"created_at\": \"2027-03-10T12:00:0{d}Z\", \"body\": \"x\"}}", .{sent.items.len}) };
@@ -77,7 +77,7 @@ fn fakeSend(_: std.Io, arena: std.mem.Allocator, _: *const Forge, method: []cons
 fn journal(r: *Run, direction: cli.Journal.Direction, dry_run: bool) !struct { text: []const u8, ok: bool } {
     const a = r.arena.allocator();
     const root = try r.tmp.dir.realPathFileAlloc(testing.io, ".", a);
-    const o = try journal_command.run(testing.io, a, .{ .common = .{ .root = root }, .direction = direction, .dry_run = dry_run });
+    const o = try journal_command.run(a, testing.io, .{ .common = .{ .root = root }, .direction = direction, .dry_run = dry_run });
     return .{ .text = o.text, .ok = o.status == .ok };
 }
 
@@ -91,7 +91,7 @@ test "comments taken as entries and entries posted as comments, each once" {
     try r.init(plan);
     const a = r.arena.allocator();
     const dir = r.tmp.dir;
-    _ = try git_program.output(testing.io, a, dir, &.{ "init", "--quiet" });
+    _ = try git_program.output(a, testing.io, dir, &.{ "init", "--quiet" });
     try dir.writeFile(testing.io, .{ .sub_path = ".skein/config.toml", .data = "[schedule]\nfile = \"plan.tjp\"\n\n[forge]\nrepository = \"example/plan\"\n\n[[sources]]\npath = \"docs\"\n" });
     try dir.createDirPath(testing.io, ".skein/mirror/issues");
     try dir.writeFile(testing.io, .{ .sub_path = ".skein/mirror/mirror.toml", .data = "kind = \"github\"\nrepository = \"example/plan\"\n" });
@@ -149,7 +149,7 @@ test "comments taken as entries and entries posted as comments, each once" {
     try dir.writeFile(testing.io, .{ .sub_path = "docs/journal.md", .data = "# Journal\n\n```skein\njournal task=design\n```\n" });
     const root = try dir.realPathFileAlloc(testing.io, ".", a);
     const out = try std.Io.Dir.path.join(a, &.{ root, "out" });
-    try testing.expectEqual(.ok, (try render_command.run(testing.io, a, .{ .common = .{ .root = root, .offline = true }, .out = out })).status);
+    try testing.expectEqual(.ok, (try render_command.run(a, testing.io, .{ .common = .{ .root = root, .offline = true }, .out = out })).status);
     const page = try read(&r, "out/docs/journal.md");
     try expectContains(page, "- **2027-03-04 10:30: First draft** (by ann)\n\n  The parser reads **tasks**.\n\n  Next: resources.\n");
     try expectContains(page, "a comment on #12** (by dave)");
@@ -165,9 +165,9 @@ test "naming a task the plan does not have, and a plan with no forge" {
     const root = try r.tmp.dir.realPathFileAlloc(testing.io, ".", a);
     try expectContains((try journal(&r, .take, false)).text, "skein: the project names no forge");
     try r.tmp.dir.writeFile(testing.io, .{ .sub_path = ".skein/config.toml", .data = "[schedule]\nfile = \"plan.tjp\"\n\n[forge]\nrepository = \"example/plan\"\n\n[[sources]]\npath = \"docs\"\n" });
-    const o = try journal_command.run(testing.io, a, .{ .common = .{ .root = root }, .direction = .take, .tasks = &.{"nothing"} });
+    const o = try journal_command.run(a, testing.io, .{ .common = .{ .root = root }, .direction = .take, .tasks = &.{"nothing"} });
     try testing.expectEqual(.misuse, o.status);
     try testing.expectEqualStrings("skein: the plan has no task 'nothing'\n", o.text);
     // a task with no issue: nothing to take, and no mirror needed
-    try expectContains((try journal_command.run(testing.io, a, .{ .common = .{ .root = root }, .direction = .take, .tasks = &.{"build"} })).text, "skein: 0 comments taken");
+    try expectContains((try journal_command.run(a, testing.io, .{ .common = .{ .root = root }, .direction = .take, .tasks = &.{"build"} })).text, "skein: 0 comments taken");
 }

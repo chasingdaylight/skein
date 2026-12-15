@@ -20,8 +20,8 @@ fn project(arena: std.mem.Allocator, repository: []const u8) ![]const u8 {
 }
 
 /// What the forge says of issue `r`
-pub fn lookup(io: Io, arena: std.mem.Allocator, forge: *const Forge, r: Forge.Ref) !github.Answer {
-    return switch (try api(io, arena, forge, try arena.print("projects/{s}/issues/{d}", .{ try project(arena, r.repository), r.number }))) {
+pub fn lookup(arena: std.mem.Allocator, io: Io, forge: *const Forge, r: Forge.Ref) !github.Answer {
+    return switch (try api(arena, io, forge, try arena.print("projects/{s}/issues/{d}", .{ try project(arena, r.repository), r.number }))) {
         .body => |json| if (parse(arena, json)) |issue| .{ .found = issue } else .{ .unreachable_ = "the forge gave an answer skein cannot read" },
         .missing => .missing,
         .unreachable_ => |why| .{ .unreachable_ = why },
@@ -44,15 +44,15 @@ fn child(forge: *const Forge) tool.Child {
 
 /// GET `path` (`projects/...`) of the forge's REST API: through `glab api`
 /// when it is installed, else over HTTPS
-pub fn api(io: Io, arena: std.mem.Allocator, forge: *const Forge, path: []const u8) !github.Reply {
+pub fn api(arena: std.mem.Allocator, io: Io, forge: *const Forge, path: []const u8) !github.Reply {
     var argv: std.ArrayList([]const u8) = .empty;
     try argv.appendSlice(arena, &.{ "glab", "api", path });
-    if (try tool.cli(io, arena, argv.items, child(forge))) |reply| return reply;
+    if (try tool.cli(arena, io, argv.items, child(forge))) |reply| return reply;
     const base = forge.url orelse try arena.print("https://{s}", .{forge.host()});
     var headers: std.ArrayList(std.http.Header) = .empty;
     try headers.append(arena, .{ .name = "User-Agent", .value = "skein" });
     if (token.get(forge, token_names)) |t| try headers.append(arena, .{ .name = "PRIVATE-TOKEN", .value = t });
-    return tool.https(io, arena, try arena.print("{s}/api/v4/{s}", .{ base, path }), headers.items, forge.host(), "GitLab");
+    return tool.https(arena, io, try arena.print("{s}/api/v4/{s}", .{ base, path }), headers.items, forge.host(), "GitLab");
 }
 
 /// An issue as GitLab's API gives it. `opened` is open; `assignees` are
@@ -86,7 +86,7 @@ pub fn parse(arena: std.mem.Allocator, json: []const u8) ?github.Issue {
 /// Writes `changes` to issue `r`, through `glab` (which holds the sign-in);
 /// null when it was written, else why not. `body_path` is a file skein may
 /// write the request in.
-pub fn update(io: Io, arena: std.mem.Allocator, forge: *const Forge, r: Forge.Ref, changes: github.Changes, body_path: []const u8) !?[]const u8 {
+pub fn update(arena: std.mem.Allocator, io: Io, forge: *const Forge, r: Forge.Ref, changes: github.Changes, body_path: []const u8) !?[]const u8 {
     const proj = try project(arena, r.repository);
     var body: std.ArrayList(u8) = .empty;
     try body.append(arena, '{');
@@ -94,7 +94,7 @@ pub fn update(io: Io, arena: std.mem.Allocator, forge: *const Forge, r: Forge.Re
     if (changes.assignees) |logins| {
         try body.appendSlice(arena, "\"assignee_ids\":[");
         for (logins, 0..) |l, i| {
-            const id = try userId(io, arena, forge, l) orelse return try arena.print("the forge has no user '{s}'", .{l});
+            const id = try userId(arena, io, forge, l) orelse return try arena.print("the forge has no user '{s}'", .{l});
             try body.print(arena, "{s}{d}", .{ if (i > 0) "," else "", id });
         }
         try body.append(arena, ']');
@@ -106,7 +106,7 @@ pub fn update(io: Io, arena: std.mem.Allocator, forge: *const Forge, r: Forge.Re
         if (title.len == 0) {
             try body.appendSlice(arena, "\"milestone_id\":0");
         } else {
-            const id = try milestoneId(io, arena, forge, proj, title) orelse
+            const id = try milestoneId(arena, io, forge, proj, title) orelse
                 return try arena.print("the forge has no milestone '{s}' in {s}", .{ title, r.repository });
             try body.print(arena, "\"milestone_id\":{d}", .{id});
         }
@@ -116,7 +116,7 @@ pub fn update(io: Io, arena: std.mem.Allocator, forge: *const Forge, r: Forge.Re
         try body.print(arena, "\"state_event\":\"{s}\"", .{if (std.mem.eql(u8, state, "closed")) "close" else "reopen"});
     }
     try body.append(arena, '}');
-    const reply = try send(io, arena, forge, "PUT", try arena.print("projects/{s}/issues/{d}", .{ proj, r.number }), body.items, body_path);
+    const reply = try send(arena, io, forge, "PUT", try arena.print("projects/{s}/issues/{d}", .{ proj, r.number }), body.items, body_path);
     return switch (reply) {
         .body => null,
         .missing => "the forge has no such issue",
@@ -126,14 +126,14 @@ pub fn update(io: Io, arena: std.mem.Allocator, forge: *const Forge, r: Forge.Re
 
 /// Sends the GraphQL request `json` (`{"query": ..., "variables": ...}`):
 /// through `glab` when it is installed, else over HTTPS with `GITLAB_TOKEN`
-pub fn graphql(io: Io, arena: std.mem.Allocator, forge: *const Forge, json: []const u8, body_path: []const u8) anyerror!github.Reply {
+pub fn graphql(arena: std.mem.Allocator, io: Io, forge: *const Forge, json: []const u8, body_path: []const u8) anyerror!github.Reply {
     const base = forge.url orelse try arena.print("https://{s}", .{forge.host()});
     var headers: std.ArrayList(std.http.Header) = .empty;
     try headers.append(arena, .{ .name = "User-Agent", .value = "skein" });
     // GraphQL takes the token as a bearer
     const t = token.get(forge, token_names);
     if (t) |v| try headers.append(arena, .{ .name = "Authorization", .value = try arena.print("Bearer {s}", .{v}) });
-    return tool.sendOrHttps(io, arena, "glab", null, child(forge), &.{"Content-Type: application/json"}, "POST", "graphql", json, body_path, .{
+    return tool.sendOrHttps(arena, io, "glab", null, child(forge), &.{"Content-Type: application/json"}, "POST", "graphql", json, body_path, .{
         .url = try arena.print("{s}/api/graphql", .{base}),
         .headers = headers.items,
         .has_token = t != null,
@@ -146,13 +146,13 @@ pub fn graphql(io: Io, arena: std.mem.Allocator, forge: *const Forge, json: []co
 
 /// Sends `json` to `path` of the forge's REST API: through `glab` when it is
 /// installed, else over HTTPS with `GITLAB_TOKEN`
-pub fn send(io: Io, arena: std.mem.Allocator, forge: *const Forge, method: []const u8, path: []const u8, json: []const u8, body_path: []const u8) !github.Reply {
+pub fn send(arena: std.mem.Allocator, io: Io, forge: *const Forge, method: []const u8, path: []const u8, json: []const u8, body_path: []const u8) !github.Reply {
     const base = forge.url orelse try arena.print("https://{s}", .{forge.host()});
     var headers: std.ArrayList(std.http.Header) = .empty;
     try headers.append(arena, .{ .name = "User-Agent", .value = "skein" });
     const t = token.get(forge, token_names);
     if (t) |v| try headers.append(arena, .{ .name = "PRIVATE-TOKEN", .value = v });
-    return tool.sendOrHttps(io, arena, "glab", null, child(forge), &.{"Content-Type: application/json"}, method, path, json, body_path, .{
+    return tool.sendOrHttps(arena, io, "glab", null, child(forge), &.{"Content-Type: application/json"}, method, path, json, body_path, .{
         .url = try arena.print("{s}/api/v4/{s}", .{ base, path }),
         .headers = headers.items,
         .has_token = t != null,
@@ -164,14 +164,14 @@ pub fn send(io: Io, arena: std.mem.Allocator, forge: *const Forge, method: []con
 }
 
 /// The id of the user `username`
-fn userId(io: Io, arena: std.mem.Allocator, forge: *const Forge, username: []const u8) !?u64 {
-    return firstId(try api(io, arena, forge, try arena.print("users?username={s}", .{username})));
+fn userId(arena: std.mem.Allocator, io: Io, forge: *const Forge, username: []const u8) !?u64 {
+    return firstId(try api(arena, io, forge, try arena.print("users?username={s}", .{username})));
 }
 
 /// The id of the milestone titled `title` of the project `proj`
-fn milestoneId(io: Io, arena: std.mem.Allocator, forge: *const Forge, proj: []const u8, title: []const u8) !?u64 {
+fn milestoneId(arena: std.mem.Allocator, io: Io, forge: *const Forge, proj: []const u8, title: []const u8) !?u64 {
     const encoded = try std.mem.replaceOwned(u8, arena, title, " ", "%20");
-    return firstId(try api(io, arena, forge, try arena.print("projects/{s}/milestones?title={s}", .{ proj, encoded })));
+    return firstId(try api(arena, io, forge, try arena.print("projects/{s}/milestones?title={s}", .{ proj, encoded })));
 }
 
 fn firstId(reply: github.Reply) ?u64 {
@@ -191,14 +191,14 @@ fn firstId(reply: github.Reply) ?u64 {
 
 /// What the forge says of merge request `number` of the project's
 /// repository, with who approved it
-pub fn pull(io: Io, arena: std.mem.Allocator, forge: *const Forge, number: u64) !pulls.Got {
+pub fn pull(arena: std.mem.Allocator, io: Io, forge: *const Forge, number: u64) !pulls.Got {
     const proj = try project(arena, forge.repository);
-    const json = switch (try api(io, arena, forge, try arena.print("projects/{s}/merge_requests/{d}", .{ proj, number }))) {
+    const json = switch (try api(arena, io, forge, try arena.print("projects/{s}/merge_requests/{d}", .{ proj, number }))) {
         .body => |b| b,
         .missing => return .missing,
         .unreachable_ => |why| return .{ .unreachable_ = why },
     };
-    const approvals = switch (try api(io, arena, forge, try arena.print("projects/{s}/merge_requests/{d}/approvals", .{ proj, number }))) {
+    const approvals = switch (try api(arena, io, forge, try arena.print("projects/{s}/merge_requests/{d}/approvals", .{ proj, number }))) {
         .body => |b| b,
         .missing => "{}",
         .unreachable_ => |why| return .{ .unreachable_ = why },
@@ -206,14 +206,14 @@ pub fn pull(io: Io, arena: std.mem.Allocator, forge: *const Forge, number: u64) 
     var got = parsePull(arena, json, approvals) orelse return .{ .unreachable_ = "the forge gave an answer skein cannot read" };
     // an approver's user says whether it is a bot or a service account (#410)
     var bots: std.ArrayList([]const u8) = .empty;
-    for (approverIds(arena, approvals)) |a| switch (try api(io, arena, forge, try arena.print("users/{d}", .{a.id}))) {
+    for (approverIds(arena, approvals)) |a| switch (try api(arena, io, forge, try arena.print("users/{d}", .{a.id}))) {
         .body => |b| if (isBotUser(arena, b)) try bots.append(arena, a.username),
         .missing => {},
         .unreachable_ => |why| return .{ .unreachable_ = why },
     };
     got.bots = bots.items;
     // whether the project asks a reviewer to sign in again to approve
-    switch (try api(io, arena, forge, try arena.print("projects/{s}/approvals", .{proj}))) {
+    switch (try api(arena, io, forge, try arena.print("projects/{s}/approvals", .{proj}))) {
         .body => |b| got.reauth = asksReauth(arena, b),
         .missing, .unreachable_ => {},
     }

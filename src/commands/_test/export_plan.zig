@@ -33,7 +33,7 @@ test "the plan in one file, macros expanded and included files inlined, schedule
     try testing.expect(std.mem.find(u8, before, "t.b") != null);
 
     const root = try r.tmp.dir.realPathFileAlloc(testing.io, ".", a);
-    const out = (try export_command.run(testing.io, a, .{ .common = .{ .root = root }, .what = .tjp })).text;
+    const out = (try export_command.run(a, testing.io, .{ .common = .{ .root = root }, .what = .tjp })).text;
     try testing.expect(std.mem.startsWith(u8, out, "# plan.tjp as tj3 reads it"));
     try testing.expect(std.mem.find(u8, out, "include \"") == null);
     try testing.expect(std.mem.find(u8, out, "macro ") == null);
@@ -73,7 +73,7 @@ test "files included with a prefix: their properties under it, its references in
     try testing.expect(std.mem.find(u8, before, "t.d.e") != null);
 
     const root = try dir.realPathFileAlloc(testing.io, ".", a);
-    const out = (try export_command.run(testing.io, a, .{ .common = .{ .root = root }, .what = .tjp })).text;
+    const out = (try export_command.run(a, testing.io, .{ .common = .{ .root = root }, .what = .tjp })).text;
     try testing.expect(std.mem.endsWith(u8, out,
         \\supplement task t {
         \\  task d "D" {

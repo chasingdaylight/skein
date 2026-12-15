@@ -16,9 +16,9 @@ const git = @import("../git.zig");
 const history = @import("../history.zig");
 const pulls = @import("../forge/pulls.zig");
 
-pub fn run(io: Io, arena: std.mem.Allocator, ws: *Workspace, number: u64) !Workspace.Outcome {
+pub fn run(arena: std.mem.Allocator, io: Io, ws: *Workspace, number: u64) !Workspace.Outcome {
     const forge = ws.project.forge orelse return misuse(arena, "the project names no forge ([forge] in .skein/config.toml)", .{});
-    var pull = switch (try pulls.get(io, arena, &forge, number)) {
+    var pull = switch (try pulls.get(arena, io, &forge, number)) {
         .pull => |p| p,
         .missing => return misuse(arena, "{s} has no pull request {d}", .{ forge.repository, number }),
         .unreachable_ => |why| return misuse(arena, "the forge could not be asked: {s}", .{why}),
@@ -39,18 +39,18 @@ pub fn run(io: Io, arena: std.mem.Allocator, ws: *Workspace, number: u64) !Works
     // both ends must be in the repository
     for ([_][]const u8{ pull.base, merge }) |commit| {
         if (!fetch.isHash(commit)) return misuse(arena, "pull request {d}: the forge gave '{s}', not a commit hash", .{ number, commit });
-        if (try git.output(io, arena, ws.root, &.{ "cat-file", "-e", try arena.print("{s}^{{commit}}", .{commit}) }) != null) continue;
-        _ = try git.remote(io, arena, ws.root, &.{ "fetch", "--quiet", "--end-of-options", "origin", commit }, 30);
+        if (try git.output(arena, io, ws.root, &.{ "cat-file", "-e", try arena.print("{s}^{{commit}}", .{commit}) }) != null) continue;
+        _ = try git.remote(arena, io, ws.root, &.{ "fetch", "--quiet", "--end-of-options", "origin", commit }, 30);
     }
-    var before = history.snapshot(io, arena, ws.root, pull.base) catch |e| return gone(arena, pull.base, e);
+    var before = history.snapshot(arena, io, ws.root, pull.base) catch |e| return gone(arena, pull.base, e);
     defer before.deinit();
-    var after = history.snapshot(io, arena, ws.root, merge) catch |e| return gone(arena, merge, e);
+    var after = history.snapshot(arena, io, ws.root, merge) catch |e| return gone(arena, merge, e);
     defer after.deinit();
     const changed = try changes.compute(arena, .{ .graph = &before.graph, .schema = &before.project.schema }, .{ .graph = &after.graph, .schema = &after.project.schema });
 
     // the records must be readable, or writing them again would lose some
     const count = ws.report.problems.items.len;
-    var approvals = try Approvals.load(io, arena, ws.root, &ws.report);
+    var approvals = try Approvals.load(arena, io, ws.root, &ws.report);
     if (ws.report.problems.items.len > count) return ws.problems();
     // where the forge keeps its record of the approvals, and whether it asked for a sign-in again
     const evidence: Approvals.Evidence = .{ .pull = address, .reauth = pull.reauth };
@@ -80,7 +80,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, ws: *Workspace, number: u64) !Works
         if (!Schema.names.contains(files.items, file)) try files.append(arena, file);
         approved += 1;
     }
-    try approvals.write(io, arena, ws.root, &ws.graph, files.items);
+    try approvals.write(arena, io, ws.root, &ws.graph, files.items);
     var text: std.ArrayList(u8) = .empty;
     try text.print(arena, "skein: pull request {d}, merged {s}: {d} item{s} approved by {s}\n", .{ number, merged_on, approved, if (approved == 1) "" else "s", try std.mem.join(arena, ", ", pull.approvers) });
     if (left_out.items.len > 0) try text.print(arena, "skein: not recorded for items whose type does not let them approve: {s}\n", .{try std.mem.join(arena, ", ", left_out.items)});

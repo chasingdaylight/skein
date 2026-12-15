@@ -69,8 +69,8 @@ test "the work and the people of a plan" {
     try project(tmp.dir, plan);
 
     var report: Report = .{ .arena = a };
-    const p = try Project.load(testing.io, a, tmp.dir, &report);
-    const graph = try Graph.load(testing.io, a, tmp.dir, &p, &report);
+    const p = try Project.load(a, testing.io, tmp.dir, &report);
+    const graph = try Graph.load(a, testing.io, tmp.dir, &p, &report);
     const works = try Work.collect(a, &p.schema, &graph);
     // the work item with no task is not scheduled
     try testing.expectEqual(4, works.len);
@@ -120,8 +120,8 @@ test "a milestone's work is all it depends on, stopping at another milestone" {
     );
 
     var report: Report = .{ .arena = a };
-    const p = try Project.load(testing.io, a, tmp.dir, &report);
-    const graph = try Graph.load(testing.io, a, tmp.dir, &p, &report);
+    const p = try Project.load(a, testing.io, tmp.dir, &report);
+    const graph = try Graph.load(a, testing.io, tmp.dir, &p, &report);
     const works = try Work.collect(a, &p.schema, &graph);
     try testing.expectEqualStrings("m0", Work.find(works, "w").?.milestone.?);
     // a container brings in its children; the first milestone written takes the work
@@ -141,7 +141,7 @@ test "skein schedule schedules the plan" {
     try project(tmp.dir, try std.mem.replaceOwned(u8, a, plan, "    scheduling alap\n", ""));
     const root = try tmp.dir.realPathFileAlloc(testing.io, ".", a);
 
-    const said = (try schedule_command.run(testing.io, a, .{ .common = .{ .root = root } })).text;
+    const said = (try schedule_command.run(a, testing.io, .{ .common = .{ .root = root } })).text;
     try expectContains(said, "skein: 4 work items scheduled, 4 on the critical path; wrote .skein/schedule.toml\n");
     const stored = try tmp.dir.readFileAlloc(testing.io, ".skein/schedule.toml", a, .limited(1 << 20));
     // the design from the project's start, three days of Ann's; the build a working day after it
@@ -154,7 +154,7 @@ test "skein schedule schedules the plan" {
     try testing.expect(std.mem.find(u8, stored, "t.later") == null);
     // no mode is written into the documents
     try testing.expectEqualStrings("%task[t.build]\nBuild the farm.\n\n%task[t.later]\nNot in the plan yet.\n", try tmp.dir.readFileAlloc(testing.io, "docs/work.md", a, .limited(1 << 20)));
-    const checked = (try check_command.run(testing.io, a, .{ .root = root })).text;
+    const checked = (try check_command.run(a, testing.io, .{ .root = root })).text;
     try expectContains(checked, "docs/work.md:4:1: warning: t.later: no task of plan.tjp has its ID, so it is not scheduled\n");
     try expectContains(checked, "no problems, 1 warning");
 }

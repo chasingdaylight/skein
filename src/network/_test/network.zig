@@ -74,7 +74,7 @@ const Fixture = struct {
     fn git(self: *Fixture, repo: []const u8, args: []const []const u8) !void {
         var dir = try self.tmp.dir.openDir(testing.io, repo, .{});
         defer dir.close(testing.io);
-        if (try git_program.output(testing.io, self.arena.allocator(), dir, args) == null) return error.GitFailed;
+        if (try git_program.output(self.arena.allocator(), testing.io, dir, args) == null) return error.GitFailed;
     }
 
     fn write(self: *Fixture, path: []const u8, data: []const u8) !void {
@@ -92,11 +92,11 @@ const Fixture = struct {
     }
 
     fn checkWith(self: *Fixture, state: Network.State, offline: bool) ![]const u8 {
-        return (try check_command.run(testing.io, self.arena.allocator(), .{ .root = self.site, .state = state, .offline = offline })).text;
+        return (try check_command.run(self.arena.allocator(), testing.io, .{ .root = self.site, .state = state, .offline = offline })).text;
     }
 
     fn pin(self: *Fixture, name: ?[]const u8, revision: ?[]const u8) !Workspace.Outcome {
-        return pin_command.run(testing.io, self.arena.allocator(), .{ .common = .{ .root = self.site }, .name = name, .revision = revision });
+        return pin_command.run(self.arena.allocator(), testing.io, .{ .common = .{ .root = self.site }, .name = name, .revision = revision });
     }
 
     /// Declares `other` by its address instead of its path
@@ -249,7 +249,7 @@ fn nested(f: *Fixture) !void {
     try f.write("mid/notes/a.md", "%note[a.one] About %[spec:lex.token].\n");
     const a = f.arena.allocator();
     const mid = try f.tmp.dir.realPathFileAlloc(testing.io, "mid", a);
-    const pinned = try pin_command.run(testing.io, a, .{ .common = .{ .root = mid } });
+    const pinned = try pin_command.run(a, testing.io, .{ .common = .{ .root = mid } });
     try testing.expectEqual(.ok, pinned.status);
     try f.commit("mid");
 }
@@ -390,7 +390,7 @@ test "a reviewed link into another repository is suspect when its target changes
     _ = try f.pin(null, null);
     try expectContains(try f.check(.recorded), "intro: explains: the link to 'other:lex.token' was never reviewed");
     const a = f.arena.allocator();
-    const reviewed = try review_command.run(testing.io, a, .{ .common = .{ .root = f.site }, .ids = &.{"intro"} }, .from);
+    const reviewed = try review_command.run(a, testing.io, .{ .common = .{ .root = f.site }, .ids = &.{"intro"} }, .from);
     try expectContains(reviewed.text, "1 link recorded as reviewed");
     try expectContains(try f.check(.recorded), "no problems (");
 
@@ -407,7 +407,7 @@ test "a reviewed link into another repository is suspect when its target changes
     try expectContains(try f.check(.recorded), "no problems (");
     _ = try f.pin(null, null);
     try expectContains(try f.check(.recorded), "intro: explains: 'other:lex.token' has changed since the link was reviewed");
-    const traced = try trace_command.run(testing.io, a, .{ .common = .{ .root = f.site }, .id = "intro" });
+    const traced = try trace_command.run(a, testing.io, .{ .common = .{ .root = f.site }, .id = "intro" });
     try expectContains(traced.text, "other:lex.token (rule, in other at ");
 }
 
@@ -420,7 +420,7 @@ test "render: links to another repository's site, and unresolved references mark
     try f.write("site/pages/more.md", "%page[more] See %[other:lex.token] and %[other:lex.none].\n");
     const a = f.arena.allocator();
     const out_dir = try std.Io.Dir.path.join(a, &.{ f.site, "..", "out" });
-    const plain = try render_command.run(testing.io, a, .{ .common = .{ .root = f.site }, .out = out_dir });
+    const plain = try render_command.run(a, testing.io, .{ .common = .{ .root = f.site }, .out = out_dir });
     try testing.expectEqual(.ok, plain.status);
     try expectContains(try f.tmp.dir.readFileAlloc(testing.io, "out/pages/more.md", a, .limited(1 << 16)),
         \\See other:lex.token and <span class="skein-unresolved" title="unresolved: other:lex.none">other:lex.none</span>.
@@ -435,7 +435,7 @@ test "render: links to another repository's site, and unresolved references mark
         \\site = "https://example.org/other/"
         \\
     );
-    _ = try render_command.run(testing.io, a, .{ .common = .{ .root = f.site }, .out = out_dir });
+    _ = try render_command.run(a, testing.io, .{ .common = .{ .root = f.site }, .out = out_dir });
     try expectContains(try f.tmp.dir.readFileAlloc(testing.io, "out/pages/more.md", a, .limited(1 << 16)), "See [other:lex.token](https://example.org/other/spec/lex.html#lex.token) and <span");
 }
 

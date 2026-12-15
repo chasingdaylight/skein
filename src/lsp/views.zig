@@ -106,7 +106,7 @@ pub fn trace(s: *Server, a: Allocator, id: json.Value, params: json.Value) Serve
     const item = ws.graph.find(want.string) orelse ws.graph.formerly(want.string) orelse
         return s.respondError(a, id, protocol.error_codes.invalid_params, try a.print("skein: there is no item '{s}'", .{want.string}));
     const results = try loadResults(s, a, &ws);
-    const md = try trace_page.markdown(s.io, a, &ws, item, &results);
+    const md = try trace_page.markdown(a, s.io, &ws, item, &results);
     try s.respond(a, id, .{ .id = item.id, .html = try toHtml(a, md) });
 }
 
@@ -160,7 +160,7 @@ pub fn render(s: *Server, a: Allocator, id: json.Value, params: json.Value) Serv
     if (!in_source) return s.respond(a, id, null);
     const source = ws.root.readFileAlloc(s.io, file, a, .limited(1 << 26)) catch return s.respond(a, id, null);
     // what the forge said, from its cache only; no document control, which asks git
-    const ctx = try context.build(s.io, a, &ws, .{ .offline = true, .control = false });
+    const ctx = try context.build(a, s.io, &ws, .{ .offline = true, .control = false });
     const rendered = if (markdown.isItemFile(ctx, file)) try markdown.itemFile(ctx, file, source) else try markdown.document(ctx, file, source);
     try s.respond(a, id, .{ .source = source, .rendered = rendered });
 }
@@ -168,7 +168,7 @@ pub fn render(s: *Server, a: Allocator, id: json.Value, params: json.Value) Serv
 /// The project's test results; those that cannot be read are left out
 fn loadResults(s: *Server, a: Allocator, ws: *Workspace) Allocator.Error!Results {
     var ignored: Report = .{ .arena = a };
-    return Results.load(s.io, a, ws.root, &ws.project, &ws.graph, .{}, &ignored);
+    return Results.load(a, s.io, ws.root, &ws.project, &ws.graph, .{}, &ignored);
 }
 
 /// Where the links of a generated page lead in the view

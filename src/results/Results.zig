@@ -79,29 +79,29 @@ pub const Given = struct {
 /// The results of the project's results paths, and of the files `extra`
 /// (paths from the current directory). Files that cannot be read, and
 /// results that are not well formed, are reported.
-pub fn load(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Project, graph: *const Graph, extra: Given, report: *Report) !Results {
-    var out = try loadFiles(io, arena, root, project, extra, report);
+pub fn load(arena: std.mem.Allocator, io: Io, root: Io.Dir, project: *const Project, graph: *const Graph, extra: Given, report: *Report) !Results {
+    var out = try loadFiles(arena, io, root, project, extra, report);
     try out.markStale(arena, graph, &project.schema);
     return out;
 }
 
-fn loadFiles(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Project, extra: Given, report: *Report) !Results {
+fn loadFiles(arena: std.mem.Allocator, io: Io, root: Io.Dir, project: *const Project, extra: Given, report: *Report) !Results {
     var out: std.ArrayList(Result) = .empty;
     for (project.results) |path| {
-        const found = if (read.formatOf(path) != null) &.{path} else files.list(io, arena, root, path, &extensions) catch |e| switch (e) {
+        const found = if (read.formatOf(path) != null) &.{path} else files.list(arena, io, root, path, &extensions) catch |e| switch (e) {
             error.OutOfMemory => return error.OutOfMemory,
             else => {
                 try report.add(Project.config_file, 0, 0, "results: cannot read '{s}' ({s})", .{ path, @errorName(e) });
                 continue;
             },
         };
-        for (found) |file| try readFile(io, arena, root, file, .{}, &out, report);
+        for (found) |file| try readFile(arena, io, root, file, .{}, &out, report);
     }
-    for (extra.files) |file| try readFile(io, arena, Io.Dir.cwd(), file, extra, &out, report);
+    for (extra.files) |file| try readFile(arena, io, Io.Dir.cwd(), file, extra, &out, report);
     return .{ .all = out.items };
 }
 
-fn readFile(io: Io, arena: std.mem.Allocator, dir: Io.Dir, file: []const u8, told: Given, out: *std.ArrayList(Result), report: *Report) !void {
+fn readFile(arena: std.mem.Allocator, io: Io, dir: Io.Dir, file: []const u8, told: Given, out: *std.ArrayList(Result), report: *Report) !void {
     const format = read.formatOf(file) orelse return report.add(file, 0, 0, "a results file is .toml, .json, .yaml, .yml, .xml (JUnit) or .tap", .{});
     const text = dir.readFileAlloc(io, file, arena, .limited(1 << 26)) catch |e| switch (e) {
         error.OutOfMemory => return error.OutOfMemory,

@@ -232,7 +232,7 @@ fn findProjects(s: *Server, a: Allocator) Allocator.Error!void {
     for (s.projects.items) |r| s.gpa.free(r);
     s.projects.clearRetainingCapacity();
     const folders: []const []const u8 = @ptrCast(s.folders.items);
-    try discovery.discover(s.io, s.gpa, folders, &s.projects);
+    try discovery.discover(s.gpa, s.io, folders, &s.projects);
     var docs = s.docs.keyIterator();
     while (docs.next()) |uri| try s.adopt(a, uri.*);
 }
@@ -241,7 +241,7 @@ fn findProjects(s: *Server, a: Allocator) Allocator.Error!void {
 /// that its problems are published
 fn adopt(s: *Server, a: Allocator, uri: []const u8) Allocator.Error!void {
     const path = try uri_paths.toPath(a, uri, s.style) orelse return;
-    const root = discovery.rootOf(s.io, a, path) orelse return;
+    const root = discovery.rootOf(a, s.io, path) orelse return;
     try discovery.add(s.gpa, &s.projects, root);
 }
 
@@ -291,7 +291,7 @@ fn startOf(s: *Server, a: Allocator, params: json.Value) Allocator.Error!?[]cons
 
 /// The project at `start` or above it
 fn openAt(s: *Server, a: Allocator, start: []const u8) ?Workspace {
-    const opened = Workspace.open(s.io, a, .{ .root = start }) catch return null;
+    const opened = Workspace.open(a, s.io, .{ .root = start }) catch return null;
     return switch (opened) {
         .ok => |ws| ws,
         .failed => null,
@@ -334,7 +334,7 @@ fn publish(s: *Server, a: Allocator) Error!void {
     for (s.projects.items) |root| {
         var ws = s.openAt(a, root) orelse continue;
         defer ws.close();
-        try check.all(s.io, a, &ws);
+        try check.all(a, s.io, &ws);
         // LSP severities: 1 an error, 2 a warning
         for ([_]struct { list: []const Report.Problem, severity: u8 }{
             .{ .list = ws.report.problems.items, .severity = 1 },

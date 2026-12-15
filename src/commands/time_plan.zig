@@ -26,7 +26,7 @@ pub const Logged = union(enum) {
 
 /// Books `hours` of the person `by` (a resource's login or ID) to the task
 /// at `task` of the plan on `on`
-pub fn log(io: Io, arena: std.mem.Allocator, root: Io.Dir, plan: *const Graph.Plan, task: u32, by: []const u8, on: day.Day, hours: f64, note: ?[]const u8) !Logged {
+pub fn log(arena: std.mem.Allocator, io: Io, root: Io.Dir, plan: *const Graph.Plan, task: u32, by: []const u8, on: day.Day, hours: f64, note: ?[]const u8) !Logged {
     const m = &plan.model;
     const r = resourceOf(m, by) orelse return .{ .refused = try arena.print("'{s}' is no resource of the plan {s} (its ID, or its Login)", .{ by, plan.file }) };
     const t = &m.tasks[task];
@@ -37,17 +37,17 @@ pub fn log(io: Io, arena: std.mem.Allocator, root: Io.Dir, plan: *const Graph.Pl
     try line.print(arena, "supplement task {s} {{ booking {s} {s} }}\n", .{ t.id, r.id, intervals });
 
     const file = bookings_file;
-    const before = try file_reads.readOrEmpty(io, arena, root, file, .limited(1 << 26));
+    const before = try file_reads.readOrEmpty(arena, io, root, file, .limited(1 << 26));
     const sep = if (before.len > 0 and before[before.len - 1] != '\n') "\n" else "";
     try root.createDirPath(io, ".skein");
     try root.writeFile(io, .{ .sub_path = file, .data = try std.mem.concat(arena, u8, &.{ before, sep, line.items }) });
-    try include(io, arena, root, plan.file);
+    try include(arena, io, root, plan.file);
     return .{ .wrote = .{ .file = file, .line = line.items } };
 }
 
 /// Adds `include ".skein/bookings.tji"` at the end of the plan, where it
 /// has none: the path from the plan's folder
-fn include(io: Io, arena: std.mem.Allocator, root: Io.Dir, plan_file: []const u8) !void {
+fn include(arena: std.mem.Allocator, io: Io, root: Io.Dir, plan_file: []const u8) !void {
     const text = try root.readFileAlloc(io, plan_file, arena, .limited(1 << 26));
     const statement = try arena.print("include \"{s}\"", .{try fromPlan(arena, plan_file, bookings_file)});
     if (std.mem.find(u8, text, statement) != null) return;

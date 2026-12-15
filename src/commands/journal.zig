@@ -40,8 +40,8 @@ pub const Run = struct {
     dry_run: bool,
 };
 
-pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Journal) !Workspace.Outcome {
-    var ws = switch (try Workspace.open(io, arena, options.common)) {
+pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Journal) !Workspace.Outcome {
+    var ws = switch (try Workspace.open(arena, io, options.common)) {
         .ok => |ws| ws,
         .failed => |outcome| return outcome,
     };
@@ -51,7 +51,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Journal) !Workspace.Ou
     const forge = ws.project.forge orelse return misuse(arena, "the project names no forge: no issues to write to or take from", .{});
     if (options.direction == .post and options.common.offline) return misuse(arena, "writing to the forge needs it: not with --offline", .{});
     const before = ws.report.problems.items.len;
-    var links = try JournalLinks.load(io, arena, ws.root, &ws.report);
+    var links = try JournalLinks.load(arena, io, ws.root, &ws.report);
     if (ws.report.problems.items.len > before) return ws.problems();
     const targets = switch (try targetsOf(arena, &plan.model, &forge, options.tasks)) {
         .ok => |t| t,
@@ -59,8 +59,8 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Journal) !Workspace.Ou
     };
     const r: Run = .{ .ws = &ws, .model = &plan.model, .plan_file = plan.file, .forge = &forge, .links = &links, .targets = targets, .dry_run = options.dry_run };
     return switch (options.direction) {
-        .post => journal_post.run(io, arena, r),
-        .take => journal_take.run(io, arena, r),
+        .post => journal_post.run(arena, io, r),
+        .take => journal_take.run(arena, io, r),
     };
 }
 

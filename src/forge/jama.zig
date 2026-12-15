@@ -28,9 +28,9 @@ pub const Request = struct {
 };
 
 /// How Jama is asked: the instance itself, or recorded answers in tests
-pub var call: *const fn (Io, std.mem.Allocator, Request) anyerror!Reply = live;
+pub var call: *const fn (std.mem.Allocator, Io, Request) anyerror!Reply = live;
 
-fn live(io: Io, arena: std.mem.Allocator, r: Request) anyerror!Reply {
+fn live(arena: std.mem.Allocator, io: Io, r: Request) anyerror!Reply {
     const headers = [_]std.http.Header{
         .{ .name = "Authorization", .value = r.auth },
         .{ .name = "Accept", .value = "application/json" },
@@ -40,7 +40,7 @@ fn live(io: Io, arena: std.mem.Allocator, r: Request) anyerror!Reply {
     const host = if (uri.host) |h| switch (h) {
         .raw, .percent_encoded => |s| s,
     } else r.url;
-    return tool.httpsSendAs(io, arena, r.method, r.url, &headers, r.payload, r.content_type, host, "Jama");
+    return tool.httpsSendAs(arena, io, r.method, r.url, &headers, r.payload, r.content_type, host, "Jama");
 }
 
 pub const Client = struct {
@@ -52,7 +52,7 @@ pub const Client = struct {
 
     /// `method` to `path` of the API (`items?project=1`), with `json`
     pub fn send(self: *const Client, method: std.http.Method, path: []const u8, json: ?[]const u8) !Reply {
-        return call(self.io, self.arena, .{ .method = method, .url = try self.arena.print("{s}/rest/v1/{s}", .{ self.base, path }), .auth = self.auth, .payload = json });
+        return call(self.arena, self.io, .{ .method = method, .url = try self.arena.print("{s}/rest/v1/{s}", .{ self.base, path }), .auth = self.auth, .payload = json });
     }
 
     /// The `data` of the answer to GET `path`
@@ -117,7 +117,7 @@ pub fn instance(arena: std.mem.Allocator, url: ?[]const u8) !Found([]const u8) {
 }
 
 /// A client of the instance `url`, signed in from the environment; or why not
-pub fn connect(io: Io, arena: std.mem.Allocator, url: ?[]const u8) !Found(Client) {
+pub fn connect(arena: std.mem.Allocator, io: Io, url: ?[]const u8) !Found(Client) {
     const base = switch (try instance(arena, url)) {
         .found => |b| b,
         .missing => unreachable,
@@ -125,7 +125,7 @@ pub fn connect(io: Io, arena: std.mem.Allocator, url: ?[]const u8) !Found(Client
     };
     if (env.get("JAMA_CLIENT_ID")) |id| {
         const secret = env.get("JAMA_CLIENT_SECRET") orelse return .{ .failed = "JAMA_CLIENT_ID is set, and JAMA_CLIENT_SECRET is not" };
-        const reply = try call(io, arena, .{
+        const reply = try call(arena, io, .{
             .method = .POST,
             .url = try arena.print("{s}/rest/oauth/token", .{base}),
             .auth = try basic(arena, id, secret),

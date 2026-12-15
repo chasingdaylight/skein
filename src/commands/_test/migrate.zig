@@ -79,7 +79,7 @@ const Run = struct {
     }
 
     fn migrated(self: *Run, write_it: bool, single_file: bool) ![]const u8 {
-        const said = try migrate.run(testing.io, self.arena.allocator(), .{ .common = .{ .root = self.root }, .write = write_it, .single_file = single_file });
+        const said = try migrate.run(self.arena.allocator(), testing.io, .{ .common = .{ .root = self.root }, .write = write_it, .single_file = single_file });
         try testing.expectEqual(.ok, said.status);
         return said.text;
     }
@@ -87,7 +87,7 @@ const Run = struct {
     /// The stored schedule, without criticalness, which a plan's tasks have as TaskJuggler gives it
     fn scheduled(self: *Run) ![]const u8 {
         const a = self.arena.allocator();
-        _ = try schedule_command.run(testing.io, a, .{ .common = .{ .root = self.root } });
+        _ = try schedule_command.run(a, testing.io, .{ .common = .{ .root = self.root } });
         var out: std.ArrayList(u8) = .empty;
         var lines = std.mem.splitScalar(u8, try self.read(".skein/schedule.toml"), '\n');
         while (lines.next()) |line| if (!std.mem.startsWith(u8, line, "criticalness") and !std.mem.startsWith(u8, line, "critical =") and !std.mem.startsWith(u8, line, "slack")) {
@@ -133,7 +133,7 @@ test "a plan migrated is scheduled as it was, and the project is clean" {
     try expectContains(try r.read(".skein/types/task.toml"), "[planning]\n");
     try testing.expect(std.mem.find(u8, try r.read(".skein/types/task.toml"), "estimate") == null);
     try testing.expectError(error.FileNotFound, r.tmp.dir.access(testing.io, ".skein/resources.toml", .{}));
-    try expectContains((try check_command.run(testing.io, r.arena.allocator(), .{ .root = r.root })).text, "no problems");
+    try expectContains((try check_command.run(r.arena.allocator(), testing.io, .{ .root = r.root })).text, "no problems");
 }
 
 test "without --write it says what it would do, and writes nothing" {
@@ -178,7 +178,7 @@ test "a project with a plan already is refused" {
     try r.init(as_of ++ "file = \"plan.tjp\"\n");
     defer r.deinit();
     try r.write("plan.tjp", "project p \"P\" 2027-03-01 - 2027-06-01\n");
-    const said = try migrate.run(testing.io, r.arena.allocator(), .{ .common = .{ .root = r.root }, .write = true });
+    const said = try migrate.run(r.arena.allocator(), testing.io, .{ .common = .{ .root = r.root }, .write = true });
     try testing.expectEqual(.misuse, said.status);
     try expectContains(said.text, "the plan is plan.tjp already");
 }

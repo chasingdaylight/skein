@@ -195,20 +195,20 @@ pub const Source = struct {
 
 /// What `root`'s `.skein/` declares. Everything is allocated in `arena`.
 /// Mistakes go to `report`, and what could be read is still returned.
-pub fn load(io: Io, arena: std.mem.Allocator, root: Io.Dir, report: *Report) std.mem.Allocator.Error!Project {
+pub fn load(arena: std.mem.Allocator, io: Io, root: Io.Dir, report: *Report) std.mem.Allocator.Error!Project {
     var out: Project = .{};
-    if (try readToml(io, arena, root, config_file, report)) |table| {
+    if (try readToml(arena, io, root, config_file, report)) |table| {
         try out.readConfig(.{ .report = report, .arena = arena, .file = config_file, .table = table });
     }
     // the standards of the templates it names, which skein provides
-    try template_standards.provide(io, arena, root, &out, report);
+    try template_standards.provide(arena, io, root, &out, report);
     if (out.forge) |*f| if (f.formerly.len > 0) {
-        f.moved = try ForgeMap.load(io, arena, root);
+        f.moved = try ForgeMap.load(arena, io, root);
     };
     out.schema = .{
-        .types = try loadEach(Schema.ItemType, io, arena, root, "types", out.templates, report),
-        .links = try loadEach(Schema.LinkType, io, arena, root, "links", out.templates, report),
-        .profiles = try loadEach(Schema.Profile, io, arena, root, "profiles", out.templates, report),
+        .types = try loadEach(Schema.ItemType, arena, io, root, "types", out.templates, report),
+        .links = try loadEach(Schema.LinkType, arena, io, root, "links", out.templates, report),
+        .profiles = try loadEach(Schema.Profile, arena, io, root, "profiles", out.templates, report),
     };
     try out.schema.validate(report, dir_name);
     for (out.sources) |s| {
@@ -372,8 +372,8 @@ fn pathOk(r: Schema.Reader, path: []const u8) Schema.Reader.Error!bool {
 /// template's, and two templates that declare one name are reported
 fn loadEach(
     comptime T: type,
-    io: Io,
     arena: std.mem.Allocator,
+    io: Io,
     root: Io.Dir,
     comptime sub: []const u8,
     templates: []const template_use.Use,
@@ -441,7 +441,7 @@ fn loadEach(
             try report.add(s.path, 0, 0, "the file's name is the name it declares: {s}", .{Schema.names.rule});
             continue;
         }
-        const table = (if (s.text) |text| try parseToml(arena, s.path, text, report) else try readToml(io, arena, root, s.path, report)) orelse continue;
+        const table = (if (s.text) |text| try parseToml(arena, s.path, text, report) else try readToml(arena, io, root, s.path, report)) orelse continue;
         try out.append(arena, try T.read(.{ .report = report, .arena = arena, .file = s.path, .table = table }, s.name));
     }
     return out.items;
@@ -460,7 +460,7 @@ fn parseToml(arena: std.mem.Allocator, path: []const u8, text: []const u8, repor
 
 /// The root table of the TOML file at `path`; null, with the reason
 /// reported, when it cannot be read
-pub fn readToml(io: Io, arena: std.mem.Allocator, root: Io.Dir, path: []const u8, report: *Report) std.mem.Allocator.Error!?*toml.Table {
+pub fn readToml(arena: std.mem.Allocator, io: Io, root: Io.Dir, path: []const u8, report: *Report) std.mem.Allocator.Error!?*toml.Table {
     const text = root.readFileAlloc(io, path, arena, .limited(1 << 24)) catch |e| switch (e) {
         error.OutOfMemory => return error.OutOfMemory,
         else => {
@@ -480,7 +480,7 @@ pub fn readToml(io: Io, arena: std.mem.Allocator, root: Io.Dir, path: []const u8
 
 /// The nearest directory at or above `start` (a path) that has a
 /// `.skein/`; null when none has
-pub fn findRoot(io: Io, arena: std.mem.Allocator, start: []const u8) !?[]const u8 {
+pub fn findRoot(arena: std.mem.Allocator, io: Io, start: []const u8) !?[]const u8 {
     var at: []const u8 = Io.Dir.cwd().realPathFileAlloc(io, start, arena) catch |e| switch (e) {
         // where there are no real paths (WebAssembly, in a page): the start itself, or none
         error.OperationUnsupported => {

@@ -64,7 +64,7 @@ test "an account report with a balance, and a trace kept across renders" {
     try dir.writeFile(testing.io, .{ .sub_path = "out/reports/Progress.csv", .data = "Date,Design,gone\n2027-03-01,2027-03-02,x\n2027-03-03,stale,y\n" });
     const root = try dir.realPathFileAlloc(testing.io, ".", a);
     const out = try std.Io.Dir.path.join(a, &.{ root, "out" });
-    try testing.expectEqual(.ok, (try render_command.run(testing.io, a, .{ .common = .{ .root = root }, .out = out })).status);
+    try testing.expectEqual(.ok, (try render_command.run(a, testing.io, .{ .common = .{ .root = root }, .out = out })).status);
     // the two accounts of the balance with those under them, then the balance
     try testing.expectEqualStrings(
         \\Name,Turnover,2027-03,2027-04,2027-05,2027-06

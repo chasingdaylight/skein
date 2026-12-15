@@ -80,12 +80,12 @@ const Run = struct {
 
     /// What `check` says, once `skein schedule` has stored the schedule
     fn check(self: *Run) ![]const u8 {
-        _ = try schedule_command.run(testing.io, self.arena.allocator(), .{ .common = .{ .root = self.root } });
-        return (try check_command.run(testing.io, self.arena.allocator(), .{ .root = self.root })).text;
+        _ = try schedule_command.run(self.arena.allocator(), testing.io, .{ .common = .{ .root = self.root } });
+        return (try check_command.run(self.arena.allocator(), testing.io, .{ .root = self.root })).text;
     }
 
     fn load(self: *Run, json: bool) ![]const u8 {
-        return (try load_command.run(testing.io, self.arena.allocator(), .{ .common = .{ .root = self.root }, .json = json })).text;
+        return (try load_command.run(self.arena.allocator(), testing.io, .{ .common = .{ .root = self.root }, .json = json })).text;
     }
 };
 

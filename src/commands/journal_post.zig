@@ -19,12 +19,12 @@ const journal = @import("journal.zig");
 const mirror_fetch = @import("../forge/mirror_fetch.zig");
 
 /// How a comment is sent; a test stands in for the forge
-pub var send: *const fn (Io, std.mem.Allocator, *const Forge, []const u8, []const u8, []const u8, []const u8) anyerror!github.Reply = adapter.send;
+pub var send: *const fn (std.mem.Allocator, Io, *const Forge, []const u8, []const u8, []const u8, []const u8) anyerror!github.Reply = adapter.send;
 /// Between writes to GitHub, which limits how fast content is created
 pub var pause: Io.Duration = .fromSeconds(1);
 
-pub fn run(io: Io, arena: std.mem.Allocator, r: journal.Run) !Workspace.Outcome {
-    const git_dir = history.gitDir(io, arena, r.ws.root) catch return journal.misuse(arena, "this is no git repository", .{});
+pub fn run(arena: std.mem.Allocator, io: Io, r: journal.Run) !Workspace.Outcome {
+    const git_dir = history.gitDir(arena, io, r.ws.root) catch return journal.misuse(arena, "this is no git repository", .{});
     const body_path = try Io.Dir.path.join(arena, &.{ git_dir, "skein", "forge", "comment.json" });
     const lab = r.forge.kind == .gitlab;
     const base = try mirror_fetch.baseOf(arena, r.forge);
@@ -47,7 +47,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, r: journal.Run) !Workspace.Outcome 
         }
         const json = try arena.print("{{\"body\":{f}}}", .{std.json.fmt(try body(arena, r.model, e), .{})});
         const path = try arena.print("{s}/issues/{d}/{s}", .{ base, t.ref.number, if (lab) "notes" else "comments" });
-        const reply = send(io, arena, r.forge, "POST", path, json, body_path) catch |err| github.Reply{ .unreachable_ = try arena.print("{t}", .{err}) };
+        const reply = send(arena, io, r.forge, "POST", path, json, body_path) catch |err| github.Reply{ .unreachable_ = try arena.print("{t}", .{err}) };
         if (r.forge.kind == .github) try io.sleep(pause, .awake);
         switch (reply) {
             .body => |text| {
@@ -71,7 +71,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, r: journal.Run) !Workspace.Outcome 
             },
         }
     };
-    if (!r.dry_run and posted > 0) try r.links.save(io, arena, r.ws.root);
+    if (!r.dry_run and posted > 0) try r.links.save(arena, io, r.ws.root);
     if (stopped) |why| try out.print(arena, "skein: stopped: {s}\n", .{why});
     try out.print(arena, "skein: {d} {s} {s} as comments, {d} not\n", .{ posted, if (posted == 1) "entry" else "entries", if (r.dry_run) "would be posted" else "posted", left });
     return .{ .text = out.items, .status = if (left > 0) .problems else .ok };

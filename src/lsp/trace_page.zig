@@ -15,10 +15,10 @@ const describe = @import("../output/describe.zig");
 const generated = @import("../render/generated.zig");
 const walk = @import("../graph/walk.zig");
 
-pub fn markdown(io: Io, a: Allocator, ws: *Workspace, item: *const Item, results: *const Results) Allocator.Error![]const u8 {
+pub fn markdown(a: Allocator, io: Io, ws: *Workspace, item: *const Item, results: *const Results) Allocator.Error![]const u8 {
     var ignored: Report = .{ .arena = a };
-    const reviews = try Graph.Reviews.load(io, a, ws.root, &ignored);
-    const approvals = try Graph.Approvals.load(io, a, ws.root, &ignored);
+    const reviews = try Graph.Reviews.load(a, io, ws.root, &ignored);
+    const approvals = try Graph.Approvals.load(a, io, ws.root, &ignored);
     const ctx: describe.Context = .{
         .arena = a,
         .project = &ws.project,

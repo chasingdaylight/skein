@@ -47,7 +47,7 @@ test "items, links and documents as ReqIF" {
         \\
     );
     const root = try dir.realPathFileAlloc(testing.io, ".", a);
-    const out = (try export_command.run(testing.io, a, .{ .common = .{ .root = root }, .what = .reqif })).text;
+    const out = (try export_command.run(a, testing.io, .{ .common = .{ .root = root }, .what = .reqif })).text;
 
     var diag: xml.Diagnostic = .{};
     const doc = xml.parse(a, out, &diag) catch |e| {
@@ -95,5 +95,5 @@ test "items, links and documents as ReqIF" {
     try testing.expectEqualStrings("item-sys.a.one", try (try at(top[0], &.{ "CHILDREN", "SPEC-HIERARCHY", "OBJECT", "SPEC-OBJECT-REF" })).text(a));
 
     // the same files give the same bytes
-    try testing.expectEqualStrings(out, (try export_command.run(testing.io, a, .{ .common = .{ .root = root }, .what = .reqif })).text);
+    try testing.expectEqualStrings(out, (try export_command.run(a, testing.io, .{ .common = .{ .root = root }, .what = .reqif })).text);
 }

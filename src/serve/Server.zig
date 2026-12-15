@@ -86,7 +86,7 @@ fn connection(self: *Server, arena: std.mem.Allocator, stream: Io.net.Stream) !v
     var got: Got = .{};
     try within(io, read_seconds, readRequest, .{ self, arena, stream, &http, &got });
     const a = got.early orelse try self.answerOf(arena, &got);
-    try within(io, write_seconds, respond, .{ io, arena, &got.request, a });
+    try within(io, write_seconds, respond, .{ arena, io, &got.request, a });
 }
 
 /// Reads the request on `http` into `got`, and its body unless it is
@@ -120,7 +120,7 @@ fn readRequest(self: *Server, arena: std.mem.Allocator, stream: Io.net.Stream, h
     got.early = blk: {
         try self.mutex.lock(io);
         defer self.mutex.unlock(io);
-        break :blk try sign_in.gate(io, arena, self.setup, &self.people, got.seen, sign_in.who(self.setup, &self.people, got.seen));
+        break :blk try sign_in.gate(arena, io, self.setup, &self.people, got.seen, sign_in.who(self.setup, &self.people, got.seen));
     };
     if (got.early != null or got.allowed.method != .post) return;
     var body_buf: [16 * 1024]u8 = undefined;
@@ -141,7 +141,7 @@ fn answerOf(self: *Server, arena: std.mem.Allocator, got: *const Got) !answer.An
     try self.mutex.lock(io);
     defer self.mutex.unlock(io);
     const user = sign_in.who(self.setup, &self.people, got.seen);
-    if (try sign_in.gate(io, arena, self.setup, &self.people, got.seen, user)) |g| return g;
+    if (try sign_in.gate(arena, io, self.setup, &self.people, got.seen, user)) |g| return g;
     var c = try Context.of(arena, self.main, &self.people, &self.sites, user);
     if ((self.setup.mode == .forge or self.setup.mode == .oidc) and user == null) c.sign_in = sign_in.sign_in_path;
     if (got.seen.cookie) |cookie| c.session = sign_in.cookieValue(cookie);
@@ -178,7 +178,7 @@ fn carriesFile(name: []const u8) bool {
     return false;
 }
 
-fn respond(io: Io, arena: std.mem.Allocator, request: *std.http.Server.Request, a: answer.Answer) anyerror!void {
+fn respond(arena: std.mem.Allocator, io: Io, request: *std.http.Server.Request, a: answer.Answer) anyerror!void {
     // ziglint-ignore: Z026 the log is best effort: a line that cannot be written must not lose the answer
     if (a.log) |line| stdio.stderr().writeStreamingAll(io, try arena.print("skein serve: {s}\n", .{line})) catch {};
     var headers: std.ArrayList(std.http.Header) = .empty;

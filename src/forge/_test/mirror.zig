@@ -34,7 +34,7 @@ fn expectContains(haystack: []const u8, needle: []const u8) !void {
 /// example/spec as the test has it: #1 an open issue with a label, an
 /// assignee, a milestone and a comment; #2 a merged pull request; #3 a closed
 /// issue, with Forgejo's `"pull_request": null`
-fn fake(_: std.Io, _: std.mem.Allocator, _: *const Forge, path: []const u8) anyerror!github.Reply {
+fn fake(_: std.mem.Allocator, _: std.Io, _: *const Forge, path: []const u8) anyerror!github.Reply {
     const p = "repos/example/spec/";
     if (!std.mem.startsWith(u8, path, p)) return .missing;
     const rest = path[p.len..];
@@ -64,7 +64,7 @@ fn fake(_: std.Io, _: std.mem.Allocator, _: *const Forge, path: []const u8) anye
 }
 
 fn project(a: std.mem.Allocator, tmp: anytype) ![]const u8 {
-    _ = try git_program.output(testing.io, a, tmp.dir, &.{ "init", "--quiet" });
+    _ = try git_program.output(a, testing.io, tmp.dir, &.{ "init", "--quiet" });
     try write(tmp.dir, ".skein/config.toml", "[[sources]]\npath = \"spec\"\n\n[forge]\nrepository = \"example/spec\"\n");
     try write(tmp.dir, ".skein/types/rule.toml", "");
     try write(tmp.dir, ".skein/links/tracked-by.toml", "open = true\n");
@@ -91,7 +91,7 @@ test "the mirror holds all of the forge's data, and stands in for it offline" {
     fetch.call = fake;
     pulls.call = fake;
 
-    const said = (try mirror_command.run(testing.io, a, .{ .common = .{ .root = root } })).text;
+    const said = (try mirror_command.run(a, testing.io, .{ .common = .{ .root = root } })).text;
     try expectContains(said, "mirrored 2 issues, 1 pull or merge request, 1 milestone and 1 label of example/spec into .skein/mirror/ (ignored by git)");
     try testing.expectEqualStrings("*\n", try tmp.dir.readFileAlloc(testing.io, ".skein/mirror/.gitignore", a, .limited(100)));
     const issue = try tmp.dir.readFileAlloc(testing.io, ".skein/mirror/issues/1.toml", a, .limited(1 << 16));
@@ -100,7 +100,7 @@ test "the mirror holds all of the forge's data, and stands in for it offline" {
     const pull = try tmp.dir.readFileAlloc(testing.io, ".skein/mirror/pulls/2.toml", a, .limited(1 << 16));
     try expectContains(pull, "merged = \"2026-11-21\"\napprovers = [\"carol\"]\n");
 
-    const data = (try Mirror.load(testing.io, a, tmp.dir)).?;
+    const data = (try Mirror.load(a, testing.io, tmp.dir)).?;
     try testing.expectEqual(3, data.issues.len);
     try testing.expectEqualStrings("Line one\nLine two", data.issues[0].body);
     try testing.expectEqual(1, data.issues[0].comments.len);
@@ -110,26 +110,26 @@ test "the mirror holds all of the forge's data, and stands in for it offline" {
     try testing.expectEqualStrings("d73a4a", data.labels[0].color);
 
     // offline, with nothing cached and no network: what the mirror says is what is known
-    const offline = (try check_command.run(testing.io, a, .{ .root = root, .offline = true })).text;
+    const offline = (try check_command.run(a, testing.io, .{ .root = root, .offline = true })).text;
     try expectContains(offline, "lex.b: tracked-by: the link points to '#3', which is closed");
     try expectContains(offline, "skein: 1 problem");
 
     // sync with nothing to write refreshes the mirror
-    const synced = (try sync_command.run(testing.io, a, .{ .common = .{ .root = root } })).text;
+    const synced = (try sync_command.run(a, testing.io, .{ .common = .{ .root = root } })).text;
     try expectContains(synced, "nothing to write");
     try expectContains(synced, "mirrored 2 issues");
     // a dry run writes nothing, and leaves the mirror as it is
-    const dry = (try sync_command.run(testing.io, a, .{ .common = .{ .root = root }, .dry_run = true })).text;
+    const dry = (try sync_command.run(a, testing.io, .{ .common = .{ .root = root }, .dry_run = true })).text;
     try testing.expect(std.mem.find(u8, dry, "mirrored") == null);
 
     // not offline, and a mirror needs a forge
-    try testing.expectEqual(.misuse, (try mirror_command.run(testing.io, a, .{ .common = .{ .root = root, .offline = true } })).status);
+    try testing.expectEqual(.misuse, (try mirror_command.run(a, testing.io, .{ .common = .{ .root = root, .offline = true } })).status);
 }
 
 var sent: std.ArrayList([]const u8) = .empty;
 var created: u64 = 0;
 
-fn fakeSend(_: std.Io, arena: std.mem.Allocator, _: *const Forge, method: []const u8, path: []const u8, json: []const u8, _: []const u8) anyerror!github.Reply {
+fn fakeSend(arena: std.mem.Allocator, _: std.Io, _: *const Forge, method: []const u8, path: []const u8, json: []const u8, _: []const u8) anyerror!github.Reply {
     try sent.append(testing.allocator, try std.fmt.allocPrint(testing.allocator, "{s} {s} {s}", .{ method, path, json }));
     if (std.mem.endsWith(u8, path, "/milestones")) return .{ .body = "{\"id\": 7, \"iid\": 1, \"number\": 1}" };
     if (std.mem.endsWith(u8, path, "/labels")) return .{ .body = "{\"id\": 11}" };
@@ -162,14 +162,14 @@ test "publishing the mirror to another forge: what is created, and the map of re
     pulls.call = fake;
     publisher.send = fakeSend;
     created = 0;
-    _ = try mirror_command.run(testing.io, a, .{ .common = .{ .root = root } });
+    _ = try mirror_command.run(a, testing.io, .{ .common = .{ .root = root } });
 
     // a dry run creates nothing
-    const dry = (try publish_command.run(testing.io, a, .{ .common = .{ .root = root }, .to = "gitlab:group/new", .dry_run = true })).text;
+    const dry = (try publish_command.run(a, testing.io, .{ .common = .{ .root = root }, .to = "gitlab:group/new", .dry_run = true })).text;
     try expectContains(dry, "would create 1 label, 1 milestone, 2 issues and 1 comment on gitlab:group/new; 1 pull or merge request left out");
     try testing.expectEqual(0, sent.items.len);
 
-    const out = (try publish_command.run(testing.io, a, .{ .common = .{ .root = root }, .to = "gitlab:group/new" })).text;
+    const out = (try publish_command.run(a, testing.io, .{ .common = .{ .root = root }, .to = "gitlab:group/new" })).text;
     try expectContains(out, "created 1 label, 1 milestone, 2 issues and 1 comment on gitlab:group/new; 1 pull or merge request left out");
     try expectContains(sent.items[0], "POST projects/group%2Fnew/labels {\"name\":\"bug\",\"color\":\"#d73a4a\"");
     try expectContains(sent.items[1], "POST projects/group%2Fnew/milestones {\"title\":\"v1\",\"description\":\"First\",\"due_date\":\"2027-03-12\"}");
@@ -187,7 +187,7 @@ test "publishing the mirror to another forge: what is created, and the map of re
     defer publisher.pause = saved_pause;
     publisher.pause = .zero;
     const first = sent.items.len;
-    const hub = (try publish_command.run(testing.io, a, .{ .common = .{ .root = root }, .to = "github:example/moved" })).text;
+    const hub = (try publish_command.run(a, testing.io, .{ .common = .{ .root = root }, .to = "github:example/moved" })).text;
     try expectContains(hub, "created 1 label, 1 milestone, 2 issues and 1 comment on github:example/moved");
     try expectContains(sent.items[first], "POST repos/example/moved/labels {\"name\":\"bug\",\"color\":\"d73a4a\"");
     try expectContains(sent.items[first + 1], "\"due_on\":\"2027-03-12T12:00:00Z\"}");
@@ -197,7 +197,7 @@ test "publishing the mirror to another forge: what is created, and the map of re
 
     // to Forgejo: GitHub's paths, its labels and milestone by the ids it gave them
     const third = sent.items.len;
-    const jo = (try publish_command.run(testing.io, a, .{ .common = .{ .root = root }, .to = "forgejo:example/moved", .url = "https://codeberg.org" })).text;
+    const jo = (try publish_command.run(a, testing.io, .{ .common = .{ .root = root }, .to = "forgejo:example/moved", .url = "https://codeberg.org" })).text;
     try expectContains(jo, "created 1 label, 1 milestone, 2 issues and 1 comment on forgejo:example/moved");
     try expectContains(sent.items[third], "POST repos/example/moved/labels {\"name\":\"bug\",\"color\":\"#d73a4a\"");
     try expectContains(sent.items[third + 1], "\"due_on\":\"2027-03-12T12:00:00Z\"}");
@@ -206,11 +206,11 @@ test "publishing the mirror to another forge: what is created, and the map of re
     try expectContains(sent.items[third + 5], "PATCH repos/example/moved/issues/6 {\"state\":\"closed\"}");
 
     // a forge that cannot be named, and no mirror
-    try testing.expectEqual(.misuse, (try publish_command.run(testing.io, a, .{ .common = .{ .root = root }, .to = "nowhere" })).status);
+    try testing.expectEqual(.misuse, (try publish_command.run(a, testing.io, .{ .common = .{ .root = root }, .to = "nowhere" })).status);
 }
 
 /// group/project on GitLab, whose issues API gives its requirements too
-fn fakeLab(_: std.Io, _: std.mem.Allocator, _: *const Forge, path: []const u8) anyerror!github.Reply {
+fn fakeLab(_: std.mem.Allocator, _: std.Io, _: *const Forge, path: []const u8) anyerror!github.Reply {
     if (std.mem.startsWith(u8, path, "projects/group%2Fproject/issues?state=all") and std.mem.endsWith(u8, path, "page=1")) return .{ .body =
     \\[{"iid": 6, "issue_type": "requirement", "title": "r.a: A requirement.", "state": "opened", "author": {"username": "ann"}, "labels": [], "assignees": []},
     \\ {"iid": 5, "issue_type": "test_case", "title": "A test case", "state": "opened", "author": {"username": "ann"}, "labels": [], "assignees": []},
@@ -227,7 +227,7 @@ test "GitLab's requirements and test cases are not mirrored as issues" {
     const a = arena.allocator();
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
-    _ = try git_program.output(testing.io, a, tmp.dir, &.{ "init", "--quiet" });
+    _ = try git_program.output(a, testing.io, tmp.dir, &.{ "init", "--quiet" });
     try write(tmp.dir, ".skein/config.toml", "[[sources]]\npath = \"spec\"\n\n[forge]\nkind = \"gitlab\"\nrepository = \"group/project\"\n");
     try write(tmp.dir, ".skein/types/rule.toml", "");
     try write(tmp.dir, "spec/lex.md", "%rule[lex.a] Fine.\n");
@@ -236,9 +236,9 @@ test "GitLab's requirements and test cases are not mirrored as issues" {
     defer fetch.call = saved;
     fetch.call = fakeLab;
 
-    const said = (try mirror_command.run(testing.io, a, .{ .common = .{ .root = root } })).text;
+    const said = (try mirror_command.run(a, testing.io, .{ .common = .{ .root = root } })).text;
     try expectContains(said, "mirrored 2 issues, 0 pull or merge requests");
-    const data = (try Mirror.load(testing.io, a, tmp.dir)).?;
+    const data = (try Mirror.load(a, testing.io, tmp.dir)).?;
     try testing.expectEqual(2, data.issues.len);
     for (data.issues) |i| try testing.expect(i.number == 3 or i.number == 4);
 }

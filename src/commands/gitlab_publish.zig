@@ -14,8 +14,8 @@ const history = @import("../history.zig");
 const publish = @import("../forge/gitlab_publish.zig");
 const requirements = @import("../forge/gitlab_requirements.zig");
 
-pub fn run(io: Io, arena: std.mem.Allocator, options: cli.GitlabRequirements) !Workspace.Outcome {
-    var ws = switch (try Workspace.open(io, arena, options.common)) {
+pub fn run(arena: std.mem.Allocator, io: Io, options: cli.GitlabRequirements) !Workspace.Outcome {
+    var ws = switch (try Workspace.open(arena, io, options.common)) {
         .ok => |ws| ws,
         .failed => |outcome| return outcome,
     };
@@ -34,14 +34,14 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.GitlabRequirements) !W
             (removed and (p.types.len == 0 or Schema.names.contains(p.types, item.type_name))) else true;
         try wanted.append(arena, .{ .id = item.id, .aliases = item.aliases, .item = item, .state = if (!in) (if (options.archive_outside) .excluded else .outside) else if (removed) .removed else .kept });
     }
-    const map = try requirements.loadMap(io, arena, ws.root);
+    const map = try requirements.loadMap(arena, io, ws.root);
     for (map) |e| if (ws.graph.find(e.id) == null and ws.graph.formerly(e.id) == null) {
         try wanted.append(arena, .{ .id = e.id, .item = null, .state = .gone });
     };
     // the request is written in git's directory, never in the project
-    const git_dir = history.gitDir(io, arena, ws.root) catch try arena.dupe(u8, ".");
+    const git_dir = history.gitDir(arena, io, ws.root) catch try arena.dupe(u8, ".");
     const body_path = try Io.Dir.path.join(arena, &.{ git_dir, "skein", "forge", "graphql.json" });
-    const outcome = try publish.publish(io, arena, &forge, wanted.items, map, options.dry_run, body_path);
+    const outcome = try publish.publish(arena, io, &forge, wanted.items, map, options.dry_run, body_path);
     const done = switch (outcome) {
         .done => |d| d,
         .failed => |why| return .{ .text = try arena.print("skein: {s}\n", .{why}), .status = .problems },
@@ -64,7 +64,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.GitlabRequirements) !W
             else => if (a.iid == 0) try out.print(arena, "{s}: {t}\n", .{ a.id, a.kind }) else try out.print(arena, "{s}: {t} (REQ-{d})\n", .{ a.id, a.kind, a.iid }),
         }
     }
-    if (!options.dry_run) try requirements.saveMap(io, arena, ws.root, done.entries);
+    if (!options.dry_run) try requirements.saveMap(arena, io, ws.root, done.entries);
     try out.print(arena, "skein: {s}{d} created, {d} updated, {d} reopened, {d} archived, {d} as they are", .{
         if (options.dry_run) "would be: " else "",
         counts.get(.created),

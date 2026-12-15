@@ -11,8 +11,8 @@ const gitlab = @import("gitlab.zig");
 const names = @import("../schema/names.zig");
 
 /// How the forge's API is asked: the forge itself, or something else in tests
-pub var call: *const fn (Io, std.mem.Allocator, *const Forge, []const u8) anyerror!github.Reply = github.api;
-pub var forgejo_call: *const fn (Io, std.mem.Allocator, *const Forge, []const u8) anyerror!github.Reply = forgejo.api;
+pub var call: *const fn (std.mem.Allocator, Io, *const Forge, []const u8) anyerror!github.Reply = github.api;
+pub var forgejo_call: *const fn (std.mem.Allocator, Io, *const Forge, []const u8) anyerror!github.Reply = forgejo.api;
 
 pub const Pull = struct {
     /// `YYYY-MM-DD`; null when it is not merged
@@ -47,20 +47,20 @@ pub const Got = union(enum) {
 };
 
 /// What the forge says of pull request `number` of the project's repository
-pub fn get(io: Io, arena: std.mem.Allocator, forge: *const Forge, number: u64) !Got {
+pub fn get(arena: std.mem.Allocator, io: Io, forge: *const Forge, number: u64) !Got {
     // Forgejo's pull requests and reviews are GitHub's shape, from its own API
     const ask = switch (forge.kind) {
         .github => call,
-        .gitlab => return gitlab.pull(io, arena, forge, number),
+        .gitlab => return gitlab.pull(arena, io, forge, number),
         .forgejo => forgejo_call,
     };
-    const head = try ask(io, arena, forge, try arena.print("repos/{s}/pulls/{d}", .{ forge.repository, number }));
+    const head = try ask(arena, io, forge, try arena.print("repos/{s}/pulls/{d}", .{ forge.repository, number }));
     const json = switch (head) {
         .body => |b| b,
         .missing => return .missing,
         .unreachable_ => |why| return .{ .unreachable_ = why },
     };
-    const reviews = switch (try ask(io, arena, forge, try arena.print("repos/{s}/pulls/{d}/reviews?per_page=100", .{ forge.repository, number }))) {
+    const reviews = switch (try ask(arena, io, forge, try arena.print("repos/{s}/pulls/{d}/reviews?per_page=100", .{ forge.repository, number }))) {
         .body => |b| b,
         .missing => "[]",
         .unreachable_ => |why| return .{ .unreachable_ = why },

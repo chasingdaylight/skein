@@ -137,11 +137,11 @@ pub fn init(arena: std.mem.Allocator, items: []const Item, report: *Report) std.
 
 /// Reads the items of every source of `project` under `root`. Mistakes
 /// go to `report`, and what could be read is still returned.
-pub fn load(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Project, report: *Report) std.mem.Allocator.Error!Graph {
+pub fn load(arena: std.mem.Allocator, io: Io, root: Io.Dir, project: *const Project, report: *Report) std.mem.Allocator.Error!Graph {
     var items: std.ArrayList(Item) = .empty;
     var mentions: std.ArrayList(Mention) = .empty;
     for (project.sources, 0..) |source, i| {
-        const paths = sources.filesOf(io, arena, root, project, i) catch |e| switch (e) {
+        const paths = sources.filesOf(arena, io, root, project, i) catch |e| switch (e) {
             error.OutOfMemory => return error.OutOfMemory,
             else => {
                 try report.add(Project.config_file, 0, 0, "sources: cannot read the directory '{s}' ({s})", .{ source.path, @errorName(e) });
@@ -168,7 +168,7 @@ pub fn load(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Proj
             }
         }
     }
-    const plan = try tasks.add(io, arena, root, project, report, &items);
+    const plan = try tasks.add(arena, io, root, project, report, &items);
     var out = try init(arena, items.items, report);
     out.mentions = mentions.items;
     out.plan = plan;

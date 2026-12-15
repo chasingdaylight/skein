@@ -40,7 +40,7 @@ pub const signers_file = Project.dir_name ++ "/signers.toml";
 pub const Signers = std.array_hash_map.String([]const []const u8);
 
 /// The keys of each approver, from `.skein/signers.toml`; empty when there is none
-pub fn loadSigners(io: Io, a: Allocator, root: Io.Dir, report: *Report) !Signers {
+pub fn loadSigners(a: Allocator, io: Io, root: Io.Dir, report: *Report) !Signers {
     var out: Signers = .empty;
     const text = root.readFileAlloc(io, signers_file, a, .limited(1 << 20)) catch return out;
     var diag: toml.Diagnostic = .{};
@@ -91,10 +91,10 @@ pub const servers_key = "servers";
 
 /// Why `approval` does not count as signed; null when it does. `line` is
 /// its record as `Approvals.write` writes it.
-pub fn problem(io: Io, a: Allocator, root: Io.Dir, signers: *const Signers, file: []const u8, line: []const u8, ap: Approvals.Approval, again: bool) !?[]const u8 {
+pub fn problem(a: Allocator, io: Io, root: Io.Dir, signers: *const Signers, file: []const u8, line: []const u8, ap: Approvals.Approval, again: bool) !?[]const u8 {
     const by = ap.by;
     const attested = ap.evidence.signed_in != null or ap.evidence.pull != null;
-    const out = try git.output(io, a, root, &.{ "log", "-1", "--format=%G?%x1f%GS%x1f%GF%x1f%GP%x1f%GK", "-S", line, "--", file }) orelse return "it is not in git: its signature is that of the commit that records it";
+    const out = try git.output(a, io, root, &.{ "log", "-1", "--format=%G?%x1f%GS%x1f%GF%x1f%GP%x1f%GK", "-S", line, "--", file }) orelse return "it is not in git: its signature is that of the commit that records it";
     const text = std.mem.trim(u8, out, " \r\n");
     if (text.len == 0) return "it is not committed yet: its signature is that of the commit that records it ('skein approve --sign')";
     var parts = std.mem.splitScalar(u8, text, 0x1f);
@@ -142,7 +142,7 @@ fn matches(want: []const u8, have: []const u8) bool {
 
 /// Reports each current approval of a type that asks for signed approvals
 /// whose record's commit is not signed by a key of the approver's
-pub fn check(io: Io, a: Allocator, root: Io.Dir, project: *const Project, graph: *const Graph, approvals: *const Approvals, report: *Report) !void {
+pub fn check(a: Allocator, io: Io, root: Io.Dir, project: *const Project, graph: *const Graph, approvals: *const Approvals, report: *Report) !void {
     const schema = &project.schema;
     const again = project.workflow.approve_sign_in == .again;
     var signers: ?Signers = null;
@@ -151,10 +151,10 @@ pub fn check(io: Io, a: Allocator, root: Io.Dir, project: *const Project, graph:
         const item_type = schema.itemType(item.type_name) orelse continue;
         if (!needed(item_type, ap.as)) continue;
         if (!try Approvals.isCurrent(a, graph, schema, ap, item)) continue;
-        if (signers == null) signers = try loadSigners(io, a, root, report);
+        if (signers == null) signers = try loadSigners(a, io, root, report);
         const file = try Approvals.fileOf(a, item);
         const line = try approvals.recordLine(a, item.id, ap);
-        if (try problem(io, a, root, &signers.?, file, line, ap, again)) |why| {
+        if (try problem(a, io, root, &signers.?, file, line, ap, again)) |why| {
             try report.add(item.file, item.line, 1, "{s}: the approval by {s}{s} must be signed, and {s}", .{ item.id, ap.by, if (ap.as) |r| try a.print(" as {s}", .{r}) else "", why });
         }
     }

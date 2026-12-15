@@ -110,13 +110,13 @@ test "results kept in the project: verdicts per item, and what belongs to none" 
     try f.init();
     defer f.deinit();
     const a = f.arena.allocator();
-    const out = (try coverage_command.run(testing.io, a, .{ .common = .{ .root = f.root } })).text;
+    const out = (try coverage_command.run(a, testing.io, .{ .common = .{ .root = f.root } })).text;
     // lex.a: a pass and a fail (two.zig cites it too); lex.b fails; lex.c by the procedure
     try expectContains(out, "results (cesium0 0.3.1): 2 of 5 passed, 2 failed, 1 untested\n  failed:\n    lex.a\n    lex.b\n  untested:\n    lex.d\n");
     try expectContains(out, "1 result that belongs to no item:\n  lost  (verification/results/run.toml, result 4)\n");
-    try expectContains((try check_command.run(testing.io, a, .{ .root = f.root })).text, "verification/results/run.toml: warning: result 4 (lost) belongs to no item");
+    try expectContains((try check_command.run(a, testing.io, .{ .root = f.root })).text, "verification/results/run.toml: warning: result 4 (lost) belongs to no item");
 
-    const traced = (try trace_command.run(testing.io, a, .{ .common = .{ .root = f.root }, .id = "lex.c" })).text;
+    const traced = (try trace_command.run(a, testing.io, .{ .common = .{ .root = f.root }, .id = "lex.c" })).text;
     try expectContains(traced, "\nResults:\n  cesium0 0.3.1: passed\n    pass  tp.inspect  (verification/results/run.toml, result 3)\n");
 }
 
@@ -128,7 +128,7 @@ test "a generated coverage page shows the results" {
     const a = f.arena.allocator();
     try write(f.tmp.dir, "spec/status.md", "# Status\n\n```skein\ncoverage\n```\n");
     const out_dir = try std.Io.Dir.path.join(a, &.{ f.root, "out" });
-    const rendered = try render_command.run(testing.io, a, .{ .common = .{ .root = f.root }, .out = out_dir });
+    const rendered = try render_command.run(a, testing.io, .{ .common = .{ .root = f.root }, .out = out_dir });
     try testing.expectEqual(.ok, rendered.status);
     const page = try f.tmp.dir.readFileAlloc(testing.io, "out/spec/status.md", a, .limited(1 << 16));
     try expectContains(page, "| Results | Passed | Failed | Untested |\n| --- | ---: | ---: | ---: |\n| cesium0 0.3.1 | 2 of 5 | 2 | 1 |\n");
@@ -156,14 +156,14 @@ test "items are verified as their method requires: by a test, or by a record" {
     );
     try write(f.tmp.dir, "tests/two.zig", "// spec: lex.b\ntest \"b\" {}\n");
     try write(f.tmp.dir, "reports/listing.txt", "Looked at it.\n");
-    const recorded = try result_command.run(testing.io, a, .{ .common = .{ .root = f.root }, .id = "tp.inspect", .outcome = .pass, .by = "A. Tester", .on = "2026-11-22", .evidence = &.{ "reports/listing.txt", "reports/missing.txt" } });
+    const recorded = try result_command.run(a, testing.io, .{ .common = .{ .root = f.root }, .id = "tp.inspect", .outcome = .pass, .by = "A. Tester", .on = "2026-11-22", .evidence = &.{ "reports/listing.txt", "reports/missing.txt" } });
     try testing.expectEqual(.ok, recorded.status);
     try expectContains(try f.tmp.dir.readFileAlloc(testing.io, "verification/results/recorded.toml", a, .limited(1 << 16)), "evidence = [\"reports/listing.txt\", \"reports/missing.txt\"]\n");
 
-    const out = (try coverage_command.run(testing.io, a, .{ .common = .{ .root = f.root } })).text;
+    const out = (try coverage_command.run(a, testing.io, .{ .common = .{ .root = f.root } })).text;
     // tests/one.zig cites lex.a and passes; tests/two.zig now cites lex.b alone, and fails
     try expectContains(out, "verified as their method requires:\n  test: 1 of 2 (50%)\n    not verified:\n      lex.b\n  inspection: 1 of 1 (100%)\n  analysis: 0 of 1 (0%)\n    not verified:\n      lex.d\n");
-    try expectContains((try check_command.run(testing.io, a, .{ .root = f.root })).text, "verification/results/recorded.toml: warning: result 1 (tp.inspect): its evidence 'reports/missing.txt' is not in the project");
+    try expectContains((try check_command.run(a, testing.io, .{ .root = f.root })).text, "verification/results/recorded.toml: warning: result 1 (tp.inspect): its evidence 'reports/missing.txt' is not in the project");
 }
 
 // req: results.recorded, results.stale
@@ -173,19 +173,19 @@ test "a result a person records, which is stale once what it verified changes" {
     defer f.deinit();
     const a = f.arena.allocator();
     try write(f.tmp.dir, "spec/more.md", "%procedure[tp.two verifies=lex.d] Read it out loud.\n");
-    const recorded = try result_command.run(testing.io, a, .{ .common = .{ .root = f.root }, .id = "tp.two", .outcome = .pass, .by = "A. Tester", .on = "2026-11-22", .note = "Fine.", .implementation = "cesium0" });
+    const recorded = try result_command.run(a, testing.io, .{ .common = .{ .root = f.root }, .id = "tp.two", .outcome = .pass, .by = "A. Tester", .on = "2026-11-22", .note = "Fine.", .implementation = "cesium0" });
     try testing.expectEqualStrings("skein: recorded that tp.two passed, by A. Tester, in verification/results/recorded.toml\n", recorded.text);
     const text = try f.tmp.dir.readFileAlloc(testing.io, "verification/results/recorded.toml", a, .limited(1 << 16));
     try expectContains(text, "[[result]]\nitem = \"tp.two\"\nresult = \"pass\"\nby = \"A. Tester\"\ndate = 2026-11-22\n");
     // the commit, when the project is in a git repository, comes between
     try expectContains(text, "implementation = \"cesium0\"\nnote = \"Fine.\"\nfingerprints = [\"tp.two=");
     try expectContains(text, "\", \"lex.d=");
-    try expectContains((try coverage_command.run(testing.io, a, .{ .common = .{ .root = f.root } })).text, "results (cesium0 0.3.1): 4 of 6 passed, 2 failed, 0 untested\n");
+    try expectContains((try coverage_command.run(a, testing.io, .{ .common = .{ .root = f.root } })).text, "results (cesium0 0.3.1): 4 of 6 passed, 2 failed, 0 untested\n");
 
     // lex.d changes: the result no longer says anything of it
     try write(f.tmp.dir, "spec/lex.md", try std.mem.replaceOwned(u8, a, try f.tmp.dir.readFileAlloc(testing.io, "spec/lex.md", a, .limited(1 << 16)), "Fourth, with no test.", "Fourth, changed."));
-    try expectContains((try check_command.run(testing.io, a, .{ .root = f.root })).text, "verification/results/recorded.toml: warning: result 1 (tp.two) is stale: 'lex.d' has changed since it was recorded");
-    try expectContains((try coverage_command.run(testing.io, a, .{ .common = .{ .root = f.root } })).text, "untested:\n    lex.d\n");
+    try expectContains((try check_command.run(a, testing.io, .{ .root = f.root })).text, "verification/results/recorded.toml: warning: result 1 (tp.two) is stale: 'lex.d' has changed since it was recorded");
+    try expectContains((try coverage_command.run(a, testing.io, .{ .common = .{ .root = f.root } })).text, "untested:\n    lex.d\n");
 }
 
 // req: results.recorded
@@ -194,20 +194,20 @@ test "a result is refused for an item that is not there, a project that keeps no
     try f.init();
     defer f.deinit();
     const a = f.arena.allocator();
-    const none = try result_command.run(testing.io, a, .{ .common = .{ .root = f.root }, .id = "no.such", .outcome = .pass, .by = "A. Tester" });
+    const none = try result_command.run(a, testing.io, .{ .common = .{ .root = f.root }, .id = "no.such", .outcome = .pass, .by = "A. Tester" });
     try testing.expectEqual(.misuse, none.status);
     try expectContains(none.text, "there is no item 'no.such'");
 
     // the first path is a JSON file: results are recorded in TOML
     const config = try f.tmp.dir.readFileAlloc(testing.io, ".skein/config.toml", a, .limited(1 << 16));
     try write(f.tmp.dir, ".skein/config.toml", try std.mem.replaceOwned(u8, a, config, "verification/results", "verification/results.json"));
-    const json = try result_command.run(testing.io, a, .{ .common = .{ .root = f.root }, .id = "tp.inspect", .outcome = .pass, .by = "A. Tester" });
+    const json = try result_command.run(a, testing.io, .{ .common = .{ .root = f.root }, .id = "tp.inspect", .outcome = .pass, .by = "A. Tester" });
     try testing.expectEqual(.misuse, json.status);
     try expectContains(json.text, "results are recorded in TOML");
 
     // no [results] paths at all
     try write(f.tmp.dir, ".skein/config.toml", try std.mem.replaceOwned(u8, a, config, "[results]\npaths = [\"verification/results\"]\n", ""));
-    const unkept = try result_command.run(testing.io, a, .{ .common = .{ .root = f.root }, .id = "tp.inspect", .outcome = .pass, .by = "A. Tester" });
+    const unkept = try result_command.run(a, testing.io, .{ .common = .{ .root = f.root }, .id = "tp.inspect", .outcome = .pass, .by = "A. Tester" });
     try testing.expectEqual(.misuse, unkept.status);
     try expectContains(unkept.text, "the project keeps no results");
 }
@@ -218,17 +218,17 @@ test "a recorded result: by git's user, today, at the commit; fail and skip; a f
     try f.init();
     defer f.deinit();
     const a = f.arena.allocator();
-    _ = try git_program.output(testing.io, a, f.tmp.dir, &.{ "init", "--quiet" });
-    _ = try git_program.output(testing.io, a, f.tmp.dir, &.{ "config", "user.name", "Default Tester" });
-    _ = try git_program.output(testing.io, a, f.tmp.dir, &.{ "add", "--all" });
-    _ = try git_program.output(testing.io, a, f.tmp.dir, &.{ "-c", "user.email=tester@example.invalid", "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "start" });
-    const head = std.mem.trim(u8, (try git_program.output(testing.io, a, f.tmp.dir, &.{ "rev-parse", "HEAD" })).?, " \r\n");
+    _ = try git_program.output(a, testing.io, f.tmp.dir, &.{ "init", "--quiet" });
+    _ = try git_program.output(a, testing.io, f.tmp.dir, &.{ "config", "user.name", "Default Tester" });
+    _ = try git_program.output(a, testing.io, f.tmp.dir, &.{ "add", "--all" });
+    _ = try git_program.output(a, testing.io, f.tmp.dir, &.{ "-c", "user.email=tester@example.invalid", "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "start" });
+    const head = std.mem.trim(u8, (try git_program.output(a, testing.io, f.tmp.dir, &.{ "rev-parse", "HEAD" })).?, " \r\n");
     // the first path a TOML file of its own
     const config = try f.tmp.dir.readFileAlloc(testing.io, ".skein/config.toml", a, .limited(1 << 16));
     try write(f.tmp.dir, ".skein/config.toml", try std.mem.replaceOwned(u8, a, config, "paths = [\"verification/results\"]", "paths = [\"verification/mine.toml\", \"verification/results\"]"));
 
-    _ = try result_command.run(testing.io, a, .{ .common = .{ .root = f.root }, .id = "tp.inspect", .outcome = .fail });
-    _ = try result_command.run(testing.io, a, .{ .common = .{ .root = f.root }, .id = "tp.inspect", .outcome = .skip });
+    _ = try result_command.run(a, testing.io, .{ .common = .{ .root = f.root }, .id = "tp.inspect", .outcome = .fail });
+    _ = try result_command.run(a, testing.io, .{ .common = .{ .root = f.root }, .id = "tp.inspect", .outcome = .skip });
     const text = try f.tmp.dir.readFileAlloc(testing.io, "verification/mine.toml", a, .limited(1 << 16));
     const today = approve.today(testing.io);
     try expectContains(text, try a.print("item = \"tp.inspect\"\nresult = \"fail\"\nby = \"Default Tester\"\ndate = {d:0>4}-{d:0>2}-{d:0>2}\ncommit = \"{s}\"\n", .{ today.year, today.month, today.day, head }));
@@ -243,7 +243,7 @@ test "a result that names an item by a former ID belongs to it" {
     const a = f.arena.allocator();
     try write(f.tmp.dir, "spec/more.md", "%rule[lex.renamed aliases=lex.former] Renamed.\n");
     try write(f.tmp.dir, "verification/results/former.toml", "[[result]]\nitem = \"lex.former\"\nresult = \"pass\"\nimplementation = \"cesium0\"\n");
-    const traced = (try trace_command.run(testing.io, a, .{ .common = .{ .root = f.root }, .id = "lex.renamed" })).text;
+    const traced = (try trace_command.run(a, testing.io, .{ .common = .{ .root = f.root }, .id = "lex.renamed" })).text;
     try expectContains(traced, "\nResults:\n  cesium0 0.3.1: passed\n");
 }
 
@@ -255,13 +255,13 @@ test "results given on the command line, of another implementation, in JSON and 
     try write(f.tmp.dir, "run2.json", "[{\"file\": \"tests/one.zig\", \"result\": \"pass\", \"implementation\": \"cesium1\"}]");
     try write(f.tmp.dir, "run3.yaml", "result:\n  - items:\n      - lex.b\n      - lex.d\n    result: pass\n    implementation: cesium1\n");
     const files = [_][]const u8{ try std.Io.Dir.path.join(a, &.{ f.root, "run2.json" }), try std.Io.Dir.path.join(a, &.{ f.root, "run3.yaml" }) };
-    const out = (try coverage_command.run(testing.io, a, .{ .common = .{ .root = f.root }, .results = .{ .files = &files } })).text;
+    const out = (try coverage_command.run(a, testing.io, .{ .common = .{ .root = f.root }, .results = .{ .files = &files } })).text;
     try expectContains(out, "results (cesium0 0.3.1): 2 of 5 passed");
     try expectContains(out, "results (cesium1): 3 of 5 passed, 0 failed, 2 untested\n  untested:\n    lex.c\n    tp.inspect\n");
 
     try write(f.tmp.dir, "bad.toml", "[[result]]\ntest = \"x\"\nresult = \"maybe\"\n");
     const bad = [_][]const u8{try std.Io.Dir.path.join(a, &.{ f.root, "bad.toml" })};
-    const refused = try coverage_command.run(testing.io, a, .{ .common = .{ .root = f.root }, .results = .{ .files = &bad } });
+    const refused = try coverage_command.run(a, testing.io, .{ .common = .{ .root = f.root }, .results = .{ .files = &bad } });
     try testing.expectEqual(.problems, refused.status);
     try expectContains(refused.text, "result 1: 'maybe' is not pass, fail or skip");
 }
@@ -298,7 +298,7 @@ test "JUnit XML and TAP given on the command line, with the implementation that 
     );
     const files = [_][]const u8{ try std.Io.Dir.path.join(a, &.{ f.root, "run.xml" }), try std.Io.Dir.path.join(a, &.{ f.root, "run.tap" }) };
     const given: Results.Given = .{ .files = &files, .implementation = "cesium2", .version = "0.1.0" };
-    const out = (try coverage_command.run(testing.io, a, .{ .common = .{ .root = f.root }, .results = given })).text;
+    const out = (try coverage_command.run(a, testing.io, .{ .common = .{ .root = f.root }, .results = given })).text;
     try expectContains(out, "results (cesium2 0.1.0): 2 of 5 passed, 2 failed, 1 untested\n");
 }
 
@@ -326,13 +326,13 @@ test "a recorded result does not verify a tested item, and the latest recorded r
     try write(f.tmp.dir, "tests/two.zig", "// spec: lex.b\ntest \"b\" {}\n");
     const record = struct {
         fn run(al: std.mem.Allocator, root: []const u8, id: []const u8, outcome: Results.Outcome, on: []const u8) !void {
-            const said = try result_command.run(testing.io, al, .{ .common = .{ .root = root }, .id = id, .outcome = outcome, .by = "A. Tester", .on = on, .implementation = "cesium0" });
+            const said = try result_command.run(al, testing.io, .{ .common = .{ .root = root }, .id = id, .outcome = outcome, .by = "A. Tester", .on = on, .implementation = "cesium0" });
             try testing.expectEqual(.ok, said.status);
         }
     }.run;
     const coverage = struct {
         fn run(al: std.mem.Allocator, root: []const u8) ![]const u8 {
-            return (try coverage_command.run(testing.io, al, .{ .common = .{ .root = root } })).text;
+            return (try coverage_command.run(al, testing.io, .{ .common = .{ .root = root } })).text;
         }
     }.run;
 
@@ -345,7 +345,7 @@ test "a recorded result does not verify a tested item, and the latest recorded r
     try expectContains(try coverage(a, f.root), "  inspection: 1 of 1 (100%)\n");
     try record(a, f.root, "tp.inspect", .fail, "2026-11-23");
     try expectContains(try coverage(a, f.root), "  inspection: 0 of 1 (0%)\n");
-    try expectContains((try trace_command.run(testing.io, a, .{ .common = .{ .root = f.root }, .id = "lex.c" })).text, "cesium0 0.3.1: failed\n");
+    try expectContains((try trace_command.run(a, testing.io, .{ .common = .{ .root = f.root }, .id = "lex.c" })).text, "cesium0 0.3.1: failed\n");
 
     // a pass of another procedure does not undo it
     try record(a, f.root, "tp.again", .pass, "2026-11-24");
@@ -356,5 +356,5 @@ test "a recorded result does not verify a tested item, and the latest recorded r
     try expectContains(try coverage(a, f.root), "  inspection: 0 of 1 (0%)\n");
     try record(a, f.root, "tp.inspect", .pass, "2026-11-26");
     try expectContains(try coverage(a, f.root), "  inspection: 1 of 1 (100%)\n");
-    try expectContains((try trace_command.run(testing.io, a, .{ .common = .{ .root = f.root }, .id = "lex.c" })).text, "cesium0 0.3.1: passed\n");
+    try expectContains((try trace_command.run(a, testing.io, .{ .common = .{ .root = f.root }, .id = "lex.c" })).text, "cesium0 0.3.1: passed\n");
 }

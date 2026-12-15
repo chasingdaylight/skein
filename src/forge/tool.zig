@@ -31,7 +31,7 @@ fn environOf(arena: std.mem.Allocator, child: Child) !?std.process.Environ.Map {
 
 /// Runs `argv` (a forge's program, `argv[0]`) as `child` says; null when it
 /// is not installed
-pub fn cli(io: Io, arena: std.mem.Allocator, argv: []const []const u8, child: Child) !?github.Reply {
+pub fn cli(arena: std.mem.Allocator, io: Io, argv: []const []const u8, child: Child) !?github.Reply {
     var environ = try environOf(arena, child);
     const result = std.process.run(arena, io, .{
         .argv = argv,
@@ -76,7 +76,7 @@ fn notFound(stderr: []const u8) bool {
 /// may write the request in. `hostname` is for a server other than the public
 /// one (`gh --hostname`), `child` what the program runs with, `headers` extra
 /// header arguments (`-H`, text).
-pub fn send(io: Io, arena: std.mem.Allocator, program: []const u8, hostname: ?[]const u8, child: Child, headers: []const []const u8, method: []const u8, path: []const u8, json: []const u8, body_path: []const u8) !github.Reply {
+pub fn send(arena: std.mem.Allocator, io: Io, program: []const u8, hostname: ?[]const u8, child: Child, headers: []const []const u8, method: []const u8, path: []const u8, json: []const u8, body_path: []const u8) !github.Reply {
     if (Io.Dir.path.dirname(body_path)) |d| Io.Dir.cwd().createDirPath(io, d) catch return .{ .unreachable_ = "the request could not be written" };
     Io.Dir.cwd().writeFile(io, .{ .sub_path = body_path, .data = json }) catch return .{ .unreachable_ = "the request could not be written" };
     defer Io.Dir.cwd().deleteFile(io, body_path) catch {};
@@ -84,7 +84,7 @@ pub fn send(io: Io, arena: std.mem.Allocator, program: []const u8, hostname: ?[]
     try argv.appendSlice(arena, &.{ program, "api", "--method", method, path, "--input", body_path });
     for (headers) |h| try argv.appendSlice(arena, &.{ "-H", h });
     if (hostname) |h| try argv.appendSlice(arena, &.{ "--hostname", h });
-    return (try cli(io, arena, argv.items, child)) orelse .{ .unreachable_ = try arena.print("{s} is not installed: writing to the forge needs it, signed in", .{program}) };
+    return (try cli(arena, io, argv.items, child)) orelse .{ .unreachable_ = try arena.print("{s} is not installed: writing to the forge needs it, signed in", .{program}) };
 }
 
 /// Where a write goes over HTTPS when the forge's program is not installed
@@ -106,8 +106,8 @@ pub const Fallback = struct {
 /// As `send`, and when the program is not installed, over HTTPS with the
 /// forge's token (`forge.write.fallback`); without one, the reason says what
 /// would do. Reads have the same fallback.
-pub fn sendOrHttps(io: Io, arena: std.mem.Allocator, program: []const u8, hostname: ?[]const u8, child: Child, headers: []const []const u8, method: []const u8, path: []const u8, json: []const u8, body_path: []const u8, fallback: Fallback) !github.Reply {
-    const reply = try send(io, arena, program, hostname, child, headers, method, path, json, body_path);
+pub fn sendOrHttps(arena: std.mem.Allocator, io: Io, program: []const u8, hostname: ?[]const u8, child: Child, headers: []const []const u8, method: []const u8, path: []const u8, json: []const u8, body_path: []const u8, fallback: Fallback) !github.Reply {
+    const reply = try send(arena, io, program, hostname, child, headers, method, path, json, body_path);
     const missing_program = switch (reply) {
         .unreachable_ => |why| std.mem.startsWith(u8, why, try arena.print("{s} is not installed", .{program})),
         else => false,
@@ -118,22 +118,22 @@ pub fn sendOrHttps(io: Io, arena: std.mem.Allocator, program: []const u8, hostna
         return .{ .unreachable_ = try arena.print("writing to {s} needs {s}, signed in, or a token in {s}", .{ fallback.name, program, fallback.token_names }) };
     }
     const verb = std.meta.stringToEnum(std.http.Method, method) orelse return .{ .unreachable_ = try arena.print("{s}: no such method '{s}'", .{ fallback.name, method }) };
-    return httpsSend(io, arena, verb, fallback.url, fallback.headers, json, fallback.host, fallback.name);
+    return httpsSend(arena, io, verb, fallback.url, fallback.headers, json, fallback.host, fallback.name);
 }
 
 /// GET `url` with `headers`; `host` and `name` are for the reasons
-pub fn https(io: Io, arena: std.mem.Allocator, url: []const u8, headers: []const std.http.Header, host: []const u8, name: []const u8) !github.Reply {
-    return httpsSend(io, arena, .GET, url, headers, null, host, name);
+pub fn https(arena: std.mem.Allocator, io: Io, url: []const u8, headers: []const std.http.Header, host: []const u8, name: []const u8) !github.Reply {
+    return httpsSend(arena, io, .GET, url, headers, null, host, name);
 }
 
 /// `method` to `url` with `headers` and the JSON `payload`, for a forge
 /// that has no program of its own to send through (Forgejo)
-pub fn httpsSend(io: Io, arena: std.mem.Allocator, method: std.http.Method, url: []const u8, headers: []const std.http.Header, payload: ?[]const u8, host: []const u8, name: []const u8) !github.Reply {
-    return httpsSendAs(io, arena, method, url, headers, payload, "application/json", host, name);
+pub fn httpsSend(arena: std.mem.Allocator, io: Io, method: std.http.Method, url: []const u8, headers: []const std.http.Header, payload: ?[]const u8, host: []const u8, name: []const u8) !github.Reply {
+    return httpsSendAs(arena, io, method, url, headers, payload, "application/json", host, name);
 }
 
 /// As `httpsSend`, with the payload of the type `content_type`
-pub fn httpsSendAs(io: Io, arena: std.mem.Allocator, method: std.http.Method, url: []const u8, headers: []const std.http.Header, payload: ?[]const u8, content_type: []const u8, host: []const u8, name: []const u8) !github.Reply {
+pub fn httpsSendAs(arena: std.mem.Allocator, io: Io, method: std.http.Method, url: []const u8, headers: []const std.http.Header, payload: ?[]const u8, content_type: []const u8, host: []const u8, name: []const u8) !github.Reply {
     var client: std.http.Client = .{ .allocator = arena, .io = io };
     defer client.deinit();
     var body: Io.Writer.Allocating = .init(arena);

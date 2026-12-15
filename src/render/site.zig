@@ -34,8 +34,8 @@ pub const Files = std.array_hash_map.String([]const u8);
 const Rendered = struct { file: []const u8, page: layout.Page, body: []const u8 };
 
 /// Writes the site of `ws` to `out`; the number of pages
-pub fn build(io: Io, arena: std.mem.Allocator, ws: *Workspace, ctx: markdown.Context, out: Out) !usize {
-    const rendered = try renderAll(io, arena, ws, ctx, out);
+pub fn build(arena: std.mem.Allocator, io: Io, ws: *Workspace, ctx: markdown.Context, out: Out) !usize {
+    const rendered = try renderAll(arena, io, ws, ctx, out);
 
     var pages: std.ArrayList(layout.Page) = .empty;
     try pages.append(arena, .{ .path = "index.html", .title = "Overview" });
@@ -45,36 +45,36 @@ pub fn build(io: Io, arena: std.mem.Allocator, ws: *Workspace, ctx: markdown.Con
 
     var diagrams = false;
     for (rendered) |r| {
-        try write(io, arena, out, r.page.path, try layout.page(arena, name, pages.items, r.page, r.body));
+        try write(arena, io, out, r.page.path, try layout.page(arena, name, pages.items, r.page, r.body));
         if (layout.hasDiagram(r.body)) diagrams = true;
     }
     // mermaid.js once, for the pages with diagrams
-    if (diagrams) try write(io, arena, out, layout.mermaid_file, vendor.mermaid);
-    try write(io, arena, out, "index.html", try layout.page(arena, name, pages.items, pages.items[0], try front(arena, name, ws, ctx, rendered.len, pages.items)));
-    try write(io, arena, out, "items.html", try layout.page(arena, name, pages.items, pages.items[pages.items.len - 1], try index(arena, ws, ctx)));
+    if (diagrams) try write(arena, io, out, layout.mermaid_file, vendor.mermaid);
+    try write(arena, io, out, "index.html", try layout.page(arena, name, pages.items, pages.items[0], try front(arena, name, ws, ctx, rendered.len, pages.items)));
+    try write(arena, io, out, "items.html", try layout.page(arena, name, pages.items, pages.items[pages.items.len - 1], try index(arena, ws, ctx)));
     return pages.items.len;
 }
 
 /// Writes each document of `ws` as one HTML file of its own, its images
 /// in it, for delivery; the number of files
-pub fn documents(io: Io, arena: std.mem.Allocator, ws: *Workspace, ctx: markdown.Context, out: Io.Dir, controlled: bool) !usize {
+pub fn documents(arena: std.mem.Allocator, io: Io, ws: *Workspace, ctx: markdown.Context, out: Io.Dir, controlled: bool) !usize {
     var written: usize = 0;
     // with `controlled`: only the controlled documents (their front matter
     // gives `document` and `revision`), named `ID-REVISION.html`, and an index
     var listed: std.ArrayList(u8) = .empty;
-    for (try renderAll(io, arena, ws, ctx, null)) |r| {
+    for (try renderAll(arena, io, ws, ctx, null)) |r| {
         var path = r.page.path;
         if (controlled) {
-            const text = try files.readOrWarn(io, arena, ws.root, r.file, .limited(1 << 26), &ws.report, "it is not among the controlled documents") orelse continue;
+            const text = try files.readOrWarn(arena, io, ws.root, r.file, .limited(1 << 26), &ws.report, "it is not among the controlled documents") orelse continue;
             const doc = try Control.documentOf(arena, r.file, text) orelse continue;
             path = try arena.print("{s}-{s}.html", .{ try safeName(arena, doc.id), try safeName(arena, doc.revision) });
             try listed.print(arena, "{s}\t{s}\t{s}\t{s}\t{s}\n", .{ path, doc.id, doc.revision, r.page.title, r.file });
         }
-        const body = try embedImages(io, arena, ws.root, r.file, r.body);
-        try write(io, arena, .{ .dir = out }, path, try layout.standalone(arena, r.page.title, body));
+        const body = try embedImages(arena, io, ws.root, r.file, r.body);
+        try write(arena, io, .{ .dir = out }, path, try layout.standalone(arena, r.page.title, body));
         written += 1;
     }
-    if (controlled) try write(io, arena, .{ .dir = out }, "documents.tsv", try arena.print("file\tdocument\trevision\ttitle\tsource\n{s}", .{listed.items}));
+    if (controlled) try write(arena, io, .{ .dir = out }, "documents.tsv", try arena.print("file\tdocument\trevision\ttitle\tsource\n{s}", .{listed.items}));
     return written;
 }
 
@@ -89,15 +89,15 @@ fn safeName(arena: std.mem.Allocator, s: []const u8) ![]const u8 {
 
 /// Every document and item file of `ws` as HTML; the files of the
 /// sources are copied to `out` when there is one
-fn renderAll(io: Io, arena: std.mem.Allocator, ws: *Workspace, ctx: markdown.Context, out: ?Out) ![]const Rendered {
+fn renderAll(arena: std.mem.Allocator, io: Io, ws: *Workspace, ctx: markdown.Context, out: ?Out) ![]const Rendered {
     var rendered: std.ArrayList(Rendered) = .empty;
     for (ws.project.sources) |source| {
         // a source that cannot be read was reported when the items were
-        const listed = files.list(io, arena, ws.root, source.path, &.{".md"}) catch continue;
+        const listed = files.list(arena, io, ws.root, source.path, &.{".md"}) catch continue;
         const paths = if (source.order_by) |attribute| try order.sortFiles(arena, &ws.graph, listed, attribute) else listed;
         for (paths) |file| {
             if (source.kind == .items and !markdown.fileIncluded(ctx, file)) continue;
-            const text = try files.readOrWarn(io, arena, ws.root, file, .limited(1 << 26), &ws.report, "it is not rendered") orelse continue;
+            const text = try files.readOrWarn(arena, io, ws.root, file, .limited(1 << 26), &ws.report, "it is not rendered") orelse continue;
             var doc: html.Document = .{ .arena = arena, .options = .{ .md_links_to_html = true } };
             var title: []const u8 = Io.Dir.path.basenamePosix(file);
             switch (source.kind) {
@@ -118,13 +118,13 @@ fn renderAll(io: Io, arena: std.mem.Allocator, ws: *Workspace, ctx: markdown.Con
             if (doc.title) |t| title = try plain(arena, t);
             try rendered.append(arena, .{ .file = file, .page = .{ .path = try htmlPath(arena, file), .title = title }, .body = doc.out.items });
         }
-        if (out) |dir| try copyAssets(io, arena, ws, source.path, dir);
+        if (out) |dir| try copyAssets(arena, io, ws, source.path, dir);
     }
     // the plan's TaskJuggler reports (#482): pages, and their tables as CSV
     const before: Before = .{ .io = io, .arena = arena, .out = out };
     for (try tj_report.outputs(arena, &ws.graph, ctx.planning, before.earlier())) |o| {
         if (!o.page) {
-            if (out) |dir| try write(io, arena, dir, o.path, o.text);
+            if (out) |dir| try write(arena, io, dir, o.path, o.text);
             continue;
         }
         var doc: html.Document = .{ .arena = arena, .options = .{ .md_links_to_html = true } };
@@ -138,7 +138,7 @@ fn renderAll(io: Io, arena: std.mem.Allocator, ws: *Workspace, ctx: markdown.Con
 /// `body` with each image of a relative address put in it, as a `data:`
 /// address, so that the file stands alone; an image that cannot be read,
 /// or is outside the root, is left as it is (#505)
-fn embedImages(io: Io, arena: std.mem.Allocator, root: Io.Dir, file: []const u8, body: []const u8) ![]const u8 {
+fn embedImages(arena: std.mem.Allocator, io: Io, root: Io.Dir, file: []const u8, body: []const u8) ![]const u8 {
     var out: std.ArrayList(u8) = .empty;
     var rest = body;
     const tag = "<img src=\"";
@@ -150,7 +150,7 @@ fn embedImages(io: Io, arena: std.mem.Allocator, root: Io.Dir, file: []const u8,
         const kind = mimeOf(src);
         const embedded = if (kind == null or std.mem.findScalar(u8, src, ':') != null or std.mem.startsWith(u8, src, "/")) null else blk: {
             const path = try fromRoot(arena, Io.Dir.path.dirnamePosix(file) orelse ".", src) orelse break :blk null;
-            if (!try files.staysInside(io, arena, root, path)) break :blk null;
+            if (!try files.staysInside(arena, io, root, path)) break :blk null;
             const data = root.readFileAlloc(io, path, arena, .limited(1 << 26)) catch break :blk null;
             const encoded = try arena.alloc(u8, std.base64.standard.Encoder.calcSize(data.len));
             break :blk try arena.print("data:{s};base64,{s}", .{ kind.?, std.base64.standard.Encoder.encode(encoded, data) });
@@ -221,7 +221,7 @@ const Before = struct {
     }
 };
 
-fn write(io: Io, arena: std.mem.Allocator, out: Out, path: []const u8, data: []const u8) !void {
+fn write(arena: std.mem.Allocator, io: Io, out: Out, path: []const u8, data: []const u8) !void {
     switch (out) {
         .dir => |dir| {
             if (Io.Dir.path.dirnamePosix(path)) |parent| try dir.createDirPath(io, parent);
@@ -245,11 +245,11 @@ fn plain(arena: std.mem.Allocator, s: []const u8) ![]const u8 {
     return out.items;
 }
 
-fn copyAssets(io: Io, arena: std.mem.Allocator, ws: *Workspace, dir: []const u8, out: Out) !void {
-    const paths = files.list(io, arena, ws.root, dir, &assets) catch return;
+fn copyAssets(arena: std.mem.Allocator, io: Io, ws: *Workspace, dir: []const u8, out: Out) !void {
+    const paths = files.list(arena, io, ws.root, dir, &assets) catch return;
     for (paths) |file| {
-        const data = try files.readOrWarn(io, arena, ws.root, file, .limited(1 << 28), &ws.report, "it is not copied to the site") orelse continue;
-        try write(io, arena, out, file, data);
+        const data = try files.readOrWarn(arena, io, ws.root, file, .limited(1 << 28), &ws.report, "it is not copied to the site") orelse continue;
+        try write(arena, io, out, file, data);
     }
 }
 

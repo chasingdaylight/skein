@@ -25,8 +25,8 @@ const Workspace = @import("Workspace.zig");
 const csv = @import("../import/csv.zig");
 const write = @import("../toml/write.zig");
 
-pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Import) !Workspace.Outcome {
-    return importRows(io, arena, options, "csv", csvRows);
+pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Import) !Workspace.Outcome {
+    return importRows(arena, io, options, "csv", csvRows);
 }
 
 /// What a file's reader gives: its rows, the first naming the columns, or
@@ -45,8 +45,8 @@ fn csvRows(arena: std.mem.Allocator, text: []const u8, file: []const u8) std.mem
 
 /// The import of the rows `reader` reads from the file of `options`, as
 /// for CSV; `format` names the import in messages
-pub fn importRows(io: Io, arena: std.mem.Allocator, options: cli.Import, format: []const u8, reader: Reader) !Workspace.Outcome {
-    return importFrom(io, arena, options, format, .{ .file = reader });
+pub fn importRows(arena: std.mem.Allocator, io: Io, options: cli.Import, format: []const u8, reader: Reader) !Workspace.Outcome {
+    return importFrom(arena, io, options, format, .{ .file = reader });
 }
 
 /// Where the rows come from: a file `options` names, read by a reader, or
@@ -63,7 +63,7 @@ pub fn needs(arena: std.mem.Allocator, options: cli.Import, format: []const u8) 
     return null;
 }
 
-pub fn importFrom(io: Io, arena: std.mem.Allocator, options: cli.Import, format: []const u8, from: Source) !Workspace.Outcome {
+pub fn importFrom(arena: std.mem.Allocator, io: Io, options: cli.Import, format: []const u8, from: Source) !Workspace.Outcome {
     const type_name = options.item_type orelse return fail(arena, "import {s}: name the item type with --type", .{format});
     const to = std.mem.trimEnd(u8, options.to orelse return fail(arena, "import {s}: name the directory for the items with --to", .{format}), "/");
     if (!Schema.names.valid(type_name)) return fail(arena, "'{s}' cannot be an item type: {s}", .{ type_name, Schema.names.rule });
@@ -74,7 +74,7 @@ pub fn importFrom(io: Io, arena: std.mem.Allocator, options: cli.Import, format:
     var root = try Io.Dir.cwd().openDir(io, root_path, .{});
     defer root.close(io);
     var report: Report = .{ .arena = arena };
-    const project = try Project.load(io, arena, root, &report);
+    const project = try Project.load(arena, io, root, &report);
 
     const file, const read = switch (from) {
         .file => |reader| blk: {
@@ -161,16 +161,16 @@ pub fn importFrom(io: Io, arena: std.mem.Allocator, options: cli.Import, format:
         try dir.writeFile(io, .{ .sub_path = try arena.print("{s}.md", .{id}), .data = out.items });
     }
 
-    try addSource(io, arena, root, &project, to, type_name);
+    try addSource(arena, io, root, &project, to, type_name);
     const n = ids.items.len;
     return .{ .text = try arena.print("skein: imported {d} item{s} of type {s} into {s}\n       Run 'skein check'.\n", .{ n, if (n == 1) "" else "s", type_name, to }) };
 }
 
 /// Adds `to`, a directory of item files of `type_name`, to the project's
 /// sources unless it is one
-pub fn addSource(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Project, to: []const u8, type_name: []const u8) !void {
+pub fn addSource(arena: std.mem.Allocator, io: Io, root: Io.Dir, project: *const Project, to: []const u8, type_name: []const u8) !void {
     for (project.sources) |source| if (std.mem.eql(u8, source.path, to)) return;
-    const before = try file_reads.readOrEmpty(io, arena, root, Project.config_file, .limited(1 << 24));
+    const before = try file_reads.readOrEmpty(arena, io, root, Project.config_file, .limited(1 << 24));
     const gap: []const u8 = if (before.len == 0 or std.mem.endsWith(u8, before, "\n\n")) "" else if (std.mem.endsWith(u8, before, "\n")) "\n" else "\n\n";
     try root.createDirPath(io, Project.dir_name);
     try root.writeFile(io, .{

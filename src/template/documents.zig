@@ -28,7 +28,7 @@ pub fn pathOf(arena: std.mem.Allocator, dir: []const u8, f: Template.File) std.m
 /// The directory the project keeps the documents of the template `name` in:
 /// its documents, or the former `docs/` when it names no place and has some
 /// of them there and none in its documents
-pub fn dirOf(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Project, name: []const u8) std.mem.Allocator.Error![]const u8 {
+pub fn dirOf(arena: std.mem.Allocator, io: Io, root: Io.Dir, project: *const Project, name: []const u8) std.mem.Allocator.Error![]const u8 {
     if (project.documents_given) return project.documents;
     const skeletons = try Template.filesOf(arena, name, prefix);
     var old = false;
@@ -46,8 +46,8 @@ fn exists(io: Io, root: Io.Dir, path: []const u8) bool {
 
 /// Writes the skeletons of `u` that the project has not, where it keeps
 /// that template's documents, with its options; the number written
-pub fn write(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Project, u: use.Use) !usize {
-    const dir = try dirOf(io, arena, root, project, u.name);
+pub fn write(arena: std.mem.Allocator, io: Io, root: Io.Dir, project: *const Project, u: use.Use) !usize {
+    const dir = try dirOf(arena, io, root, project, u.name);
     var written: usize = 0;
     for (try Template.filesOf(arena, u.name, prefix)) |f| {
         const path = try pathOf(arena, dir, f);
@@ -59,10 +59,10 @@ pub fn write(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Pro
 /// Warns of templates whose documents are still in the former `docs/`, and
 /// of each template brought along none of whose skeletons is in the
 /// project, as when an option has just brought it
-pub fn check(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Project, report: *Report) std.mem.Allocator.Error!void {
+pub fn check(arena: std.mem.Allocator, io: Io, root: Io.Dir, project: *const Project, report: *Report) std.mem.Allocator.Error!void {
     var moved: std.ArrayList([]const u8) = .empty;
     for (project.templates) |u| {
-        const dir = try dirOf(io, arena, root, project, u.name);
+        const dir = try dirOf(arena, io, root, project, u.name);
         if (!project.documents_given and std.mem.eql(u8, dir, former)) {
             try moved.append(arena, u.name);
             continue;

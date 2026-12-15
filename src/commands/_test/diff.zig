@@ -27,7 +27,7 @@ const Repo = struct {
     }
 
     fn git(self: *Repo, args: []const []const u8) !void {
-        if (try git_program.output(testing.io, self.arena.allocator(), self.tmp.dir, args) == null) return error.GitFailed;
+        if (try git_program.output(self.arena.allocator(), testing.io, self.tmp.dir, args) == null) return error.GitFailed;
     }
 
     fn write(self: *Repo, path: []const u8, data: []const u8) !void {
@@ -41,7 +41,7 @@ const Repo = struct {
     }
 
     fn run(self: *Repo, options: struct { revisions: []const []const u8 = &.{}, impact: bool = false, json: bool = false, markdown: bool = false }) ![]const u8 {
-        const out = try diff.run(testing.io, self.arena.allocator(), .{
+        const out = try diff.run(self.arena.allocator(), testing.io, .{
             .common = .{ .root = self.root },
             .revisions = options.revisions,
             .impact = options.impact,
@@ -85,7 +85,7 @@ const Repo = struct {
             \\Rests on the case above.
         );
         try self.write("tests/token.zig", "// spec: lex.token\n");
-        _ = try review.run(testing.io, self.arena.allocator(), .{ .common = .{ .root = self.root }, .all = true }, .from);
+        _ = try review.run(self.arena.allocator(), testing.io, .{ .common = .{ .root = self.root }, .all = true }, .from);
         try self.commit("first");
     }
 

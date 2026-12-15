@@ -38,7 +38,7 @@ pub const Link = struct {
 
 /// The links of the file; none where there is none. A file that is no
 /// record is reported
-pub fn load(io: Io, arena: Allocator, root: Io.Dir, report: *Report) Allocator.Error!JournalLinks {
+pub fn load(arena: Allocator, io: Io, root: Io.Dir, report: *Report) Allocator.Error!JournalLinks {
     var out: JournalLinks = .{};
     const text = root.readFileAlloc(io, file, arena, .limited(1 << 24)) catch return out;
     var diag: toml.Diagnostic = .{};
@@ -91,7 +91,7 @@ pub fn add(self: *JournalLinks, arena: Allocator, link: Link) Allocator.Error!vo
 }
 
 /// Writes the file; with no links it is deleted
-pub fn save(self: *const JournalLinks, io: Io, arena: Allocator, root: Io.Dir) !void {
+pub fn save(self: *const JournalLinks, arena: Allocator, io: Io, root: Io.Dir) !void {
     var lines: std.ArrayList([]const u8) = .empty;
     for (self.links.items) |l| {
         try lines.append(arena, try arena.print("\"{s}\".\"{s}\" = {{ author = {s}, task = {s}, entry = {s} }}\n", .{
@@ -100,7 +100,7 @@ pub fn save(self: *const JournalLinks, io: Io, arena: Allocator, root: Io.Dir) !
             try write.string(arena, l.entry),
         }));
     }
-    try record_files.write(io, arena, root, file, header, lines.items);
+    try record_files.write(arena, io, root, file, header, lines.items);
 }
 
 /// What tells an entry from the others of its task: its date, time and headline (`2027-03-05 14:00 Started`)
@@ -119,9 +119,9 @@ test "links are written as sorted lines and read back" {
     var j: JournalLinks = .{};
     try j.add(a, .{ .issue = "example/plan#12", .created = "2027-03-05T14:00:00Z", .author = "ann", .task = "rel.design", .entry = "2027-03-05 14:00 Said \"go\"" });
     try j.add(a, .{ .issue = "example/plan#3", .created = "2027-03-01T09:00:00Z", .author = "bob", .task = "rel", .entry = "2027-03-01 09:00 Begun" });
-    try j.save(testing.io, a, tmp.dir);
+    try j.save(a, testing.io, tmp.dir);
     var report: Report = .{ .arena = a };
-    const again = try load(testing.io, a, tmp.dir, &report);
+    const again = try load(a, testing.io, tmp.dir, &report);
     try testing.expect(report.ok());
     try testing.expectEqual(2, again.links.items.len);
     try testing.expect(again.hasEntry("rel.design", "2027-03-05 14:00 Said \"go\""));

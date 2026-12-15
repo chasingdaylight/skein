@@ -21,12 +21,12 @@ const new_plan = @import("new_plan.zig");
 const toml_write = @import("../toml/write.zig");
 const tj_write = @import("../taskjuggler/write.zig");
 
-pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Import) !Workspace.Outcome {
+pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Import) !Workspace.Outcome {
     const root_path = Io.Dir.cwd().realPathFileAlloc(io, options.common.root, arena) catch return fail(arena, "cannot find the directory '{s}'", .{options.common.root});
     var root = try Io.Dir.cwd().openDir(io, root_path, .{});
     defer root.close(io);
     var report: Report = .{ .arena = arena };
-    var project = try Project.load(io, arena, root, &report);
+    var project = try Project.load(arena, io, root, &report);
 
     const path = try inProject(arena, root_path, options.paths[0]) orelse return fail(arena, "{s} is not in the project: copy it, and the files it includes, into the project first", .{options.paths[0]});
     if (project.schedule_file) |had| if (!std.mem.eql(u8, had, path) and !options.replace)
@@ -88,7 +88,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Import) !Workspace.Out
         try root.createDirPath(io, Project.dir_name ++ "/types");
         try root.writeFile(io, .{ .sub_path = try arena.print("{s}/types/{s}.toml", .{ Project.dir_name, name }), .data = "[planning]\n" });
     }
-    const config = try file_reads.readOrEmpty(io, arena, root, Project.config_file, .limited(1 << 24));
+    const config = try file_reads.readOrEmpty(arena, io, root, Project.config_file, .limited(1 << 24));
     try root.createDirPath(io, Project.dir_name);
     try root.writeFile(io, .{ .sub_path = Project.config_file, .data = try config_key.set(arena, config, "schedule", "file", try toml_write.string(arena, path)) });
 

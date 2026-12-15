@@ -133,18 +133,18 @@ pub fn person(self: *const Resources, handle: []const u8) ?*const Person {
 }
 
 /// The resources of the project; null when it has no resources file
-pub fn load(io: Io, arena: std.mem.Allocator, root: Io.Dir, report: *Report) std.mem.Allocator.Error!?Resources {
+pub fn load(arena: std.mem.Allocator, io: Io, root: Io.Dir, report: *Report) std.mem.Allocator.Error!?Resources {
     root.access(io, file, .{}) catch return null;
-    const table = try Project.readToml(io, arena, root, file, report) orelse return .{};
+    const table = try Project.readToml(arena, io, root, file, report) orelse return .{};
     return try fromTable(arena, table, file, report);
 }
 
 /// The resources of the project `ws`: its own file, else those of its
 /// planning repository (`[planning] repository`), which shares its people
 /// and calendar; null when neither has any
-pub fn of(io: Io, arena: std.mem.Allocator, ws: *const Workspace, report: *Report) std.mem.Allocator.Error!?Resources {
+pub fn of(arena: std.mem.Allocator, io: Io, ws: *const Workspace, report: *Report) std.mem.Allocator.Error!?Resources {
     if (ws.graph.plan) |*plan| return try fromPlan(arena, plan);
-    if (try load(io, arena, ws.root, report)) |own| return own;
+    if (try load(arena, io, ws.root, report)) |own| return own;
     const name = ws.project.planning_repository orelse return null;
     const member = ws.network.member(name) orelse return null;
     const text = member.resources orelse return null;

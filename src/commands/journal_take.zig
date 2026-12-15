@@ -19,7 +19,7 @@ const edit = @import("../taskjuggler/edit/edit.zig");
 const journal = @import("journal.zig");
 const plan_task = @import("../edit/plan_task.zig");
 
-pub fn run(io: Io, arena: std.mem.Allocator, r: journal.Run) !Workspace.Outcome {
+pub fn run(arena: std.mem.Allocator, io: Io, r: journal.Run) !Workspace.Outcome {
     var files: Files = .{ .io = io, .root = r.ws.root };
     const opened = try files.open(arena, r.plan_file) orelse return journal.misuse(arena, "cannot read the plan {s}", .{r.plan_file});
     var changes: std.ArrayList(edit.Change) = .empty;
@@ -27,7 +27,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, r: journal.Run) !Workspace.Outcome 
     var taken: usize = 0;
     var left: usize = 0;
     targets: for (r.targets) |t| {
-        const issue = try Mirror.issue(io, arena, r.ws.root, t.ref) orelse {
+        const issue = try Mirror.issue(arena, io, r.ws.root, t.ref) orelse {
             try out.print(arena, "{s}: not in the mirror ('skein mirror' copies the forge's issues); {s} takes nothing from it\n", .{ t.issue, t.task.id });
             left += 1;
             continue;
@@ -71,8 +71,8 @@ pub fn run(io: Io, arena: std.mem.Allocator, r: journal.Run) !Workspace.Outcome 
             .ok => |f| f,
             .refused => |why| return .{ .text = try arena.print("{s}skein: {s}; nothing taken\n", .{ out.items, why }), .status = .problems },
         };
-        if (try plan_task.write(io, arena, r.ws, written)) |why| return .{ .text = try arena.print("{s}skein: {s}; nothing taken\n", .{ out.items, why }), .status = .problems };
-        try r.links.save(io, arena, r.ws.root);
+        if (try plan_task.write(arena, io, r.ws, written)) |why| return .{ .text = try arena.print("{s}skein: {s}; nothing taken\n", .{ out.items, why }), .status = .problems };
+        try r.links.save(arena, io, r.ws.root);
     }
     try out.print(arena, "skein: {d} comment{s} {s} as entries of the journal, {d} not\n", .{ taken, if (taken == 1) "" else "s", if (r.dry_run) "would be taken" else "taken", left });
     return .{ .text = out.items, .status = if (left > 0) .problems else .ok };

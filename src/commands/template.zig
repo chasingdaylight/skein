@@ -8,11 +8,11 @@ const Workspace = @import("Workspace.zig");
 const cli = @import("../cli.zig");
 const template_documents = @import("../template/documents.zig");
 
-pub fn run(io: std.Io, arena: std.mem.Allocator, options: cli.TemplateCommand) !Workspace.Outcome {
+pub fn run(arena: std.mem.Allocator, io: std.Io, options: cli.TemplateCommand) !Workspace.Outcome {
     var out: std.ArrayList(u8) = .empty;
     switch (options.what) {
-        .eject => return eject(io, arena, options),
-        .documents => return documents(io, arena, options),
+        .eject => return eject(arena, io, options),
+        .documents => return documents(arena, io, options),
         .list => for (try Template.names(arena)) |name| {
             try out.print(arena, "{s}  {s}\n", .{ name, (try Template.info(arena, name)).description });
         },
@@ -51,9 +51,9 @@ pub fn run(io: std.Io, arena: std.mem.Allocator, options: cli.TemplateCommand) !
 /// into its `.skein/`, as its options make them, to be changed freely:
 /// the project's own files replace the template's. A file the project has
 /// already is left as it is.
-fn eject(io: std.Io, arena: std.mem.Allocator, options: cli.TemplateCommand) !Workspace.Outcome {
+fn eject(arena: std.mem.Allocator, io: std.Io, options: cli.TemplateCommand) !Workspace.Outcome {
     const name = options.name orelse return misuse(arena, "template eject takes the name of a template", .{});
-    var ws = switch (try Workspace.open(io, arena, options.common)) {
+    var ws = switch (try Workspace.open(arena, io, options.common)) {
         .ok => |ws| ws,
         .failed => |outcome| return outcome,
     };
@@ -85,8 +85,8 @@ fn eject(io: std.Io, arena: std.mem.Allocator, options: cli.TemplateCommand) !Wo
 
 /// Writes the document skeletons of every template in use, brought along
 /// ones too, that are not in the project's documents yet
-fn documents(io: std.Io, arena: std.mem.Allocator, options: cli.TemplateCommand) !Workspace.Outcome {
-    var ws = switch (try Workspace.open(io, arena, options.common)) {
+fn documents(arena: std.mem.Allocator, io: std.Io, options: cli.TemplateCommand) !Workspace.Outcome {
+    var ws = switch (try Workspace.open(arena, io, options.common)) {
         .ok => |ws| ws,
         .failed => |outcome| return outcome,
     };
@@ -95,7 +95,7 @@ fn documents(io: std.Io, arena: std.mem.Allocator, options: cli.TemplateCommand)
     var out: std.ArrayList(u8) = .empty;
     var total: usize = 0;
     for (ws.project.templates) |u| {
-        const n = try template_documents.write(io, arena, ws.root, &ws.project, u);
+        const n = try template_documents.write(arena, io, ws.root, &ws.project, u);
         total += n;
         if (n > 0) try out.print(arena, "skein: {d} document{s} of {s}{s}\n", .{ n, if (n == 1) "" else "s", u.name, if (u.brought_by) |b| try arena.print(", which {s} brings along", .{b}) else "" });
     }

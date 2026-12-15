@@ -28,8 +28,8 @@ const schedule = @import("../planning/schedule.zig");
 const scenario_schedules = @import("../planning/scenario_schedules.zig");
 const stored = @import("../planning/stored.zig");
 
-pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Schedule) !Workspace.Outcome {
-    var ws = switch (try Workspace.open(io, arena, options.common)) {
+pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Schedule) !Workspace.Outcome {
+    var ws = switch (try Workspace.open(arena, io, options.common)) {
         .ok => |ws| ws,
         .failed => |outcome| return outcome,
     };
@@ -40,20 +40,20 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Schedule) !Workspace.O
         const date = if (options.as_of) |text| approve.parseDate(text) orelse return .{ .text = try arena.print("skein: '{s}' is no date; write it like 2027-03-01\n", .{text}), .status = .misuse } else approve.today(io);
         const text = try arena.print("{d:0>4}-{d:0>2}-{d:0>2}", .{ date.year, date.month, date.day });
         // a date in the configuration, so that the same files give the same schedule
-        const config = try file_reads.readOrEmpty(io, arena, ws.root, Project.config_file, .limited(1 << 24));
+        const config = try file_reads.readOrEmpty(arena, io, ws.root, Project.config_file, .limited(1 << 24));
         try ws.root.writeFile(io, .{ .sub_path = Project.config_file, .data = try config_key.set(arena, config, "schedule", "as_of", text) });
         ws.project.schedule_as_of = day.fromCivil(date.year, date.month, date.day);
         set_day = text;
     }
     const before = ws.report.problems.items.len;
-    const resources = try Resources.of(io, arena, &ws, &ws.report);
+    const resources = try Resources.of(arena, io, &ws, &ws.report);
     if (ws.report.problems.items.len > before) return ws.problems();
     const all: *const Resources = if (resources) |*r| r else &Resources.none;
 
-    const works = (try planning_forge.collect(io, arena, ws.root, &ws.project, &ws.graph, options.common.offline)).works;
+    const works = (try planning_forge.collect(arena, io, ws.root, &ws.project, &ws.graph, options.common.offline)).works;
     if (works.len == 0) return .{ .text = try arena.print("skein: there are no work items: no item type has [planning]\n", .{}), .status = .misuse };
-    const entries = try schedule.compute(arena, works, all, try tracking.settings(io, arena, ws.root, &ws.project));
-    const others = try scenario_schedules.others(io, arena, ws.root, &ws.project, &ws.graph, options.common.offline);
+    const entries = try schedule.compute(arena, works, all, try tracking.settings(arena, io, ws.root, &ws.project));
+    const others = try scenario_schedules.others(arena, io, ws.root, &ws.project, &ws.graph, options.common.offline);
     const first = if (ws.graph.plan) |*p| p.model.scenario else "";
 
     var out: std.ArrayList(u8) = .empty;
@@ -104,7 +104,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Schedule) !Workspace.O
     }
     try out.print(arena, "; wrote {s}\n", .{try std.mem.join(arena, ", ", files.items)});
     if (options.baseline orelse ws.project.schedule_baseline) |name| {
-        const result = try earnedOf(io, arena, &ws, works, all, name, options.common.offline) orelse return noBaseline(arena, name);
+        const result = try earnedOf(arena, io, &ws, works, all, name, options.common.offline) orelse return noBaseline(arena, name);
         if (options.json) return .{ .text = try earned_report.json(arena, result, name, all.currency) };
         try out.appendSlice(arena, try earned_report.text(arena, result, name, all.currency));
     } else if (options.json) return .{ .text = "skein: --json gives earned value, which takes a baseline: --baseline NAME or [schedule] baseline\n", .status = .misuse };
@@ -116,10 +116,10 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Schedule) !Workspace.O
 
 /// Earned value against the baseline `name` as of the plan's day, else
 /// today; null when there is no such baseline
-pub fn earnedOf(io: Io, arena: std.mem.Allocator, ws: *Workspace, works: []const Work, all: *const Resources, name: []const u8, offline: bool) !?earned.Result {
+pub fn earnedOf(arena: std.mem.Allocator, io: Io, ws: *Workspace, works: []const Work, all: *const Resources, name: []const u8, offline: bool) !?earned.Result {
     const as_of = ws.project.schedule_as_of orelse if (ws.project.schedule_now) |m| Clock.dayOf(m) else todayOf(io);
-    const base = try baseline_schedule.load(io, arena, ws.root, &ws.project, &ws.graph, offline, name) orelse return null;
-    const logged = (try Time.load(io, arena, ws.root, &ws.report)).all.items;
+    const base = try baseline_schedule.load(arena, io, ws.root, &ws.project, &ws.graph, offline, name) orelse return null;
+    const logged = (try Time.load(arena, io, ws.root, &ws.report)).all.items;
     const spent = try earned.spentOf(arena, works, logged, .{ .slot = ws.project.schedule_slot }, &all.calendar);
     return try earned.compute(arena, .{ .works = works, .base = base, .spent = spent, .people = all.people, .calendar = &all.calendar, .as_of = as_of });
 }

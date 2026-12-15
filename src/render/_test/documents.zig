@@ -55,7 +55,7 @@ test "an image outside the root is not put in the document (#505)" {
     try write(tmp.dir, "secret.png", "not for the document");
     const root = try tmp.dir.realPathFileAlloc(testing.io, "p", a);
     const out_dir = try a.print("{s}/docs", .{root});
-    _ = try render.run(testing.io, a, .{ .common = .{ .root = root }, .out = out_dir, .format = .document });
+    _ = try render.run(a, testing.io, .{ .common = .{ .root = root }, .out = out_dir, .format = .document });
     const doc = try tmp.dir.readFileAlloc(testing.io, "p/docs/spec/a.html", a, .limited(1 << 20));
     try has(doc, "<img src=\"data:image/svg+xml;base64,PHN2Zy8+\" alt=\"in\">");
     try has(doc, "<img src=\"../../secret.png\" alt=\"out\">");
@@ -85,7 +85,7 @@ test "a profile leaves out the items outside it, and the links to them" {
     try project(tmp.dir);
     const root = try tmp.dir.realPathFileAlloc(testing.io, ".", a);
 
-    _ = try render.run(testing.io, a, .{ .common = .{ .root = root }, .out = try a.print("{s}/md", .{root}), .profile = "s0" });
+    _ = try render.run(a, testing.io, .{ .common = .{ .root = root }, .out = try a.print("{s}/md", .{root}), .profile = "s0" });
     const md = try tmp.dir.readFileAlloc(testing.io, "md/spec/lex.md", a, .limited(1 << 20));
     // the item outside the profile is gone with its lines and its part; a reference to it is its ID
     try hasNot(md, "Later, in two lines");
@@ -101,7 +101,7 @@ test "a profile leaves out the items outside it, and the links to them" {
     try testing.expectError(error.FileNotFound, tmp.dir.access(testing.io, "md/requirements/SRS-002.md", .{}));
     try tmp.dir.access(testing.io, "md/requirements/SRS-001.md", .{});
 
-    const outcome = try render.run(testing.io, a, .{ .common = .{ .root = root }, .out = "x", .profile = "nope" });
+    const outcome = try render.run(a, testing.io, .{ .common = .{ .root = root }, .out = "x", .profile = "nope" });
     try testing.expectEqualStrings("skein: there is no profile 'nope'\n", outcome.text);
 }
 
@@ -115,7 +115,7 @@ test "each document as one file of its own, its images in it" {
     const root = try tmp.dir.realPathFileAlloc(testing.io, ".", a);
 
     const out_dir = try a.print("{s}/docs", .{root});
-    const outcome = try render.run(testing.io, a, .{ .common = .{ .root = root }, .out = out_dir, .format = .document });
+    const outcome = try render.run(a, testing.io, .{ .common = .{ .root = root }, .out = out_dir, .format = .document });
     try testing.expectEqualStrings(try a.print("skein: 3 documents rendered to {s}\n", .{out_dir}), outcome.text);
     const doc = try tmp.dir.readFileAlloc(testing.io, "docs/spec/lex.html", a, .limited(1 << 20));
     try has(doc, "<title>Lexical</title>");

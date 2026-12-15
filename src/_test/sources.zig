@@ -42,8 +42,8 @@ test "a source inside another, or naming one of its files, holds its own files" 
     try write(tmp.dir, "spec/proposals/0002-x.md", "+++\nid = \"P-0002\"\n+++\nA proposal.\n");
 
     var report: Report = .{ .arena = a };
-    const project = try Project.load(testing.io, a, tmp.dir, &report);
-    const graph = try Graph.load(testing.io, a, tmp.dir, &project, &report);
+    const project = try Project.load(a, testing.io, tmp.dir, &report);
+    const graph = try Graph.load(a, testing.io, tmp.dir, &project, &report);
     try testing.expectEqualStrings("", try report.render(a));
     try testing.expectEqual(3, graph.items.len);
     try testing.expectEqualStrings("lex.a", graph.items[0].id);

@@ -35,15 +35,15 @@ pub const State = struct {
 pub fn state(arena: Allocator, c: *Context, ws: *const Workspace) !State {
     const w = ws.project.workflow;
     const io = c.main.io;
-    const branch = try changes.current(io, arena, c.main.root);
+    const branch = try changes.current(arena, io, c.main.root);
     const start = c.main.start_branch;
-    const target = w.branch orelse if (start) |b| (if (changes.changeOf(b)) |n| try changes.targetOf(io, arena, c.main.root, n) else b) else null;
+    const target = w.branch orelse if (start) |b| (if (changes.changeOf(b)) |n| try changes.targetOf(arena, io, c.main.root, n) else b) else null;
     return .{
         .mode = w.mode(ws.project.forge != null),
         .target = target,
         .branch = branch,
         .change = c.people.changeOf(c.login()),
-        .changes = if (target != null and branch != null) try changes.list(io, arena, c.main.root, target.?) else &.{},
+        .changes = if (target != null and branch != null) try changes.list(arena, io, c.main.root, target.?) else &.{},
         .forge = ws.project.forge != null,
         .user = if (c.user) |u| u.login else null,
     };
@@ -92,7 +92,7 @@ pub fn after(arena: Allocator, c: *Context, st: State, files: []const []const u8
     saved.change = if (st.mode == .commit) null else st.change;
     saved.branch = if (saved.change) |name| try changes.branchOf(arena, name) else st.target;
     const author = if (c.user) |u| try u.author(arena) else null;
-    switch (try changes.commit(c.site.io, arena, c.site.root, files, message, author)) {
+    switch (try changes.commit(arena, c.site.io, c.site.root, files, message, author)) {
         .commit => |id| saved.commit = id,
         .unchanged => {},
         .failed => |why| {
@@ -100,7 +100,7 @@ pub fn after(arena: Allocator, c: *Context, st: State, files: []const []const u8
             return saved;
         },
     }
-    if (st.mode == .commit) if (try worktrees.push(c.main.io, arena, c.main.root, st.target.?)) |why| {
+    if (st.mode == .commit) if (try worktrees.push(arena, c.main.io, c.main.root, st.target.?)) |why| {
         saved.warning = try arena.print("committed, and not pushed: {s}", .{why});
     };
     return saved;
@@ -119,8 +119,8 @@ pub fn change(arena: Allocator, c: *Context, ws: *const Workspace, value: json.V
     const name = field(value, "name");
     const eql = std.mem.eql;
     if (eql(u8, action, "start")) {
-        if (try worktrees.pull(io, arena, root, target)) |why| return .{ .failed = try arena.print("{s} could not be brought up to date first: {s}", .{ target, why }) };
-        const done = try worktrees.start(io, arena, root, target, name, c.login());
+        if (try worktrees.pull(arena, io, root, target)) |why| return .{ .failed = try arena.print("{s} could not be brought up to date first: {s}", .{ target, why }) };
+        const done = try worktrees.start(arena, io, root, target, name, c.login());
         if (done == .ok) try c.people.setChange(c.login(), name);
         return done;
     }
@@ -129,7 +129,7 @@ pub fn change(arena: Allocator, c: *Context, ws: *const Workspace, value: json.V
             try c.people.setChange(c.login(), null);
             return .{ .ok = try arena.print("back on {s}", .{target}) };
         }
-        return switch (try worktrees.open(io, arena, root, name)) {
+        return switch (try worktrees.open(arena, io, root, name)) {
             .ok => blk: {
                 try c.people.setChange(c.login(), name);
                 break :blk .{ .ok = try arena.print("opened the change {s}", .{name}) };
@@ -143,20 +143,20 @@ pub fn change(arena: Allocator, c: *Context, ws: *const Workspace, value: json.V
     c.sites.drop(name);
     if (eql(u8, action, "abandon")) {
         c.people.closeChange(name);
-        return worktrees.abandon(io, arena, root, name);
+        return worktrees.abandon(arena, io, root, name);
     }
     if (eql(u8, action, "merge")) {
         if (st.mode == .@"pull-request") return .{ .failed = "skein serve: this project's changes are merged on the forge: propose it" };
-        const done = try worktrees.merge(io, arena, root, target, name);
+        const done = try worktrees.merge(arena, io, root, target, name);
         if (done == .failed) return done;
         c.people.closeChange(name);
-        if (try worktrees.push(io, arena, root, target)) |why| return .{ .ok = try arena.print("{s}, and not pushed: {s}", .{ done.ok, why }) };
+        if (try worktrees.push(arena, io, root, target)) |why| return .{ .ok = try arena.print("{s}, and not pushed: {s}", .{ done.ok, why }) };
         return done;
     }
     if (eql(u8, action, "propose")) {
         const forge = ws.project.forge orelse return .{ .failed = "skein serve: the project names no forge to propose it on" };
         if (c.main.options.common.offline) return .{ .failed = "skein serve: proposing needs the forge: not with --offline" };
-        const done = try propose.propose(io, arena, root, &forge, target, name);
+        const done = try propose.propose(arena, io, root, &forge, target, name);
         if (done == .ok) c.people.closeChange(name);
         return done;
     }

@@ -79,7 +79,7 @@ fn call(s: *Server, a: Allocator, id: json.Value, params: json.Value) Error!void
     const name = if (params == .object) params.object.get("name") else null;
     if (name == null or name.? != .string) return s.fail(a, id, -32602, "tools/call: no name");
     const args = if (params == .object) params.object.get("arguments") orelse .null else .null;
-    const answer = tools.call(s.io, a, s.root, name.?.string, args) catch |e| switch (e) {
+    const answer = tools.call(a, s.io, s.root, name.?.string, args) catch |e| switch (e) {
         error.OutOfMemory => return error.OutOfMemory,
         else => tools.Answer{ .text = try a.print("{{\"error\":\"skein failed: {t}\"}}", .{e}), .is_error = true },
     };

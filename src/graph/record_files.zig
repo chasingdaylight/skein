@@ -47,7 +47,7 @@ fn contains(list: []const []const u8, s: []const u8) bool {
 
 /// Reads every record file under `dir`. Files that cannot be read or are
 /// no TOML are reported and left out.
-pub fn load(io: Io, arena: std.mem.Allocator, root: Io.Dir, dir: []const u8, report: *Report) std.mem.Allocator.Error![]const File {
+pub fn load(arena: std.mem.Allocator, io: Io, root: Io.Dir, dir: []const u8, report: *Report) std.mem.Allocator.Error![]const File {
     var out: std.ArrayList(File) = .empty;
     var d = root.openDir(io, dir, .{ .iterate = true }) catch return out.items;
     defer d.close(io);
@@ -85,7 +85,7 @@ pub fn load(io: Io, arena: std.mem.Allocator, root: Io.Dir, dir: []const u8, rep
 
 /// Writes `file` with `header` (a comment line) and `lines` (each with
 /// its line end), sorted, each once. With no lines the file is deleted.
-pub fn write(io: Io, arena: std.mem.Allocator, root: Io.Dir, file: []const u8, header: []const u8, lines: [][]const u8) !void {
+pub fn write(arena: std.mem.Allocator, io: Io, root: Io.Dir, file: []const u8, header: []const u8, lines: [][]const u8) !void {
     if (lines.len == 0) {
         root.deleteFile(io, file) catch |e| switch (e) {
             error.FileNotFound => {},

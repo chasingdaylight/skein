@@ -25,7 +25,7 @@ var later = false;
 
 /// #1 in milestone v1, due 2027-03-12, assigned to ann; later in v2, due
 /// in June, assigned to bob. #2 closed. #3 the forge cannot say anything of.
-fn fake(_: std.Io, _: std.mem.Allocator, _: *const Forge, r: Forge.Ref) anyerror!github.Answer {
+fn fake(_: std.mem.Allocator, _: std.Io, _: *const Forge, r: Forge.Ref) anyerror!github.Answer {
     return switch (r.number) {
         1 => if (later)
             .{ .found = .{ .title = "Parser", .open = true, .pull = false, .assignees = &.{"bob"}, .milestone = "v2", .due = "2027-06-30" } }
@@ -78,14 +78,14 @@ test "a baseline freezes the forge's values its plan uses, and an edition reads 
 
     // the forge changes; the edition of v1 still has what it said then
     later = true;
-    var snap = try history.snapshot(testing.io, a, repo.tmp.dir, "v1");
+    var snap = try history.snapshot(a, testing.io, repo.tmp.dir, "v1");
     defer snap.deinit();
-    var old = switch (try Workspace.open(testing.io, a, .{ .root = snap.path, .offline = true, .baseline = "v1" })) {
+    var old = switch (try Workspace.open(a, testing.io, .{ .root = snap.path, .offline = true, .baseline = "v1" })) {
         .ok => |w| w,
         .failed => return error.TestUnexpectedResult,
     };
     defer old.close();
-    const then = (try planning_forge.collect(testing.io, a, old.root, &old.project, &old.graph, true)).works;
+    const then = (try planning_forge.collect(a, testing.io, old.root, &old.project, &old.graph, true)).works;
     for (then) |w| {
         if (std.mem.eql(u8, w.id, "t.parser")) {
             try testing.expectEqualStrings("v1", w.milestone.?);
@@ -94,12 +94,12 @@ test "a baseline freezes the forge's values its plan uses, and an edition reads 
         if (std.mem.eql(u8, w.id, "t.checker")) try testing.expect(w.done);
     }
     // the project as it is now asks the forge
-    var now = switch (try Workspace.open(testing.io, a, .{ .root = repo.root })) {
+    var now = switch (try Workspace.open(a, testing.io, .{ .root = repo.root })) {
         .ok => |w| w,
         .failed => return error.TestUnexpectedResult,
     };
     defer now.close();
-    for ((try planning_forge.collect(testing.io, a, now.root, &now.project, &now.graph, false)).works) |w| {
+    for ((try planning_forge.collect(a, testing.io, now.root, &now.project, &now.graph, false)).works) |w| {
         if (std.mem.eql(u8, w.id, "t.parser")) try testing.expectEqualStrings("v2", w.milestone.?);
     }
 }

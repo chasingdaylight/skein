@@ -67,7 +67,7 @@ test "an export: the plan as scheduled, and a period's bookings" {
     const dir = r.tmp.dir;
     const root = try dir.realPathFileAlloc(testing.io, ".", a);
     const out = try std.Io.Dir.path.join(a, &.{ root, "out" });
-    try testing.expectEqual(.ok, (try render_command.run(testing.io, a, .{ .common = .{ .root = root }, .out = out })).status);
+    try testing.expectEqual(.ok, (try render_command.run(a, testing.io, .{ .common = .{ .root = root }, .out = out })).status);
     const full = try dir.readFileAlloc(testing.io, "out/reports/Full.tjp", a, .limited(1 << 16));
     try expectContains(full, "project p \"Pilot\" 2027-03-01 - 2027-06-30 {\n  now 2027-03-03-00:00\n");
     try expectContains(full, "\nflags key\n");

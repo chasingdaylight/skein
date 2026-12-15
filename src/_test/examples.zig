@@ -12,7 +12,7 @@ const examples_dir = @import("build_options").examples_dir;
 
 fn expectClean(a: std.mem.Allocator, name: []const u8, summary: []const u8) !void {
     const root = try std.Io.Dir.path.join(a, &.{ examples_dir, name });
-    const out = try check.run(testing.io, a, .{ .root = root });
+    const out = try check.run(a, testing.io, .{ .root = root });
     testing.expectEqual(.ok, out.status) catch |e| {
         std.debug.print("{s}", .{out.text});
         return e;
@@ -28,9 +28,9 @@ test "the language specification example, from the langspec template" {
 
     // as its readme says: the core stage is covered, the full one is not
     const root = try std.Io.Dir.path.join(a, &.{ examples_dir, "langspec" });
-    const all = (try coverage.run(testing.io, a, .{ .common = .{ .root = root } })).text;
+    const all = (try coverage.run(a, testing.io, .{ .common = .{ .root = root } })).text;
     try testing.expect(std.mem.find(u8, all, "test citations of rule items: 5 of 7 (71%)") != null);
-    const core = (try coverage.run(testing.io, a, .{ .common = .{ .root = root }, .profile = "core" })).text;
+    const core = (try coverage.run(a, testing.io, .{ .common = .{ .root = root }, .profile = "core" })).text;
     try testing.expect(std.mem.find(u8, core, "test citations of rule items: 5 of 5 (100%)") != null);
     try testing.expect(std.mem.find(u8, core, "shows links to rule items: 5 of 5 (100%)") != null);
 }
@@ -43,7 +43,7 @@ test "the NPR 7150.2D example, from the npr7150.2d template, at SRR" {
 
     // as its readme says: traced and verified, the matrix begun
     const root = try std.Io.Dir.path.join(a, &.{ examples_dir, "npr7150.2d" });
-    const out = (try coverage.run(testing.io, a, .{ .common = .{ .root = root } })).text;
+    const out = (try coverage.run(a, testing.io, .{ .common = .{ .root = root } })).text;
     for ([_][]const u8{
         "derives links to system items: 3 of 3 (100%)",
         "satisfies links to requirement items: 4 of 4 (100%)",
@@ -69,7 +69,7 @@ test "skein's own requirements, and the tests that cite them" {
     const a = arena.allocator();
     // the repository itself: `examples` is a directory of its root
     const root = try std.Io.Dir.path.join(a, &.{ examples_dir, ".." });
-    const out = try check.run(testing.io, a, .{ .root = root });
+    const out = try check.run(a, testing.io, .{ .root = root });
     testing.expectEqual(.ok, out.status) catch |e| {
         std.debug.print("{s}", .{out.text});
         return e;
@@ -77,7 +77,7 @@ test "skein's own requirements, and the tests that cite them" {
     // every requirement that is implemented has a test, but for the one
     // that is verified by reading build.zig.zon, and the one that is a rule
     // for how Skein is changed, not something it does
-    const implemented = (try coverage.run(testing.io, a, .{ .common = .{ .root = root }, .profile = "implemented" })).text;
+    const implemented = (try coverage.run(a, testing.io, .{ .common = .{ .root = root }, .profile = "implemented" })).text;
     testing.expect(std.mem.find(u8, implemented, "  without:\n    principle.compatible\n    principle.one-codebase\n") != null and
         std.mem.count(u8, implemented, "\n    ") == 2) catch |e| {
         std.debug.print("{s}", .{implemented});

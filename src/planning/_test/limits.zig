@@ -44,7 +44,7 @@ test "a period gives a person another week from a day to a day" {
     const out = try r.stored();
     // 40 hours, then 20 at half time, then 16 on two days, and the last 4
     try expectContains(out, "[items.\"t.a\"]\nstart = 2027-03-01\nfinish = 2027-03-22\n");
-    const load = (try load_command.run(testing.io, r.arena.allocator(), .{ .common = .{ .root = r.root } })).text;
+    const load = (try load_command.run(r.arena.allocator(), testing.io, .{ .common = .{ .root = r.root } })).text;
     try expectContains(load, "  2027-W10  2027-03-08    20.0 h of  20.0 h\n  2027-W11  2027-03-15    16.0 h of  16.0 h\n  2027-W12  2027-03-22     4.0 h of  40.0 h\n");
 
     try write(r.tmp.dir, ".skein/resources.toml", ben ++ "\n[[people.ben.periods]]\nfrom = 2027-05-01\n\n[[people.ben.periods]]\nfrom = 2027-06-01\nto = 2027-06-30\n");

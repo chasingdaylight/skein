@@ -46,9 +46,9 @@ test "a new work item is a task of the plan: in its parent, after the last, with
     const root = try tmp.dir.realPathFileAlloc(testing.io, ".", a);
     const common: cli.Common = .{ .root = root };
 
-    const wire = try new_command.run(testing.io, a, .{ .common = common, .type_name = "task", .id = "t.wire" });
-    const barn = try new_command.run(testing.io, a, .{ .common = common, .type_name = "task", .id = "barn" });
-    const shed = try new_command.run(testing.io, a, .{ .common = common, .type_name = "task", .id = "shed.roof-2" });
+    const wire = try new_command.run(a, testing.io, .{ .common = common, .type_name = "task", .id = "t.wire" });
+    const barn = try new_command.run(a, testing.io, .{ .common = common, .type_name = "task", .id = "barn" });
+    const shed = try new_command.run(a, testing.io, .{ .common = common, .type_name = "task", .id = "shed.roof-2" });
     try testing.expectEqualStrings(plan_text[0 .. plan_text.len - 2] ++
         \\  task wire "t.wire"
         \\}
@@ -61,13 +61,13 @@ test "a new work item is a task of the plan: in its parent, after the last, with
     try testing.expectEqualStrings("plan.tjp:15\n", shed.text);
 
     // the task is read back as the item
-    const again = try new_command.run(testing.io, a, .{ .common = common, .type_name = "task", .id = "shed.roof-2" });
+    const again = try new_command.run(a, testing.io, .{ .common = common, .type_name = "task", .id = "shed.roof-2" });
     try testing.expectEqualStrings("skein: the ID 'shed.roof-2' is taken\n", again.text);
 
     // an ID that needs Skein, in a plan that does not declare it, is refused, and nothing written
     const bare = "project p \"P\" 2027-03-01 - 2027-06-30 {}\ntask t \"T\"\n";
     try write(tmp.dir, "plan.tjp", bare);
-    const refused = try new_command.run(testing.io, a, .{ .common = common, .type_name = "task", .id = "a-b" });
+    const refused = try new_command.run(a, testing.io, .{ .common = common, .type_name = "task", .id = "a-b" });
     try testing.expect(std.mem.find(u8, refused.text, "extend task { text Skein \"Skein ID\" }") != null);
     try testing.expectEqualStrings(bare, try read(a, tmp.dir, "plan.tjp"));
 }
@@ -94,7 +94,7 @@ test "with several types of work the task says its Type; a source of item files 
     try write(tmp.dir, "plan.tjp", plan);
     const root = try tmp.dir.realPathFileAlloc(testing.io, ".", a);
 
-    const made = try new_command.run(testing.io, a, .{ .common = .{ .root = root }, .type_name = "wp" });
+    const made = try new_command.run(a, testing.io, .{ .common = .{ .root = root }, .type_name = "wp" });
     try testing.expectEqualStrings("plan.tjp:8\nwork/WP-001.md\n", made.text);
     try testing.expectEqualStrings(plan ++ "task WP_001 \"WP-001\" { Skein \"WP-001\" Type \"wp\" }\n", try read(a, tmp.dir, "plan.tjp"));
     try testing.expectEqualStrings("+++\nid = \"WP-001\"\n+++\n\n", try read(a, tmp.dir, "work/WP-001.md"));

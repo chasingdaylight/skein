@@ -43,15 +43,15 @@ test "a link of a task is its attribute, added to or written anew" {
     try write(tmp.dir, "plan.tjp", plan_text);
     const root = try tmp.dir.realPathFileAlloc(testing.io, ".", a);
 
-    const one = try link_command.run(testing.io, a, .{ .common = .{ .root = root }, .from = "t.fence", .type_name = "delivers", .to = "REQ-002" });
+    const one = try link_command.run(a, testing.io, .{ .common = .{ .root = root }, .from = "t.fence", .type_name = "delivers", .to = "REQ-002" });
     try testing.expectEqualStrings("skein: t.fence delivers REQ-002\n", one.text);
-    _ = try link_command.run(testing.io, a, .{ .common = .{ .root = root }, .from = "t.gate", .type_name = "delivers", .to = "REQ-002" });
+    _ = try link_command.run(a, testing.io, .{ .common = .{ .root = root }, .from = "t.gate", .type_name = "delivers", .to = "REQ-002" });
     const plan = try tmp.dir.readFileAlloc(testing.io, "plan.tjp", a, .limited(1 << 20));
     var want = try std.mem.replaceOwned(u8, a, plan_text, "Delivers \"REQ-001\"", "Delivers \"REQ-001, REQ-002\"");
     want = try std.mem.replaceOwned(u8, a, want, "length 2d # about\n", "length 2d # about\n    Delivers \"REQ-002\"\n");
     try testing.expectEqualStrings(want, plan);
 
     // an attribute the plan does not declare is refused, with the declaration to add
-    const refused = try link_command.run(testing.io, a, .{ .common = .{ .root = root }, .from = "t.gate", .type_name = "derives-from", .to = "REQ-001" });
+    const refused = try link_command.run(a, testing.io, .{ .common = .{ .root = root }, .from = "t.gate", .type_name = "derives-from", .to = "REQ-001" });
     try testing.expect(std.mem.find(u8, refused.text, "extend task { text Derives_from \"Derives_from\" }") != null);
 }

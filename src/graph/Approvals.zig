@@ -206,9 +206,9 @@ pub fn fileOf(arena: std.mem.Allocator, item: *const Item) ![]const u8 {
 
 /// Reads every approval under `.skein/approvals/`. Files that cannot be
 /// read are reported.
-pub fn load(io: Io, arena: std.mem.Allocator, root: Io.Dir, report: *Report) std.mem.Allocator.Error!Approvals {
+pub fn load(arena: std.mem.Allocator, io: Io, root: Io.Dir, report: *Report) std.mem.Allocator.Error!Approvals {
     var out: Approvals = .{};
-    for (try record_files.load(io, arena, root, dir, report)) |file| {
+    for (try record_files.load(arena, io, root, dir, report)) |file| {
         out.read(arena, file.table, file.path) catch |e| switch (e) {
             error.OutOfMemory => return error.OutOfMemory,
             error.NotRecords => try report.add(file.path, 0, 0, "this is no file of approvals; skein writes them, with 'skein approve'", .{}),
@@ -329,7 +329,7 @@ fn evidenceOf(record: *const toml.Table) !Evidence {
 /// held: those of items that still exist. An item whose approvals were in
 /// one of them and that has moved has its new file written too, so its
 /// approvals move with it.
-pub fn write(self: *const Approvals, io: Io, arena: std.mem.Allocator, root: Io.Dir, graph: *const Graph, files: []const []const u8) !void {
+pub fn write(self: *const Approvals, arena: std.mem.Allocator, io: Io, root: Io.Dir, graph: *const Graph, files: []const []const u8) !void {
     for (try record_files.withMoved(arena, dir, files, &self.origins, graph)) |file| {
         var lines: std.ArrayList([]const u8) = .empty;
         // by approval, not by item: there are far fewer
@@ -338,7 +338,7 @@ pub fn write(self: *const Approvals, io: Io, arena: std.mem.Allocator, root: Io.
             if (!std.mem.eql(u8, try fileOf(arena, item), file)) continue;
             try lines.append(arena, try arena.print("{s}\n", .{try self.recordLine(arena, item.id, a)}));
         }
-        try record_files.write(io, arena, root, file, header, lines.items);
+        try record_files.write(arena, io, root, file, header, lines.items);
     }
 }
 

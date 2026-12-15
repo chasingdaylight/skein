@@ -51,7 +51,7 @@ const Run = struct {
     }
 
     fn link(self: *Run, from: []const u8, type_name: []const u8, to: []const u8) ![]const u8 {
-        return (try link_command.run(testing.io, self.arena.allocator(), .{ .common = .{ .root = self.root }, .from = from, .type_name = type_name, .to = to })).text;
+        return (try link_command.run(self.arena.allocator(), testing.io, .{ .common = .{ .root = self.root }, .from = from, .type_name = type_name, .to = to })).text;
     }
 
     fn file(self: *Run, path: []const u8) ![]const u8 {
@@ -59,7 +59,7 @@ const Run = struct {
     }
 
     fn checks(self: *Run) ![]const u8 {
-        return (try check_command.run(testing.io, self.arena.allocator(), .{ .root = self.root })).text;
+        return (try check_command.run(self.arena.allocator(), testing.io, .{ .root = self.root })).text;
     }
 };
 

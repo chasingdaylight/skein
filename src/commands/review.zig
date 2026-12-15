@@ -22,8 +22,8 @@ pub const Direction = enum {
     to,
 };
 
-pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Review, direction: Direction) !Workspace.Outcome {
-    var ws = switch (try Workspace.open(io, arena, options.common)) {
+pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Review, direction: Direction) !Workspace.Outcome {
+    var ws = switch (try Workspace.open(arena, io, options.common)) {
         .ok => |ws| ws,
         .failed => |outcome| return outcome,
     };
@@ -42,7 +42,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Review, direction: Dir
     const schema = &ws.project.schema;
     // the records must be readable, or writing them again would lose some
     const before = ws.report.problems.items.len;
-    var reviews = try Reviews.load(io, arena, ws.root, &ws.report);
+    var reviews = try Reviews.load(arena, io, ws.root, &ws.report);
     if (ws.report.problems.items.len > before) return ws.problems();
 
     var files: std.ArrayList([]const u8) = .empty;
@@ -63,7 +63,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Review, direction: Dir
             count += 1;
         }
     }
-    try reviews.write(io, arena, ws.root, schema, &ws.graph, files.items);
+    try reviews.write(arena, io, ws.root, schema, &ws.graph, files.items);
 
     // the citations of the sets that are reviewed: those in the files named, or of the items named
     var cite_files: std.ArrayList([]const u8) = .empty;
@@ -82,7 +82,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Review, direction: Dir
         if (!Schema.names.contains(cite_files.items, file)) try cite_files.append(arena, file);
         cited += 1;
     }
-    try reviews.writeCitations(io, arena, ws.root, &ws.project, &ws.citations, cite_files.items);
+    try reviews.writeCitations(arena, io, ws.root, &ws.project, &ws.citations, cite_files.items);
     return .{
         .text = if (cited == 0)
             try arena.print("skein: {d} link{s} recorded as reviewed\n", .{ count, if (count == 1) "" else "s" })

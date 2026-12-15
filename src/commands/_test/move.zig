@@ -81,18 +81,18 @@ const Run = struct {
     }
 
     fn move(self: *Run, old: []const u8, new: []const u8) ![]const u8 {
-        return (try move_command.run(testing.io, self.arena.allocator(), .{ .common = .{ .root = self.root }, .old = old, .new = new })).text;
+        return (try move_command.run(self.arena.allocator(), testing.io, .{ .common = .{ .root = self.root }, .old = old, .new = new })).text;
     }
 
     /// Reviews every link and approves the rule that needs it, so that `check` is clean
     fn settle(self: *Run) !void {
         const a = self.arena.allocator();
-        _ = try review_command.run(testing.io, a, .{ .common = .{ .root = self.root }, .all = true }, .from);
-        _ = try approve.run(testing.io, a, .{ .common = .{ .root = self.root }, .ids = &.{"lex.token"}, .by = "A. Reviewer", .on = "2027-03-01" });
+        _ = try review_command.run(a, testing.io, .{ .common = .{ .root = self.root }, .all = true }, .from);
+        _ = try approve.run(a, testing.io, .{ .common = .{ .root = self.root }, .ids = &.{"lex.token"}, .by = "A. Reviewer", .on = "2027-03-01" });
     }
 
     fn check(self: *Run) ![]const u8 {
-        return (try check_command.run(testing.io, self.arena.allocator(), .{ .root = self.root })).text;
+        return (try check_command.run(self.arena.allocator(), testing.io, .{ .root = self.root })).text;
     }
 
     fn file(self: *Run, path: []const u8) ![]const u8 {
@@ -178,8 +178,8 @@ test "reviews and approvals that were current stay current" {
     try run.init();
     defer run.deinit();
     const a = run.arena.allocator();
-    _ = try review_command.run(testing.io, a, .{ .common = .{ .root = run.root }, .all = true }, .from);
-    _ = try approve.run(testing.io, a, .{ .common = .{ .root = run.root }, .ids = &.{"lex.token"}, .by = "A. Reviewer", .on = "2027-03-01" });
+    _ = try review_command.run(a, testing.io, .{ .common = .{ .root = run.root }, .all = true }, .from);
+    _ = try approve.run(a, testing.io, .{ .common = .{ .root = run.root }, .ids = &.{"lex.token"}, .by = "A. Reviewer", .on = "2027-03-01" });
     try testing.expect(std.mem.startsWith(u8, try run.check(), "skein: example: no problems"));
 
     // the rule that is approved is renamed, and so is a rule that the text of a reviewed target names
@@ -211,7 +211,7 @@ test "what cannot be done is refused, and nothing is changed" {
 }
 
 fn moveAlias(run: *Run, old: []const u8, new: []const u8, keep: ?bool) ![]const u8 {
-    return (try move_command.run(testing.io, run.arena.allocator(), .{ .common = .{ .root = run.root }, .old = old, .new = new, .alias = keep })).text;
+    return (try move_command.run(run.arena.allocator(), testing.io, .{ .common = .{ .root = run.root }, .old = old, .new = new, .alias = keep })).text;
 }
 
 // req: move.aliases, items.aliases, check.aliases

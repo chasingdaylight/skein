@@ -65,7 +65,7 @@ test "reports written as pages and CSV" {
     const a = r.arena.allocator();
     const root = try r.tmp.dir.realPathFileAlloc(testing.io, ".", a);
     const out = try std.Io.Dir.path.join(a, &.{ root, "out" });
-    try testing.expectEqual(.ok, (try render_command.run(testing.io, a, .{ .common = .{ .root = root }, .out = out })).status);
+    try testing.expectEqual(.ok, (try render_command.run(a, testing.io, .{ .common = .{ .root = root }, .out = out })).status);
     const dir = r.tmp.dir;
     const index = try dir.readFileAlloc(testing.io, "out/reports/Overview.md", a, .limited(1 << 16));
     const tasks = try dir.readFileAlloc(testing.io, "out/reports/Tasks.md", a, .limited(1 << 16));
@@ -105,7 +105,7 @@ test "reports written as pages and CSV" {
 
     // as a site: the pages among the others, the CSV beside them
     const site = try std.Io.Dir.path.join(a, &.{ root, "site" });
-    try testing.expectEqual(.ok, (try render_command.run(testing.io, a, .{ .common = .{ .root = root }, .out = site, .format = .html })).status);
+    try testing.expectEqual(.ok, (try render_command.run(a, testing.io, .{ .common = .{ .root = root }, .out = site, .format = .html })).status);
     const page = try dir.readFileAlloc(testing.io, "site/reports/Tasks.html", a, .limited(1 << 18));
     try expectContains(page, "<td>Release</td>");
     _ = try dir.readFileAlloc(testing.io, "site/reports/Tasks.csv", a, .limited(1 << 16));

@@ -69,11 +69,11 @@ const Run = struct {
     }
 
     fn check(self: *Run) ![]const u8 {
-        return (try check_command.run(testing.io, self.arena.allocator(), .{ .root = self.root })).text;
+        return (try check_command.run(self.arena.allocator(), testing.io, .{ .root = self.root })).text;
     }
 
     fn schedule(self: *Run) ![]const u8 {
-        return (try schedule_command.run(testing.io, self.arena.allocator(), .{ .common = .{ .root = self.root } })).text;
+        return (try schedule_command.run(self.arena.allocator(), testing.io, .{ .common = .{ .root = self.root } })).text;
     }
 
     fn read(self: *Run, path: []const u8) ![]const u8 {

@@ -35,14 +35,14 @@ pub const Citation = struct {
 
 /// Reads the citations of every citation set of `project`. Files and
 /// directories that cannot be read are reported.
-pub fn load(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Project, report: *Report) std.mem.Allocator.Error!Citations {
+pub fn load(arena: std.mem.Allocator, io: Io, root: Io.Dir, project: *const Project, report: *Report) std.mem.Allocator.Error!Citations {
     var out: std.ArrayList(Citation) = .empty;
     for (project.citations) |set| {
         // the directory files too, which are found by their name
         var suffixes: std.ArrayList([]const u8) = .empty;
         try suffixes.appendSlice(arena, set.files);
         try suffixes.append(arena, directory_file);
-        const paths = files.list(io, arena, root, set.path, suffixes.items) catch |e| switch (e) {
+        const paths = files.list(arena, io, root, set.path, suffixes.items) catch |e| switch (e) {
             error.OutOfMemory => return error.OutOfMemory,
             else => {
                 try report.add(Project.config_file, 0, 0, "citations: cannot read the directory '{s}' ({s})", .{ set.path, @errorName(e) });

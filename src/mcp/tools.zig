@@ -46,24 +46,24 @@ pub const all = [_]Tool{
 pub const Answer = struct { text: []const u8, is_error: bool = false };
 
 /// Runs the tool `name` with `args` on the project at `root`
-pub fn call(io: Io, a: Allocator, root: []const u8, name: []const u8, args: json.Value) !Answer {
+pub fn call(a: Allocator, io: Io, root: []const u8, name: []const u8, args: json.Value) !Answer {
     const common: cli.Common = .{ .root = root };
-    if (std.mem.eql(u8, name, "items")) return items(io, a, common, args);
-    if (std.mem.eql(u8, name, "check")) return checkTool(io, a, common);
-    if (std.mem.eql(u8, name, "trace")) return outcome(a, try trace.run(io, a, .{ .common = common, .id = text(args, "id") orelse return missing(a, "id"), .json = true }), true);
-    if (std.mem.eql(u8, name, "coverage")) return outcome(a, try coverage.run(io, a, .{ .common = common, .profile = text(args, "profile"), .json = true }), true);
+    if (std.mem.eql(u8, name, "items")) return items(a, io, common, args);
+    if (std.mem.eql(u8, name, "check")) return checkTool(a, io, common);
+    if (std.mem.eql(u8, name, "trace")) return outcome(a, try trace.run(a, io, .{ .common = common, .id = text(args, "id") orelse return missing(a, "id"), .json = true }), true);
+    if (std.mem.eql(u8, name, "coverage")) return outcome(a, try coverage.run(a, io, .{ .common = common, .profile = text(args, "profile"), .json = true }), true);
     if (std.mem.eql(u8, name, "impact")) {
         const revisions: []const []const u8 = if (text(args, "revision")) |r| try a.dupe([]const u8, &.{r}) else &.{};
-        return outcome(a, try diff.run(io, a, .{ .common = common, .revisions = revisions, .impact = true, .json = true }), true);
+        return outcome(a, try diff.run(a, io, .{ .common = common, .revisions = revisions, .impact = true, .json = true }), true);
     }
-    if (std.mem.eql(u8, name, "new")) return outcome(a, try new.run(io, a, .{ .common = common, .type_name = text(args, "type") orelse return missing(a, "type"), .id = text(args, "id"), .to = text(args, "to") }), false);
-    if (std.mem.eql(u8, name, "link")) return outcome(a, try link.run(io, a, .{
+    if (std.mem.eql(u8, name, "new")) return outcome(a, try new.run(a, io, .{ .common = common, .type_name = text(args, "type") orelse return missing(a, "type"), .id = text(args, "id"), .to = text(args, "to") }), false);
+    if (std.mem.eql(u8, name, "link")) return outcome(a, try link.run(a, io, .{
         .common = common,
         .from = text(args, "from") orelse return missing(a, "from"),
         .type_name = text(args, "type") orelse return missing(a, "type"),
         .to = text(args, "to") orelse return missing(a, "to"),
     }), false);
-    if (std.mem.eql(u8, name, "move")) return outcome(a, try move.run(io, a, .{
+    if (std.mem.eql(u8, name, "move")) return outcome(a, try move.run(a, io, .{
         .common = common,
         .old = text(args, "old") orelse return missing(a, "old"),
         .new = text(args, "new") orelse return missing(a, "new"),
@@ -72,7 +72,7 @@ pub fn call(io: Io, a: Allocator, root: []const u8, name: []const u8, args: json
     if (std.mem.eql(u8, name, "result")) {
         const said = text(args, "outcome") orelse return missing(a, "outcome");
         const o = std.meta.stringToEnum(Results.Outcome, said) orelse return .{ .text = try a.print("{{\"error\":\"outcome: pass, fail or skip, not '{s}'\"}}", .{said}), .is_error = true };
-        return outcome(a, try result.run(io, a, .{ .common = common, .id = text(args, "id") orelse return missing(a, "id"), .outcome = o, .note = text(args, "note"), .by = text(args, "by"), .agent = true }), false);
+        return outcome(a, try result.run(a, io, .{ .common = common, .id = text(args, "id") orelse return missing(a, "id"), .outcome = o, .note = text(args, "note"), .by = text(args, "by"), .agent = true }), false);
     }
     return .{ .text = try a.print("{{\"error\":\"there is no tool '{s}'\"}}", .{name}), .is_error = true };
 }
@@ -105,18 +105,18 @@ fn outcome(a: Allocator, o: Workspace.Outcome, is_json: bool) Allocator.Error!An
     return .{ .text = try j.finish(), .is_error = failed };
 }
 
-fn checkTool(io: Io, a: Allocator, common: cli.Common) !Answer {
-    var ws = switch (try Workspace.open(io, a, common)) {
+fn checkTool(a: Allocator, io: Io, common: cli.Common) !Answer {
+    var ws = switch (try Workspace.open(a, io, common)) {
         .ok => |ws| ws,
         .failed => |o| return outcome(a, o, false),
     };
     defer ws.close();
-    try check.all(io, a, &ws);
+    try check.all(a, io, &ws);
     return .{ .text = try ws.report.renderJson(a) };
 }
 
-fn items(io: Io, a: Allocator, common: cli.Common, args: json.Value) !Answer {
-    var ws = switch (try Workspace.open(io, a, common)) {
+fn items(a: Allocator, io: Io, common: cli.Common, args: json.Value) !Answer {
+    var ws = switch (try Workspace.open(a, io, common)) {
         .ok => |ws| ws,
         .failed => |o| return outcome(a, o, false),
     };

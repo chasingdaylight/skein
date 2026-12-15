@@ -29,7 +29,7 @@ fn ask(a: std.mem.Allocator, root: []const u8, line: []const []const u8) ![]cons
     var words: std.ArrayList([]const u8) = .empty;
     try words.appendSlice(a, &.{ line[0], "--root", root });
     try words.appendSlice(a, line[1..]);
-    const out = try completing.run(testing.io, a, words.items);
+    const out = try completing.run(a, testing.io, words.items);
     try testing.expectEqual(.ok, out.status);
     return completing.wordsOf(a, out.text);
 }

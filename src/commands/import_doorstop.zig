@@ -24,7 +24,7 @@ const fingerprint = @import("../graph/fingerprint.zig");
 const link_type = "parent";
 const link_file = Project.dir_name ++ "/links/" ++ link_type ++ ".toml";
 
-pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Import) !Workspace.Outcome {
+pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Import) !Workspace.Outcome {
     // where the project is, or is to be: an import does not look for one
     // above, since the paths it is given are from this directory
     const root_path = Io.Dir.cwd().realPathFileAlloc(io, options.common.root, arena) catch return fail(arena, "cannot find the directory '{s}'", .{options.common.root});
@@ -41,13 +41,13 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Import) !Workspace.Out
     }
 
     // the links Doorstop had a review of are reviewed as their targets are now
-    var ws = switch (try Workspace.open(io, arena, .{ .root = root_path })) {
+    var ws = switch (try Workspace.open(arena, io, .{ .root = root_path })) {
         .ok => |ws| ws,
         .failed => |outcome| return outcome,
     };
     defer ws.close();
     if (!ws.items_read) return ws.problems();
-    var reviews = try Reviews.load(io, arena, root, &ws.report);
+    var reviews = try Reviews.load(arena, io, root, &ws.report);
     var files: std.ArrayList([]const u8) = .empty;
     var recorded: usize = 0;
     for (ws.graph.items) |*item| {
@@ -61,7 +61,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Import) !Workspace.Out
             recorded += 1;
         }
     }
-    try reviews.write(io, arena, root, &ws.project.schema, &ws.graph, files.items);
+    try reviews.write(arena, io, root, &ws.project.schema, &ws.graph, files.items);
 
     const headings = if (importer.headings == 0) "" else try arena.print(", and {d} heading{s} as text", .{ importer.headings, plural(importer.headings) });
     return .{ .text = try arena.print(
@@ -227,7 +227,7 @@ const Importer = struct {
 
     fn addSource(self: *Importer, path: []const u8, type_name: []const u8) !void {
         const a = self.arena;
-        const before = try file_reads.readOrEmpty(self.io, a, self.root, Project.config_file, .limited(1 << 24));
+        const before = try file_reads.readOrEmpty(a, self.io, self.root, Project.config_file, .limited(1 << 24));
         const gap: []const u8 = if (before.len == 0 or std.mem.endsWith(u8, before, "\n\n")) "" else if (std.mem.endsWith(u8, before, "\n")) "\n" else "\n\n";
         const text = try a.print("{s}{s}[[sources]]\npath = \"{s}\"\nkind = \"items\"\ntype = \"{s}\"\n", .{ before, gap, path, type_name });
         try self.root.writeFile(self.io, .{ .sub_path = Project.config_file, .data = text });

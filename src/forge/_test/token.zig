@@ -43,7 +43,7 @@ test "a write without the program says why the token was not sent" {
     defer env.map = saved;
     const named: Forge = .{ .kind = .gitlab, .repository = "g/p", .url = "https://gitlab.evil.example" };
     const names: []const []const u8 = &.{"GITLAB_TOKEN"};
-    const reply = try tool.sendOrHttps(testing.io, a, "skein-no-such-forge-program", null, .{}, &.{}, "PUT", "projects/g%2Fp/issues/1", "{}", "unused/body.json", .{
+    const reply = try tool.sendOrHttps(a, testing.io, "skein-no-such-forge-program", null, .{}, &.{}, "PUT", "projects/g%2Fp/issues/1", "{}", "unused/body.json", .{
         .url = "http://127.0.0.1:1/never",
         .headers = &.{},
         .has_token = token.get(&named, names) != null,

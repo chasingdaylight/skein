@@ -20,11 +20,11 @@ const Error = std.mem.Allocator.Error;
 
 /// The baseline `name`: the plan's scenario of that ID, else the tag of
 /// that name; null when there is neither, or the tag holds no schedule
-pub fn load(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Project, graph: *const Graph, offline: bool, name: []const u8) !?[]const Base {
-    if (try scenario_schedules.one(io, arena, root, project, graph, offline, name)) |s| return try ofEntries(arena, s.entries);
+pub fn load(arena: std.mem.Allocator, io: Io, root: Io.Dir, project: *const Project, graph: *const Graph, offline: bool, name: []const u8) !?[]const Base {
+    if (try scenario_schedules.one(arena, io, root, project, graph, offline, name)) |s| return try ofEntries(arena, s.entries);
     // a name git could take for an option is no tag
     if (name.len == 0 or name[0] == '-') return null;
-    const text = try git.output(io, arena, root, &.{ "show", try arena.print("refs/tags/{s}:{s}", .{ name, stored.toml_file }) }) orelse return null;
+    const text = try git.output(arena, io, root, &.{ "show", try arena.print("refs/tags/{s}:{s}", .{ name, stored.toml_file }) }) orelse return null;
     return ofStored(arena, text);
 }
 

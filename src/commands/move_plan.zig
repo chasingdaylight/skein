@@ -25,7 +25,7 @@ pub fn ownLine(ws: *const Workspace, item: *const Item) ?u32 {
 
 /// The tasks renamed that have no `Skein` attribute, to be given one; a
 /// refusal when the plan does not declare it
-pub fn toAdd(io: Io, arena: std.mem.Allocator, ws: *Workspace, renames: *const rename.Renames) !union(enum) { tasks: []const Added, refused: []const u8 } {
+pub fn toAdd(arena: std.mem.Allocator, io: Io, ws: *Workspace, renames: *const rename.Renames) !union(enum) { tasks: []const Added, refused: []const u8 } {
     var out: std.ArrayList(Added) = .empty;
     for (ws.graph.items) |*item| {
         if (!item.inPlan()) continue;
@@ -42,7 +42,7 @@ pub fn toAdd(io: Io, arena: std.mem.Allocator, ws: *Workspace, renames: *const r
 }
 
 /// Gives each task its `Skein` attribute, the plan read anew; a refusal, if any
-pub fn add(io: Io, arena: std.mem.Allocator, ws: *Workspace, tasks: []const Added) !?[]const u8 {
+pub fn add(arena: std.mem.Allocator, io: Io, ws: *Workspace, tasks: []const Added) !?[]const u8 {
     if (tasks.len == 0) return null;
     const plan = &ws.graph.plan.?;
     for (tasks) |x| {

@@ -37,12 +37,12 @@ var assignees: []const []const u8 = &.{"ann"};
 var written: ?github.Changes = null;
 var fail_write = false;
 
-fn fake(_: std.Io, _: std.mem.Allocator, _: *const Forge, r: Forge.Ref) anyerror!github.Answer {
+fn fake(_: std.mem.Allocator, _: std.Io, _: *const Forge, r: Forge.Ref) anyerror!github.Answer {
     if (r.number != 1) return .missing;
     return .{ .found = .{ .title = "Parser", .open = true, .pull = false, .assignees = assignees, .milestone = "v1", .due = "2027-03-12" } };
 }
 
-fn fakeUpdate(_: std.Io, _: std.mem.Allocator, _: *const Forge, _: Forge.Ref, changes: github.Changes, _: []const u8) anyerror!?[]const u8 {
+fn fakeUpdate(_: std.mem.Allocator, _: std.Io, _: *const Forge, _: Forge.Ref, changes: github.Changes, _: []const u8) anyerror!?[]const u8 {
     if (fail_write) return "denied";
     written = changes;
     return null;
@@ -55,7 +55,7 @@ test "apply: what the forge says already is taken out, also when the write is re
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     const dir = tmp.dir;
-    _ = try git_program.output(testing.io, a, dir, &.{ "init", "--quiet" });
+    _ = try git_program.output(a, testing.io, dir, &.{ "init", "--quiet" });
     try write(dir, ".skein/config.toml", "[[sources]]\npath = \"plan\"\n\n[forge]\nrepository = \"example/plan\"\n");
     try write(dir, ".skein/types/task.toml", "[attributes.owner]\n[attributes.due]\n[attributes.issue]\n[planning]\nassignees = \"owner\"\nmilestone = \"due\"\nissue = \"issue\"\n");
     try write(dir, "plan/plan.md", "%task[t.parser issue=#1] The parser.\n");
@@ -73,9 +73,9 @@ test "apply: what the forge says already is taken out, also when the write is re
     checks.update = fakeUpdate;
     assignees = &.{"ann"};
 
-    try expectContains((try apply_command.run(testing.io, a, .{ .common = .{ .root = root, .offline = true } })).text, "not with --offline");
+    try expectContains((try apply_command.run(a, testing.io, .{ .common = .{ .root = root, .offline = true } })).text, "not with --offline");
     fail_write = true;
-    const refused = try apply_command.run(testing.io, a, .{ .common = .{ .root = root } });
+    const refused = try apply_command.run(a, testing.io, .{ .common = .{ .root = root } });
     try expectContains(refused.text, "example/plan#1 milestone: the forge says 'v1' already; taken out of the overlay");
     try expectContains(refused.text, "not written: denied; left in the overlay");
     try expectContains(refused.text, "skein: 0 deviations written to the forge, 1 left in the overlay");
@@ -93,7 +93,7 @@ test "a what-if plan: deviations recorded, applied in views, checked, and writte
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     const dir = tmp.dir;
-    _ = try git_program.output(testing.io, a, dir, &.{ "init", "--quiet" });
+    _ = try git_program.output(a, testing.io, dir, &.{ "init", "--quiet" });
     try write(dir, ".skein/config.toml", "[[sources]]\npath = \"plan\"\n\n[forge]\nrepository = \"example/plan\"\n");
     try write(dir, ".skein/types/task.toml", "statuses = [\"open\", \"done\"]\n[attributes.days]\ntype = \"integer\"\n[attributes.owner]\n[attributes.due]\n[attributes.issue]\n[planning]\nduration = \"days\"\nassignees = \"owner\"\nmilestone = \"due\"\nissue = \"issue\"\n");
     try write(dir, "plan/plan.md", "%task[t.parser days=3 issue=#1] The parser.\n");
@@ -110,58 +110,58 @@ test "a what-if plan: deviations recorded, applied in views, checked, and writte
     assignees = &.{"ann"};
 
     // a deviation: bob does it, in the plan
-    const said = (try overlay_command.run(testing.io, a, .{ .common = common, .issue = "#1", .field = "assignees", .value = "bob" })).text;
+    const said = (try overlay_command.run(a, testing.io, .{ .common = common, .issue = "#1", .field = "assignees", .value = "bob" })).text;
     try expectContains(said, "the plan changes assignees of example/plan#1 from 'ann' to 'bob'");
-    try expectContains((try overlay_command.run(testing.io, a, .{ .common = common })).text, "example/plan#1  assignees: 'ann' -> 'bob'");
+    try expectContains((try overlay_command.run(a, testing.io, .{ .common = common })).text, "example/plan#1  assignees: 'ann' -> 'bob'");
     const file = try dir.readFileAlloc(testing.io, ".skein/overlay.toml", a, .limited(1 << 16));
     try expectContains(file, "\"example/plan#1\".assignees = { base = \"ann\", value = \"bob\" }\n");
     // what it refuses
-    try expectContains((try overlay_command.run(testing.io, a, .{ .common = common, .issue = "#1", .field = "state", .value = "later" })).text, "a state is open or closed");
-    try expectContains((try overlay_command.run(testing.io, a, .{ .common = common, .issue = "#9", .field = "state", .value = "closed" })).text, "the forge has no issue example/plan#9");
+    try expectContains((try overlay_command.run(a, testing.io, .{ .common = common, .issue = "#1", .field = "state", .value = "later" })).text, "a state is open or closed");
+    try expectContains((try overlay_command.run(a, testing.io, .{ .common = common, .issue = "#9", .field = "state", .value = "closed" })).text, "the forge has no issue example/plan#9");
 
     // views see the plan: bob's, not ann's (the load of the week of a start would show it)
-    const works = (try forge.collect(testing.io, a, dir, &(try loadProject(a, dir)), &(try loadGraph(a, dir)), false)).works;
+    const works = (try forge.collect(a, testing.io, dir, &(try loadProject(a, dir)), &(try loadGraph(a, dir)), false)).works;
     try testing.expectEqualStrings("bob", works[0].assignees[0]);
 
     // check is clean while the forge still says what the overlay is based on
-    _ = try schedule_command.run(testing.io, a, .{ .common = common });
-    try expectContains((try check_command.run(testing.io, a, .{ .root = root })).text, "no problems");
+    _ = try schedule_command.run(a, testing.io, .{ .common = common });
+    try expectContains((try check_command.run(a, testing.io, .{ .root = root })).text, "no problems");
     // and reports the overlay once the forge has moved
     assignees = &.{"carol"};
-    try expectContains((try check_command.run(testing.io, a, .{ .root = root })).text, "the overlay changes assignees of example/plan#1 from 'ann' to 'bob', and the forge now says 'carol'");
+    try expectContains((try check_command.run(a, testing.io, .{ .root = root })).text, "the overlay changes assignees of example/plan#1 from 'ann' to 'bob', and the forge now says 'carol'");
 
     // apply: not what changed on both sides, unless forced
-    const refused = try apply_command.run(testing.io, a, .{ .common = common });
+    const refused = try apply_command.run(a, testing.io, .{ .common = common });
     try expectContains(refused.text, "changed on both sides");
     try testing.expectEqual(.problems, refused.status);
     try testing.expectEqual(null, written);
-    const dry = (try apply_command.run(testing.io, a, .{ .common = common, .force = true, .dry_run = true })).text;
+    const dry = (try apply_command.run(a, testing.io, .{ .common = common, .force = true, .dry_run = true })).text;
     try expectContains(dry, "example/plan#1 assignees: 'carol' -> 'bob' (dry run)");
     // it counts what it would write, and writes nothing
     try expectContains(dry, "skein: 1 deviation would be written to the forge, 0 left in the overlay");
     try testing.expectEqual(null, written);
     fail_write = true;
-    try expectContains((try apply_command.run(testing.io, a, .{ .common = common, .force = true })).text, "not written: denied; left in the overlay");
+    try expectContains((try apply_command.run(a, testing.io, .{ .common = common, .force = true })).text, "not written: denied; left in the overlay");
     fail_write = false;
-    const done = (try apply_command.run(testing.io, a, .{ .common = common, .force = true })).text;
+    const done = (try apply_command.run(a, testing.io, .{ .common = common, .force = true })).text;
     try expectContains(done, "skein: 1 deviation written to the forge, 0 left in the overlay");
     try testing.expectEqualStrings("bob", written.?.assignees.?[0]);
     // the overlay is empty, and its file gone
     try testing.expectError(error.FileNotFound, dir.access(testing.io, ".skein/overlay.toml", .{}));
 
     // taking a deviation out; one the forge already says is no deviation
-    _ = try overlay_command.run(testing.io, a, .{ .common = common, .issue = "#1", .field = "state", .value = "closed" });
-    try expectContains((try overlay_command.run(testing.io, a, .{ .common = common, .issue = "example/plan#1", .field = "state", .remove = true })).text, "state is the forge's again");
-    try expectContains((try overlay_command.run(testing.io, a, .{ .common = common, .issue = "#1", .field = "state", .value = "open" })).text, "the forge says that already");
+    _ = try overlay_command.run(a, testing.io, .{ .common = common, .issue = "#1", .field = "state", .value = "closed" });
+    try expectContains((try overlay_command.run(a, testing.io, .{ .common = common, .issue = "example/plan#1", .field = "state", .remove = true })).text, "state is the forge's again");
+    try expectContains((try overlay_command.run(a, testing.io, .{ .common = common, .issue = "#1", .field = "state", .value = "open" })).text, "the forge says that already");
 }
 
 fn loadProject(a: std.mem.Allocator, dir: std.Io.Dir) !Project {
     var ignored: Report = .{ .arena = a };
-    return Project.load(testing.io, a, dir, &ignored);
+    return Project.load(a, testing.io, dir, &ignored);
 }
 
 fn loadGraph(a: std.mem.Allocator, dir: std.Io.Dir) !Graph {
     var ignored: Report = .{ .arena = a };
     const project = try loadProject(a, dir);
-    return Graph.load(testing.io, a, dir, &project, &ignored);
+    return Graph.load(a, testing.io, dir, &project, &ignored);
 }

@@ -79,7 +79,7 @@ test "a document's requests are replaced by the pages they ask for" {
     defer tmp.cleanup();
     try project(tmp.dir);
     const root = try tmp.dir.realPathFileAlloc(testing.io, ".", a);
-    _ = try render.run(testing.io, a, .{ .common = .{ .root = root }, .out = try a.print("{s}/md", .{root}) });
+    _ = try render.run(a, testing.io, .{ .common = .{ .root = root }, .out = try a.print("{s}/md", .{root}) });
     const md = try tmp.dir.readFileAlloc(testing.io, "md/spec/lex.md", a, .limited(1 << 20));
 
     const expected =
@@ -125,7 +125,7 @@ test "a document's requests are replaced by the pages they ask for" {
     try testing.expectEqualStrings(expected, md[std.mem.find(u8, md, "## Rules").?..]);
 
     // and as HTML: the same, as tables
-    _ = try render.run(testing.io, a, .{ .common = .{ .root = root }, .out = try a.print("{s}/html", .{root}), .format = .html });
+    _ = try render.run(a, testing.io, .{ .common = .{ .root = root }, .out = try a.print("{s}/html", .{root}), .format = .html });
     const page = try tmp.dir.readFileAlloc(testing.io, "html/spec/lex.html", a, .limited(1 << 20));
     try testing.expect(std.mem.find(u8, page, "<td><a href=\"../tests/cases.html#c.one\"><code>c.one</code></a></td>") != null);
     try testing.expect(std.mem.find(u8, page, "<td><strong>none</strong></td>") != null);

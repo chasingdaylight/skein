@@ -17,7 +17,7 @@ const header = "# Where the issues of a former forge are now: written by skein p
 
 /// The moves the map holds, in order of their old references; none when the
 /// file is not there or cannot be read
-pub fn load(io: Io, arena: std.mem.Allocator, root: Io.Dir) std.mem.Allocator.Error![]const Forge.Moved {
+pub fn load(arena: std.mem.Allocator, io: Io, root: Io.Dir) std.mem.Allocator.Error![]const Forge.Moved {
     var out: std.ArrayList(Forge.Moved) = .empty;
     const text = root.readFileAlloc(io, file, arena, .limited(1 << 24)) catch return out.items;
     var diag: toml.Diagnostic = .{};
@@ -33,9 +33,9 @@ pub fn load(io: Io, arena: std.mem.Allocator, root: Io.Dir) std.mem.Allocator.Er
 }
 
 /// Adds `new` to the map, which keeps every earlier move, in order
-pub fn save(io: Io, arena: std.mem.Allocator, root: Io.Dir, new: []const Forge.Moved) !void {
+pub fn save(arena: std.mem.Allocator, io: Io, root: Io.Dir, new: []const Forge.Moved) !void {
     var all: std.array_hash_map.String([]const u8) = .empty;
-    for (try load(io, arena, root)) |m| try all.put(arena, m.from, m.to);
+    for (try load(arena, io, root)) |m| try all.put(arena, m.from, m.to);
     for (new) |m| try all.put(arena, m.from, m.to);
     const Order = struct {
         keys: []const []const u8,

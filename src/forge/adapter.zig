@@ -13,18 +13,18 @@ const token = @import("token.zig");
 /// What the forge says of `r`. A forge answers "not found" for everything
 /// of a private project to one who is not signed in, so a missing issue is
 /// missing only when its repository can be seen.
-pub fn lookup(io: Io, arena: std.mem.Allocator, forge: *const Forge, r: Forge.Ref) !github.Answer {
+pub fn lookup(arena: std.mem.Allocator, io: Io, forge: *const Forge, r: Forge.Ref) !github.Answer {
     const answer = try switch (forge.kind) {
-        .github => github.lookup(io, arena, forge, r),
-        .gitlab => gitlab.lookup(io, arena, forge, r),
-        .forgejo => forgejo.lookup(io, arena, forge, r),
+        .github => github.lookup(arena, io, forge, r),
+        .gitlab => gitlab.lookup(arena, io, forge, r),
+        .forgejo => forgejo.lookup(arena, io, forge, r),
     };
     if (answer != .missing) return answer;
     const path = switch (forge.kind) {
         .github, .forgejo => try arena.print("repos/{s}", .{r.repository}),
         .gitlab => try arena.print("projects/{s}", .{try std.mem.replaceOwned(u8, arena, r.repository, "/", "%2F")}),
     };
-    return settle(arena, forge, r.repository, try api(io, arena, forge, path));
+    return settle(arena, forge, r.repository, try api(arena, io, forge, path));
 }
 
 /// What a missing issue means, by what the forge said of its repository
@@ -62,29 +62,29 @@ test "a missing issue is missing only when its repository can be seen" {
 }
 
 /// Writes `changes` to `r`; null when it was written, else why not
-pub fn update(io: Io, arena: std.mem.Allocator, forge: *const Forge, r: Forge.Ref, changes: github.Changes, body_path: []const u8) !?[]const u8 {
+pub fn update(arena: std.mem.Allocator, io: Io, forge: *const Forge, r: Forge.Ref, changes: github.Changes, body_path: []const u8) !?[]const u8 {
     return switch (forge.kind) {
-        .github => github.update(io, arena, forge, r, changes, body_path),
-        .gitlab => gitlab.update(io, arena, forge, r, changes, body_path),
-        .forgejo => forgejo.update(io, arena, forge, r, changes, body_path),
+        .github => github.update(arena, io, forge, r, changes, body_path),
+        .gitlab => gitlab.update(arena, io, forge, r, changes, body_path),
+        .forgejo => forgejo.update(arena, io, forge, r, changes, body_path),
     };
 }
 
 /// GET `path` of the forge's REST API (`repos/...` for GitHub and Forgejo, `projects/...`
 /// for GitLab)
-pub fn api(io: Io, arena: std.mem.Allocator, forge: *const Forge, path: []const u8) !github.Reply {
+pub fn api(arena: std.mem.Allocator, io: Io, forge: *const Forge, path: []const u8) !github.Reply {
     return switch (forge.kind) {
-        .github => github.api(io, arena, forge, path),
-        .gitlab => gitlab.api(io, arena, forge, path),
-        .forgejo => forgejo.api(io, arena, forge, path),
+        .github => github.api(arena, io, forge, path),
+        .gitlab => gitlab.api(arena, io, forge, path),
+        .forgejo => forgejo.api(arena, io, forge, path),
     };
 }
 
 /// Sends `json` with `method` to `path` of the forge's REST API
-pub fn send(io: Io, arena: std.mem.Allocator, forge: *const Forge, method: []const u8, path: []const u8, json: []const u8, body_path: []const u8) !github.Reply {
+pub fn send(arena: std.mem.Allocator, io: Io, forge: *const Forge, method: []const u8, path: []const u8, json: []const u8, body_path: []const u8) !github.Reply {
     return switch (forge.kind) {
-        .github => github.send(io, arena, forge, method, path, json, body_path),
-        .gitlab => gitlab.send(io, arena, forge, method, path, json, body_path),
-        .forgejo => forgejo.send(io, arena, forge, method, path, json, body_path),
+        .github => github.send(arena, io, forge, method, path, json, body_path),
+        .gitlab => gitlab.send(arena, io, forge, method, path, json, body_path),
+        .forgejo => forgejo.send(arena, io, forge, method, path, json, body_path),
     };
 }

@@ -14,8 +14,8 @@ const Schema = @import("../schema/Schema.zig");
 const Workspace = @import("Workspace.zig");
 const new_plan = @import("new_plan.zig");
 
-pub fn run(io: Io, arena: std.mem.Allocator, options: cli.New) !Workspace.Outcome {
-    var ws = switch (try Workspace.open(io, arena, options.common)) {
+pub fn run(arena: std.mem.Allocator, io: Io, options: cli.New) !Workspace.Outcome {
+    var ws = switch (try Workspace.open(arena, io, options.common)) {
         .ok => |ws| ws,
         .failed => |outcome| return outcome,
     };
@@ -33,7 +33,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.New) !Workspace.Outcom
     if (ws.graph.formerly(id)) |had| return misuse(arena, "'{s}' is a former ID of '{s}'; take it out of its aliases first", .{ id, had.id });
 
     // work, where the project has a plan, is a task of it
-    const planned = try new_plan.task(io, arena, &ws, item_type, id);
+    const planned = try new_plan.task(arena, io, &ws, item_type, id);
     if (planned == .refused) return misuse(arena, "{s}", .{planned.refused});
     const source = switch (try sourceFor(arena, &ws.project, item_type.name, options.to)) {
         .found => |s| s,

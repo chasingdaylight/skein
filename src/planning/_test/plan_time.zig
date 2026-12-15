@@ -48,7 +48,7 @@ pub const Run = struct {
     pub fn schedule(self: *Run) ![]const u8 {
         const a = self.arena.allocator();
         const root = try self.tmp.dir.realPathFileAlloc(testing.io, ".", a);
-        _ = try schedule_command.run(testing.io, a, .{ .common = .{ .root = root } });
+        _ = try schedule_command.run(a, testing.io, .{ .common = .{ .root = root } });
         return self.tmp.dir.readFileAlloc(testing.io, ".skein/schedule.toml", a, .limited(1 << 20));
     }
 
@@ -56,14 +56,14 @@ pub const Run = struct {
     pub fn check(self: *Run) ![]const u8 {
         const a = self.arena.allocator();
         const root = try self.tmp.dir.realPathFileAlloc(testing.io, ".", a);
-        return (try check_command.run(testing.io, a, .{ .root = root })).text;
+        return (try check_command.run(a, testing.io, .{ .root = root })).text;
     }
 
     fn graph(self: *Run, report: *Report) !struct { project: *Project, graph: Graph } {
         const a = self.arena.allocator();
         const p = try a.create(Project);
-        p.* = try Project.load(testing.io, a, self.tmp.dir, report);
-        const g = try Graph.load(testing.io, a, self.tmp.dir, p, report);
+        p.* = try Project.load(a, testing.io, self.tmp.dir, report);
+        const g = try Graph.load(a, testing.io, self.tmp.dir, p, report);
         if (g.plan) |*plan| plan.settle(p);
         return .{ .project = p, .graph = g };
     }

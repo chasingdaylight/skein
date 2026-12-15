@@ -15,8 +15,8 @@ const changes = @import("../graph/changes.zig");
 const history = @import("../history.zig");
 const Report = @import("../Report.zig");
 
-pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Diff) !Workspace.Outcome {
-    var ws = switch (try Workspace.open(io, arena, options.common)) {
+pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Diff) !Workspace.Outcome {
+    var ws = switch (try Workspace.open(arena, io, options.common)) {
         .ok => |ws| ws,
         .failed => |outcome| return outcome,
     };
@@ -24,7 +24,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Diff) !Workspace.Outco
     if (!ws.items_read) return ws.problems();
 
     const from = if (options.revisions.len > 0) options.revisions[0] else "HEAD";
-    var old = history.snapshot(io, arena, ws.root, from) catch |e| return failed(arena, from, e);
+    var old = history.snapshot(arena, io, ws.root, from) catch |e| return failed(arena, from, e);
     defer old.deinit();
     const old_side: changes.Side = .{ .graph = &old.graph, .schema = &old.project.schema };
 
@@ -34,7 +34,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Diff) !Workspace.Outco
     defer if (newer) |*n| n.deinit();
     if (options.revisions.len > 1) {
         to = options.revisions[1];
-        newer = history.snapshot(io, arena, ws.root, to) catch |e| return failed(arena, to, e);
+        newer = history.snapshot(arena, io, ws.root, to) catch |e| return failed(arena, to, e);
     }
     const new_side: changes.Side = if (newer) |*n| .{ .graph = &n.graph, .schema = &n.project.schema } else .{ .graph = &ws.graph, .schema = &ws.project.schema };
 
@@ -42,7 +42,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Diff) !Workspace.Outco
     var view: View = .{ .arena = arena, .from = from, .to = to, .changes = found, .markdown = options.markdown };
     if (options.impact) {
         var ignored: Report = .{ .arena = arena };
-        const reviews = try Reviews.load(io, arena, ws.root, &ignored);
+        const reviews = try Reviews.load(arena, io, ws.root, &ignored);
         view.impact = .{ .reached = try changes.reached(arena, &ws.graph, found) };
         var suspect: std.ArrayList(Suspect) = .empty;
         var cited: std.ArrayList(Cited) = .empty;

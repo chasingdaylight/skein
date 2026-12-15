@@ -15,8 +15,8 @@ const gitlab_requirements = @import("../forge/gitlab_requirements.zig");
 const maturity = @import("../graph/maturity.zig");
 const Project = @import("../Project.zig");
 
-pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Coverage) !Workspace.Outcome {
-    var ws = switch (try Workspace.open(io, arena, options.common)) {
+pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Coverage) !Workspace.Outcome {
+    var ws = switch (try Workspace.open(arena, io, options.common)) {
         .ok => |ws| ws,
         .failed => |outcome| return outcome,
     };
@@ -30,15 +30,15 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Coverage) !Workspace.O
     const expectations = try coverage.compute(arena, &ws.project, &ws.graph, &ws.citations, profile);
     // results that cannot be read are the command's to report
     const before = ws.report.problems.items.len;
-    const results = try Results.load(io, arena, ws.root, &ws.project, &ws.graph, options.results, &ws.report);
+    const results = try Results.load(arena, io, ws.root, &ws.project, &ws.graph, options.results, &ws.report);
     if (ws.report.problems.items.len > before) return ws.problems();
     const idx = try results.index(arena, &ws.graph, &ws.citations);
     const summaries = try summary.compute(arena, &results, &idx, &ws.project, &ws.graph, profile);
     const methods = try summary.byMethod(arena, &results, &idx, &ws.project, &ws.graph, profile);
     // the gate of the milestone the project is at, when it has one
-    const measured = try maturity.measure(io, arena, ws.root, &ws.project, &ws.graph);
+    const measured = try maturity.measure(arena, io, ws.root, &ws.project, &ws.graph);
     if (options.gitlab_requirements) |path| {
-        const map = try gitlab_requirements.loadMap(io, arena, ws.root);
+        const map = try gitlab_requirements.loadMap(arena, io, ws.root);
         if (map.len == 0) return .{ .text = try arena.print("skein: {s} maps no item to a GitLab requirement: run skein import gitlab-requirements first\n", .{gitlab_requirements.map_file}), .status = .misuse };
         Io.Dir.cwd().writeFile(io, .{ .sub_path = path, .data = try gitlab_requirements.report(arena, map, &results, &idx, &ws.graph) }) catch |e|
             return .{ .text = try arena.print("skein: cannot write '{s}' ({s})\n", .{ path, @errorName(e) }), .status = .misuse };

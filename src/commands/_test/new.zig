@@ -49,7 +49,7 @@ const Run = struct {
     }
 
     fn new(self: *Run, type_name: []const u8, id: ?[]const u8, to: ?[]const u8) ![]const u8 {
-        return (try new_command.run(testing.io, self.arena.allocator(), .{ .common = .{ .root = self.root }, .type_name = type_name, .id = id, .to = to })).text;
+        return (try new_command.run(self.arena.allocator(), testing.io, .{ .common = .{ .root = self.root }, .type_name = type_name, .id = id, .to = to })).text;
     }
 
     fn file(self: *Run, path: []const u8) ![]const u8 {

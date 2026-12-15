@@ -24,11 +24,11 @@ const stdio = @import("../stdio.zig");
 const workers = 8;
 
 /// Serves until the process is stopped; the exit code when it cannot start
-pub fn serve(io: Io, gpa: std.mem.Allocator, options: cli.Serve) !u8 {
+pub fn serve(gpa: std.mem.Allocator, io: Io, options: cli.Serve) !u8 {
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const a = arena.allocator();
-    const root_path = (Project.findRoot(io, a, options.common.root) catch null) orelse {
+    const root_path = (Project.findRoot(a, io, options.common.root) catch null) orelse {
         try say(io, try a.print("skein: no project here: no '{s}' directory in '{s}' or above it\n", .{ Project.dir_name, options.common.root }));
         return 2;
     };
@@ -36,10 +36,10 @@ pub fn serve(io: Io, gpa: std.mem.Allocator, options: cli.Serve) !u8 {
     defer root.close(io);
     var site: Site = .init(gpa, io, options, root);
     defer site.deinit();
-    site.start_branch = try changes.current(io, a, root);
+    site.start_branch = try changes.current(a, io, root);
     try site.refresh();
 
-    const setup = switch (try setUp(io, a, options)) {
+    const setup = switch (try setUp(a, io, options)) {
         .ok => |s| s,
         .failed => |why| {
             try say(io, try a.print("skein: {s}\n", .{why}));
@@ -91,7 +91,7 @@ pub fn serve(io: Io, gpa: std.mem.Allocator, options: cli.Serve) !u8 {
 
 /// How people sign in, from the options, the project's forge and the
 /// environment; or why it cannot be set up
-fn setUp(io: Io, a: std.mem.Allocator, options: cli.Serve) !union(enum) { ok: sign_in.Setup, failed: []const u8 } {
+fn setUp(a: std.mem.Allocator, io: Io, options: cli.Serve) !union(enum) { ok: sign_in.Setup, failed: []const u8 } {
     var setup: sign_in.Setup = .{ .mode = options.sign_in, .url = options.url orelse "", .user_header = options.user_header, .email_header = options.email_header };
     switch (options.sign_in) {
         .none => {},
@@ -107,12 +107,12 @@ fn setUp(io: Io, a: std.mem.Allocator, options: cli.Serve) !union(enum) { ok: si
             if (id.len == 0 or secret.len == 0) return .{ .failed = "serve --sign-in: set SKEIN_OAUTH_CLIENT_ID and SKEIN_OAUTH_CLIENT_SECRET, the id and secret of an OAuth or OpenID Connect app made with the provider, whose callback is URL/_skein/oauth" };
             setup.app = .{ .id = id, .secret = secret };
             if (options.sign_in == .oidc) {
-                setup.provider = switch (try oauth.discover(io, a, options.issuer.?)) {
+                setup.provider = switch (try oauth.discover(a, io, options.issuer.?)) {
                     .ok => |p| p,
                     .failed => |why| return .{ .failed = try a.print("serve --issuer: {s}", .{why}) },
                 };
             } else {
-                var ws = switch (try Workspace.open(io, a, options.common)) {
+                var ws = switch (try Workspace.open(a, io, options.common)) {
                     .ok => |w| w,
                     .failed => |o| return .{ .failed = std.mem.trimEnd(u8, o.text, "\n") },
                 };
@@ -124,7 +124,7 @@ fn setUp(io: Io, a: std.mem.Allocator, options: cli.Serve) !union(enum) { ok: si
         },
     }
     // an approval that must be signed with a sign-in again needs a provider that can ask for it
-    var ws = switch (try Workspace.open(io, a, options.common)) {
+    var ws = switch (try Workspace.open(a, io, options.common)) {
         .ok => |w| w,
         .failed => return .{ .ok = setup },
     };

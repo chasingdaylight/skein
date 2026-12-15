@@ -109,33 +109,33 @@ pub const Origin = struct {
 };
 
 /// The origin of `repository`, or why there is none
-pub fn origin(io: Io, arena: std.mem.Allocator, root_path: []const u8, git_dir: ?[]const u8, repository: Project.Repository) !union(enum) { ok: Origin, failed: []const u8 } {
+pub fn origin(arena: std.mem.Allocator, io: Io, root_path: []const u8, git_dir: ?[]const u8, repository: Project.Repository) !union(enum) { ok: Origin, failed: []const u8 } {
     if (repository.path) |path| {
         const dir = Io.Dir.cwd().openDir(io, try Io.Dir.path.join(arena, &.{ root_path, path }), .{}) catch
             return .{ .failed = try arena.print("there is no checkout at '{s}'", .{path}) };
         return .{ .ok = .{ .dir = dir, .fetched = false } };
     }
     const where = git_dir orelse return .{ .failed = "the project is not in a git repository, which fetching needs" };
-    const dir = try fetch.cache(io, arena, where, repository.name) orelse return .{ .failed = "its cache under .git/skein could not be made" };
+    const dir = try fetch.cache(arena, io, where, repository.name) orelse return .{ .failed = "its cache under .git/skein could not be made" };
     return .{ .ok = .{ .dir = dir, .fetched = true } };
 }
 
 /// Reads the repositories `project` declares, in the state `options`
 /// asks for. What cannot be read is a member with the reason; a record
 /// that does not match the commit it names is reported.
-pub fn load(io: Io, arena: std.mem.Allocator, root: Io.Dir, root_path: []const u8, project: *const Project, options: Options, report: *Report) !Network {
+pub fn load(arena: std.mem.Allocator, io: Io, root: Io.Dir, root_path: []const u8, project: *const Project, options: Options, report: *Report) !Network {
     if (project.repositories.len == 0) return .{};
-    const own = try record.read(io, arena, root, report);
+    const own = try record.read(arena, io, root, report);
     const entries = own.entries;
     // snapshots and caches go into this repository's git directory, never another's
-    const git_dir: ?[]const u8 = history.gitDir(io, arena, root) catch |e| switch (e) {
+    const git_dir: ?[]const u8 = history.gitDir(arena, io, root) catch |e| switch (e) {
         error.OutOfMemory => return error.OutOfMemory,
         else => null,
     };
     var members: std.ArrayList(Member) = .empty;
     for (project.repositories) |repository| {
         var m: Member = .{ .repository = repository };
-        try read(io, arena, root, root_path, git_dir, entries, options, &m);
+        try read(arena, io, root, root_path, git_dir, entries, options, &m);
         if (options.state == .recorded and m.unavailable == null and !m.submodule) {
             const entry = record.find(entries, repository.name).?;
             const pinned = std.mem.eql(u8, try ofProject(arena, &m.graph, &m.project.schema), entry.fingerprint);
@@ -152,9 +152,9 @@ pub fn load(io: Io, arena: std.mem.Allocator, root: Io.Dir, root_path: []const u
 
 /// The commit a submodule of `root` at `path` is recorded at, in git's
 /// index; null when `path` is no submodule
-pub fn submoduleCommit(io: Io, arena: std.mem.Allocator, root: Io.Dir, path: []const u8) !?[]const u8 {
+pub fn submoduleCommit(arena: std.mem.Allocator, io: Io, root: Io.Dir, path: []const u8) !?[]const u8 {
     if (std.mem.find(u8, path, "..") != null) return null;
-    const out = try git.output(io, arena, root, &.{ "ls-files", "--stage", "--", path }) orelse return null;
+    const out = try git.output(arena, io, root, &.{ "ls-files", "--stage", "--", path }) orelse return null;
     // "160000 <commit> 0\t<path>" for a gitlink
     if (!std.mem.startsWith(u8, out, "160000 ")) return null;
     var words = std.mem.tokenizeAny(u8, out, " \t\n");
@@ -163,9 +163,9 @@ pub fn submoduleCommit(io: Io, arena: std.mem.Allocator, root: Io.Dir, path: []c
 }
 
 /// Fills in `m`: its commit and its items, or why they cannot be read
-fn read(io: Io, arena: std.mem.Allocator, root: Io.Dir, root_path: []const u8, git_dir: ?[]const u8, entries: []const record.Entry, options: Options, m: *Member) !void {
+fn read(arena: std.mem.Allocator, io: Io, root: Io.Dir, root_path: []const u8, git_dir: ?[]const u8, entries: []const record.Entry, options: Options, m: *Member) !void {
     const name = m.repository.name;
-    var o = switch (try origin(io, arena, root_path, git_dir, m.repository)) {
+    var o = switch (try origin(arena, io, root_path, git_dir, m.repository)) {
         .ok => |o| o,
         .failed => |why| {
             m.unavailable = why;
@@ -175,14 +175,14 @@ fn read(io: Io, arena: std.mem.Allocator, root: Io.Dir, root_path: []const u8, g
     defer o.dir.close(io);
     var ignored: Report = .{ .arena = arena };
     if (options.state == .working and !o.fetched) {
-        m.project = try Project.load(io, arena, o.dir, &ignored);
-        m.graph = try Graph.load(io, arena, o.dir, &m.project, &ignored);
+        m.project = try Project.load(arena, io, o.dir, &ignored);
+        m.graph = try Graph.load(arena, io, o.dir, &m.project, &ignored);
         if (m.graph.plan) |*plan| plan.settle(&m.project);
-        m.recorded = try record.read(io, arena, o.dir, &ignored);
-        m.resources = try resourcesOf(io, arena, o.dir, m);
+        m.recorded = try record.read(arena, io, o.dir, &ignored);
+        m.resources = try resourcesOf(arena, io, o.dir, m);
         return;
     }
-    const gitlink = if (o.fetched) null else try submoduleCommit(io, arena, root, m.repository.path.?);
+    const gitlink = if (o.fetched) null else try submoduleCommit(arena, io, root, m.repository.path.?);
     const revision: []const u8 = switch (options.state) {
         // a submodule is recorded by git itself
         .recorded => if (gitlink) |c| blk: {
@@ -193,14 +193,14 @@ fn read(io: Io, arena: std.mem.Allocator, root: Io.Dir, root_path: []const u8, g
                 m.unavailable = try arena.print("it is not pinned yet ('skein pin {s}')", .{name});
                 return;
             };
-            if (o.fetched and !try fetch.commit(io, arena, o.dir, m.repository.url.?, entry.commit, options.offline)) {
+            if (o.fetched and !try fetch.commit(arena, io, o.dir, m.repository.url.?, entry.commit, options.offline)) {
                 m.unavailable = try notFetched(arena, m.repository, options.offline, entry.commit);
                 return;
             }
             break :blk entry.commit;
         },
         // a repository by url has no working tree: its tip is as near as it gets
-        .current, .working => if (!o.fetched) "HEAD" else try fetch.tip(io, arena, o.dir, m.repository.url.?, m.repository.ref, options.offline) orelse {
+        .current, .working => if (!o.fetched) "HEAD" else try fetch.tip(arena, io, o.dir, m.repository.url.?, m.repository.ref, options.offline) orelse {
             m.unavailable = try notFetched(arena, m.repository, options.offline, null);
             return;
         },
@@ -209,7 +209,7 @@ fn read(io: Io, arena: std.mem.Allocator, root: Io.Dir, root_path: []const u8, g
         m.unavailable = "the project is not in a git repository, which reading a commit needs";
         return;
     }, "skein", "snapshots", name });
-    var snap = history.snapshotIn(io, arena, o.dir, revision, scratch) catch |e| {
+    var snap = history.snapshotIn(arena, io, o.dir, revision, scratch) catch |e| {
         m.unavailable = switch (e) {
             error.OutOfMemory => return error.OutOfMemory,
             error.NoGit => try arena.print("'{s}' is not a git repository", .{m.repository.path orelse name}),
@@ -223,13 +223,13 @@ fn read(io: Io, arena: std.mem.Allocator, root: Io.Dir, root_path: []const u8, g
     m.commit = snap.commit;
     m.project = snap.project;
     m.graph = snap.graph;
-    m.recorded = try record.read(io, arena, snap.dir, &ignored);
-    m.resources = try resourcesOf(io, arena, snap.dir, m);
+    m.recorded = try record.read(arena, io, snap.dir, &ignored);
+    m.resources = try resourcesOf(arena, io, snap.dir, m);
 }
 
 /// The member's file of people and the calendar; null when it has none, or
 /// when it cannot be read, which makes the member unavailable (#451)
-fn resourcesOf(io: Io, arena: std.mem.Allocator, dir: Io.Dir, m: *Member) std.mem.Allocator.Error!?[]const u8 {
+fn resourcesOf(arena: std.mem.Allocator, io: Io, dir: Io.Dir, m: *Member) std.mem.Allocator.Error!?[]const u8 {
     return dir.readFileAlloc(io, resources_file, arena, .limited(1 << 22)) catch |e| switch (e) {
         error.OutOfMemory => return error.OutOfMemory,
         error.FileNotFound => null,

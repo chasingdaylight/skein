@@ -33,7 +33,7 @@ const plan =
 fn run(r: *Run, baseline: ?[]const u8, json: bool) !Workspace.Outcome {
     const a = r.arena.allocator();
     const root = try r.tmp.dir.realPathFileAlloc(testing.io, ".", a);
-    return schedule_command.run(testing.io, a, .{ .common = .{ .root = root }, .baseline = baseline, .json = json });
+    return schedule_command.run(a, testing.io, .{ .common = .{ .root = root }, .baseline = baseline, .json = json });
 }
 
 test "earned value against a scenario of the plan" {
@@ -61,7 +61,7 @@ test "earned value: the S-curve and the table a document asks for" {
     const a = r.arena.allocator();
     const root = try dir.realPathFileAlloc(testing.io, ".", a);
     const out = try std.Io.Dir.path.join(a, &.{ root, "out" });
-    try testing.expectEqual(.ok, (try render_command.run(testing.io, a, .{ .common = .{ .root = root, .offline = true }, .out = out })).status);
+    try testing.expectEqual(.ok, (try render_command.run(a, testing.io, .{ .common = .{ .root = root, .offline = true }, .out = out })).status);
     const page = try dir.readFileAlloc(testing.io, "out/docs/ev.md", a, .limited(1 << 16));
     // before the 2nd and the 3rd: a's two days planned, earned and spent in step
     try expectContains(page, "```mermaid\nxychart-beta\n  title \"Earned value against base\"\n  x-axis [\"03-02\", \"03-03\"]\n  y-axis \"money\" 0 --> 200\n  line [100.00, 200.00]\n  line [100.00, 200.00]\n  line [100.00, 200.00]\n```\n");

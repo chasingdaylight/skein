@@ -28,14 +28,14 @@ fn expectContains(haystack: []const u8, needle: []const u8) !void {
 
 fn importInto(a: std.mem.Allocator, dir: std.Io.Dir, file: []const u8) ![]const u8 {
     const root = try dir.realPathFileAlloc(testing.io, ".", a);
-    const said = try import_command.run(testing.io, a, .{ .common = .{ .root = root }, .format = .taskjuggler, .paths = &.{file}, .item_type = "task", .to = "plan" });
+    const said = try import_command.run(a, testing.io, .{ .common = .{ .root = root }, .format = .taskjuggler, .paths = &.{file}, .item_type = "task", .to = "plan" });
     try testing.expectEqual(.ok, said.status);
     return said.text;
 }
 
 fn schedule(a: std.mem.Allocator, dir: std.Io.Dir) ![]const u8 {
     const root = try dir.realPathFileAlloc(testing.io, ".", a);
-    try testing.expectEqual(.ok, (try schedule_command.run(testing.io, a, .{ .common = .{ .root = root } })).status);
+    try testing.expectEqual(.ok, (try schedule_command.run(a, testing.io, .{ .common = .{ .root = root } })).status);
     return read(a, dir, ".skein/schedule.toml");
 }
 
@@ -143,7 +143,7 @@ const plan =
 ;
 
 /// The lines of the item `id` in a stored schedule, to its `mode`
-fn datesOf(stored: []const u8, a: std.mem.Allocator, id: []const u8) ![]const u8 {
+fn datesOf(a: std.mem.Allocator, stored: []const u8, id: []const u8) ![]const u8 {
     const header = try std.fmt.allocPrint(a, "[items.\"{s}\"]\n", .{id});
     const at = std.mem.find(u8, stored, header) orelse return error.TestNoItem;
     const end = std.mem.findPos(u8, stored, at, "mode = ") orelse stored.len;
@@ -164,7 +164,7 @@ test "a plan exported to TaskJuggler and imported again has the same work" {
     try write(first.dir, "plan/plan.md", plan);
     const before = try schedule(a, first.dir);
     const root = try first.dir.realPathFileAlloc(testing.io, ".", a);
-    const tjp = try export_command.run(testing.io, a, .{ .common = .{ .root = root }, .what = .tjp });
+    const tjp = try export_command.run(a, testing.io, .{ .common = .{ .root = root }, .what = .tjp });
     try testing.expectEqual(.ok, tjp.status);
     // in the header, where tj3 takes it (#540)
     try expectContains(tjp.text, "  extend task {\n    text Skein \"Skein ID\"\n  }\n}\n");
@@ -177,7 +177,7 @@ test "a plan exported to TaskJuggler and imported again has the same work" {
     try write(second.dir, "plan.tjp", tjp.text);
     _ = try importInto(a, second.dir, "plan.tjp");
     const after = try schedule(a, second.dir);
-    for ([_][]const u8{ "t.all", "t.a", "t.b", "t.c", "t.d" }) |id| try testing.expectEqualStrings(try datesOf(before, a, id), try datesOf(after, a, id));
+    for ([_][]const u8{ "t.all", "t.a", "t.b", "t.c", "t.d" }) |id| try testing.expectEqualStrings(try datesOf(a, before, id), try datesOf(a, after, id));
     try expectContains(after, "booked = { \"ben\" = 8.0 }\n");
 }
 
@@ -189,7 +189,7 @@ test "import taskjuggler: a file tj3 refuses is not imported, and its errors are
     defer tmp.cleanup();
     try write(tmp.dir, "bad.tjp", "project p \"P\" 2027-03-01 - 2027-04-01\ntask a \"A\" { priority 2000 }\ntask b \"B\" { allocate nobody }\n");
     const root = try tmp.dir.realPathFileAlloc(testing.io, ".", a);
-    const said = try import_command.run(testing.io, a, .{ .common = .{ .root = root }, .format = .taskjuggler, .paths = &.{"bad.tjp"}, .item_type = "task", .to = "plan" });
+    const said = try import_command.run(a, testing.io, .{ .common = .{ .root = root }, .format = .taskjuggler, .paths = &.{"bad.tjp"}, .item_type = "task", .to = "plan" });
     try testing.expectEqual(.misuse, said.status);
     // every error, where tj3 stops at the first
     try expectContains(said.text, "bad.tjp:2: error: 'priority' is from 0 to 1000 (task_priority)\n");

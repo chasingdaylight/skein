@@ -41,7 +41,7 @@ pub const Record = struct {
 
 /// The record of `root`; empty when there is none. A record that cannot
 /// be read is reported.
-pub fn read(io: Io, arena: std.mem.Allocator, root: Io.Dir, report: *Report) std.mem.Allocator.Error!Record {
+pub fn read(arena: std.mem.Allocator, io: Io, root: Io.Dir, report: *Report) std.mem.Allocator.Error!Record {
     const source = root.readFileAlloc(io, file, arena, .limited(1 << 24)) catch |e| switch (e) {
         error.OutOfMemory => return error.OutOfMemory,
         error.FileNotFound => return .{},
@@ -166,7 +166,7 @@ test "a record reads back as it was written" {
     };
     try tmp.dir.writeFile(std.testing.io, .{ .sub_path = file, .data = try render(a, record) });
     var report: Report = .{ .arena = a };
-    const back = try read(std.testing.io, a, tmp.dir, &report);
+    const back = try read(a, std.testing.io, tmp.dir, &report);
     try std.testing.expect(report.ok());
     try std.testing.expectEqual(2, back.entries.len);
     try std.testing.expectEqualStrings("compiler", back.entries[0].name);

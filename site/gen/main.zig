@@ -74,8 +74,8 @@ pub fn main(init: std.process.Init) !void {
         const date = try gitDate(arena, io, repo, page);
         const page_version = if (page.edition()) |release| try arena.print("Skein {s}", .{release}) else version;
         const rendered = try smd.render(arena, pages, page, date, page_version, &report);
-        try write(io, generated, try arena.print("{s}.smd", .{page.site}), rendered.text, arena);
-        if (page.former) |former| try write(io, moved, former, try redirects.render(arena, page), arena);
+        try write(arena, io, generated, try arena.print("{s}.smd", .{page.site}), rendered.text);
+        if (page.former) |former| try write(arena, io, moved, former, try redirects.render(arena, page));
         try entries.append(arena, .{
             .page = page,
             .headings = rendered.headings,
@@ -83,13 +83,13 @@ pub fn main(init: std.process.Init) !void {
         });
     }
     const assets = try arena.print("{s}/assets", .{site_dir});
-    try copyLinked(io, arena, content_dir, assets, report.files.items);
-    try write(io, assets, "site-index.json", try site_json.render(arena, entries.items), arena);
+    try copyLinked(arena, io, content_dir, assets, report.files.items);
+    try write(arena, io, assets, "site-index.json", try site_json.render(arena, entries.items));
     // the releases for the edition selector, as tools/site.sh wrote them
     const editions_path = try arena.print("{s}/skein-editions.json", .{content_dir});
     const editions: []const u8 = cwd.readFileAlloc(io, editions_path, arena, .limited(1 << 16)) catch
         "{\"releases\":[]}\n";
-    try write(io, assets, "editions.json", editions, arena);
+    try write(arena, io, assets, "editions.json", editions);
 
     std.debug.print("{d} pages, {d} unresolved links\n", .{ pages.len, report.unresolved });
 }
@@ -100,7 +100,7 @@ const linked_tops = [_][]const u8{ "examples", "img" };
 
 // each file linked from a page into assets/, at its path, for Zine to check
 // the link and write the file; the files of an earlier run are removed
-fn copyLinked(io: std.Io, arena: std.mem.Allocator, content_dir: []const u8, assets: []const u8, files: []const []const u8) !void {
+fn copyLinked(arena: std.mem.Allocator, io: std.Io, content_dir: []const u8, assets: []const u8, files: []const []const u8) !void {
     const cwd = std.Io.Dir.cwd();
     var dir = try cwd.openDir(io, assets, .{ .iterate = true });
     defer dir.close(io);
@@ -120,7 +120,7 @@ fn copyLinked(io: std.Io, arena: std.mem.Allocator, content_dir: []const u8, ass
             std.debug.print("warning: {s}: linked from a page, and not there\n", .{path});
             continue;
         };
-        try write(io, assets, path, data, arena);
+        try write(arena, io, assets, path, data);
     }
 }
 
@@ -132,7 +132,7 @@ fn isLinkedTop(name: []const u8) bool {
     return false;
 }
 
-fn write(io: std.Io, dir: []const u8, path: []const u8, data: []const u8, arena: std.mem.Allocator) !void {
+fn write(arena: std.mem.Allocator, io: std.Io, dir: []const u8, path: []const u8, data: []const u8) !void {
     const full = try arena.print("{s}/{s}", .{ dir, path });
     if (std.mem.findScalarLast(u8, full, '/')) |slash| try std.Io.Dir.cwd().createDirPath(io, full[0..slash]);
     try std.Io.Dir.cwd().writeFile(io, .{ .sub_path = full, .data = data });

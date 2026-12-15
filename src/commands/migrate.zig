@@ -12,20 +12,20 @@ const cli = @import("../cli.zig");
 const git = @import("../git.zig");
 const migrate_plan = @import("../migrate/plan.zig");
 
-pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Migrate) !Workspace.Outcome {
-    var ws = switch (try Workspace.open(io, arena, options.common)) {
+pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Migrate) !Workspace.Outcome {
+    var ws = switch (try Workspace.open(arena, io, options.common)) {
         .ok => |ws| ws,
         .failed => |outcome| return outcome,
     };
     defer ws.close();
     if (!ws.items_read) return ws.problems();
 
-    const m = switch (try migrate_plan.compute(io, arena, &ws, options.common.offline, options.single_file)) {
+    const m = switch (try migrate_plan.compute(arena, io, &ws, options.common.offline, options.single_file)) {
         .ok => |m| m,
         .refused => |why| return .{ .text = try arena.print("skein: migrate plan: {s}\n", .{why}), .status = .misuse },
     };
     if (options.write) {
-        if (try uncommitted(io, arena, ws.root, m)) |files| return .{
+        if (try uncommitted(arena, io, ws.root, m)) |files| return .{
             .text = try arena.print("skein: migrate plan: these files it changes have changes not committed; commit or stash them first:\n{s}", .{files}),
             .status = .misuse,
         };
@@ -57,12 +57,12 @@ fn writeFile(io: Io, root: Io.Dir, f: migrate_plan.File) !void {
 
 /// `git status` of the files `m` touches, when any has changes not
 /// committed; null when none has, or outside a repository
-fn uncommitted(io: Io, arena: std.mem.Allocator, root: Io.Dir, m: migrate_plan.Migration) !?[]const u8 {
+fn uncommitted(arena: std.mem.Allocator, io: Io, root: Io.Dir, m: migrate_plan.Migration) !?[]const u8 {
     var args: std.ArrayList([]const u8) = .empty;
     try args.appendSlice(arena, &.{ "status", "--porcelain", "--untracked-files=all", "--" });
     for (m.writes) |f| try args.append(arena, f.path);
     for (m.changes) |f| try args.append(arena, f.path);
     try args.appendSlice(arena, m.removes);
-    const status = try git.output(io, arena, root, args.items) orelse return null;
+    const status = try git.output(arena, io, root, args.items) orelse return null;
     return if (std.mem.trim(u8, status, " \r\n").len > 0) status else null;
 }

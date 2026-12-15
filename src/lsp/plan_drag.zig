@@ -25,7 +25,7 @@ pub fn drag(s: *Server, a: Allocator, id: json.Value, ws: *Workspace, item: *con
     if (p.status) |status| if (!Schema.names.contains(t.statuses, status)) return s.respondError(a, id, invalid, try a.print("skein: '{s}' is not a status of a '{s}'", .{ status, t.name }));
     var changed: usize = 0;
     if (p.start != null or p.finish != null or (p.status != null and item.inPlan())) {
-        const o = switch (try plan_task.open(s.io, a, ws, item)) {
+        const o = switch (try plan_task.open(a, s.io, ws, item)) {
             .ok => |x| x,
             .refused => |why| return s.respondError(a, id, invalid, try a.print("skein: {s}", .{why})),
         };
@@ -42,7 +42,7 @@ pub fn drag(s: *Server, a: Allocator, id: json.Value, ws: *Workspace, item: *con
             const on_disk = ws.root.readFileAlloc(s.io, f.path, a, .limited(1 << 26)) catch "";
             if (!std.mem.eql(u8, on_disk, shown)) return s.respondError(a, id, invalid, try a.print("skein: save {s} first: the change is made in the file", .{f.path}));
         };
-        if (try plan_task.write(s.io, a, ws, files)) |why| return s.respondError(a, id, invalid, try a.print("skein: {s}", .{why}));
+        if (try plan_task.write(a, s.io, ws, files)) |why| return s.respondError(a, id, invalid, try a.print("skein: {s}", .{why}));
         changed += values.len;
     }
     if (p.status) |status| if (!item.inPlan()) {

@@ -43,9 +43,9 @@ pub const Entry = struct {
 pub const max_hours_a_day = 24;
 
 /// Reads every record under `.skein/time/`; files that cannot be read are reported
-pub fn load(io: Io, arena: Allocator, root: Io.Dir, report: *Report) Allocator.Error!Time {
+pub fn load(arena: Allocator, io: Io, root: Io.Dir, report: *Report) Allocator.Error!Time {
     var out: Time = .{};
-    for (try record_files.load(io, arena, root, dir, report)) |file| {
+    for (try record_files.load(arena, io, root, dir, report)) |file| {
         out.read(arena, file.path, file.table) catch |e| switch (e) {
             error.OutOfMemory => return error.OutOfMemory,
             error.NotRecords => try report.add(file.path, 0, 0, "this is no file of time spent; skein writes them, with 'skein time'", .{}),
@@ -84,7 +84,7 @@ pub fn fileOf(arena: Allocator, item: *const Item) ![]const u8 {
 
 /// Adds `hours` by `by` on `on` to `item`'s day, and writes the file; the
 /// hours of the day so far, or why it was refused
-pub fn log(self: *Time, io: Io, arena: Allocator, root: Io.Dir, file: []const u8, item: []const u8, by: []const u8, on: []const u8, hours: f64, note: ?[]const u8) !union(enum) { total: f64, refused: []const u8 } {
+pub fn log(self: *Time, arena: Allocator, io: Io, root: Io.Dir, file: []const u8, item: []const u8, by: []const u8, on: []const u8, hours: f64, note: ?[]const u8) !union(enum) { total: f64, refused: []const u8 } {
     var total = hours;
     var found = false;
     for (self.all.items) |*e| {
@@ -101,7 +101,7 @@ pub fn log(self: *Time, io: Io, arena: Allocator, root: Io.Dir, file: []const u8
         if (!std.mem.eql(u8, e.file, file)) continue;
         try lines.append(arena, try line(arena, e));
     }
-    try record_files.write(io, arena, root, file, header, lines.items);
+    try record_files.write(arena, io, root, file, header, lines.items);
     return .{ .total = rounded(total) };
 }
 
@@ -172,15 +172,15 @@ test "hours are added to the day, rounded, and written as one sorted line each" 
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     var time: Time = .{};
-    const first = try time.log(testing.io, a, tmp.dir, ".skein/time/plan.md.toml", "t.a", "ann", "2027-03-02", 1.1, "start");
+    const first = try time.log(a, testing.io, tmp.dir, ".skein/time/plan.md.toml", "t.a", "ann", "2027-03-02", 1.1, "start");
     try testing.expectEqual(1.1, first.total);
-    const second = try time.log(testing.io, a, tmp.dir, ".skein/time/plan.md.toml", "t.a", "ann", "2027-03-02", 2.2, null);
+    const second = try time.log(a, testing.io, tmp.dir, ".skein/time/plan.md.toml", "t.a", "ann", "2027-03-02", 2.2, null);
     try testing.expectEqual(3.3, second.total);
-    _ = try time.log(testing.io, a, tmp.dir, ".skein/time/plan.md.toml", "t.a", "bob", "2027-03-01", 4, null);
-    const refused = try time.log(testing.io, a, tmp.dir, ".skein/time/plan.md.toml", "t.a", "ann", "2027-03-02", 22, null);
+    _ = try time.log(a, testing.io, tmp.dir, ".skein/time/plan.md.toml", "t.a", "bob", "2027-03-01", 4, null);
+    const refused = try time.log(a, testing.io, tmp.dir, ".skein/time/plan.md.toml", "t.a", "ann", "2027-03-02", 22, null);
     try testing.expect(refused == .refused);
     var report: Report = .{ .arena = a };
-    const again = try load(testing.io, a, tmp.dir, &report);
+    const again = try load(a, testing.io, tmp.dir, &report);
     try testing.expect(report.ok());
     try testing.expectEqual(2, again.all.items.len);
     // by item, person and day, as the lines are sorted

@@ -34,7 +34,7 @@ const Repos = struct {
         try self.tmp.dir.createDirPath(testing.io, repo);
         var dir = try self.tmp.dir.openDir(testing.io, repo, .{});
         defer dir.close(testing.io);
-        const out = try git_program.output(testing.io, self.arena.allocator(), dir, args) orelse return error.GitFailed;
+        const out = try git_program.output(self.arena.allocator(), testing.io, dir, args) orelse return error.GitFailed;
         return std.mem.trim(u8, out, " \r\n");
     }
 
@@ -50,7 +50,7 @@ const Repos = struct {
     }
 
     fn pin(self: *Repos, repo: []const u8, name: ?[]const u8, revision: ?[]const u8) !Workspace.Outcome {
-        return pin_command.run(testing.io, self.arena.allocator(), .{ .common = .{ .root = try self.rootOf(repo) }, .name = name, .revision = revision });
+        return pin_command.run(self.arena.allocator(), testing.io, .{ .common = .{ .root = try self.rootOf(repo) }, .name = name, .revision = revision });
     }
 
     /// `other`, a project known as example/other, at two commits
@@ -105,7 +105,7 @@ test "a repository declared twice, with both a path and a url or neither, or wit
         \\path = "..\\backslashes"
         \\
     );
-    const out = (try check_command.run(testing.io, r.arena.allocator(), .{ .root = try r.rootOf("site") })).text;
+    const out = (try check_command.run(r.arena.allocator(), testing.io, .{ .root = try r.rootOf("site") })).text;
     try expectContains(out, "'one' is the name of another repository too");
     try testing.expectEqual(2, std.mem.count(u8, out, "a repository has a path (a checkout on disk) or a url, one of the two"));
     try testing.expectEqual(2, std.mem.count(u8, out, "a path is written from the project's root, with forward slashes"));
@@ -134,7 +134,7 @@ test "a url or ref that git would read as an option, and a pin that is not a has
         \\ref = "--upload-pack=touch ran"
         \\
     );
-    const out = (try check_command.run(testing.io, r.arena.allocator(), .{ .root = try r.rootOf("site") })).text;
+    const out = (try check_command.run(r.arena.allocator(), testing.io, .{ .root = try r.rootOf("site") })).text;
     try expectContains(out, "'--upload-pack=touch ran' is not an address Skein fetches from");
     try expectContains(out, "'ext::sh -c touch% ran' is not an address Skein fetches from");
     try expectContains(out, "'--upload-pack=touch ran' is not the name of a branch or tag");
@@ -144,7 +144,7 @@ test "a url or ref that git would read as an option, and a pin that is not a has
     try r.write("site/pages/a.md", "Nothing.\n");
     try r.write("site/.skein/config.toml", "[[sources]]\npath = \"pages\"\n\n[[repositories]]\nname = \"other\"\npath = \"../other\"\n");
     try r.write("site/.skein/network.toml", "[repositories.other]\ncommit = \"--upload-pack=touch ran\"\nfingerprint = \"0\"\n");
-    const pinned = (try check_command.run(testing.io, r.arena.allocator(), .{ .root = try r.rootOf("site") })).text;
+    const pinned = (try check_command.run(r.arena.allocator(), testing.io, .{ .root = try r.rootOf("site") })).text;
     try expectContains(pinned, "'--upload-pack=touch ran' is not a whole commit hash");
 }
 
@@ -155,7 +155,7 @@ test "a revision that git would read as an option is unknown" {
     _ = try r.other();
     var dir = try r.tmp.dir.openDir(testing.io, "other", .{});
     defer dir.close(testing.io);
-    try testing.expectError(error.UnknownRevision, history.snapshot(testing.io, r.arena.allocator(), dir, "--output=ran"));
+    try testing.expectError(error.UnknownRevision, history.snapshot(r.arena.allocator(), testing.io, dir, "--output=ran"));
     try testing.expectError(error.FileNotFound, dir.access(testing.io, "ran", .{}));
 }
 

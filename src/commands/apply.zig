@@ -14,20 +14,20 @@ const cli = @import("../cli.zig");
 const github = @import("../forge/github.zig");
 const history = @import("../history.zig");
 
-pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Apply) !Workspace.Outcome {
-    var ws = switch (try Workspace.open(io, arena, options.common)) {
+pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Apply) !Workspace.Outcome {
+    var ws = switch (try Workspace.open(arena, io, options.common)) {
         .ok => |ws| ws,
         .failed => |outcome| return outcome,
     };
     defer ws.close();
     if (!ws.items_read) return ws.problems();
     const before = ws.report.problems.items.len;
-    var overlay = try Overlay.load(io, arena, ws.root, &ws.report);
+    var overlay = try Overlay.load(arena, io, ws.root, &ws.report);
     if (ws.report.problems.items.len > before) return ws.problems();
     const forge = ws.project.forge orelse return misuse(arena, "the project names no forge: nothing to write to", .{});
     if (overlay.entries.items.len == 0) return .{ .text = "The plan deviates from the forge nowhere: nothing to write.\n" };
     if (options.common.offline) return misuse(arena, "writing to the forge needs it: not with --offline", .{});
-    const git_dir = history.gitDir(io, arena, ws.root) catch return misuse(arena, "this is no git repository", .{});
+    const git_dir = history.gitDir(arena, io, ws.root) catch return misuse(arena, "this is no git repository", .{});
     const body_path = try Io.Dir.path.join(arena, &.{ git_dir, "skein", "forge", "update.json" });
 
     // the issues, in order of first mention
@@ -43,7 +43,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Apply) !Workspace.Outc
     var left: usize = 0;
     for (issues.items) |key| {
         const r = forge.ref(key).?;
-        const answer = checks.lookup(io, arena, &forge, r) catch |e| github.Answer{ .unreachable_ = try arena.print("{t}", .{e}) };
+        const answer = checks.lookup(arena, io, &forge, r) catch |e| github.Answer{ .unreachable_ = try arena.print("{t}", .{e}) };
         const issue = switch (answer) {
             .found => |i| i,
             .missing => {
@@ -85,7 +85,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Apply) !Workspace.Outc
         }
         const something = changes.assignees != null or changes.milestone != null or changes.state != null;
         if (something and !options.dry_run) {
-            if (try checks.update(io, arena, &forge, r, changes, body_path)) |why| {
+            if (try checks.update(arena, io, &forge, r, changes, body_path)) |why| {
                 try out.print(arena, "{s}: not written: {s}; left in the overlay\n", .{ key, why });
                 left += done.items.len;
                 for (already.items) |f| _ = overlay.remove(key, f);
@@ -101,7 +101,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Apply) !Workspace.Outc
             _ = overlay.remove(key, f);
         };
     }
-    if (!options.dry_run) try overlay.save(io, arena, ws.root);
+    if (!options.dry_run) try overlay.save(arena, io, ws.root);
     try out.print(arena, "skein: {d} deviation{s} {s} the forge, {d} left in the overlay\n", .{ written, if (written == 1) "" else "s", if (options.dry_run) "would be written to" else "written to", left });
     return .{ .text = out.items, .status = if (left > 0) .problems else .ok };
 }

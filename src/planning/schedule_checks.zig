@@ -29,18 +29,18 @@ const tracking = @import("tracking.zig");
 
 const Error = std.mem.Allocator.Error;
 
-pub fn run(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Project, graph: *const Graph, resources: *const Resources, offline: bool, report: *Report) !void {
-    const collected = try planning_forge.collect(io, arena, root, project, graph, offline);
+pub fn run(arena: std.mem.Allocator, io: Io, root: Io.Dir, project: *const Project, graph: *const Graph, resources: *const Resources, offline: bool, report: *Report) !void {
+    const collected = try planning_forge.collect(arena, io, root, project, graph, offline);
     const works = collected.works;
     if (works.len == 0) return;
     for (collected.overlay_problems) |p| try report.add(Overlay.file, 0, 0, "{s}", .{p});
     for (works) |w| if (w.conflict) |what| {
         try report.warn(w.item.file, w.item.line, 1, "{s}: it writes {s} that its issue {s} on the forge says otherwise of; the forge's are the truth, so leave them out", .{ w.item.id, what, w.issue.? });
     };
-    const entries = try schedule.compute(arena, works, resources, try tracking.settings(io, arena, root, project));
+    const entries = try schedule.compute(arena, works, resources, try tracking.settings(arena, io, root, project));
     try entryChecks(arena, project, graph, resources, entries, report);
     // the other scenarios: what is wrong in one and not in the first, said of it
-    const others = try scenario_schedules.others(io, arena, root, project, graph, offline);
+    const others = try scenario_schedules.others(arena, io, root, project, graph, offline);
     for (others) |o| {
         var own: Report = .{ .arena = arena };
         try entryChecks(arena, o.project, o.graph, o.resources, o.entries, &own);
@@ -51,7 +51,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Proje
         try report.warn(stored.toml_file, 0, 0, "the stored schedule is not checked: {d} issue{s} of work items could not be learned from the forge ({s})", .{ collected.unlearned, if (collected.unlearned == 1) "" else "s", collected.why });
         return;
     }
-    try checkStored(io, arena, root, project, resources, entries, others, if (graph.plan) |*plan| plan.model.scenario else "", report);
+    try checkStored(arena, io, root, project, resources, entries, others, if (graph.plan) |*plan| plan.model.scenario else "", report);
 }
 
 /// What is wrong with the schedule `entries` of `project`
@@ -271,14 +271,14 @@ fn milestoneOf(project: *const Project, w: *const Work) ?[]const u8 {
 }
 
 /// Each stored file must be what `skein schedule` writes now
-fn checkStored(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Project, resources: *const Resources, entries: []const schedule.Entry, others: []const scenario_schedules.Scenario, first: []const u8, report: *Report) !void {
-    try compare(io, arena, root, stored.toml_file, try stored.toml(arena, entries, others), report);
+fn checkStored(arena: std.mem.Allocator, io: Io, root: Io.Dir, project: *const Project, resources: *const Resources, entries: []const schedule.Entry, others: []const scenario_schedules.Scenario, first: []const u8, report: *Report) !void {
+    try compare(arena, io, root, stored.toml_file, try stored.toml(arena, entries, others), report);
     for (project.schedule_also) |format| {
-        try compare(io, arena, root, stored.fileOf(format), try stored.also(arena, format, entries, others, first, resources), report);
+        try compare(arena, io, root, stored.fileOf(format), try stored.also(arena, format, entries, others, first, resources), report);
     }
 }
 
-fn compare(io: Io, arena: std.mem.Allocator, root: Io.Dir, file: []const u8, want: []const u8, report: *Report) Error!void {
+fn compare(arena: std.mem.Allocator, io: Io, root: Io.Dir, file: []const u8, want: []const u8, report: *Report) Error!void {
     const have = root.readFileAlloc(io, file, arena, .limited(1 << 26)) catch |e| switch (e) {
         error.OutOfMemory => return error.OutOfMemory,
         else => return report.add(file, 0, 0, "there is no stored schedule of the work items here: run 'skein schedule'", .{}),

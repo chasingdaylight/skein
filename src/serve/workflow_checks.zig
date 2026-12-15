@@ -19,14 +19,14 @@ const changes = @import("changes.zig");
 const Workflow = @import("Workflow.zig");
 const git = @import("../git.zig");
 
-pub fn run(io: Io, a: Allocator, root: Io.Dir, project: *const Project, report: *Report) !void {
+pub fn run(a: Allocator, io: Io, root: Io.Dir, project: *const Project, report: *Report) !void {
     const w = project.workflow;
     const save = w.save orelse return;
     // the branch checked out must be the one changes go to
-    const branch = try changes.current(io, a, root) orelse return;
+    const branch = try changes.current(a, io, root) orelse return;
     if (changes.changeOf(branch) != null) return;
     if (w.branch) |b| if (!std.mem.eql(u8, b, branch)) return;
-    const since_out = try git.output(io, a, root, &.{ "log", "-1", "--format=%H", "-G", "^[[:space:]]*save[[:space:]]*=", "--", Project.config_file }) orelse return;
+    const since_out = try git.output(a, io, root, &.{ "log", "-1", "--format=%H", "-G", "^[[:space:]]*save[[:space:]]*=", "--", Project.config_file }) orelse return;
     const since = std.mem.trim(u8, since_out, " \r\n");
     if (since.len == 0) return;
     const range = try a.print("{s}..HEAD", .{since});
@@ -40,7 +40,7 @@ pub fn run(io: Io, a: Allocator, root: Io.Dir, project: *const Project, report: 
         .branch, .@"pull-request" => try args.appendSlice(a, &.{ "log", "--first-parent", "--no-merges", "--format=%h %s", range, "--" }),
     }
     for (project.sources) |s| if (!s.read_only) try args.append(a, s.path);
-    const out = try git.output(io, a, root, args.items) orelse return;
+    const out = try git.output(a, io, root, args.items) orelse return;
     var lines = std.mem.tokenizeAny(u8, out, "\r\n");
 
     switch (save) {

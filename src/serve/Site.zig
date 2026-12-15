@@ -61,16 +61,16 @@ pub fn refresh(self: *Site) !void {
     var failed: ?[]const u8 = null;
     var name: []const u8 = "";
     var read: ?[]const reading.Place = null;
-    switch (try Workspace.open(self.io, a, self.options.common)) {
+    switch (try Workspace.open(a, self.io, self.options.common)) {
         .failed => |outcome| failed = outcome.text,
         .ok => |opened| {
             var ws = opened;
             defer ws.close();
             name = ws.name();
             read = try reading.of(a, &ws.project, ws.graph.planFiles(), .site);
-            switch (try render.prepare(self.io, a, &ws, self.options.profile, self.options.results)) {
+            switch (try render.prepare(a, self.io, &ws, self.options.profile, self.options.results)) {
                 .failed => |outcome| failed = outcome.text,
-                .ok => |ctx| _ = try site.build(self.io, a, &ws, ctx, .{ .memory = &files }),
+                .ok => |ctx| _ = try site.build(a, self.io, &ws, ctx, .{ .memory = &files }),
             }
         },
     }
@@ -95,7 +95,7 @@ pub fn current(self: *Site) ![16]u8 {
 
 /// The stamp of the files as they are now, kept as the last one taken
 fn take(self: *Site) ![16]u8 {
-    self.checked = try stamps.of(self.io, self.gpa, self.root, self.places);
+    self.checked = try stamps.of(self.gpa, self.io, self.root, self.places);
     self.checked_at = Io.Clock.real.now(self.io).toSeconds();
     return self.checked;
 }

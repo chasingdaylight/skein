@@ -32,7 +32,7 @@ pub fn refusal(arena: Allocator, c: *const Context) !?[]const u8 {
 /// may be, by anyone who may change the project.
 pub fn closing(arena: Allocator, c: *const Context, name: []const u8) !?[]const u8 {
     const u = c.user orelse return null;
-    const owner = try changes.ownerOf(c.main.io, arena, c.main.root, name) orelse return null;
+    const owner = try changes.ownerOf(arena, c.main.io, c.main.root, name) orelse return null;
     if (std.mem.eql(u8, owner, u.login)) return null;
     if (Workflow.lists((try workflowOf(arena, c)).maintainers, u.login, u.email)) return null;
     return try arena.print("skein serve: {s} started the change {s}: only they or one of [serve] maintainers may merge, propose or abandon it", .{ owner, name });
@@ -40,6 +40,6 @@ pub fn closing(arena: Allocator, c: *const Context, name: []const u8) !?[]const 
 
 fn workflowOf(arena: Allocator, c: *const Context) !Workflow {
     var report: Report = .{ .arena = arena };
-    const project = try Project.load(c.main.io, arena, c.main.root, &report);
+    const project = try Project.load(arena, c.main.io, c.main.root, &report);
     return project.workflow;
 }

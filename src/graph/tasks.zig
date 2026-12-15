@@ -54,7 +54,7 @@ pub const Plan = struct {
 
 /// Reads the plan the project names and adds its tasks to `items`, those of
 /// the documents; null when the project names none or it cannot be read
-pub fn add(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Project, report: *Report, items: *std.ArrayList(Item)) Error!?Plan {
+pub fn add(arena: std.mem.Allocator, io: Io, root: Io.Dir, project: *const Project, report: *Report, items: *std.ArrayList(Item)) Error!?Plan {
     const path = project.schedule_file orelse return null;
     var files: Files = .{ .io = io, .root = root, .project = project, .taken = .inherited, .scenario = project.scenario };
     const loaded = try files.loadFile(arena, path) orelse {

@@ -51,9 +51,9 @@ test "an item as text: itself, its links both ways, references, citations, above
     defer tmp.cleanup();
     try project(tmp.dir);
     const root = try tmp.dir.realPathFileAlloc(testing.io, ".", a);
-    _ = try review.run(testing.io, a, .{ .common = .{ .root = root }, .ids = &.{"c.comment"} }, .from);
+    _ = try review.run(a, testing.io, .{ .common = .{ .root = root }, .ids = &.{"c.comment"} }, .from);
 
-    const out = try trace.run(testing.io, a, .{ .common = .{ .root = root }, .id = "lex.comment" });
+    const out = try trace.run(a, testing.io, .{ .common = .{ .root = root }, .id = "lex.comment" });
     try testing.expectEqual(.ok, out.status);
     // the fingerprint is the item's own; its value is not the point here
     const fp_at = std.mem.find(u8, out.text, "fingerprint ").? + "fingerprint ".len;
@@ -94,7 +94,7 @@ test "an item as JSON" {
     try project(tmp.dir);
     const root = try tmp.dir.realPathFileAlloc(testing.io, ".", a);
 
-    const out = try trace.run(testing.io, a, .{ .common = .{ .root = root }, .id = "c.comment", .json = true });
+    const out = try trace.run(a, testing.io, .{ .common = .{ .root = root }, .id = "c.comment", .json = true });
     const fp_at = std.mem.find(u8, out.text, "\"fingerprint\": \"").? + "\"fingerprint\": \"".len;
     const shown = try std.mem.concat(a, u8, &.{ out.text[0..fp_at], "(...)", out.text[fp_at + 32 ..] });
     try testing.expectEqualStrings(
@@ -148,7 +148,7 @@ test "an item that does not exist" {
     defer tmp.cleanup();
     try project(tmp.dir);
     const root = try tmp.dir.realPathFileAlloc(testing.io, ".", a);
-    const out = try trace.run(testing.io, a, .{ .common = .{ .root = root }, .id = "no.such" });
+    const out = try trace.run(a, testing.io, .{ .common = .{ .root = root }, .id = "no.such" });
     try testing.expectEqual(.misuse, out.status);
     try testing.expectEqualStrings("skein: there is no item 'no.such'\n", out.text);
 }

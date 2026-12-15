@@ -52,7 +52,7 @@ pub fn rename(s: *Server, a: Allocator, id: json.Value, params: json.Value) Erro
         }
     }
     const at = try idAt(s, a, params) orelse return s.respondError(a, id, protocol.error_codes.invalid_params, "skein: the cursor is on no item");
-    const outcome = move.run(s.io, a, .{ .common = .{ .root = ws.root_path }, .old = at.id, .new = p.newName }) catch |e| switch (e) {
+    const outcome = move.run(a, s.io, .{ .common = .{ .root = ws.root_path }, .old = at.id, .new = p.newName }) catch |e| switch (e) {
         error.OutOfMemory => return error.OutOfMemory,
         else => return s.respondError(a, id, protocol.error_codes.invalid_params, try a.print("skein: the rename failed ({t})", .{e})),
     };

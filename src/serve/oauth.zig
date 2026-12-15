@@ -37,9 +37,9 @@ pub const Request = struct {
 };
 
 /// How the provider is asked: the provider itself, or recorded answers in tests
-pub var call: *const fn (Io, std.mem.Allocator, Request) anyerror!github.Reply = live;
+pub var call: *const fn (std.mem.Allocator, Io, Request) anyerror!github.Reply = live;
 
-fn live(io: Io, a: std.mem.Allocator, r: Request) anyerror!github.Reply {
+fn live(a: std.mem.Allocator, io: Io, r: Request) anyerror!github.Reply {
     var headers: std.ArrayList(std.http.Header) = .empty;
     try headers.append(a, .{ .name = "Accept", .value = "application/json" });
     try headers.append(a, .{ .name = "User-Agent", .value = "skein" });
@@ -48,7 +48,7 @@ fn live(io: Io, a: std.mem.Allocator, r: Request) anyerror!github.Reply {
     const host = if (uri.host) |h| switch (h) {
         .raw, .percent_encoded => |s| s,
     } else r.url;
-    return tool.httpsSendAs(io, a, r.method, r.url, headers.items, r.form, "application/x-www-form-urlencoded", host, "the sign-in provider");
+    return tool.httpsSendAs(a, io, r.method, r.url, headers.items, r.form, "application/x-www-form-urlencoded", host, "the sign-in provider");
 }
 
 pub const App = struct { id: []const u8, secret: []const u8 };
@@ -92,9 +92,9 @@ pub fn ofForge(a: std.mem.Allocator, forge: *const Forge) !Provider {
 }
 
 /// The OpenID Connect provider at `issuer`, from its discovery document
-pub fn discover(io: Io, a: std.mem.Allocator, issuer: []const u8) !union(enum) { ok: Provider, failed: []const u8 } {
+pub fn discover(a: std.mem.Allocator, io: Io, issuer: []const u8) !union(enum) { ok: Provider, failed: []const u8 } {
     const base = std.mem.trimEnd(u8, issuer, "/");
-    const body = switch (try call(io, a, .{ .method = .GET, .url = try a.print("{s}/.well-known/openid-configuration", .{base}) })) {
+    const body = switch (try call(a, io, .{ .method = .GET, .url = try a.print("{s}/.well-known/openid-configuration", .{base}) })) {
         .body => |b| b,
         .missing => return .{ .failed = try a.print("{s} has no OpenID Connect discovery document", .{base}) },
         .unreachable_ => |why| return .{ .failed = why },
@@ -131,9 +131,9 @@ pub const Outcome = union(enum) { user: People.User, failed: Failure };
 /// Who the person is that came back with `code`; `now` (seconds since the
 /// epoch) is when they signed in, unless the ID token says. A sign-in asked
 /// for `again` must have the ID token say (`auth_time`, #445).
-pub fn exchange(io: Io, a: std.mem.Allocator, p: Provider, app: App, back: []const u8, code: []const u8, now: i64, again: bool) !Outcome {
+pub fn exchange(a: std.mem.Allocator, io: Io, p: Provider, app: App, back: []const u8, code: []const u8, now: i64, again: bool) !Outcome {
     const form = try a.print("grant_type=authorization_code&client_id={s}&client_secret={s}&code={s}&redirect_uri={s}", .{ try query.escaped(a, app.id), try query.escaped(a, app.secret), try query.escaped(a, code), try query.escaped(a, back) });
-    const token_body = switch (try call(io, a, .{ .method = .POST, .url = p.token, .form = form })) {
+    const token_body = switch (try call(a, io, .{ .method = .POST, .url = p.token, .form = form })) {
         .body => |b| b,
         .missing => return .{ .failed = .{ .step = "token exchange", .why = "the provider has no token endpoint there" } },
         .unreachable_ => |why| return .{ .failed = .{ .step = "token exchange", .why = why } },
@@ -144,7 +144,7 @@ pub fn exchange(io: Io, a: std.mem.Allocator, p: Provider, app: App, back: []con
     var who: []const u8 = claims orelse "";
     if (claims == null or (field(a, who, "email") == null and p.user.len > 0)) {
         if (p.user.len == 0) return .{ .failed = .{ .step = "user", .why = "the provider does not say who signed in" } };
-        who = switch (try call(io, a, .{ .method = .GET, .url = p.user, .auth = try a.print("Bearer {s}", .{token}) })) {
+        who = switch (try call(a, io, .{ .method = .GET, .url = p.user, .auth = try a.print("Bearer {s}", .{token}) })) {
             .body => |b| b,
             .missing => return .{ .failed = .{ .step = "user", .why = "the provider does not say who signed in" } },
             .unreachable_ => |why| return .{ .failed = .{ .step = "user", .why = why } },

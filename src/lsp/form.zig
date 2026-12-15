@@ -18,7 +18,7 @@ pub fn form(s: *Server, a: Allocator, id: json.Value, params: json.Value) Server
     defer ws.close();
     const want_id = Server.field(params, "id");
     const want_type = Server.field(params, "type");
-    switch (try edit_form.build(s.io, a, &ws, if (want_id == .string) want_id.string else null, if (want_type == .string) want_type.string else null)) {
+    switch (try edit_form.build(a, s.io, &ws, if (want_id == .string) want_id.string else null, if (want_type == .string) want_type.string else null)) {
         .ok => |f| try s.respond(a, id, f),
         .refused => |why| try s.respondError(a, id, protocol.error_codes.invalid_params, why),
     }
@@ -35,7 +35,7 @@ pub fn save(s: *Server, a: Allocator, id: json.Value, params: json.Value) Server
         const on_disk = ws.root.readFileAlloc(s.io, file, a, .limited(1 << 26)) catch "";
         if (!std.mem.eql(u8, on_disk, shown)) return s.respondError(a, id, protocol.error_codes.invalid_params, try a.print("skein: save {s} first: the change is made in the file", .{file}));
     };
-    switch (try item_form.write(s.io, a, &ws, p)) {
+    switch (try item_form.write(a, s.io, &ws, p)) {
         .refused => |why| return s.respondError(a, id, protocol.error_codes.invalid_params, why),
         .written => |w| try s.respond(a, id, .{ .id = w.id, .uri = try s.uriOf(a, &ws, w.file), .line = w.line }),
     }

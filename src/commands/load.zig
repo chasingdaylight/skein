@@ -14,21 +14,21 @@ const planning_forge = @import("../planning/forge.zig");
 const tracking = @import("../planning/tracking.zig");
 const planning_load = @import("../planning/load.zig");
 
-pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Load) !Workspace.Outcome {
-    var ws = switch (try Workspace.open(io, arena, options.common)) {
+pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Load) !Workspace.Outcome {
+    var ws = switch (try Workspace.open(arena, io, options.common)) {
         .ok => |ws| ws,
         .failed => |outcome| return outcome,
     };
     defer ws.close();
     if (!ws.items_read) return ws.problems();
     const before = ws.report.problems.items.len;
-    const resources = try Resources.of(io, arena, &ws, &ws.report) orelse return .{
+    const resources = try Resources.of(arena, io, &ws, &ws.report) orelse return .{
         .text = try arena.print("skein: the project has no {s}, which lists the people who do the work\n", .{Resources.file}),
         .status = .misuse,
     };
     if (ws.report.problems.items.len > before) return ws.problems();
-    const works = (try planning_forge.collect(io, arena, ws.root, &ws.project, &ws.graph, options.common.offline)).works;
-    const loads = try planning_load.compute(arena, works, &resources, try tracking.settings(io, arena, ws.root, &ws.project));
+    const works = (try planning_forge.collect(arena, io, ws.root, &ws.project, &ws.graph, options.common.offline)).works;
+    const loads = try planning_load.compute(arena, works, &resources, try tracking.settings(arena, io, ws.root, &ws.project));
 
     if (options.json) {
         var j: Json = .{ .arena = arena };

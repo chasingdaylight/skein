@@ -23,7 +23,7 @@ pub const Stripped = struct {
 };
 
 /// The files of `items` without the attributes of their types' planning roles
-pub fn strip(io: Io, arena: std.mem.Allocator, root: Io.Dir, schema: *const Schema, items: []const Item) Error!Stripped {
+pub fn strip(arena: std.mem.Allocator, io: Io, root: Io.Dir, schema: *const Schema, items: []const Item) Error!Stripped {
     var texts: std.array_hash_map.String([]const u8) = .empty;
     var notes: std.ArrayList([]const u8) = .empty;
     var count: usize = 0;
