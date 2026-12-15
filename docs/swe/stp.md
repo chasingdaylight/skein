@@ -28,7 +28,7 @@ GitHub Actions' hosted runners: Linux (x86-64 and ARM64), Windows, and macOS (AR
 
 ## Acceptance criteria and coverage
 
-A release is accepted when every test passes on every platform, the linters report nothing, `skein check` reports no problem on Skein's own project, and every implemented requirement is cited by a test, but those verified by inspection ([assurance analyses](sa-analyses.md)). The coverage measured is that of the requirements by tests; the coverage of the code is not measured (%[SWE-189], %[SWE-190]), a departure recorded in the [Requirements Mapping Matrix](rmm.md).
+A release is accepted when every test passes on every platform, the linters report nothing, `skein check` reports no problem on Skein's own project, and every implemented requirement is cited by a test, but those verified by inspection ([assurance analyses](sa-analyses.md)). The coverage of the requirements by tests is measured by `skein coverage`, and that of the code by kcov (%[SWE-189], %[SWE-190]): the Coverage job of every CI run validates kcov on a file of known coverage, then runs the tests under it, and reports the lines of `src/` they run in the job's summary, as GitHub's code coverage on the pull request, and in the run's `coverage` artifact, with the files and functions no test compiles (`codestyle --coverage`). The measure is line coverage of the Zig code; the extension's TypeScript is not measured. There is no target yet: one is set once a few releases have given data (#448), a departure recorded in the [Requirements Mapping Matrix](rmm.md). At each release review the code no test reaches is analyzed and classified, and the release's figure is recorded with the review's measurements ([peer reviews](peer-reviews.md)).
 
 ## Witnessing, data and risks
 

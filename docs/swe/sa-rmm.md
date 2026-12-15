@@ -41,7 +41,7 @@ matrix performs profile=assured from.columns=category,component,evidence
 
 %assurance[sa.design PC component=skein performs=SA-057,SA-058,SA-060,SA-061 evidence="Design; code citations; CLAUDE.md" rationale="Performed by the project (TLR-001)." risk="Low: the design is cited from the code, and the coding rules are checked by zig fmt and the reviews."] The [design](design.md) is reviewed with each change to it, each component is cited from the code that implements it (`// implements:`), and the code is held to the coding rules of `CLAUDE.md`.
 
-%assurance[sa.analysis PC component=skein performs=SA-135,SA-136,SA-189,SA-190 evidence="CI, the analyzers; TLR-004; SDP, tools" rationale="The static analysis results are in each CI run, but no code coverage is measured yet (TLR-004)." risk="Medium: code no test reaches is found only by review."] The static analysis results are assessed at each release review, from the run's `static-analysis` artifact; there are no coverage measurements to assess yet; the tools' validation and acceptance are confirmed from the [development plan](sdp.md).
+%assurance[sa.analysis PC component=skein performs=SA-135,SA-136,SA-189,SA-190 evidence="CI, the analyzers and the Coverage job; TLR-004; SDP, tools" rationale="The static analysis and coverage results are in each CI run and assessed by the project (TLR-001); the coverage has no target yet (TLR-004)." risk="Low: the code no test reaches is classified at each release."] The static analysis and code coverage results are assessed at each release review, from the run's `static-analysis` and `coverage` artifacts; the tools' validation and acceptance are confirmed from the [development plan](sdp.md).
 
 ## Tests
 
