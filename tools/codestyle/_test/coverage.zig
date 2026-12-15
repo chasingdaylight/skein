@@ -56,7 +56,12 @@ test "a function with no reported line, and a file with none" {
         \\fn List(comptime T: type) type {
         \\    return []T;
         \\}
+        \\inline fn quoted(comptime s: []const u8) []const u8 {
+        \\    return "\"" ++ s ++ "\"";
+        \\}
         \\
     ;
     try std.testing.expectEqual(0, (try coverage.gaps(a, types, null)).len);
+    // an inline function that takes a value at run time runs then
+    try std.testing.expectEqual(1, (try coverage.gaps(a, "inline fn twice(x: u8) u8 {\n    return x * 2;\n}\n", &.{})).len);
 }
