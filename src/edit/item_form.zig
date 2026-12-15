@@ -33,14 +33,14 @@ pub const Preview = union(enum) {
 };
 
 /// What `write` would write, without writing it
-pub fn preview(io: Io, a: Allocator, ws: *Workspace, p: form.Save) Allocator.Error!Preview {
+pub fn preview(a: Allocator, io: Io, ws: *Workspace, p: form.Save) Allocator.Error!Preview {
     const schema = &ws.project.schema;
     const t = schema.itemType(p.type) orelse return .{ .refused = try a.print("skein: there is no item type '{s}'", .{p.type}) };
     if (try invalid(a, schema, t, ws, p)) |why| return .{ .refused = why };
     if (p.new) return .new;
     const item = ws.graph.find(p.id) orelse return .{ .refused = try a.print("skein: there is no item '{s}'", .{p.id}) };
     if (item.inPlan()) {
-        const files = switch (try planned(io, a, ws, t, item, p)) {
+        const files = switch (try planned(a, io, ws, t, item, p)) {
             .ok => |f| f,
             .refused => |why| return .{ .refused = why },
         };
@@ -49,13 +49,13 @@ pub fn preview(io: Io, a: Allocator, ws: *Workspace, p: form.Save) Allocator.Err
         const text = ws.root.readFileAlloc(io, item.file, a, .limited(1 << 26)) catch return .{ .refused = try a.print("skein: {s} cannot be read", .{item.file}) };
         return .{ .text = .{ .file = item.file, .text = text } };
     }
-    return switch (try edited(io, a, ws, t, item, p)) {
+    return switch (try edited(a, io, ws, t, item, p)) {
         .text => |x| .{ .text = .{ .file = item.file, .text = x } },
         .refused => |why| .{ .refused = why },
     };
 }
 
-pub fn write(io: Io, a: Allocator, ws: *Workspace, p: form.Save) Allocator.Error!Outcome {
+pub fn write(a: Allocator, io: Io, ws: *Workspace, p: form.Save) Allocator.Error!Outcome {
     const schema = &ws.project.schema;
     const t = schema.itemType(p.type) orelse return refuse(a, "there is no item type '{s}'", .{p.type});
     if (try invalid(a, schema, t, ws, p)) |why| return .{ .refused = why };
@@ -63,14 +63,14 @@ pub fn write(io: Io, a: Allocator, ws: *Workspace, p: form.Save) Allocator.Error
         const item = ws.graph.find(p.id) orelse return refuse(a, "there is no item '{s}'", .{p.id});
         if (ws.project.readOnlySource(item.file)) |src| return refuse(a, "{s} is in the read-only source '{s}'", .{ item.id, src.path });
         if (item.inPlan()) {
-            const files = switch (try planned(io, a, ws, t, item, p)) {
+            const files = switch (try planned(a, io, ws, t, item, p)) {
                 .ok => |f| f,
                 .refused => |why| return .{ .refused = why },
             };
-            if (try plan_task.write(io, a, ws, files)) |why| return refuse(a, "{s}", .{why});
+            if (try plan_task.write(a, io, ws, files)) |why| return refuse(a, "{s}", .{why});
             return .{ .written = .{ .id = item.id, .file = item.file, .line = if (item.line > 0) item.line - 1 else 0 } };
         }
-        return apply(io, a, ws, t, item, p);
+        return apply(a, io, ws, t, item, p);
     }
 
     if (t.planning != null) if (ws.graph.plan) |plan| return refuse(a, "work is a task of the plan: add it with skein new {s}, or in {s}", .{ t.name, plan.file });
@@ -85,11 +85,11 @@ pub fn write(io: Io, a: Allocator, ws: *Workspace, p: form.Save) Allocator.Error
         if (p.document.len == 0) return refuse(a, "a '{s}' is written in a document: choose one", .{t.name});
         if (ws.project.readOnlySource(p.document) != null) return refuse(a, "{s} is in a read-only source", .{p.document});
         const text = if (p.text.len > 0) p.text else "(text to come)";
-        if (try append(io, a, ws.root, p.document, try std.mem.concat(a, u8, &.{ said, " ", text, "\n" }), true)) |why| return refuse(a, "{s}", .{why});
+        if (try append(a, io, ws.root, p.document, try std.mem.concat(a, u8, &.{ said, " ", text, "\n" }), true)) |why| return refuse(a, "{s}", .{why});
         new_id = said[std.mem.findScalar(u8, said, '[').? + 1 .. said.len - 1];
     } else {
         // an item file: its text after its front matter
-        if (p.text.len > 0) if (try append(io, a, ws.root, said, try std.mem.concat(a, u8, &.{ p.text, "\n" }), false)) |why|
+        if (p.text.len > 0) if (try append(a, io, ws.root, said, try std.mem.concat(a, u8, &.{ p.text, "\n" }), false)) |why|
             return refuse(a, "{s} was started without its text: {s}", .{ said, why });
         new_id = if (p.id.len > 0) p.id else std.Io.Dir.path.stem(said);
     }
@@ -104,13 +104,13 @@ pub fn write(io: Io, a: Allocator, ws: *Workspace, p: form.Save) Allocator.Error
     };
     defer again.close();
     const item = again.graph.find(new_id) orelse return refuse(a, "the new item '{s}' cannot be found", .{new_id});
-    return apply(io, a, &again, again.project.schema.itemType(t.name).?, item, p);
+    return apply(a, io, &again, again.project.schema.itemType(t.name).?, item, p);
 }
 
 /// Adds `addition` at the end of the file `path`, as a paragraph of its
 /// own when `paragraph`; why not, when the file cannot be read or written
 /// (#450): never taken for an empty file, which would lose what it holds
-pub fn append(io: Io, a: Allocator, root: Io.Dir, path: []const u8, addition: []const u8, paragraph: bool) Allocator.Error!?[]const u8 {
+pub fn append(a: Allocator, io: Io, root: Io.Dir, path: []const u8, addition: []const u8, paragraph: bool) Allocator.Error!?[]const u8 {
     const old = root.readFileAlloc(io, path, a, .limited(1 << 26)) catch |e| switch (e) {
         error.OutOfMemory => return error.OutOfMemory,
         else => return try a.print("{s} cannot be read ({t})", .{ path, e }),
@@ -141,7 +141,7 @@ fn invalid(a: Allocator, schema: *const Schema, t: *const Schema.ItemType, ws: *
 }
 
 /// The item's file with each value of the form that differs from the item's
-fn edited(io: Io, a: Allocator, ws: *const Workspace, t: *const Schema.ItemType, item: *const Item, p: form.Save) Allocator.Error!Edited {
+fn edited(a: Allocator, io: Io, ws: *const Workspace, t: *const Schema.ItemType, item: *const Item, p: form.Save) Allocator.Error!Edited {
     var text: []const u8 = ws.root.readFileAlloc(io, item.file, a, .limited(1 << 26)) catch return .{ .refused = try a.print("skein: {s} cannot be read", .{item.file}) };
     const edit: Edit = .{ .a = a, .item = item };
     text = try edit.word(text, "category", item.category, p.category) orelse return .{ .refused = try manual(a, item, "category") };
@@ -169,8 +169,8 @@ fn edited(io: Io, a: Allocator, ws: *const Workspace, t: *const Schema.ItemType,
 }
 
 /// Writes each value of the form that differs from the item's
-fn apply(io: Io, a: Allocator, ws: *const Workspace, t: *const Schema.ItemType, item: *const Item, p: form.Save) Allocator.Error!Outcome {
-    const text = switch (try edited(io, a, ws, t, item, p)) {
+fn apply(a: Allocator, io: Io, ws: *const Workspace, t: *const Schema.ItemType, item: *const Item, p: form.Save) Allocator.Error!Outcome {
+    const text = switch (try edited(a, io, ws, t, item, p)) {
         .text => |x| x,
         .refused => |why| return .{ .refused = why },
     };
@@ -181,7 +181,7 @@ fn apply(io: Io, a: Allocator, ws: *const Workspace, t: *const Schema.ItemType, 
 /// The plan's files with the form's values for the task the item is (its
 /// status and links), as `skein link` writes a task's (#480); refused for
 /// what a task of the plan does not keep
-fn planned(io: Io, a: Allocator, ws: *const Workspace, t: *const Schema.ItemType, item: *const Item, p: form.Save) Allocator.Error!plan_task.Result([]const plan_task.File) {
+fn planned(a: Allocator, io: Io, ws: *const Workspace, t: *const Schema.ItemType, item: *const Item, p: form.Save) Allocator.Error!plan_task.Result([]const plan_task.File) {
     if (!std.mem.eql(u8, p.category, item.category orelse "")) return .{ .refused = try keeps(a, item, "category") };
     if (!std.mem.eql(u8, p.verification, item.verification orelse "")) return .{ .refused = try keeps(a, item, "verification method") };
     for (t.attributes) |attr| if (p.attributes.map.get(attr.name)) |v| if (v.len > 0) return .{ .refused = try keeps(a, item, try a.print("attribute '{s}'", .{attr.name})) };
@@ -194,7 +194,7 @@ fn planned(io: Io, a: Allocator, ws: *const Workspace, t: *const Schema.ItemType
         try values.append(a, .{ .name = try link_plan.attributeOf(a, name), .text = try plan_task.quoted(a, try std.mem.join(a, ", ", targets)) });
     }
     if (values.items.len == 0) return .{ .ok = &.{} };
-    const o = switch (try plan_task.open(io, a, ws, item)) {
+    const o = switch (try plan_task.open(a, io, ws, item)) {
         .ok => |x| x,
         .refused => |why| return .{ .refused = try a.print("skein: {s}", .{why}) },
     };

@@ -30,7 +30,7 @@ pub fn Result(comptime T: type) type {
 }
 
 /// The plan, and the task `item` is; refused when it is no task of the plan
-pub fn open(io: Io, a: Allocator, ws: *const Workspace, item: *const Item) Allocator.Error!Result(Opened) {
+pub fn open(a: Allocator, io: Io, ws: *const Workspace, item: *const Item) Allocator.Error!Result(Opened) {
     const plan = ws.graph.plan orelse return .{ .refused = "the project has no plan" };
     const index = item.task orelse return .{ .refused = try a.print("{s} is no task of the plan", .{item.id}) };
     const id = plan.model.tasks[index].id;
@@ -116,14 +116,14 @@ fn merged(a: Allocator, changes: []const edit.Change) Allocator.Error![]const ed
 }
 
 /// Writes the files; why not, when one cannot be
-pub fn write(io: Io, a: Allocator, ws: *const Workspace, files: []const File) Allocator.Error!?[]const u8 {
+pub fn write(a: Allocator, io: Io, ws: *const Workspace, files: []const File) Allocator.Error!?[]const u8 {
     for (files) |f| ws.root.writeFile(io, .{ .sub_path = f.path, .data = f.text }) catch return try a.print("{s} cannot be written", .{f.path});
     return null;
 }
 
 /// Sets `values` for the task `item` is and writes the files; the files
 /// written, or why not
-pub fn set(io: Io, a: Allocator, ws: *const Workspace, item: *const Item, values: []const Value) Allocator.Error!Result([]const File) {
+pub fn set(a: Allocator, io: Io, ws: *const Workspace, item: *const Item, values: []const Value) Allocator.Error!Result([]const File) {
     const o = switch (try open(io, a, ws, item)) {
         .ok => |x| x,
         .refused => |why| return .{ .refused = why },

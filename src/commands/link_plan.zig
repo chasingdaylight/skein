@@ -24,7 +24,7 @@ pub fn attributeOf(arena: std.mem.Allocator, link_type: []const u8) ![]const u8 
 
 /// Adds a link to `target` of `link_type` to the item's task
 pub fn add(arena: std.mem.Allocator, io: Io, ws: *Workspace, item: *const Item, link_type: []const u8, target: []const u8) !Added {
-    const o = switch (try plan_task.open(io, arena, ws, item)) {
+    const o = switch (try plan_task.open(arena, io, ws, item)) {
         .ok => |x| x,
         .refused => |why| return .{ .refused = why },
     };
@@ -34,6 +34,6 @@ pub fn add(arena: std.mem.Allocator, io: Io, ws: *Workspace, item: *const Item, 
         .ok => |f| f,
         .refused => |why| return .{ .refused = why },
     };
-    if (try plan_task.write(io, arena, ws, files)) |why| return .{ .refused = why };
+    if (try plan_task.write(arena, io, ws, files)) |why| return .{ .refused = why };
     return .{ .file = files[0].path };
 }

@@ -71,7 +71,7 @@ pub fn run(arena: std.mem.Allocator, io: Io, r: journal.Run) !Workspace.Outcome 
             .ok => |f| f,
             .refused => |why| return .{ .text = try arena.print("{s}skein: {s}; nothing taken\n", .{ out.items, why }), .status = .problems },
         };
-        if (try plan_task.write(io, arena, r.ws, written)) |why| return .{ .text = try arena.print("{s}skein: {s}; nothing taken\n", .{ out.items, why }), .status = .problems };
+        if (try plan_task.write(arena, io, r.ws, written)) |why| return .{ .text = try arena.print("{s}skein: {s}; nothing taken\n", .{ out.items, why }), .status = .problems };
         try r.links.save(arena, io, r.ws.root);
     }
     try out.print(arena, "skein: {d} comment{s} {s} as entries of the journal, {d} not\n", .{ taken, if (taken == 1) "" else "s", if (r.dry_run) "would be taken" else "taken", left });

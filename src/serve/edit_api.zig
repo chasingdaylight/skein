@@ -105,7 +105,7 @@ fn writeSource(arena: Allocator, c: *Context, ws: *Workspace, value: json.Value)
 }
 
 fn formOf(arena: Allocator, s: *Site, ws: *Workspace, id: ?[]const u8, type_name: ?[]const u8) !answer.Answer {
-    switch (try edit_form.build(s.io, arena, ws, id, type_name)) {
+    switch (try edit_form.build(arena, s.io, ws, id, type_name)) {
         .refused => |why| return refuse(arena, why),
         .ok => |f| {
             const item = if (id) |i| ws.graph.find(i) else null;
@@ -119,7 +119,7 @@ fn formOf(arena: Allocator, s: *Site, ws: *Workspace, id: ?[]const u8, type_name
 }
 
 fn preview(arena: Allocator, s: *Site, ws: *Workspace, p: edit_form.Save) !answer.Answer {
-    return switch (try item_form.preview(s.io, arena, ws, p)) {
+    return switch (try item_form.preview(arena, s.io, ws, p)) {
         .refused => |why| reply(arena, .{ .problems = &[_]Shown{.{ .severity = "error", .message = why }} }),
         .new => reply(arena, .{ .problems = &[_]Shown{} }),
         .text => |t| problems(arena, s, t.file, t.text),
@@ -135,7 +135,7 @@ fn save(arena: Allocator, c: *Context, ws: *Workspace, p: edit_form.Save, hash: 
     }
     const st = try saving.state(arena, c, ws);
     if (try saving.before(arena, st)) |r| return reply(arena, .{ .@"error" = r.message, .needsChange = r.needs_change });
-    return switch (try item_form.write(s.io, arena, ws, p)) {
+    return switch (try item_form.write(arena, s.io, ws, p)) {
         .refused => |why| refuse(arena, why),
         .written => |w| reply(arena, .{ .id = w.id, .file = w.file, .saved = try saving.after(arena, c, st, &.{w.file}, try arena.print("{s} {s}", .{ if (p.new) "New" else "Edit", w.id })) }),
     };
