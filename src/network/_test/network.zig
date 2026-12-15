@@ -212,7 +212,7 @@ test "a record that does not match its commit is reported" {
     _ = try f.pin(null, null);
     const a = f.arena.allocator();
     const text = try f.tmp.dir.readFileAlloc(testing.io, "site/.skein/network.toml", a, .limited(1 << 16));
-    const at = std.mem.find(u8, text, "fingerprint = \"").? + "fingerprint = \"".len;
+    const at = (std.mem.find(u8, text, "fingerprint = \"") orelse return error.TestUnexpectedNull) + "fingerprint = \"".len;
     const changed = try a.dupe(u8, text);
     changed[at] = if (changed[at] == '0') '1' else '0';
     try f.write("site/.skein/network.toml", changed);
@@ -371,14 +371,14 @@ test "go to definition leads into the other repository's checkout" {
     try server.handle(a, try a.print("{{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{{\"rootUri\":\"{s}\"}}}}", .{site_uri}));
     out.clearRetainingCapacity();
     // line 3 of intro.md, on the reference `%[other:lex.token tokens]`
-    const column = std.mem.find(u8, "%page[intro explains=other:lex.token] About %[other:lex.token tokens].", "%[other").? + 4;
+    const column = (std.mem.find(u8, "%page[intro explains=other:lex.token] About %[other:lex.token tokens].", "%[other") orelse return error.TestUnexpectedNull) + 4;
     try server.handle(a, try a.print("{{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"textDocument/definition\",\"params\":{{\"textDocument\":{{\"uri\":\"{s}\"}},\"position\":{{\"line\":2,\"character\":{d}}}}}}}", .{ page_uri, column }));
     var reader: std.Io.Reader = .fixed(out.written());
-    const body = (try jsonrpc.readMessage(a, &reader)).?;
+    const body = (try jsonrpc.readMessage(a, &reader)) orelse return error.TestUnexpectedNull;
     const answer = try std.json.parseFromSliceLeaky(std.json.Value, a, body, .{});
-    const location = answer.object.get("result").?.object;
-    try testing.expect(std.mem.endsWith(u8, location.get("uri").?.string, "other/spec/lex.md"));
-    try testing.expectEqual(2, location.get("range").?.object.get("start").?.object.get("line").?.integer);
+    const location = (answer.object.get("result") orelse return error.TestUnexpectedNull).object;
+    try testing.expect(std.mem.endsWith(u8, (location.get("uri") orelse return error.TestUnexpectedNull).string, "other/spec/lex.md"));
+    try testing.expectEqual(2, (((location.get("range") orelse return error.TestUnexpectedNull).object.get("start") orelse return error.TestUnexpectedNull).object.get("line") orelse return error.TestUnexpectedNull).integer);
 }
 
 // req: network.reviews

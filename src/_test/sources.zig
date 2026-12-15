@@ -50,10 +50,10 @@ test "a source inside another, or naming one of its files, holds its own files" 
     try testing.expectEqualStrings("P-0002", graph.items[1].id);
     try testing.expectEqualStrings("P-0001", graph.items[2].id);
 
-    try testing.expectEqual(0, sources.holding(&project, "spec/lexical.md").?);
-    try testing.expectEqual(1, sources.holding(&project, "spec/proposals/0002-x.md").?);
-    try testing.expectEqual(2, sources.holding(&project, "spec/charter.md").?);
+    try testing.expectEqual(0, sources.holding(&project, "spec/lexical.md") orelse return error.TestUnexpectedNull);
+    try testing.expectEqual(1, sources.holding(&project, "spec/proposals/0002-x.md") orelse return error.TestUnexpectedNull);
+    try testing.expectEqual(2, sources.holding(&project, "spec/charter.md") orelse return error.TestUnexpectedNull);
     try testing.expectEqual(null, sources.holding(&project, "specs/other.md"));
-    try testing.expectEqualStrings("spec/charter.md", project.readOnlySource("spec/charter.md").?.path);
+    try testing.expectEqualStrings("spec/charter.md", (project.readOnlySource("spec/charter.md") orelse return error.TestUnexpectedNull).path);
     try testing.expectEqual(null, project.readOnlySource("spec/lexical.md"));
 }

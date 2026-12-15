@@ -100,13 +100,13 @@ test "the mirror holds all of the forge's data, and stands in for it offline" {
     const pull = try tmp.dir.readFileAlloc(testing.io, ".skein/mirror/pulls/2.toml", a, .limited(1 << 16));
     try expectContains(pull, "merged = \"2026-11-21\"\napprovers = [\"carol\"]\n");
 
-    const data = (try Mirror.load(a, testing.io, tmp.dir)).?;
+    const data = (try Mirror.load(a, testing.io, tmp.dir)) orelse return error.TestUnexpectedNull;
     try testing.expectEqual(3, data.issues.len);
     try testing.expectEqualStrings("Line one\nLine two", data.issues[0].body);
     try testing.expectEqual(1, data.issues[0].comments.len);
     try testing.expectEqualStrings("Seen", data.issues[0].comments[0].body);
     try testing.expect(data.issues[1].pull);
-    try testing.expectEqualStrings("2027-03-12", data.milestones[0].due.?);
+    try testing.expectEqualStrings("2027-03-12", data.milestones[0].due orelse return error.TestUnexpectedNull);
     try testing.expectEqualStrings("d73a4a", data.labels[0].color);
 
     // offline, with nothing cached and no network: what the mirror says is what is known
@@ -238,7 +238,7 @@ test "GitLab's requirements and test cases are not mirrored as issues" {
 
     const said = (try mirror_command.run(a, testing.io, .{ .common = .{ .root = root } })).text;
     try expectContains(said, "mirrored 2 issues, 0 pull or merge requests");
-    const data = (try Mirror.load(a, testing.io, tmp.dir)).?;
+    const data = (try Mirror.load(a, testing.io, tmp.dir)) orelse return error.TestUnexpectedNull;
     try testing.expectEqual(2, data.issues.len);
     for (data.issues) |i| try testing.expect(i.number == 3 or i.number == 4);
 }

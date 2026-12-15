@@ -55,7 +55,7 @@ test "a Gantt of one scenario, or of two compared" {
     var at: usize = 0;
     for (blocks) |b| {
         try expectContains(first[at..], b);
-        at += std.mem.find(u8, first[at..], b).? + b.len;
+        at += (std.mem.find(u8, first[at..], b) orelse return error.TestUnexpectedNull) + b.len;
     }
     // read as late, the chart is late's, and the first is drawn from it
     const late = try chart(&r, "late");
