@@ -625,6 +625,12 @@ jobs:
           tar -C out -cf unsigned.tar .
           tar -tvf unsigned.tar
 
+      # the released Linux program on a large project, within its limit (check.performance, TST-009)
+      - name: check and coverage of a large project, within 3 s
+        run: |
+          bash tools/bench/large-project.sh "$RUNNER_TEMP/large"
+          zig build bench -- "$PWD/out/skein-v$VERSION-x86_64-linux/bin/skein" "$RUNNER_TEMP/large"
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: unsigned
