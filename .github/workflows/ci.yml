@@ -280,24 +280,28 @@ jobs:
         with:
           version: ${{ env.ZIG_VERSION }}
 
-      - name: Get zwanzig and ziglint, their sums and ziglint's attestation checked
+      - name: Get ziglint, its sum and attestation checked
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           source .github/workflows/analyzers.sh
           d="$RUNNER_TEMP/analyzers"
-          mkdir -p "$d/zwanzig" "$d/ziglint"
-          zw="zwanzig-$ZWANZIG_VERSION-zig-$ZIG_VERSION-linux-x86_64.tar.gz"
-          curl -fsSL "https://github.com/forketyfork/zwanzig/releases/download/$ZWANZIG_VERSION/$zw" -o "$d/$zw"
-          echo "$ZWANZIG_SHA256  $d/$zw" | sha256sum -c -
-          tar -xzf "$d/$zw" -C "$d/zwanzig"
+          mkdir -p "$d/ziglint"
           zl="ziglint-$ZIGLINT_VERSION-linux-x64.tar.gz"
           curl -fsSL "https://github.com/baskingspot/ziglint/releases/download/$ZIGLINT_VERSION/$zl" -o "$d/$zl"
           echo "$ZIGLINT_SHA256  $d/$zl" | sha256sum -c -
           gh attestation verify "$d/$zl" -R baskingspot/ziglint --signer-repo baskingspot/gh-actions
           tar -xzf "$d/$zl" -C "$d/ziglint"
-          echo "ZWANZIG=$(find "$d/zwanzig" -type f -name zwanzig | head -1)" >> "$GITHUB_ENV"
           echo "ZIGLINT=$(find "$d/ziglint" -type f -name ziglint | head -1)" >> "$GITHUB_ENV"
+
+      # the release's binary needs AVX-512 (#630): built for any x86-64 instead
+      - name: Build zwanzig from the commit of its tag
+        run: |
+          source .github/workflows/analyzers.sh
+          git clone -q --depth 1 --branch "$ZWANZIG_VERSION" https://github.com/forketyfork/zwanzig "$RUNNER_TEMP/zwanzig"
+          test "$(git -C "$RUNNER_TEMP/zwanzig" rev-parse HEAD)" = "$ZWANZIG_COMMIT"
+          (cd "$RUNNER_TEMP/zwanzig" && zig build -Doptimize=ReleaseFast -Dcpu=baseline)
+          echo "ZWANZIG=$RUNNER_TEMP/zwanzig/zig-out/bin/zwanzig" >> "$GITHUB_ENV"
 
       - name: Build zlint from its pinned commit
         run: |
