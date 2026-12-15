@@ -378,15 +378,17 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/kcov
-          key: kcov-${{ env.KCOV_COMMIT }}-ubuntu-24.04
+          key: kcov-${{ env.KCOV_VERSION }}-${{ env.KCOV_COMMIT }}-ubuntu-24.04
 
       - name: Build kcov from its pinned commit
         if: steps.kcov.outputs.cache-hit != 'true'
         run: |
           src="$RUNNER_TEMP/kcov-src"
           git init -q "$src"
-          git -C "$src" fetch -q --depth 1 https://github.com/SimonKagstrom/kcov.git "$KCOV_COMMIT"
-          git -C "$src" checkout -q FETCH_HEAD
+          # the tag, which kcov's version comes from, must still name the commit
+          git -C "$src" fetch -q --depth 1 https://github.com/SimonKagstrom/kcov.git "refs/tags/$KCOV_VERSION:refs/tags/$KCOV_VERSION"
+          [ "$(git -C "$src" rev-parse "$KCOV_VERSION^{commit}")" = "$KCOV_COMMIT" ] || { echo "::error::kcov's $KCOV_VERSION is no longer $KCOV_COMMIT"; exit 1; }
+          git -C "$src" checkout -q "$KCOV_VERSION"
           cmake -S "$src" -B "$src/build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$HOME/kcov"
           cmake --build "$src/build" -j "$(nproc)"
           cmake --install "$src/build"
