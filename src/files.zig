@@ -168,7 +168,7 @@ test "a file that cannot be read is neither empty nor left out without a word (#
     if (readOrEmpty(a, io, tmp.dir, "locked.md", .limited(1 << 10))) |_| return error.TestUnexpectedResult else |_| {}
 
     var report: Report = .{ .arena = a };
-    try testing.expectEqualStrings("x = 1\n", (try readOrWarn(a, io, tmp.dir, "config.toml", .limited(1 << 10), &report, "it is not rendered")).?);
+    try testing.expectEqualStrings("x = 1\n", (try readOrWarn(a, io, tmp.dir, "config.toml", .limited(1 << 10), &report, "it is not rendered")) orelse return error.TestUnexpectedNull);
     try testing.expectEqual(null, try readOrWarn(a, io, tmp.dir, "locked.md", .limited(1 << 10), &report, "it is not rendered"));
     try testing.expectEqual(1, report.warnings.items.len);
     try testing.expectEqualStrings("locked.md", report.warnings.items[0].file);

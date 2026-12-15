@@ -82,7 +82,7 @@ test "the workflow goes at the repository's top, and not for a project in an ign
 
     var sub = try repo.tmp.dir.openDir(io, "sub", .{});
     defer sub.close(io);
-    try std.testing.expectEqualStrings(".github/workflows/skein.yml", (try write(a, io, sub, "0.2.0")).?);
+    try std.testing.expectEqualStrings(".github/workflows/skein.yml", (try write(a, io, sub, "0.2.0")) orelse return error.TestUnexpectedNull);
     const written = try repo.tmp.dir.readFileAlloc(io, ".github/workflows/skein.yml", a, .limited(1 << 16));
     try std.testing.expect(std.mem.find(u8, written, "root: sub\n") != null);
 }

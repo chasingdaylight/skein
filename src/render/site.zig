@@ -184,9 +184,9 @@ test fromRoot {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
-    try std.testing.expectEqualStrings("spec/logo.svg", (try fromRoot(a, "spec", "logo.svg")).?);
-    try std.testing.expectEqualStrings("assets/logo.svg", (try fromRoot(a, "docs/spec", "../../assets/./logo.svg")).?);
-    try std.testing.expectEqualStrings("logo.svg", (try fromRoot(a, ".", "logo.svg")).?);
+    try std.testing.expectEqualStrings("spec/logo.svg", (try fromRoot(a, "spec", "logo.svg")) orelse return error.TestUnexpectedNull);
+    try std.testing.expectEqualStrings("assets/logo.svg", (try fromRoot(a, "docs/spec", "../../assets/./logo.svg")) orelse return error.TestUnexpectedNull);
+    try std.testing.expectEqualStrings("logo.svg", (try fromRoot(a, ".", "logo.svg")) orelse return error.TestUnexpectedNull);
     try std.testing.expect(try fromRoot(a, "spec", "../../secret.png") == null);
     try std.testing.expect(try fromRoot(a, ".", "..\\secret.png") == null);
 }

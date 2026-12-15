@@ -58,15 +58,15 @@ pub fn bareType(marker: []const u8) ?[]const u8 {
 
 // req: examples.marked
 test "the language, the marker and the code of a fence" {
-    const a = read("```cesium %example[lex.x rejects]\n/* open\n```").?;
+    const a = read("```cesium %example[lex.x rejects]\n/* open\n```") orelse return error.TestUnexpectedNull;
     try std.testing.expectEqualStrings("cesium", a.language);
-    try std.testing.expectEqualStrings("%example[lex.x rejects]", a.marker.?);
+    try std.testing.expectEqualStrings("%example[lex.x rejects]", a.marker orelse return error.TestUnexpectedNull);
     try std.testing.expectEqualStrings("/* open\n", a.code);
-    const b = read("~~~~zig\nconst x = 1;\n~~~~\n").?;
+    const b = read("~~~~zig\nconst x = 1;\n~~~~\n") orelse return error.TestUnexpectedNull;
     try std.testing.expectEqualStrings("zig", b.language);
     try std.testing.expectEqual(null, b.marker);
-    const c = read("``` %example\nx\n```").?;
+    const c = read("``` %example\nx\n```") orelse return error.TestUnexpectedNull;
     try std.testing.expectEqualStrings("", c.language);
-    try std.testing.expectEqualStrings("example", bareType(c.marker.?).?);
+    try std.testing.expectEqualStrings("example", bareType(c.marker orelse return error.TestUnexpectedNull) orelse return error.TestUnexpectedNull);
     try std.testing.expectEqual(null, read("plain text"));
 }

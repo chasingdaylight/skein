@@ -124,6 +124,6 @@ test read {
     defer arena.deinit();
     const src = "%PDF-1.7\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Length 5 >>\nstream\nhello\nendstream\nendobj\n";
     const doc = try read(arena.allocator(), src);
-    try std.testing.expectEqualStrings("Catalog", doc.objects.get(1).?.get("Type").?.name);
-    try std.testing.expectEqualStrings("hello", try doc.decode(doc.objects.get(2).?));
+    try std.testing.expectEqualStrings("Catalog", ((doc.objects.get(1) orelse return error.TestUnexpectedNull).get("Type") orelse return error.TestUnexpectedNull).name);
+    try std.testing.expectEqualStrings("hello", try doc.decode(doc.objects.get(2) orelse return error.TestUnexpectedNull));
 }

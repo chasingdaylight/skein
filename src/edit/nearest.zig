@@ -60,7 +60,7 @@ test distance {
 }
 
 test nearest {
-    try testing.expectEqualStrings("verifies", nearest("verifes", &.{ "refines", "verifies", "derives" }, 2).?);
+    try testing.expectEqualStrings("verifies", nearest("verifes", &.{ "refines", "verifies", "derives" }, 2) orelse return error.TestUnexpectedNull);
     try testing.expectEqual(null, nearest("zzz", &.{ "refines", "verifies" }, 2));
     // two as close: no guess
     try testing.expectEqual(null, nearest("lex.b", &.{ "lex.a", "lex.c" }, 2));

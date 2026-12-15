@@ -196,5 +196,5 @@ test chapter {
         \\
         \\- One thing
         \\
-    , text[std.mem.find(u8, text, "-->\n\n").? + 5 ..]);
+    , text[(std.mem.find(u8, text, "-->\n\n") orelse return error.TestUnexpectedNull) + 5 ..]);
 }
