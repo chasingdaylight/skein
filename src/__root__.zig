@@ -164,4 +164,10 @@ test {
     _ = @import("_test/examples.zig");
     _ = @import("commands/_test/trace.zig");
     _ = @import("commands/_test/complete.zig");
+    _ = @import("graph/_test/fuzz.zig");
+    _ = @import("toml/_test/fuzz.zig");
+    _ = @import("import/_test/fuzz.zig");
+    _ = @import("lsp/_test/fuzz.zig");
+    _ = @import("serve/_test/fuzz.zig");
+    _ = @import("taskjuggler/_test/fuzz.zig");
 }
