@@ -69,8 +69,7 @@ pub fn parse(arena: std.mem.Allocator, text: []const u8) !Loaded {
     var types: std.ArrayList(Type) = .empty;
     if (t.get("types")) |v| {
         if (v != .table) return wrong(arena, "types", "a table of item types and ids");
-        for (v.table.keys()) |k| {
-            const id = v.table.get(k).?;
+        for (v.table.keys(), v.table.values()) |k, id| {
             if (id != .integer) return wrong(arena, try arena.print("types.{s}", .{k}), "a number");
             try types.append(arena, .{ .name = k, .id = id.integer });
         }
@@ -79,8 +78,7 @@ pub fn parse(arena: std.mem.Allocator, text: []const u8) !Loaded {
     var links: std.ArrayList(Link) = .empty;
     if (t.get("links")) |v| {
         if (v != .table) return wrong(arena, "links", "a table of link types and relationship types");
-        for (v.table.keys()) |k| {
-            const l = v.table.get(k).?;
+        for (v.table.keys(), v.table.values()) |k, l| {
             switch (l) {
                 .integer => |n| try links.append(arena, .{ .name = k, .type = n }),
                 .table => |lt| {

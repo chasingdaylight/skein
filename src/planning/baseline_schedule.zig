@@ -48,8 +48,7 @@ pub fn ofStored(arena: std.mem.Allocator, text: []const u8) Error!?[]const Base 
     const items = root.get("items") orelse return null;
     if (items != .table) return null;
     var out: std.ArrayList(Base) = .empty;
-    for (items.table.keys()) |id| {
-        const t = items.table.get(id).?;
+    for (items.table.keys(), items.table.values()) |id, t| {
         if (t != .table) continue;
         const start = dateOf(t.table.get("start")) orelse continue;
         const finish = dateOf(t.table.get("finish")) orelse continue;

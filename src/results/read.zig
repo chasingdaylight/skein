@@ -68,8 +68,7 @@ fn fromToml(arena: std.mem.Allocator, text: []const u8, why: *[]const u8) Error!
     for (list.array.values()) |v| {
         if (v != .table) return bad(why, "'result' is not an array of tables ([[result]])");
         var r: Record = .{};
-        for (v.table.keys()) |k| {
-            const value = v.table.get(k).?;
+        for (v.table.keys(), v.table.values()) |k, value| {
             if (value == .array) {
                 try r.lists.put(arena, k, try tomlStrings(arena, value) orelse return bad(why, "a list of a result is not an array of strings"));
                 continue;

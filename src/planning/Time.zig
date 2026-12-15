@@ -55,14 +55,11 @@ pub fn load(arena: Allocator, io: Io, root: Io.Dir, report: *Report) Allocator.E
 }
 
 fn read(self: *Time, arena: Allocator, path: []const u8, table: *const toml.Table) !void {
-    for (table.keys()) |item| {
-        const by_person = table.get(item).?;
+    for (table.keys(), table.values()) |item, by_person| {
         if (by_person != .table) return error.NotRecords;
-        for (by_person.table.keys()) |by| {
-            const days = by_person.table.get(by).?;
+        for (by_person.table.keys(), by_person.table.values()) |by, days| {
             if (days != .table) return error.NotRecords;
-            for (days.table.keys()) |on| {
-                const record = days.table.get(on).?;
+            for (days.table.keys(), days.table.values()) |on, record| {
                 if (record != .table or day.parse(on) == null) return error.NotRecords;
                 const hours = record.table.get("hours") orelse return error.NotRecords;
                 const h: f64 = switch (hours) {

@@ -36,8 +36,7 @@ pub fn readAll(r: Reader) Reader.Error![]const Use {
         .array => for (try r.strings("template")) |s| try named.append(r.arena, .{ .name = s, .given = &.{} }),
         .table => {
             const t = (try r.child("template")).?;
-            for (t.table.keys()) |key| {
-                const entry = t.table.get(key).?;
+            for (t.table.keys(), t.table.values()) |key, entry| {
                 if (entry != .table) {
                     try t.complain(key, "a template is a table with its name and its options", .{});
                     continue;

@@ -62,8 +62,7 @@ pub fn read(arena: std.mem.Allocator, io: Io, root: Io.Dir, report: *Report) std
     if (table.get("repositories")) |repositories| {
         if (repositories != .table) return malformed(report);
         var entries: std.ArrayList(Entry) = .empty;
-        for (repositories.table.keys()) |name| {
-            const t = repositories.table.get(name).?;
+        for (repositories.table.keys(), repositories.table.values()) |name, t| {
             if (t != .table) return malformed(report);
             const commit = string(t.table, "commit") orelse return malformed(report);
             if (!fetch.isHash(commit)) return notHash(report, commit);
@@ -75,8 +74,7 @@ pub fn read(arena: std.mem.Allocator, io: Io, root: Io.Dir, report: *Report) std
     if (table.get("reached")) |reached| {
         if (reached != .table) return malformed(report);
         var list: std.ArrayList(Reached) = .empty;
-        for (reached.table.keys()) |id| {
-            const t = reached.table.get(id).?;
+        for (reached.table.keys(), reached.table.values()) |id, t| {
             if (t != .table) return malformed(report);
             const commit = string(t.table, "commit") orelse return malformed(report);
             if (!fetch.isHash(commit)) return notHash(report, commit);

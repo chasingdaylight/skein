@@ -51,8 +51,7 @@ pub fn loadSigners(a: Allocator, io: Io, root: Io.Dir, report: *Report) !Signers
             return out;
         },
     };
-    for (t.keys()) |who| {
-        const v = t.get(who).?;
+    for (t.keys(), t.values()) |who, v| {
         switch (v) {
             .string => |s| try out.put(a, who, try a.dupe([]const u8, &.{s})),
             .array => |list| {

@@ -49,6 +49,11 @@ pub const Table = struct {
     pub fn keys(self: *const Table) []const []const u8 {
         return self.map.keys();
     }
+
+    /// The values, in the order of `keys`
+    pub fn values(self: *const Table) []const Value {
+        return self.map.values();
+    }
 };
 
 pub const Array = struct {

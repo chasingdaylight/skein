@@ -65,12 +65,10 @@ pub fn load(arena: Allocator, io: Io, root: Io.Dir, report: *Report) Allocator.E
 }
 
 fn read(self: *Overlay, arena: Allocator, table: *const toml.Table) !void {
-    for (table.keys()) |issue| {
-        const fields = table.get(issue).?;
+    for (table.keys(), table.values()) |issue, fields| {
         if (fields != .table) return error.NotRecords;
-        for (fields.table.keys()) |name| {
+        for (fields.table.keys(), fields.table.values()) |name, v| {
             const field = std.meta.stringToEnum(Field, name) orelse return error.NotRecords;
-            const v = fields.table.get(name).?;
             if (v != .table) return error.NotRecords;
             const base = v.table.get("base") orelse return error.NotRecords;
             const value = v.table.get("value") orelse return error.NotRecords;

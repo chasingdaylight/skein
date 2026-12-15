@@ -69,8 +69,7 @@ pub fn parse(arena: std.mem.Allocator, source: []const u8) !?std.array_hash_map.
         error.InvalidToml => return null,
     };
     var out: std.array_hash_map.String(github.Issue) = .empty;
-    for (t.keys()) |key| {
-        const v = t.get(key).?;
+    for (t.keys(), t.values()) |key, v| {
         if (v != .table) continue;
         const it = v.table;
         var issue: github.Issue = .{ .title = "", .open = true, .pull = false };

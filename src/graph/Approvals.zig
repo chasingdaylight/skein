@@ -218,12 +218,10 @@ pub fn load(arena: std.mem.Allocator, io: Io, root: Io.Dir, report: *Report) std
 }
 
 fn read(self: *Approvals, arena: std.mem.Allocator, table: *const toml.Table, path: []const u8) !void {
-    for (table.keys()) |item| {
-        const by_approver = table.get(item).?;
+    for (table.keys(), table.values()) |item, by_approver| {
         if (by_approver != .table) return error.NotRecords;
         try self.origins.put(arena, item, path);
-        for (by_approver.table.keys()) |by| {
-            const record = by_approver.table.get(by).?;
+        for (by_approver.table.keys(), by_approver.table.values()) |by, record| {
             if (record != .table) return error.NotRecords;
             // one record, or one for each role they approved in
             if (record.table.get("on")) |on| if (on == .datetime) {
@@ -231,8 +229,7 @@ fn read(self: *Approvals, arena: std.mem.Allocator, table: *const toml.Table, pa
                 continue;
             };
             if (record.table.keys().len == 0) return error.NotRecords;
-            for (record.table.keys()) |role| {
-                const in_role = record.table.get(role).?;
+            for (record.table.keys(), record.table.values()) |role, in_role| {
                 if (in_role != .table) return error.NotRecords;
                 try self.readRecord(arena, item, by, role, in_role.table);
             }

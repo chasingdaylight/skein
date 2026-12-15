@@ -60,15 +60,12 @@ pub fn load(arena: std.mem.Allocator, io: Io, root: Io.Dir, report: *Report) std
 }
 
 fn read(self: *Reviews, arena: std.mem.Allocator, table: *const toml.Table, path: []const u8) !void {
-    for (table.keys()) |from| {
-        const by_type = table.get(from).?;
+    for (table.keys(), table.values()) |from, by_type| {
         if (by_type != .table) return error.NotRecords;
         try self.origins.put(arena, from, path);
-        for (by_type.table.keys()) |link_type| {
-            const by_target = by_type.table.get(link_type).?;
+        for (by_type.table.keys(), by_type.table.values()) |link_type, by_target| {
             if (by_target != .table) return error.NotRecords;
-            for (by_target.table.keys()) |target| {
-                const fp = by_target.table.get(target).?;
+            for (by_target.table.keys(), by_target.table.values()) |target, fp| {
                 if (fp != .string) return error.NotRecords;
                 try self.put(arena, from, link_type, target, fp.string);
             }
