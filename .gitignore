@@ -1,6 +1,7 @@
 # Zig
 .zig-cache*/
 zig-out/
+.static-analysis/
 *.o
 zig-pkg/
 .zigversion
