@@ -29,7 +29,13 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.RewriteRefs) !Workspac
         if (source.read_only) continue;
         const paths = sources.filesOf(io, arena, ws.root, &ws.project, i) catch continue;
         for (paths) |path| {
-            const text = ws.root.readFileAlloc(io, path, arena, .limited(1 << 26)) catch continue;
+            const text = ws.root.readFileAlloc(io, path, arena, .limited(1 << 26)) catch |e| switch (e) {
+                error.OutOfMemory => return error.OutOfMemory,
+                else => {
+                    try out.print(arena, "{s}: cannot read the file ({t}); its references are not rewritten\n", .{ path, e });
+                    continue;
+                },
+            };
             var count: usize = 0;
             const now = try rewriteText(arena, &forge, text, &count);
             if (count == 0) continue;

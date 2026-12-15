@@ -56,7 +56,7 @@ pub fn build(io: Io, arena: std.mem.Allocator, ws: *Workspace, options: Options)
             try all_files.appendSlice(arena, found);
         }
         const c = try arena.create(Control);
-        c.* = try Control.load(io, arena, ws.root, &ws.project, all_files.items);
+        c.* = try Control.load(io, arena, ws.root, &ws.project, all_files.items, &ws.report);
         control = c;
     }
     return .{

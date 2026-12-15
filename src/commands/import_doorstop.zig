@@ -10,6 +10,7 @@
 
 // implements: DES-019
 const std = @import("std");
+const file_reads = @import("../files.zig");
 const Io = std.Io;
 
 const cli = @import("../cli.zig");
@@ -219,7 +220,7 @@ const Importer = struct {
     /// configuration, which is made when there is none
     fn addSource(self: *Importer, path: []const u8, type_name: []const u8) !void {
         const a = self.arena;
-        const before = self.root.readFileAlloc(self.io, Project.config_file, a, .limited(1 << 24)) catch "";
+        const before = try file_reads.readOrEmpty(self.io, a, self.root, Project.config_file, .limited(1 << 24));
         const gap: []const u8 = if (before.len == 0 or std.mem.endsWith(u8, before, "\n\n")) "" else if (std.mem.endsWith(u8, before, "\n")) "\n" else "\n\n";
         const text = try a.print("{s}{s}[[sources]]\npath = \"{s}\"\nkind = \"items\"\ntype = \"{s}\"\n", .{ before, gap, path, type_name });
         try self.root.writeFile(self.io, .{ .sub_path = Project.config_file, .data = text });

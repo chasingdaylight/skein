@@ -11,6 +11,7 @@
 //! errors is not imported, and its errors and warnings are listed.
 
 const std = @import("std");
+const file_reads = @import("../files.zig");
 const Io = std.Io;
 
 const Files = @import("../taskjuggler/Files.zig");
@@ -203,7 +204,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Import) !Workspace.Out
     if (!options.replace and (if (root.access(io, Resources.file, .{})) |_| true else |_| false)) {
         kept_resources = true;
     } else try root.writeFile(io, .{ .sub_path = Resources.file, .data = try resources_file.text(arena, &m) });
-    var config = root.readFileAlloc(io, Project.config_file, arena, .limited(1 << 24)) catch "";
+    var config = try file_reads.readOrEmpty(io, arena, root, Project.config_file, .limited(1 << 24));
     if (m.start) |s| config = try config_key.set(arena, config, "schedule", "start", &day.format(s));
     if (m.now) |n| config = try config_key.set(arena, config, "schedule", "as_of", &day.format(n));
     if (m.slot != 60) config = try config_key.set(arena, config, "schedule", "slot", try arena.print("{d}", .{m.slot}));

@@ -27,7 +27,15 @@ pub fn list(io: Io, arena: std.mem.Allocator, ws: *const Workspace) ![]const []c
         const dir = try template_documents.dirOf(io, arena, ws.root, project, u.name);
         for (try Template.filesOf(arena, u.name, "documents/")) |f| {
             const path = try template_documents.pathOf(arena, dir, f);
-            const have = ws.root.readFileAlloc(io, path, arena, .limited(1 << 24)) catch continue;
+            const have = ws.root.readFileAlloc(io, path, arena, .limited(1 << 24)) catch |e| switch (e) {
+                error.OutOfMemory => return error.OutOfMemory,
+                error.FileNotFound => continue,
+                else => {
+                    any = true;
+                    try out.append(arena, try arena.print("Make `{s}` readable: skein cannot read it ({t}), so it cannot tell whether it is still the template's skeleton.", .{ path, e }));
+                    continue;
+                },
+            };
             any = true;
             if (std.mem.eql(u8, have, try Template.substitute(arena, f.data, u.options))) try skeletons.append(arena, path);
         }

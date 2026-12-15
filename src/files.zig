@@ -1,7 +1,10 @@
-//! Finding a project's files.
+//! Finding a project's files, and reading them without taking a file that
+//! cannot be read for one that is not there (#451).
 
 const std = @import("std");
 const Io = std.Io;
+
+const Report = @import("Report.zig");
 
 /// Directories that hold no sources: build outputs and caches. Directories
 /// whose names start with a dot are not entered either.
@@ -117,6 +120,29 @@ test "a source that a link takes out of the root is refused (#505)" {
     try testing.expectError(error.OutsideRoot, list(io, a, p, "linked", &.{".md"}));
 }
 
+/// What the file `path` (from `root`) holds; empty when there is none. A
+/// file that is there and cannot be read is an error, never an empty file,
+/// so that what is written back from it does not lose what it holds
+pub fn readOrEmpty(io: Io, arena: std.mem.Allocator, root: Io.Dir, path: []const u8, limit: Io.Limit) Io.Dir.ReadFileAllocError![]const u8 {
+    return root.readFileAlloc(io, path, arena, limit) catch |e| switch (e) {
+        error.FileNotFound => "",
+        else => return e,
+    };
+}
+
+/// What the file `path` (from `root`) holds; null when it cannot be read,
+/// with a warning in `report` that names it, why, and what is left undone
+/// (`undone`, such as "it is not rendered"): output left incomplete says so
+pub fn readOrWarn(io: Io, arena: std.mem.Allocator, root: Io.Dir, path: []const u8, limit: Io.Limit, report: *Report, undone: []const u8) std.mem.Allocator.Error!?[]const u8 {
+    return root.readFileAlloc(io, path, arena, limit) catch |e| switch (e) {
+        error.OutOfMemory => return error.OutOfMemory,
+        else => {
+            try report.warn(path, 0, 0, "cannot read the file ({t}); {s}", .{ e, undone });
+            return null;
+        },
+    };
+}
+
 /// Writes `data` to `path` (from `root`) when there is no file there; false
 /// when there is one, which is left as it is
 pub fn writeNew(io: Io, root: Io.Dir, path: []const u8, data: []const u8) !bool {
@@ -124,4 +150,29 @@ pub fn writeNew(io: Io, root: Io.Dir, path: []const u8, data: []const u8) !bool 
     if (Io.Dir.path.dirnamePosix(path)) |d| try root.createDirPath(io, d);
     try root.writeFile(io, .{ .sub_path = path, .data = data });
     return true;
+}
+
+// req: principle.no-silent-mistakes
+test "a file that cannot be read is neither empty nor left out without a word (#451)" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const io = testing.io;
+    try tmp.dir.writeFile(io, .{ .sub_path = "config.toml", .data = "x = 1\n" });
+    // a directory in a file's place: there, and not readable as a file
+    try tmp.dir.createDirPath(io, "locked.md");
+    try testing.expectEqualStrings("x = 1\n", try readOrEmpty(io, a, tmp.dir, "config.toml", .limited(1 << 10)));
+    try testing.expectEqualStrings("", try readOrEmpty(io, a, tmp.dir, "gone.toml", .limited(1 << 10)));
+    if (readOrEmpty(io, a, tmp.dir, "locked.md", .limited(1 << 10))) |_| return error.TestUnexpectedResult else |_| {}
+
+    var report: Report = .{ .arena = a };
+    try testing.expectEqualStrings("x = 1\n", (try readOrWarn(io, a, tmp.dir, "config.toml", .limited(1 << 10), &report, "it is not rendered")).?);
+    try testing.expectEqual(null, try readOrWarn(io, a, tmp.dir, "locked.md", .limited(1 << 10), &report, "it is not rendered"));
+    try testing.expectEqual(1, report.warnings.items.len);
+    try testing.expectEqualStrings("locked.md", report.warnings.items[0].file);
+    try testing.expect(std.mem.startsWith(u8, report.warnings.items[0].message, "cannot read the file ("));
+    try testing.expect(std.mem.endsWith(u8, report.warnings.items[0].message, "); it is not rendered"));
+    try testing.expect(report.ok());
 }

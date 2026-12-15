@@ -6,6 +6,7 @@
 //! left as it was. What Skein does not act on yet is listed.
 
 const std = @import("std");
+const file_reads = @import("../files.zig");
 const Io = std.Io;
 
 const Files = @import("../taskjuggler/Files.zig");
@@ -87,7 +88,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Import) !Workspace.Out
         try root.createDirPath(io, Project.dir_name ++ "/types");
         try root.writeFile(io, .{ .sub_path = try arena.print("{s}/types/{s}.toml", .{ Project.dir_name, name }), .data = "[planning]\n" });
     }
-    const config = root.readFileAlloc(io, Project.config_file, arena, .limited(1 << 24)) catch "";
+    const config = try file_reads.readOrEmpty(io, arena, root, Project.config_file, .limited(1 << 24));
     try root.createDirPath(io, Project.dir_name);
     try root.writeFile(io, .{ .sub_path = Project.config_file, .data = try config_key.set(arena, config, "schedule", "file", try toml_write.string(arena, path)) });
 
