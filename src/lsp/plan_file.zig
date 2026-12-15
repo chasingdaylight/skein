@@ -33,7 +33,7 @@ pub const Opened = struct {
     }
 
     /// Where `t` is written, as a location
-    pub fn location(self: *Opened, s: *Server, a: Allocator, t: Token) Allocator.Error!protocol.Location {
+    pub fn location(self: *Opened, a: Allocator, s: *Server, t: Token) Allocator.Error!protocol.Location {
         return .{ .uri = try s.uriOf(a, &self.ws, t.at.file), .range = rangeOf(t) };
     }
 };
