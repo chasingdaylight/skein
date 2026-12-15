@@ -38,13 +38,13 @@ The CWE Top 25 of 2025, in its order, then the others found. "Mitigation" is wha
 | 4 | CWE-862 Missing authorization | 3, 5 | `skein mcp` has no tool to approve. In team mode, a change needs the forge's permission to push to the repository and, when `[serve] editors` lists anyone, to be one of them, read from the checkout that serves. | %[mcp.tools], %[serve.access] | |
 | 5 | CWE-787 Out-of-bounds write | all | Zig's slices carry their lengths, and native releases are built ReleaseSafe, so an out-of-bounds access stops the program instead of corrupting memory; the WebAssembly build runs in the browser's sandbox. | the release build ([configuration management plan](scmp.md)) | #494 |
 | 6 | CWE-22 Path traversal | 1, 2, 3 | Paths in the configuration are refused when absolute or with `..`. Edits, sources and a new item's document, from `skein serve` or the language server, must be Markdown files of the project's sources. Images of `--format document` are embedded only from inside the project; a source that a link takes outside it is refused. | %[project.paths], %[serve.edit], %[lsp.forms], %[render.documents], %[items.sources] | |
-| 7 | CWE-416 Use after free | all | Memory is held in arenas per command and per request; the tests run with an allocator that reports leaks and double frees. Zig does not detect every use after free. | the test suite | #456, #494 |
+| 7 | CWE-416 Use after free | all | Memory is held in arenas per command and per request; the tests run with an allocator that reports leaks and double frees. Zig does not detect every use after free. | the test suite; zwanzig's engines ([coding standard](coding-standard.md)) | #494 |
 | 8 | CWE-125 Out-of-bounds read | all | As CWE-787. | | #494 |
 | 9 | CWE-78 OS command injection | 1, 6 | No shell anywhere: git and the extension's runs take their arguments as vectors (`execFile`). | %[principle.git-only] | |
 | 10 | CWE-94 Code injection | 7 | No `${{ }}` inside a workflow's `run:`, all through `env:`; triggers are `pull_request`, never `pull_request_target`; tokens are read-only except in the release jobs; every action is pinned to a commit. | | |
 | 11 | CWE-120 Buffer copy without checking size | all | As CWE-787. | | |
 | 12 | CWE-434 Unrestricted upload | 3 | Nothing is uploaded; saves and new items are text into the project's own sources. | %[serve.edit], %[lsp.forms] | |
-| 13 | CWE-476 Null dereference | all | Zig's optionals must be handled; a forced unwrap stops a safe build. Each one left is one the code proves present, with the reason beside it for zwanzig; the tests fail on an unexpected null rather than stop. | zwanzig's optional-unwrap rule (#456) | #453 |
+| 13 | CWE-476 Null dereference | all | Zig's optionals must be handled; a forced unwrap stops a safe build. Each one left is one the code proves present, with the reason beside it for zwanzig; the tests fail on an unexpected null rather than stop. | zwanzig's `optional-unwrap`, in CI ([coding standard](coding-standard.md)) | |
 | 14 | CWE-121 Stack overflow | 1, 2, 3 | Safe builds; every recursive reader stops at a depth of 256: XML, TOML, Doorstop YAML, the items in Markdown lists, and Markdown rendered as HTML. | %[project.toml.diagnostics], %[items.list-entries], %[html.blocks], %[html.inline] | |
 | 15 | CWE-502 Deserialization of untrusted data | 1 | Files are read into fixed types; nothing is built from a name the file gives. | | |
 | 16 | CWE-122 Heap overflow | all | As CWE-787. | | |
@@ -83,7 +83,7 @@ How Skein meets each practice of the SSDF (SWE-156), in its order. A practice no
 | PW.4 Components | The components are listed, tested and watched ([development plan](sdp.md), components; `tools/agent/components.sh`). | |
 | PW.5 Secure coding | The [coding standard](coding-standard.md), each rule with the weakness it guards against. | |
 | PW.6 Build settings | Native releases ReleaseSafe; the pinned official Zig; no dependency fetched at build. | |
-| PW.7 Code review and analysis | The release review; the analyzers of the [coding standard](coding-standard.md), by hand until they gate CI. | #456 |
+| PW.7 Code review and analysis | The release review; the analyzers of the [coding standard](coding-standard.md), in CI. | |
 | PW.8 Testing | The test suite on five platforms, with tests for each mitigation's requirement; fuzzing is to come. | #494 |
 | PW.9 Secure defaults | `skein serve` answers only this computer unless a sign-in is set up, and in team mode only those the forge lets push may change anything; pages carry a Content-Security-Policy; the extension runs Skein only in a trusted workspace; `skein.path` cannot be set by a workspace. | |
 | RV.1 Find vulnerabilities | Reports in private through GitHub (`SECURITY.md`, on since 2026-12-11); the components' advisories at each release; this assessment. | |

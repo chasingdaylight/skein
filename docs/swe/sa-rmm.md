@@ -33,7 +33,7 @@ matrix performs profile=assured from.columns=category,component,evidence
 
 %assurance[sa.security PC component=skein performs=SA-154,SA-156,SA-159,SA-207 evidence="Cybersecurity assessment; risks; CI" rationale="Performed by the project (TLR-001), against NIST SP 800-218 and the CWE Top 25." risk="Medium: no independent security review; a release is summed, signed and attested, and fetches and runs nothing it was not built with."] The [cybersecurity assessment](security.md) analyzes the weaknesses of each attack surface, the security risks are in the [risks](risks.md), their mitigations tested where they are behaviors, and the coding rules of `CLAUDE.md` followed and reviewed.
 
-%assurance[sa.secure-coding NC component=skein performs=SA-185,SA-210 evidence="TLR-003; risks" rationale="No secure coding standard is verified by a tool (TLR-003), and no detection of adversarial actions is built (#408)." risk="Low for a tool that runs on the user's own files; the risk of `skein serve` for a team is in the risks."] Neither is assessed: there is nothing to assess.
+%assurance[sa.secure-coding PC component=skein performs=SA-185,SA-210 evidence="Coding standard; CI; risks" rationale="The coding standard's secure practices are verified by its analyzers in CI, but no detection of adversarial actions is built (#408)." risk="Low for a tool that runs on the user's own files; the risk of `skein serve` for a team is in the risks."] The [coding standard](coding-standard.md) is assessed at each release review, with the analyzers' reports; there is no detection of adversarial actions to assess.
 
 ## Requirements, design and code
 
@@ -41,7 +41,7 @@ matrix performs profile=assured from.columns=category,component,evidence
 
 %assurance[sa.design PC component=skein performs=SA-057,SA-058,SA-060,SA-061 evidence="Design; code citations; CLAUDE.md" rationale="Performed by the project (TLR-001)." risk="Low: the design is cited from the code, and the coding rules are checked by zig fmt and the reviews."] The [design](design.md) is reviewed with each change to it, each component is cited from the code that implements it (`// implements:`), and the code is held to the coding rules of `CLAUDE.md`.
 
-%assurance[sa.analysis NC component=skein performs=SA-135,SA-136,SA-189,SA-190 evidence="TLR-003; TLR-004; SDP, tools" rationale="No static analysis tool (TLR-003) and no code coverage measurement (TLR-004) yet; the tools' validation and acceptance are in the development plan." risk="Medium: code no test reaches is found only by review."] There are no static analysis results or coverage measurements to assess yet; the tools' validation and acceptance are confirmed from the [development plan](sdp.md).
+%assurance[sa.analysis PC component=skein performs=SA-135,SA-136,SA-189,SA-190 evidence="CI, the analyzers; TLR-004; SDP, tools" rationale="The static analysis results are in each CI run, but no code coverage is measured yet (TLR-004)." risk="Medium: code no test reaches is found only by review."] The static analysis results are assessed at each release review, from the run's `static-analysis` artifact; there are no coverage measurements to assess yet; the tools' validation and acceptance are confirmed from the [development plan](sdp.md).
 
 ## Tests
 
