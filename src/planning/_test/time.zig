@@ -68,5 +68,5 @@ test "time is logged, reported against the estimate, and shown in a document" {
 
     // check: time on what is no work item
     try write(dir, ".skein/time/plan/plan.md.toml", "\"t.gone\".\"ann\".\"2027-03-02\" = { hours = 2 }\n");
-    try expectContains((try check_command.run(testing.io, a, .{ .root = root })).text, "time of ann on 2027-03-02: 't.gone' is no work item");
+    try expectContains((try check_command.run(a, testing.io, .{ .root = root })).text, "time of ann on 2027-03-02: 't.gone' is no work item");
 }

@@ -45,10 +45,10 @@ test "a controlled document, its change record, and the register of documents" {
     try write(tmp.dir, "requirements/r.one.md", "+++\nid = \"r.one\"\n+++\n\nA rule in a file.\n");
     try commit(a, tmp.dir);
     const root = try tmp.dir.realPathFileAlloc(testing.io, ".", a);
-    try testing.expectEqual(.ok, (try baseline_command.run(testing.io, a, .{ .common = .{ .root = root }, .name = "v1", .message = "First issue" })).status);
+    try testing.expectEqual(.ok, (try baseline_command.run(a, testing.io, .{ .common = .{ .root = root }, .name = "v1", .message = "First issue" })).status);
     try write(tmp.dir, "spec/sdp.md", "+++\ndocument = \"EX-SDP\"\nrevision = \"B\"\n+++\n\n# Development plan\n\n%rule[sdp.one] One, changed.\n\n%rule[sdp.two] Two.\n");
     try commit(a, tmp.dir);
-    try testing.expectEqual(.ok, (try baseline_command.run(testing.io, a, .{ .common = .{ .root = root }, .name = "v2", .message = "Second issue" })).status);
+    try testing.expectEqual(.ok, (try baseline_command.run(a, testing.io, .{ .common = .{ .root = root }, .name = "v2", .message = "Second issue" })).status);
 
     const out_dir = try std.Io.Dir.path.join(a, &.{ root, "out" });
     const done = try render_command.run(testing.io, a, .{ .common = .{ .root = root }, .out = out_dir });

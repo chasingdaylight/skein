@@ -114,7 +114,7 @@ test "a ReqIF file as DOORS writes one: foreign IDs, XHTML text, an enumeration,
     try expectContains(one, "title = \"Logging\"\n");
     try expectContains(one, "+++\n\nThe system **shall** log:");
     try expectContains(try tmp.dir.readFileAlloc(testing.io, "srs/SRS-002.md", a, .limited(1 << 16)), "refines = [\"SRS-001\"]\n");
-    try expectContains((try check.run(testing.io, a, .{ .root = root })).text, "no problems (2 items");
+    try expectContains((try check.run(a, testing.io, .{ .root = root })).text, "no problems (2 items");
 
     try testing.expect(try reqif.rows(a, "<html/>", "x.reqif") == .failed);
 }

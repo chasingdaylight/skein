@@ -72,7 +72,7 @@ test "the site's pages carry skein for WebAssembly and the project's files" {
     try has((try cli.parse(a, &.{ "render", "--out", "x", "--edit" })).misuse, "render --edit: with --format html, and --wasm FILE");
 
     // what the pages ask: here of the program built for this computer
-    const info = try api.run(testing.io, testing.allocator, a, .{ .common = .{ .root = root }, .method = .get, .path = "page", .query = "file=spec/lex/comments.md" });
+    const info = try api.run(testing.allocator, a, testing.io, .{ .common = .{ .root = root }, .method = .get, .path = "page", .query = "file=spec/lex/comments.md" });
     try has(info.text, "{\"editable\":true,\"items\":[{\"id\":\"lex.comment\",\"inDocument\":true}]");
     try has((try cli.parse(a, &.{ "api", "PUT", "page" })).misuse, "api: GET or POST");
 }

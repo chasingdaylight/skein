@@ -150,7 +150,7 @@ test "Doorstop documents become a skein project that checks clean but for the li
         \\docs/srs/SRS-001.md:3:1: error: SRS-001: parent: the link to 'SYS-002' was never reviewed ('skein review SRS-001')
         \\skein: 1 problem
         \\
-    , (try check.run(testing.io, a, .{ .root = root })).text);
+    , (try check.run(a, testing.io, .{ .root = root })).text);
 }
 
 test "importing into a project that exists adds to it" {

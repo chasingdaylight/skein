@@ -67,7 +67,7 @@ test "issues and pull requests are checked against the forge, and cached" {
     reachable = true;
     asked = 0;
 
-    const online = (try check_command.run(testing.io, a, .{ .root = root })).text;
+    const online = (try check_command.run(a, testing.io, .{ .root = root })).text;
     try expectContains(online, "spec/lex.md:1:");
     try expectContains(online, "lex.a: the text refers to '#7', and example/spec has no such issue or pull request");
     try expectContains(online, "spec/lex.md:3:1: error: lex.b: tracked-by: the link points to '#2', which is closed");
@@ -79,15 +79,15 @@ test "issues and pull requests are checked against the forge, and cached" {
 
     // the forge cannot be reached: what it said last is used
     reachable = false;
-    try expectContains((try check_command.run(testing.io, a, .{ .root = root })).text, "skein: 3 problems");
+    try expectContains((try check_command.run(a, testing.io, .{ .root = root })).text, "skein: 3 problems");
     // offline, nothing is asked
     asked = 0;
-    try expectContains((try check_command.run(testing.io, a, .{ .root = root, .offline = true })).text, "skein: 3 problems");
+    try expectContains((try check_command.run(a, testing.io, .{ .root = root, .offline = true })).text, "skein: 3 problems");
     try testing.expectEqual(0, asked);
 
     // with nothing cached and no forge, they are not checked: a warning
     try tmp.dir.deleteTree(testing.io, ".git/skein/forge");
-    const blind = (try check_command.run(testing.io, a, .{ .root = root })).text;
+    const blind = (try check_command.run(a, testing.io, .{ .root = root })).text;
     try expectContains(blind, ".skein/config.toml: warning: forge: 7 references to issues and pull requests are not checked: no network");
     try expectContains(blind, "no problems, 1 warning");
 }
@@ -124,5 +124,5 @@ test "without a forge, references to issues are accepted unchecked" {
     try write(tmp.dir, ".skein/types/rule.toml", "");
     try write(tmp.dir, "spec/lex.md", "%rule[lex.a] See %[#7].\n");
     const root = try tmp.dir.realPathFileAlloc(testing.io, ".", a);
-    try expectContains((try check_command.run(testing.io, a, .{ .root = root })).text, "no problems (1 items");
+    try expectContains((try check_command.run(a, testing.io, .{ .root = root })).text, "no problems (1 items");
 }

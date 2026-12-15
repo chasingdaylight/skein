@@ -88,11 +88,11 @@ const Run = struct {
     fn settle(self: *Run) !void {
         const a = self.arena.allocator();
         _ = try review_command.run(testing.io, a, .{ .common = .{ .root = self.root }, .all = true }, .from);
-        _ = try approve.run(testing.io, a, .{ .common = .{ .root = self.root }, .ids = &.{"lex.token"}, .by = "A. Reviewer", .on = "2027-03-01" });
+        _ = try approve.run(a, testing.io, .{ .common = .{ .root = self.root }, .ids = &.{"lex.token"}, .by = "A. Reviewer", .on = "2027-03-01" });
     }
 
     fn check(self: *Run) ![]const u8 {
-        return (try check_command.run(testing.io, self.arena.allocator(), .{ .root = self.root })).text;
+        return (try check_command.run(self.arena.allocator(), testing.io, .{ .root = self.root })).text;
     }
 
     fn file(self: *Run, path: []const u8) ![]const u8 {
@@ -179,7 +179,7 @@ test "reviews and approvals that were current stay current" {
     defer run.deinit();
     const a = run.arena.allocator();
     _ = try review_command.run(testing.io, a, .{ .common = .{ .root = run.root }, .all = true }, .from);
-    _ = try approve.run(testing.io, a, .{ .common = .{ .root = run.root }, .ids = &.{"lex.token"}, .by = "A. Reviewer", .on = "2027-03-01" });
+    _ = try approve.run(a, testing.io, .{ .common = .{ .root = run.root }, .ids = &.{"lex.token"}, .by = "A. Reviewer", .on = "2027-03-01" });
     try testing.expect(std.mem.startsWith(u8, try run.check(), "skein: example: no problems"));
 
     // the rule that is approved is renamed, and so is a rule that the text of a reviewed target names

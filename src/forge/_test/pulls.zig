@@ -62,7 +62,7 @@ test "a merged pull request's approvals are recorded for what it changed" {
     const saved = pulls.call;
     defer pulls.call = saved;
     pulls.call = fake;
-    const out = try approve_command.run(testing.io, a, .{ .common = .{ .root = root }, .ids = &.{}, .from_pull_request = 5 });
+    const out = try approve_command.run(a, testing.io, .{ .common = .{ .root = root }, .ids = &.{}, .from_pull_request = 5 });
     try testing.expectEqualStrings("skein: pull request 5, merged 2026-11-21: 2 items approved by ann\n", out.text);
     try expectContains((try trace_command.run(testing.io, a, .{ .common = .{ .root = root }, .id = "lex.b" })).text, "Approved by:\n  ann on 2026-11-21\n");
     const c = (try trace_command.run(testing.io, a, .{ .common = .{ .root = root }, .id = "lex.c" })).text;
@@ -80,11 +80,11 @@ test "a merged pull request's approvals are recorded for what it changed" {
     }
     try testing.expectEqual(2, kept);
     // and one the forge gives no address of is refused
-    try expectContains((try approve_command.run(testing.io, a, .{ .common = .{ .root = root }, .ids = &.{}, .from_pull_request = 10 })).text, "the forge gave no address of pull request 10");
+    try expectContains((try approve_command.run(a, testing.io, .{ .common = .{ .root = root }, .ids = &.{}, .from_pull_request = 10 })).text, "the forge gave no address of pull request 10");
 
-    const unmerged = try approve_command.run(testing.io, a, .{ .common = .{ .root = root }, .ids = &.{}, .from_pull_request = 6 });
+    const unmerged = try approve_command.run(a, testing.io, .{ .common = .{ .root = root }, .ids = &.{}, .from_pull_request = 6 });
     try testing.expectEqualStrings("skein: pull request 6 is not merged\n", unmerged.text);
-    const missing = try approve_command.run(testing.io, a, .{ .common = .{ .root = root }, .ids = &.{}, .from_pull_request = 7 });
+    const missing = try approve_command.run(a, testing.io, .{ .common = .{ .root = root }, .ids = &.{}, .from_pull_request = 7 });
     try testing.expectEqualStrings("skein: example/spec has no pull request 7\n", missing.text);
 }
 
@@ -118,18 +118,18 @@ test "a bot's approval is taken only when the project allows it, and said" {
     // by default: the person's approval, and the bot's left out and said
     try testing.expectEqualStrings(
         "skein: pull request 8, merged 2026-11-21: 1 item approved by ann\nskein: not recorded, as the project takes no approvals of bots ([forge] bot_approvals = true would): lint[bot]\n",
-        (try approve_command.run(testing.io, a, .{ .common = .{ .root = root }, .ids = &.{}, .from_pull_request = 8 })).text,
+        (try approve_command.run(a, testing.io, .{ .common = .{ .root = root }, .ids = &.{}, .from_pull_request = 8 })).text,
     );
     try testing.expectEqualStrings(
         "skein: not recorded, as the project takes no approvals of bots ([forge] bot_approvals = true would): lint[bot]\nskein: no one approved pull request 9 in review; nothing recorded\n",
-        (try approve_command.run(testing.io, a, .{ .common = .{ .root = root }, .ids = &.{}, .from_pull_request = 9 })).text,
+        (try approve_command.run(a, testing.io, .{ .common = .{ .root = root }, .ids = &.{}, .from_pull_request = 9 })).text,
     );
 
     // allowed: a bot approves as anyone does, within what a type's approvers allow
     try write(tmp.dir, ".skein/config.toml", "[[sources]]\npath = \"spec\"\n\n[forge]\nrepository = \"example/spec\"\nbot_approvals = true\n");
     try testing.expectEqualStrings(
         "skein: pull request 9, merged 2026-11-22: 1 item approved by lint[bot]\n",
-        (try approve_command.run(testing.io, a, .{ .common = .{ .root = root }, .ids = &.{}, .from_pull_request = 9 })).text,
+        (try approve_command.run(a, testing.io, .{ .common = .{ .root = root }, .ids = &.{}, .from_pull_request = 9 })).text,
     );
     try expectContains((try trace_command.run(testing.io, a, .{ .common = .{ .root = root }, .id = "lex.a" })).text, "lint[bot] on 2026-11-22");
 }

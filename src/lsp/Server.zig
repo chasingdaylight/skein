@@ -334,7 +334,7 @@ fn publish(s: *Server, a: Allocator) Error!void {
     for (s.projects.items) |root| {
         var ws = s.openAt(a, root) orelse continue;
         defer ws.close();
-        try check.all(s.io, a, &ws);
+        try check.all(a, s.io, &ws);
         // LSP severities: 1 an error, 2 a warning
         for ([_]struct { list: []const Report.Problem, severity: u8 }{
             .{ .list = ws.report.problems.items, .severity = 1 },

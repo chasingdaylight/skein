@@ -86,7 +86,7 @@ test "examples are items: parts of the item they are in, or on their own" {
     try f.init();
     defer f.deinit();
     const a = f.arena.allocator();
-    try expectContains((try check_command.run(testing.io, a, .{ .root = f.root })).text, "no problems (5 items");
+    try expectContains((try check_command.run(a, testing.io, .{ .root = f.root })).text, "no problems (5 items");
     // the parts show their whole, and the one on its own shows two rules
     try expectContains((try coverage_command.run(testing.io, a, .{ .common = .{ .root = f.root } })).text, "2 of 2 (100%)");
 
@@ -137,7 +137,7 @@ test "what cannot be an example is reported" {
         \\```
         \\
     );
-    const out = (try check_command.run(testing.io, a, .{ .root = f.root })).text;
+    const out = (try check_command.run(a, testing.io, .{ .root = f.root })).text;
     try expectContains(out, "spec/bad.md:3:1: error: an example outside an item needs an ID: %example[ID]");
     try expectContains(out, "spec/bad.md:7:1: error: a 'rule' cannot be a code block: only an item type with [example] can");
 }
@@ -171,7 +171,7 @@ test "a rejected example may state the messages it must give" {
         \\```
         \\
     );
-    try expectContains((try check_command.run(testing.io, a, .{ .root = f.root })).text, "no problems");
+    try expectContains((try check_command.run(a, testing.io, .{ .root = f.root })).text, "no problems");
     const out_dir = try std.Io.Dir.path.join(a, &.{ f.root, "out" });
     _ = try examples_command.run(testing.io, a, .{ .common = .{ .root = f.root }, .out = out_dir });
     const index = try f.tmp.dir.readFileAlloc(testing.io, "out/examples.json", a, .limited(1 << 16));
@@ -187,7 +187,7 @@ test "a rejected example may state the messages it must give" {
         \\```
         \\
     );
-    try expectContains((try check_command.run(testing.io, a, .{ .root = f.root })).text, "spec/msg.md:3:1: error: lex.string.closed: an example that must be accepted gives no message: 'error' is for one that is 'rejects'");
+    try expectContains((try check_command.run(a, testing.io, .{ .root = f.root })).text, "spec/msg.md:3:1: error: lex.string.closed: an example that must be accepted gives no message: 'error' is for one that is 'rejects'");
     try write(f.tmp.dir, ".skein/types/example.toml", "categories = [\"accepts\", \"rejects\"]\n\n[example]\nlink = \"shows\"\nmessage = \"error\"\n");
-    try expectContains((try check_command.run(testing.io, a, .{ .root = f.root })).text, "'error' is not a string attribute of the type");
+    try expectContains((try check_command.run(a, testing.io, .{ .root = f.root })).text, "'error' is not a string attribute of the type");
 }

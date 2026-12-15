@@ -90,7 +90,7 @@ test "work that is an issue: assignees, a due day for its finish, closed as done
     try expectContains(toml, "[items.\"t.parser\"]\nstart = 2027-03-10\nfinish = 2027-03-12\nmode = \"float\"\nsource = \"forge\"\n");
 
     // the forge's assignees are known without being written: ann and bob are people
-    const out = (try check_command.run(testing.io, a, .{ .root = root })).text;
+    const out = (try check_command.run(a, testing.io, .{ .root = root })).text;
     try expectContains(out, "t.wrong: it writes assignees that its issue #1 on the forge says otherwise of");
     try expectContains(out, "t.wrong: 'carol' is not among the people");
 
@@ -103,6 +103,6 @@ test "work that is an issue: assignees, a due day for its finish, closed as done
     // offline, with the forge out of reach and no cache of an issue it has not been asked of
     reachable = false;
     try write(dir, "plan/plan.md", "%task[t.new days=1 issue=#7] A new one.\n");
-    const offline = (try check_command.run(testing.io, a, .{ .root = root, .offline = true })).text;
+    const offline = (try check_command.run(a, testing.io, .{ .root = root, .offline = true })).text;
     try expectContains(offline, "the stored schedule is not checked: 1 issue of work items could not be learned from the forge");
 }

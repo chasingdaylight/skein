@@ -63,7 +63,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Init) !Workspace.Outco
             for (ws.project.templates) |u| if (u.brought_by != null) {
                 written += try template_documents.write(io, arena, ws.root, &ws.project, u);
             };
-            agents_file = try agents.write(io, arena, &ws, false, null);
+            agents_file = try agents.write(arena, io, &ws, false, null);
             still = try todo.list(arena, io, &ws);
         },
         .failed => |outcome| still = try arena.dupe([]const u8, &.{try arena.print("Give the options the templates need in `.skein/config.toml`, then run `skein agents`, which says what else is to do:\n  {s}", .{std.mem.trim(u8, outcome.text, " \n")})}),

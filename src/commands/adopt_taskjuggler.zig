@@ -21,7 +21,7 @@ const new_plan = @import("new_plan.zig");
 const toml_write = @import("../toml/write.zig");
 const tj_write = @import("../taskjuggler/write.zig");
 
-pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Import) !Workspace.Outcome {
+pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Import) !Workspace.Outcome {
     const root_path = Io.Dir.cwd().realPathFileAlloc(io, options.common.root, arena) catch return fail(arena, "cannot find the directory '{s}'", .{options.common.root});
     var root = try Io.Dir.cwd().openDir(io, root_path, .{});
     defer root.close(io);

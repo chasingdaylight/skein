@@ -16,7 +16,7 @@ const git = @import("../git.zig");
 const history = @import("../history.zig");
 const pulls = @import("../forge/pulls.zig");
 
-pub fn run(io: Io, arena: std.mem.Allocator, ws: *Workspace, number: u64) !Workspace.Outcome {
+pub fn run(arena: std.mem.Allocator, io: Io, ws: *Workspace, number: u64) !Workspace.Outcome {
     const forge = ws.project.forge orelse return misuse(arena, "the project names no forge ([forge] in .skein/config.toml)", .{});
     var pull = switch (try pulls.get(arena, io, &forge, number)) {
         .pull => |p| p,

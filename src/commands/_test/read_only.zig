@@ -33,7 +33,7 @@ test "move, link and new refuse to change a read-only source; check reads it as 
     const root = try dir.realPathFileAlloc(testing.io, ".", a);
     const common: cli.Common = .{ .root = root };
 
-    try testing.expectEqualStrings("skein: example: no problems (3 items of 2 types, 2 link types, 0 profiles, 0 citations)\n", (try check_command.run(testing.io, a, common)).text);
+    try testing.expectEqualStrings("skein: example: no problems (3 items of 2 types, 2 link types, 0 profiles, 0 citations)\n", (try check_command.run(a, testing.io, common)).text);
     // a rename of an item that the standard refers to would change the standard
     try testing.expectEqualStrings("skein: the rename would change standard/STD-001.md, which is in the read-only source 'standard'\n", (try move_command.run(testing.io, a, .{ .common = common, .old = "STD-002", .new = "STD-020" })).text);
     try testing.expectEqualStrings("skein: STD-001 is in the read-only source 'standard'\n", (try link_command.run(testing.io, a, .{ .common = common, .from = "STD-001", .type_name = "see", .to = "STD-002" })).text);

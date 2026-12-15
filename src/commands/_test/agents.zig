@@ -33,7 +33,7 @@ test "skein agents: a section of CLAUDE.md, written again in place, and a skill 
     try write(tmp.dir, "CLAUDE.md", "# Project\r\n\r\nOur notes.\r\n");
     const root = try tmp.dir.realPathFileAlloc(testing.io, ".", a);
 
-    const said = (try agents.run(testing.io, a, .{ .common = .{ .root = root } })).text;
+    const said = (try agents.run(a, testing.io, .{ .common = .{ .root = root } })).text;
     try testing.expectEqualStrings("skein: wrote what agents should know of Skein into CLAUDE.md\n", said);
     const first = try tmp.dir.readFileAlloc(testing.io, "CLAUDE.md", a, .limited(1 << 16));
     // the file's own text and line ends are kept
@@ -46,12 +46,12 @@ test "skein agents: a section of CLAUDE.md, written again in place, and a skill 
 
     // after a change to the schema, written again in place
     try write(tmp.dir, ".skein/types/term.toml", "");
-    _ = try agents.run(testing.io, a, .{ .common = .{ .root = root } });
+    _ = try agents.run(a, testing.io, .{ .common = .{ .root = root } });
     const again = try tmp.dir.readFileAlloc(testing.io, "CLAUDE.md", a, .limited(1 << 16));
     try testing.expectEqual(1, std.mem.count(u8, again, instructions.begin));
     try expectContains(again, "- `term`;");
 
-    _ = try agents.run(testing.io, a, .{ .common = .{ .root = root }, .skill = true });
+    _ = try agents.run(a, testing.io, .{ .common = .{ .root = root }, .skill = true });
     const skill = try tmp.dir.readFileAlloc(testing.io, instructions.skill_file, a, .limited(1 << 16));
     try testing.expect(std.mem.startsWith(u8, skill, "---\nname: skein\ndescription: "));
     try expectContains(skill, "## Skein\n");
@@ -66,13 +66,13 @@ test "where the work is planned: the plan's file and its commands, or the items'
     try write(tmp.dir, ".skein/config.toml", "[[sources]]\npath = \"docs\"\n");
     try write(tmp.dir, ".skein/types/task.toml", "[planning]\nestimate = \"effort\"\n[attributes.effort]\n");
     const root = try tmp.dir.realPathFileAlloc(testing.io, ".", a);
-    _ = try agents.run(testing.io, a, .{ .common = .{ .root = root } });
+    _ = try agents.run(a, testing.io, .{ .common = .{ .root = root } });
     try expectContains(try tmp.dir.readFileAlloc(testing.io, "AGENTS.md", a, .limited(1 << 16)), "Work is planned in the work items' attributes and `.skein/resources.toml`");
 
     try write(tmp.dir, ".skein/config.toml", "[[sources]]\npath = \"docs\"\n\n[schedule]\nfile = \"plan.tjp\"\n");
     try write(tmp.dir, ".skein/types/task.toml", "[planning]\n");
     try write(tmp.dir, "plan.tjp", "project p \"P\" 2027-03-01 - 2027-06-01\n");
-    _ = try agents.run(testing.io, a, .{ .common = .{ .root = root } });
+    _ = try agents.run(a, testing.io, .{ .common = .{ .root = root } });
     const text = try tmp.dir.readFileAlloc(testing.io, "AGENTS.md", a, .limited(1 << 16));
     try expectContains(text, "The plan is `plan.tjp`, a TaskJuggler project file");
     try expectContains(text, "`skein time ITEM HOURS --by NAME` books time in `.skein/bookings.tji`");
@@ -107,7 +107,7 @@ test "what is still to do, as init says it and agents writes it, and gone once d
     try write(tmp.dir, ".skein/config.toml", try std.mem.replaceOwned(u8, a, config, "# \"class\" = \"\"", "\"class\" = \"C\""));
     const ws_text = struct {
         fn f(al: std.mem.Allocator, dir: std.Io.Dir, r: []const u8) ![]const u8 {
-            _ = try agents.run(testing.io, al, .{ .common = .{ .root = r } });
+            _ = try agents.run(al, testing.io, .{ .common = .{ .root = r } });
             return dir.readFileAlloc(testing.io, "AGENTS.md", al, .limited(1 << 20));
         }
     }.f;

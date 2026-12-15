@@ -92,7 +92,7 @@ const Fixture = struct {
     }
 
     fn checkWith(self: *Fixture, state: Network.State, offline: bool) ![]const u8 {
-        return (try check_command.run(testing.io, self.arena.allocator(), .{ .root = self.site, .state = state, .offline = offline })).text;
+        return (try check_command.run(self.arena.allocator(), testing.io, .{ .root = self.site, .state = state, .offline = offline })).text;
     }
 
     fn pin(self: *Fixture, name: ?[]const u8, revision: ?[]const u8) !Workspace.Outcome {

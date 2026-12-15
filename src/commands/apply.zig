@@ -14,7 +14,7 @@ const cli = @import("../cli.zig");
 const github = @import("../forge/github.zig");
 const history = @import("../history.zig");
 
-pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Apply) !Workspace.Outcome {
+pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Apply) !Workspace.Outcome {
     var ws = switch (try Workspace.open(io, arena, options.common)) {
         .ok => |ws| ws,
         .failed => |outcome| return outcome,

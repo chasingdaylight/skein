@@ -23,14 +23,14 @@ const Time = @import("../planning/Time.zig");
 const planning_forge = @import("../planning/forge.zig");
 const Resources = @import("../planning/Resources.zig");
 
-pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Common) !Workspace.Outcome {
+pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Common) !Workspace.Outcome {
     var ws = switch (try Workspace.open(io, arena, options)) {
         .ok => |ws| ws,
         .failed => |outcome| return outcome,
     };
     defer ws.close();
 
-    try all(io, arena, &ws);
+    try all(arena, io, &ws);
     if (!ws.report.ok()) return ws.problems();
     const schema = ws.project.schema;
     return .{
@@ -43,14 +43,14 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Common) !Workspace.Out
 
 /// `check` in the format `options` asks for: as text, or for a CI system
 /// to show on the lines of a change
-pub fn runFormatted(io: Io, arena: std.mem.Allocator, options: cli.Check) !Workspace.Outcome {
-    if (options.format == .text) return run(io, arena, options.common);
+pub fn runFormatted(arena: std.mem.Allocator, io: Io, options: cli.Check) !Workspace.Outcome {
+    if (options.format == .text) return run(arena, io, options.common);
     var ws = switch (try Workspace.open(io, arena, options.common)) {
         .ok => |ws| ws,
         .failed => |outcome| return outcome,
     };
     defer ws.close();
-    try all(io, arena, &ws);
+    try all(arena, io, &ws);
     return .{
         .text = switch (options.format) {
             .text => unreachable,
@@ -65,7 +65,7 @@ pub fn runFormatted(io: Io, arena: std.mem.Allocator, options: cli.Check) !Works
 /// Adds to the report of `ws` everything that is wrong with the project.
 /// When the configuration or the schema has problems, the items were not
 /// read and only those problems are in it.
-pub fn all(io: Io, arena: std.mem.Allocator, ws: *Workspace) !void {
+pub fn all(arena: std.mem.Allocator, io: Io, ws: *Workspace) !void {
     if (!ws.report.ok()) return;
     try Graph.checks.run(&ws.graph, &ws.project.schema, &ws.report);
     try ws.citations.check(&ws.project, &ws.graph, &ws.report);

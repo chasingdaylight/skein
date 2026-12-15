@@ -25,14 +25,14 @@ const frozen = @import("../planning/frozen.zig");
 /// baseline from another tag
 pub const mark = history.baseline_mark;
 
-pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Baseline) !Workspace.Outcome {
+pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Baseline) !Workspace.Outcome {
     var ws = switch (try Workspace.open(io, arena, options.common)) {
         .ok => |ws| ws,
         .failed => |outcome| return outcome,
     };
     defer ws.close();
     if (try git.output(arena, io, ws.root, &.{ "rev-parse", "--git-dir" }) == null) return misuse(arena, "the project is not in a git repository", .{});
-    const name = options.name orelse return list(io, arena, &ws);
+    const name = options.name orelse return list(arena, io, &ws);
 
     if (!validName(name)) return misuse(arena, "'{s}' cannot be the name of a tag", .{name});
     if (try git.output(arena, io, ws.root, &.{ "rev-parse", "--verify", "--quiet", try arena.print("refs/tags/{s}", .{name}) })) |_| {
@@ -42,7 +42,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Baseline) !Workspace.O
     const changes = try git.output(arena, io, ws.root, &.{ "status", "--porcelain", "--", "." }) orelse "";
     if (std.mem.trim(u8, changes, " \r\n").len > 0) return misuse(arena, "there are changes that are not committed; a baseline is of what is committed", .{});
     // and sound: a baseline is a state that can be built on
-    try check.all(io, arena, &ws);
+    try check.all(arena, io, &ws);
     if (!ws.report.ok()) {
         var problems = try ws.problems();
         problems.text = try arena.print("{s}skein: a baseline is of a project without problems\n", .{problems.text});
@@ -50,7 +50,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Baseline) !Workspace.O
     }
 
     // the forge's values the plan uses, frozen in a commit of their own
-    const froze = switch (try freeze(io, arena, &ws, name, options.common.offline)) {
+    const froze = switch (try freeze(arena, io, &ws, name, options.common.offline)) {
         .ok => |f| f,
         .failed => |why| return misuse(arena, "{s}", .{why}),
     };
@@ -70,7 +70,7 @@ const Froze = struct { issues: usize = 0, unknown: usize = 0 };
 
 /// Writes and commits what the forge says of the work items' issues, when
 /// there are any; how many were frozen, and how many it said nothing of
-fn freeze(io: Io, arena: std.mem.Allocator, ws: *Workspace, name: []const u8, offline: bool) !union(enum) { ok: Froze, failed: []const u8 } {
+fn freeze(arena: std.mem.Allocator, io: Io, ws: *Workspace, name: []const u8, offline: bool) !union(enum) { ok: Froze, failed: []const u8 } {
     const works = try Work.collectAll(arena, &ws.project, &ws.graph);
     var targets: std.ArrayList([]const u8) = .empty;
     for (works) |w| if (w.issue) |i| try targets.append(arena, i);
@@ -134,7 +134,7 @@ fn summary(arena: std.mem.Allocator, ws: *const Workspace, name: []const u8, mes
 }
 
 /// The baselines, oldest first
-fn list(io: Io, arena: std.mem.Allocator, ws: *const Workspace) !Workspace.Outcome {
+fn list(arena: std.mem.Allocator, io: Io, ws: *const Workspace) !Workspace.Outcome {
     var out: std.ArrayList(u8) = .empty;
     for (try history.baselines(arena, io, ws.root)) |b| try out.print(arena, "{s}  {s}\n", .{ b.name, b.date });
     if (out.items.len == 0) return .{ .text = "skein: there is no baseline yet\n" };

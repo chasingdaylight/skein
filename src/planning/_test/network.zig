@@ -104,7 +104,7 @@ test "a planning repository: work ordered across repositories, shared people, vi
     // the other repositories' files are left alone
     try testing.expectError(error.FileNotFound, dir.access(testing.io, "compiler/.skein/schedule.toml", .{}));
     try expectContains((try dir.readFileAlloc(testing.io, "compiler/plan/plan.md", a, .limited(1 << 16))), "%task[t.parse days=3 owner=ann]");
-    try expectContains((try check_command.run(testing.io, a, plan)).text, "no problems");
+    try expectContains((try check_command.run(a, testing.io, plan)).text, "no problems");
 
     // views over all of it
     const out_dir = try std.Io.Dir.path.join(a, &.{ plan_root, "out" });
@@ -121,6 +121,6 @@ test "a planning repository: work ordered across repositories, shared people, vi
     const load = (try load_command.run(testing.io, a, .{ .common = site })).text;
     try expectContains(load, "ann (Ann)\n  nothing booked\n");
     // ann is known to the site's check, though the site has no schedule of its own
-    const site_check = (try check_command.run(testing.io, a, site)).text;
+    const site_check = (try check_command.run(a, testing.io, site)).text;
     try testing.expect(std.mem.find(u8, site_check, "is not among the people") == null);
 }

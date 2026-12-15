@@ -50,7 +50,7 @@ fn project(a: std.mem.Allocator, tmp: *testing.TmpDir, plan: []const u8) ![]cons
     try write(tmp.dir, "plan/plan.md", plan);
     const root = try tmp.dir.realPathFileAlloc(testing.io, ".", a);
     _ = try schedule_command.run(testing.io, a, .{ .common = .{ .root = root } });
-    return (try check_command.run(testing.io, a, .{ .root = root })).text;
+    return (try check_command.run(a, testing.io, .{ .root = root })).text;
 }
 
 test "work items that agree with themselves pass" {
@@ -132,7 +132,7 @@ test "check: a mode that is none, a loop of parents, any scheduling link to what
     );
     const root = try tmp.dir.realPathFileAlloc(testing.io, ".", a);
     _ = try schedule_command.run(testing.io, a, .{ .common = .{ .root = root } });
-    const out = (try check_command.run(testing.io, a, .{ .root = root })).text;
+    const out = (try check_command.run(a, testing.io, .{ .root = root })).text;
     try expectContains(out, "t.a: 'soon' is no scheduling mode");
     try expectContains(out, "a loop of parents");
     try expectContains(out, "t.d: with: 'r.one' is not a work item");
@@ -153,7 +153,7 @@ test "the schema: roles name attributes of the right kind, link roles are known"
     try write(tmp.dir, ".skein/links/precedes.toml", "[planning]\nrole = \"before\"\n");
     try write(tmp.dir, "plan/plan.md", "%task[t.a] A.\n");
     const root = try tmp.dir.realPathFileAlloc(testing.io, ".", a);
-    const out = (try check_command.run(testing.io, a, .{ .root = root })).text;
+    const out = (try check_command.run(a, testing.io, .{ .root = root })).text;
     try expectContains(out, "the attribute 'start' must be of type \"date\" for start");
     try expectContains(out, "there is no attribute 'days' (declare it under [attributes])");
     try expectContains(out, "the attribute 'mode' may only have the values \"fixed\", \"float\" and \"late\"");

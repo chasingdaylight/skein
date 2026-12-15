@@ -50,11 +50,11 @@ const Run = struct {
     }
 
     fn check(self: *Run) ![]const u8 {
-        return (try check_command.run(testing.io, self.arena.allocator(), .{ .root = self.root })).text;
+        return (try check_command.run(self.arena.allocator(), testing.io, .{ .root = self.root })).text;
     }
 
     fn approve(self: *Run, ids: []const []const u8, by: ?[]const u8, on: ?[]const u8) ![]const u8 {
-        return (try approve_command.run(testing.io, self.arena.allocator(), .{ .common = .{ .root = self.root }, .ids = ids, .by = by, .on = on })).text;
+        return (try approve_command.run(self.arena.allocator(), testing.io, .{ .common = .{ .root = self.root }, .ids = ids, .by = by, .on = on })).text;
     }
 
     fn read(self: *Run, path: []const u8) ![]const u8 {
@@ -165,7 +165,7 @@ test "a status that needs approval must be one of the statuses" {
     try write(tmp.dir, ".skein/config.toml", "");
     try write(tmp.dir, ".skein/types/srs.toml", "approval = [\"signed\"]\n");
     const root = try tmp.dir.realPathFileAlloc(testing.io, ".", arena.allocator());
-    const text = (try check_command.run(testing.io, arena.allocator(), .{ .root = root })).text;
+    const text = (try check_command.run(arena.allocator(), testing.io, .{ .root = root })).text;
     try testing.expectEqualStrings(
         \\.skein/types/srs.toml:1:1: error: approval: 'signed' is not one of the statuses
         \\skein: 1 problem

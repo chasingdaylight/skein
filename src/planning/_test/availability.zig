@@ -92,7 +92,7 @@ pub const Run = struct {
     }
 
     pub fn check(self: *Run) ![]const u8 {
-        return (try check_command.run(testing.io, self.arena.allocator(), .{ .root = self.root })).text;
+        return (try check_command.run(self.arena.allocator(), testing.io, .{ .root = self.root })).text;
     }
 };
 

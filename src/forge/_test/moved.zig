@@ -57,7 +57,7 @@ test "references to a former forge resolve through the map, and are rewritten" {
     defer checks.lookup = saved;
     checks.lookup = fake;
 
-    const out = (try check_command.run(testing.io, a, .{ .root = root })).text;
+    const out = (try check_command.run(a, testing.io, .{ .root = root })).text;
     // #24 is the former forge's, now #7, and it exists there
     try expectContains(out, "'#24', the number github:example/spec gave, which is #7 here now");
     try expectContains(out, "'github:example/spec#24', the number github:example/spec gave, which is #7 here now");

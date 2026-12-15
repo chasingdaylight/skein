@@ -110,7 +110,7 @@ test "the mirror holds all of the forge's data, and stands in for it offline" {
     try testing.expectEqualStrings("d73a4a", data.labels[0].color);
 
     // offline, with nothing cached and no network: what the mirror says is what is known
-    const offline = (try check_command.run(testing.io, a, .{ .root = root, .offline = true })).text;
+    const offline = (try check_command.run(a, testing.io, .{ .root = root, .offline = true })).text;
     try expectContains(offline, "lex.b: tracked-by: the link points to '#3', which is closed");
     try expectContains(offline, "skein: 1 problem");
 

@@ -45,11 +45,11 @@ test "an expectation of the items a condition or a profile selects" {
         \\
     );
     const root = try tmp.dir.realPathFileAlloc(testing.io, ".", a);
-    try expectContains((try check_command.run(testing.io, a, .{ .root = root })).text, "no problems (4 items");
+    try expectContains((try check_command.run(a, testing.io, .{ .root = root })).text, "no problems (4 items");
     const out = (try coverage_command.run(testing.io, a, .{ .common = .{ .root = root } })).text;
     try expectContains(out, "verifies links to srs items: 1 of 2 (50%)\n  without:\n    srs.three\n");
     try expectContains(out, "implements links to srs items: 0 of 1 (0%)\n  without:\n    srs.one\n");
 
     try write(tmp.dir, ".skein/links/implements.toml", "from = [\"design\"]\nto = [\"srs\"]\nexpected = { profile = \"nowhere\" }\n");
-    try expectContains((try check_command.run(testing.io, a, .{ .root = root })).text, ".skein/links/implements.toml: error: expected: there is no profile 'nowhere'");
+    try expectContains((try check_command.run(a, testing.io, .{ .root = root })).text, ".skein/links/implements.toml: error: expected: there is no profile 'nowhere'");
 }

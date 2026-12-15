@@ -73,9 +73,9 @@ test "apply: what the forge says already is taken out, also when the write is re
     checks.update = fakeUpdate;
     assignees = &.{"ann"};
 
-    try expectContains((try apply_command.run(testing.io, a, .{ .common = .{ .root = root, .offline = true } })).text, "not with --offline");
+    try expectContains((try apply_command.run(a, testing.io, .{ .common = .{ .root = root, .offline = true } })).text, "not with --offline");
     fail_write = true;
-    const refused = try apply_command.run(testing.io, a, .{ .common = .{ .root = root } });
+    const refused = try apply_command.run(a, testing.io, .{ .common = .{ .root = root } });
     try expectContains(refused.text, "example/plan#1 milestone: the forge says 'v1' already; taken out of the overlay");
     try expectContains(refused.text, "not written: denied; left in the overlay");
     try expectContains(refused.text, "skein: 0 deviations written to the forge, 1 left in the overlay");
@@ -125,25 +125,25 @@ test "a what-if plan: deviations recorded, applied in views, checked, and writte
 
     // check is clean while the forge still says what the overlay is based on
     _ = try schedule_command.run(testing.io, a, .{ .common = common });
-    try expectContains((try check_command.run(testing.io, a, .{ .root = root })).text, "no problems");
+    try expectContains((try check_command.run(a, testing.io, .{ .root = root })).text, "no problems");
     // and reports the overlay once the forge has moved
     assignees = &.{"carol"};
-    try expectContains((try check_command.run(testing.io, a, .{ .root = root })).text, "the overlay changes assignees of example/plan#1 from 'ann' to 'bob', and the forge now says 'carol'");
+    try expectContains((try check_command.run(a, testing.io, .{ .root = root })).text, "the overlay changes assignees of example/plan#1 from 'ann' to 'bob', and the forge now says 'carol'");
 
     // apply: not what changed on both sides, unless forced
-    const refused = try apply_command.run(testing.io, a, .{ .common = common });
+    const refused = try apply_command.run(a, testing.io, .{ .common = common });
     try expectContains(refused.text, "changed on both sides");
     try testing.expectEqual(.problems, refused.status);
     try testing.expectEqual(null, written);
-    const dry = (try apply_command.run(testing.io, a, .{ .common = common, .force = true, .dry_run = true })).text;
+    const dry = (try apply_command.run(a, testing.io, .{ .common = common, .force = true, .dry_run = true })).text;
     try expectContains(dry, "example/plan#1 assignees: 'carol' -> 'bob' (dry run)");
     // it counts what it would write, and writes nothing
     try expectContains(dry, "skein: 1 deviation would be written to the forge, 0 left in the overlay");
     try testing.expectEqual(null, written);
     fail_write = true;
-    try expectContains((try apply_command.run(testing.io, a, .{ .common = common, .force = true })).text, "not written: denied; left in the overlay");
+    try expectContains((try apply_command.run(a, testing.io, .{ .common = common, .force = true })).text, "not written: denied; left in the overlay");
     fail_write = false;
-    const done = (try apply_command.run(testing.io, a, .{ .common = common, .force = true })).text;
+    const done = (try apply_command.run(a, testing.io, .{ .common = common, .force = true })).text;
     try expectContains(done, "skein: 1 deviation written to the forge, 0 left in the overlay");
     try testing.expectEqualStrings("bob", written.?.assignees.?[0]);
     // the overlay is empty, and its file gone

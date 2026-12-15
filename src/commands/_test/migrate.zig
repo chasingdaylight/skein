@@ -133,7 +133,7 @@ test "a plan migrated is scheduled as it was, and the project is clean" {
     try expectContains(try r.read(".skein/types/task.toml"), "[planning]\n");
     try testing.expect(std.mem.find(u8, try r.read(".skein/types/task.toml"), "estimate") == null);
     try testing.expectError(error.FileNotFound, r.tmp.dir.access(testing.io, ".skein/resources.toml", .{}));
-    try expectContains((try check_command.run(testing.io, r.arena.allocator(), .{ .root = r.root })).text, "no problems");
+    try expectContains((try check_command.run(r.arena.allocator(), testing.io, .{ .root = r.root })).text, "no problems");
 }
 
 test "without --write it says what it would do, and writes nothing" {

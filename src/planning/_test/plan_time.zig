@@ -56,7 +56,7 @@ pub const Run = struct {
     pub fn check(self: *Run) ![]const u8 {
         const a = self.arena.allocator();
         const root = try self.tmp.dir.realPathFileAlloc(testing.io, ".", a);
-        return (try check_command.run(testing.io, a, .{ .root = root })).text;
+        return (try check_command.run(a, testing.io, .{ .root = root })).text;
     }
 
     fn graph(self: *Run, report: *Report) !struct { project: *Project, graph: Graph } {

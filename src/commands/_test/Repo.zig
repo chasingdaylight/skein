@@ -52,6 +52,6 @@ pub fn baseline(self: *Repo, name: ?[]const u8, message: ?[]const u8) !struct { 
     // the tag is made by git as the user: give the test one
     try self.git(&.{ "config", "user.name", "Tester" });
     try self.git(&.{ "config", "user.email", "tester@example.invalid" });
-    const out = try baseline_command.run(testing.io, self.arena.allocator(), .{ .common = .{ .root = self.root }, .name = name, .message = message });
+    const out = try baseline_command.run(self.arena.allocator(), testing.io, .{ .common = .{ .root = self.root }, .name = name, .message = message });
     return .{ .text = out.text, .ok = out.status == .ok };
 }

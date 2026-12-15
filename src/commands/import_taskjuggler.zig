@@ -72,7 +72,7 @@ const new_type =
 
 pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Import) !Workspace.Outcome {
     // with no directory for items, the file is the plan
-    if (options.to == null) return adopt.run(io, arena, options);
+    if (options.to == null) return adopt.run(arena, io, options);
     const type_name = options.item_type orelse return fail(arena, "import taskjuggler: name the item type with --type", .{});
     const to = std.mem.trimEnd(u8, options.to.?, "/");
     if (!Schema.names.valid(type_name)) return fail(arena, "'{s}' cannot be an item type: {s}", .{ type_name, Schema.names.rule });

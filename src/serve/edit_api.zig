@@ -174,7 +174,7 @@ fn approveItem(arena: Allocator, c: *Context, ws: *Workspace, value: json.Value)
             return reply(arena, .{ .@"error" = "skein serve: this approval must be signed: sign in again to give it", .again = true });
         }
     }
-    const out = try approve.run(c.site.io, arena, .{
+    const out = try approve.run(arena, c.site.io, .{
         .common = .{ .root = c.site.options.common.root },
         .ids = &.{id},
         .by = if (c.user) |u| u.login else null,
@@ -201,7 +201,7 @@ fn problems(arena: Allocator, s: *Site, file: []const u8, text: []const u8) !ans
         .failed => |o| return refuse(arena, o.text),
     };
     defer ws.close();
-    try check.all(s.io, arena, &ws);
+    try check.all(arena, s.io, &ws);
     var shown: std.ArrayList(Shown) = .empty;
     var elsewhere: usize = 0;
     for ([_]struct { []const Report.Problem, []const u8 }{ .{ ws.report.problems.items, "error" }, .{ ws.report.warnings.items, "warning" } }) |kind| {

@@ -105,7 +105,7 @@ test "a repository declared twice, with both a path and a url or neither, or wit
         \\path = "..\\backslashes"
         \\
     );
-    const out = (try check_command.run(testing.io, r.arena.allocator(), .{ .root = try r.rootOf("site") })).text;
+    const out = (try check_command.run(r.arena.allocator(), testing.io, .{ .root = try r.rootOf("site") })).text;
     try expectContains(out, "'one' is the name of another repository too");
     try testing.expectEqual(2, std.mem.count(u8, out, "a repository has a path (a checkout on disk) or a url, one of the two"));
     try testing.expectEqual(2, std.mem.count(u8, out, "a path is written from the project's root, with forward slashes"));
@@ -134,7 +134,7 @@ test "a url or ref that git would read as an option, and a pin that is not a has
         \\ref = "--upload-pack=touch ran"
         \\
     );
-    const out = (try check_command.run(testing.io, r.arena.allocator(), .{ .root = try r.rootOf("site") })).text;
+    const out = (try check_command.run(r.arena.allocator(), testing.io, .{ .root = try r.rootOf("site") })).text;
     try expectContains(out, "'--upload-pack=touch ran' is not an address Skein fetches from");
     try expectContains(out, "'ext::sh -c touch% ran' is not an address Skein fetches from");
     try expectContains(out, "'--upload-pack=touch ran' is not the name of a branch or tag");
@@ -144,7 +144,7 @@ test "a url or ref that git would read as an option, and a pin that is not a has
     try r.write("site/pages/a.md", "Nothing.\n");
     try r.write("site/.skein/config.toml", "[[sources]]\npath = \"pages\"\n\n[[repositories]]\nname = \"other\"\npath = \"../other\"\n");
     try r.write("site/.skein/network.toml", "[repositories.other]\ncommit = \"--upload-pack=touch ran\"\nfingerprint = \"0\"\n");
-    const pinned = (try check_command.run(testing.io, r.arena.allocator(), .{ .root = try r.rootOf("site") })).text;
+    const pinned = (try check_command.run(r.arena.allocator(), testing.io, .{ .root = try r.rootOf("site") })).text;
     try expectContains(pinned, "'--upload-pack=touch ran' is not a whole commit hash");
 }
 

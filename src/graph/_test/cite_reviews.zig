@@ -52,7 +52,7 @@ test "a citation is reviewed, and suspect once the rule it cites has changed" {
     const root = try tmp.dir.realPathFileAlloc(testing.io, ".", a);
     const check = struct {
         fn run(al: std.mem.Allocator, r: []const u8) ![]const u8 {
-            return (try check_command.run(testing.io, al, .{ .root = r })).text;
+            return (try check_command.run(al, testing.io, .{ .root = r })).text;
         }
     }.run;
     const review = struct {

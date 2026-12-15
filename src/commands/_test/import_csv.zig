@@ -97,7 +97,7 @@ test "a standard's requirements become items, a type and a source" {
     try testing.expectEqualStrings("[[sources]]\npath = \"standard\"\nkind = \"items\"\ntype = \"swe\"\n", try read(a, tmp.dir, ".skein/config.toml"));
 
     const root = try tmp.dir.realPathFileAlloc(testing.io, ".", a);
-    try testing.expect(std.mem.find(u8, (try check.run(testing.io, a, .{ .root = root })).text, "no problems (2 items of 1 types") != null);
+    try testing.expect(std.mem.find(u8, (try check.run(a, testing.io, .{ .root = root })).text, "no problems (2 items of 1 types") != null);
 
     // again: the files are there, and are written over only when asked
     try testing.expectEqualStrings("skein: standard/SWE-013.md is there already (--replace writes over it)\n", try run(a, tmp.dir, .{}));

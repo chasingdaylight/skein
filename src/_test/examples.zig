@@ -12,7 +12,7 @@ const examples_dir = @import("build_options").examples_dir;
 
 fn expectClean(a: std.mem.Allocator, name: []const u8, summary: []const u8) !void {
     const root = try std.Io.Dir.path.join(a, &.{ examples_dir, name });
-    const out = try check.run(testing.io, a, .{ .root = root });
+    const out = try check.run(a, testing.io, .{ .root = root });
     testing.expectEqual(.ok, out.status) catch |e| {
         std.debug.print("{s}", .{out.text});
         return e;
@@ -69,7 +69,7 @@ test "skein's own requirements, and the tests that cite them" {
     const a = arena.allocator();
     // the repository itself: `examples` is a directory of its root
     const root = try std.Io.Dir.path.join(a, &.{ examples_dir, ".." });
-    const out = try check.run(testing.io, a, .{ .root = root });
+    const out = try check.run(a, testing.io, .{ .root = root });
     testing.expectEqual(.ok, out.status) catch |e| {
         std.debug.print("{s}", .{out.text});
         return e;

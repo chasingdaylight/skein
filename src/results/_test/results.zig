@@ -114,7 +114,7 @@ test "results kept in the project: verdicts per item, and what belongs to none" 
     // lex.a: a pass and a fail (two.zig cites it too); lex.b fails; lex.c by the procedure
     try expectContains(out, "results (cesium0 0.3.1): 2 of 5 passed, 2 failed, 1 untested\n  failed:\n    lex.a\n    lex.b\n  untested:\n    lex.d\n");
     try expectContains(out, "1 result that belongs to no item:\n  lost  (verification/results/run.toml, result 4)\n");
-    try expectContains((try check_command.run(testing.io, a, .{ .root = f.root })).text, "verification/results/run.toml: warning: result 4 (lost) belongs to no item");
+    try expectContains((try check_command.run(a, testing.io, .{ .root = f.root })).text, "verification/results/run.toml: warning: result 4 (lost) belongs to no item");
 
     const traced = (try trace_command.run(testing.io, a, .{ .common = .{ .root = f.root }, .id = "lex.c" })).text;
     try expectContains(traced, "\nResults:\n  cesium0 0.3.1: passed\n    pass  tp.inspect  (verification/results/run.toml, result 3)\n");
@@ -163,7 +163,7 @@ test "items are verified as their method requires: by a test, or by a record" {
     const out = (try coverage_command.run(testing.io, a, .{ .common = .{ .root = f.root } })).text;
     // tests/one.zig cites lex.a and passes; tests/two.zig now cites lex.b alone, and fails
     try expectContains(out, "verified as their method requires:\n  test: 1 of 2 (50%)\n    not verified:\n      lex.b\n  inspection: 1 of 1 (100%)\n  analysis: 0 of 1 (0%)\n    not verified:\n      lex.d\n");
-    try expectContains((try check_command.run(testing.io, a, .{ .root = f.root })).text, "verification/results/recorded.toml: warning: result 1 (tp.inspect): its evidence 'reports/missing.txt' is not in the project");
+    try expectContains((try check_command.run(a, testing.io, .{ .root = f.root })).text, "verification/results/recorded.toml: warning: result 1 (tp.inspect): its evidence 'reports/missing.txt' is not in the project");
 }
 
 // req: results.recorded, results.stale
@@ -184,7 +184,7 @@ test "a result a person records, which is stale once what it verified changes" {
 
     // lex.d changes: the result no longer says anything of it
     try write(f.tmp.dir, "spec/lex.md", try std.mem.replaceOwned(u8, a, try f.tmp.dir.readFileAlloc(testing.io, "spec/lex.md", a, .limited(1 << 16)), "Fourth, with no test.", "Fourth, changed."));
-    try expectContains((try check_command.run(testing.io, a, .{ .root = f.root })).text, "verification/results/recorded.toml: warning: result 1 (tp.two) is stale: 'lex.d' has changed since it was recorded");
+    try expectContains((try check_command.run(a, testing.io, .{ .root = f.root })).text, "verification/results/recorded.toml: warning: result 1 (tp.two) is stale: 'lex.d' has changed since it was recorded");
     try expectContains((try coverage_command.run(testing.io, a, .{ .common = .{ .root = f.root } })).text, "untested:\n    lex.d\n");
 }
 

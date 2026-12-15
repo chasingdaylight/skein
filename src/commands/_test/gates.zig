@@ -52,7 +52,7 @@ test "undecided items and volatility against the gate of the milestone" {
     try repo.commit("rules");
     try testing.expect((try repo.baseline("b1", null)).ok);
     // no change since: nothing to say
-    try expectContains((try check_command.run(testing.io, a, .{ .root = repo.root })).text, "no problems");
+    try expectContains((try check_command.run(a, testing.io, .{ .root = repo.root })).text, "no problems");
 
     // one of five undecided (20% > 10%), and two of five changed (40% >= 20%)
     try repo.write("spec/lex.md",
@@ -69,7 +69,7 @@ test "undecided items and volatility against the gate of the milestone" {
         \\%note[n.one] Not counted, changed.
         \\
     );
-    const out = (try check_command.run(testing.io, a, .{ .root = repo.root })).text;
+    const out = (try check_command.run(a, testing.io, .{ .root = repo.root })).text;
     try expectContains(out, "warning: at pdr, 1 of the 5 items (20%) are undecided (tbd, tbr); the gate is at most 10%");
     try expectContains(out, "warning: at pdr, 2 of the 5 items of baseline b1 (40%) were added, changed or removed since; the gate is under 20%");
     const cov = (try coverage_command.run(testing.io, a, .{ .common = .{ .root = repo.root } })).text;
@@ -77,7 +77,7 @@ test "undecided items and volatility against the gate of the milestone" {
 
     // another milestone without a gate: nothing to say of it
     try repo.write(".skein/config.toml", "[[sources]]\npath = \"spec\"\n\n[maturity]\nmilestone = \"cdr\"\n\n[maturity.gates.pdr]\ntbd = 10\n");
-    try testing.expect(std.mem.find(u8, (try check_command.run(testing.io, a, .{ .root = repo.root })).text, "gate") == null);
+    try testing.expect(std.mem.find(u8, (try check_command.run(a, testing.io, .{ .root = repo.root })).text, "gate") == null);
     try repo.write(".skein/config.toml", "[[sources]]\npath = \"spec\"\n\n[maturity]\nmilestone = \"pdr\"\n\n[maturity.gates.pdr]\ntbd = 120\n");
-    try expectContains((try check_command.run(testing.io, a, .{ .root = repo.root })).text, "a share in percent, 0 to 100");
+    try expectContains((try check_command.run(a, testing.io, .{ .root = repo.root })).text, "a share in percent, 0 to 100");
 }

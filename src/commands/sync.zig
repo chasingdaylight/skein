@@ -11,7 +11,7 @@ const cli = @import("../cli.zig");
 const mirror = @import("mirror.zig");
 
 pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Sync) !Workspace.Outcome {
-    const written = try apply.run(io, arena, .{ .common = options.common, .dry_run = options.dry_run, .force = options.force });
+    const written = try apply.run(arena, io, .{ .common = options.common, .dry_run = options.dry_run, .force = options.force });
     if (written.status == .misuse) return written;
     if (options.dry_run) return written;
     const refreshed = try mirror.run(io, arena, .{ .common = options.common });

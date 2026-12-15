@@ -111,7 +111,7 @@ fn checkTool(io: Io, a: Allocator, common: cli.Common) !Answer {
         .failed => |o| return outcome(a, o, false),
     };
     defer ws.close();
-    try check.all(io, a, &ws);
+    try check.all(a, io, &ws);
     return .{ .text = try ws.report.renderJson(a) };
 }
 

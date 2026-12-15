@@ -154,7 +154,7 @@ test "skein schedule schedules the plan" {
     try testing.expect(std.mem.find(u8, stored, "t.later") == null);
     // no mode is written into the documents
     try testing.expectEqualStrings("%task[t.build]\nBuild the farm.\n\n%task[t.later]\nNot in the plan yet.\n", try tmp.dir.readFileAlloc(testing.io, "docs/work.md", a, .limited(1 << 20)));
-    const checked = (try check_command.run(testing.io, a, .{ .root = root })).text;
+    const checked = (try check_command.run(a, testing.io, .{ .root = root })).text;
     try expectContains(checked, "docs/work.md:4:1: warning: t.later: no task of plan.tjp has its ID, so it is not scheduled\n");
     try expectContains(checked, "no problems, 1 warning");
 }

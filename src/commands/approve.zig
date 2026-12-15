@@ -14,14 +14,14 @@ const git = @import("../git.zig");
 const signatures = @import("../graph/signatures.zig");
 const toml = @import("../toml.zig");
 
-pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Approve) !Workspace.Outcome {
+pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Approve) !Workspace.Outcome {
     var ws = switch (try Workspace.open(io, arena, options.common)) {
         .ok => |ws| ws,
         .failed => |outcome| return outcome,
     };
     defer ws.close();
     if (!ws.items_read) return ws.problems();
-    if (options.from_pull_request) |number| return approve_pull.run(io, arena, &ws, number);
+    if (options.from_pull_request) |number| return approve_pull.run(arena, io, &ws, number);
 
     const by = options.by orelse try git.userName(arena, io, ws.root) orelse return .{
         .text = "skein: who approves? Give --by NAME (git has no user.name to take it from)\n",

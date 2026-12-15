@@ -23,7 +23,7 @@ test "0 when the project is sound, 1 when it has problems" {
     const root = try tmp.dir.realPathFileAlloc(testing.io, ".", a);
 
     // sound: one line says what was read
-    const clean = try check_command.run(testing.io, a, .{ .root = root });
+    const clean = try check_command.run(a, testing.io, .{ .root = root });
     try testing.expectEqual(.ok, clean.status);
     try testing.expect(std.mem.startsWith(u8, clean.text, "skein: "));
     try testing.expect(std.mem.find(u8, clean.text, "no problems (1 items of 1 types") != null);
@@ -31,7 +31,7 @@ test "0 when the project is sound, 1 when it has problems" {
 
     // a problem: status 1, the problem and a summary
     try write(tmp.dir, "spec/lex.md", "%rule[lex.a] Refers to %[lex.none].\n");
-    const bad = try check_command.run(testing.io, a, .{ .root = root });
+    const bad = try check_command.run(a, testing.io, .{ .root = root });
     try testing.expectEqual(.problems, bad.status);
     try testing.expect(std.mem.find(u8, bad.text, "there is no such item") != null);
     try testing.expect(!bad.to_stdout);
@@ -53,9 +53,9 @@ test "the summary counts what was read; a root that is not there is misuse" {
     try write(tmp.dir, "spec/lex.md", "%rule[lex.a] Fine.\n\n%rule[lex.b see=lex.a] Also.\n");
     try write(tmp.dir, "tests/a.c", "// spec: lex.a\n");
     const root = try tmp.dir.realPathFileAlloc(testing.io, ".", a);
-    try expectContains((try check_command.run(testing.io, a, .{ .root = root })).text, "no problems (2 items of 1 types, 1 link types, 1 profiles, 1 citations)");
+    try expectContains((try check_command.run(a, testing.io, .{ .root = root })).text, "no problems (2 items of 1 types, 1 link types, 1 profiles, 1 citations)");
 
-    const nowhere = try check_command.run(testing.io, a, .{ .root = try std.Io.Dir.path.join(a, &.{ root, "nowhere" }) });
+    const nowhere = try check_command.run(a, testing.io, .{ .root = try std.Io.Dir.path.join(a, &.{ root, "nowhere" }) });
     try testing.expectEqual(.misuse, nowhere.status);
     try testing.expect(!nowhere.to_stdout);
 }
@@ -71,7 +71,7 @@ test "with problems in the schema, the items are not read" {
     try write(tmp.dir, ".skein/types/rule.toml", "categories = 3\n");
     try write(tmp.dir, "spec/lex.md", "%rule[lex.a] Refers to %[lex.none].\n");
     const root = try tmp.dir.realPathFileAlloc(testing.io, ".", a);
-    const out = try check_command.run(testing.io, a, .{ .root = root });
+    const out = try check_command.run(a, testing.io, .{ .root = root });
     try testing.expectEqual(.problems, out.status);
     try expectContains(out.text, ".skein/types/rule.toml");
     try testing.expect(std.mem.find(u8, out.text, "lex.none") == null);
