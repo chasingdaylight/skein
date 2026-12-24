@@ -189,12 +189,36 @@ jobs:
     name: Test ${{ matrix.os }}
     needs: changes
     if: needs.changes.outputs.ci == 'true'
-    runs-on: ${{ matrix.os }}
+    # The macos-15 leg runs on a self-hosted runner instead when the variable
+    # MACOS_ARM64_RUNNER names one by a label (`macos-arm64`), and the
+    # macos-15-intel leg when MACOS_X64_RUNNER does (`macos-x64`): switches
+    # for the hours when GitHub's own are not handed out; `false` (or unset)
+    # is off. Never for a pull request from a fork, as avault and zfls do it.
+    runs-on: >-
+      ${{ (matrix.os == 'macos-15' && vars.MACOS_ARM64_RUNNER != ''
+      && vars.MACOS_ARM64_RUNNER != 'false'
+      && (github.event_name != 'pull_request'
+      || github.event.pull_request.head.repo.full_name == github.repository))
+      && vars.MACOS_ARM64_RUNNER
+      || (matrix.os == 'macos-15-intel' && vars.MACOS_X64_RUNNER != ''
+      && vars.MACOS_X64_RUNNER != 'false'
+      && (github.event_name != 'pull_request'
+      || github.event.pull_request.head.repo.full_name == github.repository))
+      && vars.MACOS_X64_RUNNER
+      || matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         os: ${{ fromJSON(needs.changes.outputs.platforms) }}
     steps:
+      # a self-hosted runner empties the job's temporary directory after each
+      # job, so the caches go there and runs do not fill the machine
+      - name: Caches in the job's temporary directory (self-hosted)
+        if: runner.environment == 'self-hosted'
+        run: |
+          echo "ZIG_GLOBAL_CACHE_DIR=$RUNNER_TEMP/zig-global-cache" >> "$GITHUB_ENV"
+          echo "ZIG_LOCAL_CACHE_DIR=$RUNNER_TEMP/zig-local-cache" >> "$GITHUB_ENV"
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: randyos-org/setup-zig@bd9719185e5350e25dfaed832f37f7e869f47469  # node24: v2.2.1 on Node.js 24, until upstream releases it
@@ -246,7 +270,7 @@ jobs:
           {
             echo "## $OS"
             echo
-            echo "- Runner image: $ImageOS $ImageVersion"
+            echo "- Runner image: ${ImageOS:-self-hosted $RUNNER_NAME} ${ImageVersion:-}"
             echo "- Zig: $(zig version)"
             echo "- Unit tests: $(grep '^Build Summary' test.log)"
             echo "- skein check, on skein: $(./zig-out/bin/skein check 2>&1 | tail -1)"
@@ -258,6 +282,11 @@ jobs:
           name: test-results-${{ matrix.os }}
           path: results/
           if-no-files-found: error
+
+      # a self-hosted runner keeps its working directory between jobs
+      - name: Clean the working directory (self-hosted)
+        if: ${{ always() && runner.environment == 'self-hosted' }}
+        run: git clean -f -f -d -x -q
 
   lint:
     name: Lint
