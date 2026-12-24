@@ -23,7 +23,7 @@ Class C, not safety-critical ([classification](classification.md), [determinatio
 
 - **Languages and builds:** the program, its build and its tools are Zig, built with the pinned official release (0.17.1); nothing is fetched at build or run time, and the program has no dependency outside Zig's standard library. The VS Code extension is TypeScript, bundled by esbuild, on Node.js 24. The documentation site is a Zig package of its own, with Zine as its one fetched dependency. Scripts are bash.
 - **Platforms:** Linux, macOS and Windows, on x86-64 and ARM64, and WebAssembly for the static site's edit mode.
-- **Continuous integration:** GitHub Actions (`.github/workflows/ci.yml`), which builds and tests on five platforms, lints, packages, signs and releases, on GitHub's hosted runners.
+- **Continuous integration:** GitHub Actions (`.github/workflows/ci.yml`), which builds and tests on five platforms, lints, packages, signs and releases, on GitHub's hosted runners. While the repository variable `MACOS_ARM64_RUNNER` or `MACOS_X64_RUNNER` is on, the macOS test leg it names runs on emanspeaks's Mac minis instead, as self-hosted runners, for the hours when GitHub's are not handed out.
 - **Linters:** `zig fmt`, markdownlint and cspell, their versions pinned in `.github/workflows/linters.sh`.
 - **Records:** git on GitHub (`chasingdaylight/skein`): the code, the documents, the requirements and their records; the issues, pull requests and the Roadmap project.
 - **Tools:** below, each with its validation and acceptance (%[SWE-136]).

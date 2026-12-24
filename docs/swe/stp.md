@@ -25,7 +25,7 @@ Before a change lands: the checks of `land.sh` on the developer's machine, in th
 
 ## Environment, sites and schedule
 
-GitHub Actions' hosted runners: Linux (x86-64 and ARM64), Windows, and macOS (ARM64 and x86-64), with the pinned Zig release; and the developer's machine. The tests need no network: what they fetch from a forge is served by fakes. The targeted platforms are the ones the tests run on (%[SWE-073]). Tests run on every change; there is no other schedule.
+GitHub Actions' hosted runners: Linux (x86-64 and ARM64), Windows, and macOS (ARM64 and x86-64), with the pinned Zig release; while GitHub's macOS runners are not handed out, emanspeaks's Mac minis stand in for them as self-hosted runners of the same architectures; and the developer's machine. The tests need no network: what they fetch from a forge is served by fakes. The targeted platforms are the ones the tests run on (%[SWE-073]). Tests run on every change; there is no other schedule.
 
 ## Acceptance criteria and coverage
 
