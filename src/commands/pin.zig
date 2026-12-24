@@ -23,8 +23,8 @@ const Report = @import("../Report.zig");
 /// What pinning one repository gives: its entry, and what it says of its own network
 const Pinned = struct { entry: record.Entry, source: identity.Source };
 
-pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Pin) !Workspace.Outcome {
-    var ws = switch (try Workspace.open(io, arena, options.common)) {
+pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Pin) !Workspace.Outcome {
+    var ws = switch (try Workspace.open(arena, io, options.common)) {
         .ok => |ws| ws,
         .failed => |outcome| return outcome,
     };
@@ -38,18 +38,18 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Pin) !Workspace.Outcom
             if (std.mem.eql(u8, r.name, name)) break;
         } else return misuse(arena, "the project declares no repository '{s}'", .{name});
     }
-    const git_dir = history.gitDir(io, arena, ws.root) catch |e| switch (e) {
+    const git_dir = history.gitDir(arena, io, ws.root) catch |e| switch (e) {
         error.OutOfMemory => return error.OutOfMemory,
         else => return misuse(arena, "pinning needs the project to be in a git repository", .{}),
     };
 
-    const old = (try record.read(io, arena, ws.root, &ws.report)).entries;
+    const old = (try record.read(arena, io, ws.root, &ws.report)).entries;
     var entries: std.ArrayList(record.Entry) = .empty;
     var sources: std.ArrayList(identity.Source) = .empty;
     var out: std.ArrayList(u8) = .empty;
     for (repositories) |repository| {
         const named = if (options.name) |name| std.mem.eql(u8, name, repository.name) else true;
-        if (repository.path) |path| if (try Network.submoduleCommit(io, arena, ws.root, path)) |c| {
+        if (repository.path) |path| if (try Network.submoduleCommit(arena, io, ws.root, path)) |c| {
             // git records it; what it says of its network still counts
             if (named) try out.print(arena, "{s}: a submodule, recorded by git at {s}\n", .{ repository.name, c[0..@min(c.len, 12)] });
             if (ws.network.member(repository.name)) |m| try sources.append(arena, .{ .name = m.repository.name, .id = m.project.id, .record = m.recorded });
@@ -60,7 +60,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Pin) !Workspace.Outcom
             if (ws.network.member(repository.name)) |m| if (m.unavailable == null) try sources.append(arena, .{ .name = m.repository.name, .id = m.project.id, .record = m.recorded });
             continue;
         }
-        const pinned = try pinOne(io, arena, &ws, repository, options.revision, git_dir, options.common.offline, record.find(old, repository.name), &out) orelse continue;
+        const pinned = try pinOne(arena, io, &ws, repository, options.revision, git_dir, options.common.offline, record.find(old, repository.name), &out) orelse continue;
         try entries.append(arena, pinned.entry);
         try sources.append(arena, pinned.source);
     }
@@ -75,8 +75,8 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Pin) !Workspace.Outcom
 /// The new entry of `repository`, after saying what changed since `before`;
 /// null, with the reason reported, when it cannot be pinned
 fn pinOne(
-    io: Io,
     arena: std.mem.Allocator,
+    io: Io,
     ws: *Workspace,
     repository: Project.Repository,
     revision: ?[]const u8,
@@ -86,8 +86,9 @@ fn pinOne(
     out: *std.ArrayList(u8),
 ) !?Pinned {
     const name = repository.name;
+    // zwanzig-disable-next-line optional-unwrap -- a repository has a path or a URL: Repository.zig takes exactly one
     const where_from = repository.path orelse repository.url.?;
-    var o = switch (try Network.origin(io, arena, ws.root_path, git_dir, repository)) {
+    var o = switch (try Network.origin(arena, io, ws.root_path, git_dir, repository)) {
         .ok => |o| o,
         .failed => |why| {
             try ws.report.add(Project.config_file, 0, 0, "repositories: {s}: {s}", .{ name, why });
@@ -98,24 +99,26 @@ fn pinOne(
     const dir = o.dir;
     if (o.fetched) {
         // what to read is fetched first: a commit by its hash, else a branch or tag
+        // zwanzig-disable-next-line optional-unwrap -- only a repository with a URL is fetched
         const url = repository.url.?;
         const given = revision orelse repository.ref;
-        const ok = if (given != null and fetch.isHash(given.?)) try fetch.commit(io, arena, dir, url, given.?, offline) else try fetch.tip(io, arena, dir, url, given, offline) != null;
+        const hash = if (given) |g| (if (fetch.isHash(g)) g else null) else null;
+        const ok = if (hash) |h| try fetch.commit(arena, io, dir, url, h, offline) else try fetch.tip(arena, io, dir, url, given, offline) != null;
         if (!ok) {
-            try ws.report.add(Project.config_file, 0, 0, "repositories: {s}: {s}", .{ name, try Network.notFetched(arena, repository, offline, if (given != null and fetch.isHash(given.?)) given else null) });
+            try ws.report.add(Project.config_file, 0, 0, "repositories: {s}: {s}", .{ name, try Network.notFetched(arena, repository, offline, if (if (given) |had| fetch.isHash(had) else false) given else null) });
             return null;
         }
     } else if (revision == null) {
-        const status = try git.output(io, arena, dir, &.{ "status", "--porcelain" }) orelse "";
+        const status = try git.output(arena, io, dir, &.{ "status", "--porcelain" }) orelse "";
         if (std.mem.trim(u8, status, " \r\n").len > 0) {
             try ws.report.add(Project.config_file, 0, 0, "repositories: {s}: '{s}' has changes that are not committed; commit them, or name the commit to pin", .{ name, where_from });
             return null;
         }
     }
     // in a cache, a branch or tag fetched is read from where `tip` put it
-    const read_at = if (o.fetched and !(revision != null and fetch.isHash(revision.?))) fetch.current_ref else revision orelse "HEAD";
+    const read_at = if (o.fetched and !(if (revision) |had| fetch.isHash(had) else false)) fetch.current_ref else revision orelse "HEAD";
     const where = try Io.Dir.path.join(arena, &.{ git_dir, "skein", "snapshots", name });
-    var snap = history.snapshotIn(io, arena, dir, read_at, where) catch |e| {
+    var snap = history.snapshotIn(arena, io, dir, read_at, where) catch |e| {
         switch (e) {
             error.OutOfMemory => return error.OutOfMemory,
             error.NoGit => try ws.report.add(Project.config_file, 0, 0, "repositories: {s}: '{s}' is not a git repository", .{ name, where_from }),
@@ -128,7 +131,7 @@ fn pinOne(
     var ignored: Report = .{ .arena = arena };
     const entry: Pinned = .{
         .entry = .{ .name = name, .commit = snap.commit, .fingerprint = try Network.ofProject(arena, &snap.graph, &snap.project.schema), .id = snap.project.id },
-        .source = .{ .name = name, .id = snap.project.id, .record = try record.read(io, arena, snap.dir, &ignored) },
+        .source = .{ .name = name, .id = snap.project.id, .record = try record.read(arena, io, snap.dir, &ignored) },
     };
     const short = snap.commit[0..12];
 
@@ -140,8 +143,10 @@ fn pinOne(
         try out.print(arena, "{s}: still at {s}\n", .{ name, short });
         return entry;
     }
-    if (o.fetched) _ = try fetch.commit(io, arena, dir, repository.url.?, was.commit, offline);
-    var prior = history.snapshotIn(io, arena, dir, was.commit, where) catch {
+    if (o.fetched) if (repository.url) |url| {
+        _ = try fetch.commit(arena, io, dir, url, was.commit, offline);
+    };
+    var prior = history.snapshotIn(arena, io, dir, was.commit, where) catch {
         try out.print(arena, "{s}: {s} to {s}; the commit pinned before is not in its checkout, so what changed is not known\n", .{ name, was.commit[0..@min(was.commit.len, 12)], short });
         return entry;
     };

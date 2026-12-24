@@ -10,17 +10,18 @@
 const std = @import("std");
 const Io = std.Io;
 
-const Control = @import("../render/control.zig");
+const Control = @import("../render/Control.zig");
 const Graph = @import("Graph.zig");
 const Project = @import("../Project.zig");
 const Report = @import("../Report.zig");
 const changes = @import("changes.zig");
-const files = @import("../files.zig");
+const sources = @import("../sources.zig");
 const history = @import("../history.zig");
+const Schema = @import("../schema/Schema.zig");
 
-pub fn check(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Project, graph: *const Graph, report: *Report) !void {
-    try documents(io, arena, root, project, graph, report);
-    const m = try measure(io, arena, root, project, graph) orelse return;
+pub fn check(arena: std.mem.Allocator, io: Io, root: Io.Dir, project: *const Project, graph: *const Graph, report: *Report) !void {
+    try documents(arena, io, root, project, graph, report);
+    const m = try measure(arena, io, root, project, graph) orelse return;
     const g = m.gate;
     if (g.tbd) |most| if (m.tbd * 100 > @as(usize, @intCast(most)) * m.items) {
         try report.warn(Project.config_file, 0, 0, "at {s}, {d} of the {d} items ({d}%) are undecided ({s}); the gate is at most {d}%", .{ g.milestone, m.tbd, m.items, percent(m.tbd, m.items), try std.mem.join(arena, ", ", project.maturity.tbd), most });
@@ -45,7 +46,7 @@ pub const Measured = struct {
 };
 
 /// What the gate of the milestone is about; null when it has no gate
-pub fn measure(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Project, graph: *const Graph) !?Measured {
+pub fn measure(arena: std.mem.Allocator, io: Io, root: Io.Dir, project: *const Project, graph: *const Graph) !?Measured {
     const m = project.maturity;
     const g = m.gate() orelse return null;
     var out: Measured = .{ .gate = g, .items = 0, .tbd = 0 };
@@ -59,8 +60,8 @@ pub fn measure(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const P
         };
     }
     if (g.volatility == null) return out;
-    const b = try history.lastBaseline(io, arena, root) orelse return out;
-    var old = history.snapshot(io, arena, root, b) catch |e| switch (e) {
+    const b = try history.lastBaseline(arena, io, root) orelse return out;
+    var old = history.snapshot(arena, io, root, b) catch |e| switch (e) {
         error.OutOfMemory => return error.OutOfMemory,
         else => return out,
     };
@@ -79,7 +80,7 @@ pub fn measure(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const P
 }
 
 /// Whether the items of `t` are counted: it has an undecided status
-fn counted(m: Project.Maturity, t: *const @import("../schema/Schema.zig").ItemType) bool {
+fn counted(m: Project.Maturity, t: *const Schema.ItemType) bool {
     for (m.tbd) |s| for (t.statuses) |have| if (std.mem.eql(u8, s, have)) return true;
     return false;
 }
@@ -90,14 +91,15 @@ pub fn percent(part: usize, whole: usize) usize {
 }
 
 /// Documents below the maturity their item expects at the milestone
-fn documents(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Project, graph: *const Graph, report: *Report) !void {
+fn documents(arena: std.mem.Allocator, io: Io, root: Io.Dir, project: *const Project, graph: *const Graph, report: *Report) !void {
     const m = project.maturity;
     const milestone = m.milestone orelse return;
     if (m.order.len == 0) return;
-    for (project.sources) |source| {
-        const found = files.list(io, arena, root, source.path, &.{".md"}) catch continue;
+    for (project.sources, 0..) |_, i| {
+        // zwanzig-disable-next-line swallowed-error -- a source that cannot be read was reported when the items were
+        const found = sources.filesOf(arena, io, root, project, i) catch continue;
         for (found) |file| {
-            const text = root.readFileAlloc(io, file, arena, .limited(1 << 26)) catch continue;
+            const text = try sources.readOrWarn(arena, io, root, project, file, .limited(1 << 26), report, "its maturity is not checked") orelse continue;
             const doc = try Control.documentOf(arena, file, text) orelse continue;
             if (doc.item.len == 0) continue;
             const item = graph.find(doc.item) orelse {

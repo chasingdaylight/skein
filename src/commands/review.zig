@@ -14,7 +14,6 @@ const Graph = @import("../graph/Graph.zig");
 const Reviews = @import("../graph/Reviews.zig");
 const Schema = @import("../schema/Schema.zig");
 const Workspace = @import("Workspace.zig");
-const fingerprint = @import("../graph/fingerprint.zig");
 
 pub const Direction = enum {
     /// the links of the items named
@@ -23,8 +22,8 @@ pub const Direction = enum {
     to,
 };
 
-pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Review, direction: Direction) !Workspace.Outcome {
-    var ws = switch (try Workspace.open(io, arena, options.common)) {
+pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Review, direction: Direction) !Workspace.Outcome {
+    var ws = switch (try Workspace.open(arena, io, options.common)) {
         .ok => |ws| ws,
         .failed => |outcome| return outcome,
     };
@@ -43,7 +42,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Review, direction: Dir
     const schema = &ws.project.schema;
     // the records must be readable, or writing them again would lose some
     const before = ws.report.problems.items.len;
-    var reviews = try Reviews.load(io, arena, ws.root, &ws.report);
+    var reviews = try Reviews.load(arena, io, ws.root, &ws.report);
     if (ws.report.problems.items.len > before) return ws.problems();
 
     var files: std.ArrayList([]const u8) = .empty;
@@ -57,14 +56,14 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Review, direction: Dir
             if (!named) continue;
             const state = try reviews.stateOf(arena, schema, &ws.graph, item, link) orelse continue;
             if (state == .reviewed) continue;
-            const fp = (try Reviews.targetFingerprint(arena, schema, &ws.graph, link.target)).?;
+            const fp = try Reviews.targetFingerprint(arena, schema, &ws.graph, link.target) orelse continue;
             try reviews.put(arena, item.id, link.type_name, link.target, &fp);
             const file = try Reviews.fileOf(arena, item);
             if (!Schema.names.contains(files.items, file)) try files.append(arena, file);
             count += 1;
         }
     }
-    try reviews.write(io, arena, ws.root, schema, &ws.graph, files.items);
+    try reviews.write(arena, io, ws.root, schema, &ws.graph, files.items);
 
     // the citations of the sets that are reviewed: those in the files named, or of the items named
     var cite_files: std.ArrayList([]const u8) = .empty;
@@ -77,13 +76,13 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Review, direction: Dir
         if (!named) continue;
         const state = try reviews.citationState(arena, &ws.project, &ws.graph, c) orelse continue;
         if (state == .reviewed) continue;
-        const fp = (try Reviews.targetFingerprint(arena, schema, &ws.graph, c.target)).?;
+        const fp = try Reviews.targetFingerprint(arena, schema, &ws.graph, c.target) orelse continue;
         try reviews.putCitation(arena, c, &fp);
         const file = try Reviews.citationFileOf(arena, c.file);
         if (!Schema.names.contains(cite_files.items, file)) try cite_files.append(arena, file);
         cited += 1;
     }
-    try reviews.writeCitations(io, arena, ws.root, &ws.project, &ws.citations, cite_files.items);
+    try reviews.writeCitations(arena, io, ws.root, &ws.project, &ws.citations, cite_files.items);
     return .{
         .text = if (cited == 0)
             try arena.print("skein: {d} link{s} recorded as reviewed\n", .{ count, if (count == 1) "" else "s" })

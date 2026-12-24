@@ -6,6 +6,10 @@ changelog:
     labels:
       - skip-changelog
   categories:
+    # a change to what an earlier release did, besides its own label
+    - title: Breaking changes
+      labels:
+        - breaking
     - title: Fixes
       labels:
         - fix

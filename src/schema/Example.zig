@@ -2,6 +2,7 @@
 //! file. Its items are code that the project's own test driver compiles
 //! or runs, extracted by `skein examples`.
 
+// implements: DES-004
 const std = @import("std");
 
 const Reader = @import("Reader.zig");

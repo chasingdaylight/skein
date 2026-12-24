@@ -11,6 +11,7 @@
 //! passed, fails when one failed, and is untested when none belongs to it
 //! or all were skipped.
 
+// implements: DES-016
 const std = @import("std");
 const Io = std.Io;
 
@@ -78,29 +79,29 @@ pub const Given = struct {
 /// The results of the project's results paths, and of the files `extra`
 /// (paths from the current directory). Files that cannot be read, and
 /// results that are not well formed, are reported.
-pub fn load(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Project, graph: *const Graph, extra: Given, report: *Report) !Results {
-    var out = try loadFiles(io, arena, root, project, extra, report);
+pub fn load(arena: std.mem.Allocator, io: Io, root: Io.Dir, project: *const Project, graph: *const Graph, extra: Given, report: *Report) !Results {
+    var out = try loadFiles(arena, io, root, project, extra, report);
     try out.markStale(arena, graph, &project.schema);
     return out;
 }
 
-fn loadFiles(io: Io, arena: std.mem.Allocator, root: Io.Dir, project: *const Project, extra: Given, report: *Report) !Results {
+fn loadFiles(arena: std.mem.Allocator, io: Io, root: Io.Dir, project: *const Project, extra: Given, report: *Report) !Results {
     var out: std.ArrayList(Result) = .empty;
     for (project.results) |path| {
-        const found = if (read.formatOf(path) != null) &.{path} else files.list(io, arena, root, path, &extensions) catch |e| switch (e) {
+        const found = if (read.formatOf(path) != null) &.{path} else files.list(arena, io, root, path, &extensions) catch |e| switch (e) {
             error.OutOfMemory => return error.OutOfMemory,
             else => {
                 try report.add(Project.config_file, 0, 0, "results: cannot read '{s}' ({s})", .{ path, @errorName(e) });
                 continue;
             },
         };
-        for (found) |file| try readFile(io, arena, root, file, .{}, &out, report);
+        for (found) |file| try readFile(arena, io, root, file, .{}, &out, report);
     }
-    for (extra.files) |file| try readFile(io, arena, Io.Dir.cwd(), file, extra, &out, report);
+    for (extra.files) |file| try readFile(arena, io, Io.Dir.cwd(), file, extra, &out, report);
     return .{ .all = out.items };
 }
 
-fn readFile(io: Io, arena: std.mem.Allocator, dir: Io.Dir, file: []const u8, told: Given, out: *std.ArrayList(Result), report: *Report) !void {
+fn readFile(arena: std.mem.Allocator, io: Io, dir: Io.Dir, file: []const u8, told: Given, out: *std.ArrayList(Result), report: *Report) !void {
     const format = read.formatOf(file) orelse return report.add(file, 0, 0, "a results file is .toml, .json, .yaml, .yml, .xml (JUnit) or .tap", .{});
     const text = dir.readFileAlloc(io, file, arena, .limited(1 << 26)) catch |e| switch (e) {
         error.OutOfMemory => return error.OutOfMemory,
@@ -203,13 +204,53 @@ pub fn index(self: *const Results, arena: std.mem.Allocator, graph: *const Graph
 
 pub const Verdict = enum { passed, failed, untested };
 
+/// Which results a verdict is drawn from
+pub const Which = enum {
+    any,
+    /// those of a test run
+    runs,
+    /// those a person recorded
+    recorded,
+};
+
 /// What the results of `implementation` say of the item `id`
 pub fn verdict(self: *const Results, idx: *const Index, id: []const u8, implementation: []const u8) Verdict {
+    return self.verdictAmong(idx, id, implementation, .any);
+}
+
+/// Whether a later result a person recorded of the same thing, in the
+/// same implementation, takes the place of result `i`: the latest wins
+/// (#358). A skip takes no result's place.
+fn superseded(self: *const Results, i: usize) bool {
+    const r = self.all[i];
+    if (r.by == null) return false;
+    for (self.all, 0..) |other, j| {
+        if (j == i or other.by == null or other.stale != null or other.outcome == .skip) continue;
+        if (!std.mem.eql(u8, other.implementation, r.implementation)) continue;
+        if (!std.mem.eql(u8, other.item orelse other.name orelse "", r.item orelse r.name orelse "")) continue;
+        switch (std.mem.order(u8, other.date orelse "", r.date orelse "")) {
+            .gt => return true,
+            .eq => if (j > i) return true,
+            .lt => {},
+        }
+    }
+    return false;
+}
+
+/// The verdict of `id` from the results of one kind. Of the results a
+/// person recorded of one thing, only the latest counts.
+pub fn verdictAmong(self: *const Results, idx: *const Index, id: []const u8, implementation: []const u8, which: Which) Verdict {
     const list = idx.by_item.get(id) orelse return .untested;
     var passed = false;
     for (list.items) |i| {
         const r = self.all[i];
         if (!std.mem.eql(u8, r.implementation, implementation)) continue;
+        switch (which) {
+            .any => {},
+            .runs => if (r.by != null) continue,
+            .recorded => if (r.by == null) continue,
+        }
+        if (self.superseded(i)) continue;
         switch (r.outcome) {
             .fail => return .failed,
             .pass => passed = true,

@@ -1,6 +1,17 @@
 # Changelog
 
-## 0.2.2 (unreleased)
+## 0.3.0 (unreleased)
+
+- The program it carries is skein 0.3.0: scheduling by people's availability, limits and alternatives, costs and accounts (`skein cost`), TaskJuggler import and export, and GitLab fixes; the release notes on GitHub list them.
+- **Show Plan** places work where its people have time, as `skein schedule` now does (#378; `skein level` is gone), and a bar's tooltip gives the work's cost where the project keeps rates (#388).
+- **Show Graph** keeps its filters between sessions, also after VS Code restarts (#355).
+- **TaskJuggler files** (`.tjp`, `.tji`), the plan's language, are colored, with comments, brackets and indentation as the language has them, and their tasks, resources and accounts are in the Outline view and the breadcrumbs, with Go to Definition, Find All References and hover on their IDs, macros and includes, completion of keywords, IDs and macros, and Rename Symbol across the plan's files; lenses go from a work item to its task and back, and the hover on a task shows its work item and scheduled days; a problem in a macro's text is marked at the call, naming the macro (#480).
+- Show Plan's drags and the item form write a task of the plan into its TaskJuggler file: its `start`, `length` or `duration`, `Status` and links (#480).
+- **New Item** and **Edit Item** refuse to write into a file with unsaved changes, and say to save it first, rather than lose them.
+
+## 0.2.2
+
+- The program it carries is skein 0.2.2; nothing else changed in the extension.
 
 ## 0.2.1
 

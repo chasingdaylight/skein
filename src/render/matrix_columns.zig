@@ -47,7 +47,7 @@ pub fn render(req: Request, filter: *const generated.Filter) Error![]const u8 {
         var from: std.ArrayList(*const Item) = .empty;
         for (try walk.incoming(a, ctx.graph, item.id)) |in| {
             const as = if (schema.linkType(in.link.type_name)) |t| t.counts_as else null;
-            if (std.mem.eql(u8, in.link.type_name, req.link_type.name) or (as != null and std.mem.eql(u8, as.?, req.link_type.name))) try from.append(a, in.from);
+            if (std.mem.eql(u8, in.link.type_name, req.link_type.name) or (if (as) |had| std.mem.eql(u8, had, req.link_type.name) else false)) try from.append(a, in.from);
         }
         const excused = if (from.items.len == 0) coverage.excusedBy(schema, ctx.graph, item.id, req.link_type.name) else null;
         if (from.items.len > 0) covered += 1 else if (excused != null) waived += 1;

@@ -42,6 +42,12 @@ pub fn civil(d: Day) Civil {
     return .{ .year = yoe + era * 400 + @as(i32, if (mm <= 2) 1 else 0), .month = @intCast(mm), .day = @intCast(dd) };
 }
 
+/// The first day of the month of `d`
+pub fn firstOfMonth(d: Day) Day {
+    const c = civil(d);
+    return fromCivil(c.year, c.month, 1);
+}
+
 /// `YYYY-MM-DD` of a day
 pub fn format(d: Day) [10]u8 {
     const c = civil(d);
@@ -73,22 +79,22 @@ pub fn isoWeek(d: Day) [8]u8 {
 const testing = std.testing;
 
 test "days and dates" {
-    try testing.expectEqual(0, parse("1970-01-01").?);
-    try testing.expectEqual(31 + 28, parse("1970-03-01").?);
-    try testing.expectEqualStrings("2027-03-01", &format(parse("2027-03-01").?));
-    try testing.expectEqualStrings("2028-02-29", &format(parse("2028-02-28").? + 1));
-    try testing.expectEqualStrings("1999-12-31", &format(parse("2000-01-01").? - 1));
+    try testing.expectEqual(0, parse("1970-01-01") orelse return error.TestUnexpectedNull);
+    try testing.expectEqual(31 + 28, parse("1970-03-01") orelse return error.TestUnexpectedNull);
+    try testing.expectEqualStrings("2027-03-01", &format(parse("2027-03-01") orelse return error.TestUnexpectedNull));
+    try testing.expectEqualStrings("2028-02-29", &format((parse("2028-02-28") orelse return error.TestUnexpectedNull) + 1));
+    try testing.expectEqualStrings("1999-12-31", &format((parse("2000-01-01") orelse return error.TestUnexpectedNull) - 1));
     try testing.expectEqual(null, parse("2027-02-30"));
     try testing.expectEqual(null, parse("2027-03-01T10:00:00"));
 }
 
 test "weekdays and ISO weeks" {
     // 2027-03-01 is a Monday
-    try testing.expectEqual(0, weekday(parse("2027-03-01").?));
-    try testing.expectEqual(6, weekday(parse("2027-03-07").?));
-    try testing.expectEqualStrings("2027-03-01", &format(monday(parse("2027-03-04").?)));
-    try testing.expectEqualStrings("2027-W09", &isoWeek(parse("2027-03-01").?));
+    try testing.expectEqual(0, weekday(parse("2027-03-01") orelse return error.TestUnexpectedNull));
+    try testing.expectEqual(6, weekday(parse("2027-03-07") orelse return error.TestUnexpectedNull));
+    try testing.expectEqualStrings("2027-03-01", &format(monday(parse("2027-03-04") orelse return error.TestUnexpectedNull)));
+    try testing.expectEqualStrings("2027-W09", &isoWeek(parse("2027-03-01") orelse return error.TestUnexpectedNull));
     // 2027-01-01 is a Friday, in the last week of 2026
-    try testing.expectEqualStrings("2026-W53", &isoWeek(parse("2027-01-01").?));
-    try testing.expectEqualStrings("2026-W01", &isoWeek(parse("2025-12-29").?));
+    try testing.expectEqualStrings("2026-W53", &isoWeek(parse("2027-01-01") orelse return error.TestUnexpectedNull));
+    try testing.expectEqualStrings("2026-W01", &isoWeek(parse("2025-12-29") orelse return error.TestUnexpectedNull));
 }

@@ -1,0 +1,3 @@
+{
+  "disabled_rules": ["unused-decl", "file-as-struct", "identifier-style", "unused-parameter"]
+}

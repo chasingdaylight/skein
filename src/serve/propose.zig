@@ -16,21 +16,21 @@ const history = @import("../history.zig");
 const worktrees = @import("worktrees.zig");
 
 /// Says the pull request's address
-pub fn propose(io: Io, a: Allocator, root: Io.Dir, forge: *const Forge, target: []const u8, name: []const u8) !changes.Done {
+pub fn propose(a: Allocator, io: Io, root: Io.Dir, forge: *const Forge, target: []const u8, name: []const u8) !changes.Done {
     const branch = try changes.branchOf(a, name);
-    switch (try git.run(io, a, root, &.{ "-c", "credential.interactive=never", "push", "--quiet", "-u", "origin", branch })) {
+    switch (try git.run(a, io, root, &.{ "-c", "credential.interactive=never", "push", "--quiet", "-u", "origin", branch })) {
         .ok => {},
         .failed => |why| return .{ .failed = try a.print("the change could not be pushed: {s}", .{why}) },
     }
     const path, const json = try request(a, forge, target, name);
-    const git_dir = history.gitDir(io, a, root) catch return .{ .failed = "this is no git repository" };
+    const git_dir = history.gitDir(a, io, root) catch return .{ .failed = "this is no git repository" };
     const body_path = try Io.Dir.path.join(a, &.{ git_dir, "skein", "forge", "pull.json" });
-    const url = switch (try adapter.send(io, a, forge, "POST", path, json, body_path)) {
+    const url = switch (try adapter.send(a, io, forge, "POST", path, json, body_path)) {
         .body => |b| addressIn(a, b) orelse "",
         .missing => return .{ .failed = "the forge has no such repository" },
         .unreachable_ => |why| return .{ .failed = try a.print("the change was pushed, and the pull request could not be opened: {s}", .{why}) },
     };
-    try worktrees.close(io, a, root, name);
+    try worktrees.close(a, io, root, name);
     return .{ .ok = try a.print("proposed the change {s}: {s}", .{ name, url }) };
 }
 
@@ -69,5 +69,5 @@ test "the request that opens a pull request, on each forge" {
     const gl = try request(a, &.{ .kind = .gitlab, .repository = "group/spec" }, "main", "x");
     try std.testing.expectEqualStrings("projects/group%2Fspec/merge_requests", gl[0]);
     try std.testing.expectEqualStrings("{\"title\":\"Change x\",\"source_branch\":\"edit/x\",\"target_branch\":\"main\",\"description\":\"Proposed from skein serve.\"}", gl[1]);
-    try std.testing.expectEqualStrings("https://github.com/example/spec/pull/3", addressIn(a, "{\"html_url\":\"https://github.com/example/spec/pull/3\"}").?);
+    try std.testing.expectEqualStrings("https://github.com/example/spec/pull/3", addressIn(a, "{\"html_url\":\"https://github.com/example/spec/pull/3\"}") orelse return error.TestUnexpectedNull);
 }

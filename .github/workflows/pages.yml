@@ -7,7 +7,7 @@
 #
 # Runs on every push to main, and by hand (Actions > Documentation site > Run
 # workflow). A mirror with its own domain builds the same site from this
-# repository with the same workflow (site.yml); see docs/design.md, section 8.
+# repository with the same workflow (site.yml); see docs/swe/design.md, section 8.
 name: Documentation site
 
 on:
@@ -51,7 +51,7 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
 
   # The mirror is another repository's Pages site, under another domain,
   # which builds this repository itself. A commit there starts its build and
@@ -64,7 +64,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: emanspeaks/skein-docs
           ssh-key: ${{ secrets.MIRROR_DEPLOY_KEY }}

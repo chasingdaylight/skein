@@ -9,3 +9,5 @@ Small projects to read and copy from, each in `examples/` of Skein's repository.
 | [`requirements`](https://github.com/chasingdaylight/skein/tree/main/examples/requirements) | Requirements each a file of its own, with types written by hand: system and software requirements, a test procedure, review records and an approval. | [site](examples/requirements/index.html) |
 
 Each example's readme lists the commands to try in it and what each of its files shows. To try one, clone the repository and run `skein check` and `skein coverage` in its directory.
+
+Skein's own repository is the worked example of a whole project under NPR 7150.2D, class C, where the `npr7150.2d` example stops at its requirements review: every product the NPR asks of such a project, from the plans to the [Requirements Mapping Matrix](swe/rmm.md), its code citing its design (`// implements:`) and its tests citing its requirements. Start at [Skein's software documents](swe/software.md); `skein coverage` at the root of the repository gives its traces.

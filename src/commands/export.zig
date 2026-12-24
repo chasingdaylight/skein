@@ -1,7 +1,8 @@
 //! `skein export`: the project's graph for other tools. `json` (the
 //! default) is everything; `items`, `links` and `citations` are lists as
-//! CSV, for a spreadsheet.
+//! CSV, for a spreadsheet; `xlsx` is the plan as a workbook, to a file.
 
+// implements: DES-007
 const std = @import("std");
 const Io = std.Io;
 
@@ -19,11 +20,24 @@ const fingerprint = @import("../graph/fingerprint.zig");
 const git = @import("../git.zig");
 const gitlab_requirements = @import("../forge/gitlab_requirements.zig");
 const reqif_output = @import("../output/reqif.zig");
+const Resources = @import("../planning/Resources.zig");
+const planning_forge = @import("../planning/forge.zig");
+const schedule = @import("../planning/schedule.zig");
+const tjp_write = @import("../taskjuggler/write.zig");
+const TjFiles = @import("../taskjuggler/Files.zig");
+const flatten = @import("../taskjuggler/flatten.zig");
+const tracking = @import("../planning/tracking.zig");
+const workbook = @import("../planning/workbook.zig");
+const earned_report = @import("../planning/earned_report.zig");
+const schedule_command = @import("schedule.zig");
+const Work = @import("../planning/Work.zig");
+const Report = @import("../Report.zig");
+const build_options = @import("build_options");
 
 pub const What = cli.Export.What;
 
-pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Export) !Workspace.Outcome {
-    var ws = switch (try Workspace.open(io, arena, options.common)) {
+pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Export) !Workspace.Outcome {
+    var ws = switch (try Workspace.open(arena, io, options.common)) {
         .ok => |ws| ws,
         .failed => |outcome| return outcome,
     };
@@ -34,9 +48,9 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Export) !Workspace.Out
         .text = try arena.print("skein: there is no profile '{s}'\n", .{name}),
         .status = .misuse,
     } else null;
-    var ignored: @import("../Report.zig") = .{ .arena = arena };
-    const reviews = try Reviews.load(io, arena, ws.root, &ignored);
-    const approvals = try Approvals.load(io, arena, ws.root, &ignored);
+    var ignored: Report = .{ .arena = arena };
+    const reviews = try Reviews.load(arena, io, ws.root, &ignored);
+    const approvals = try Approvals.load(arena, io, ws.root, &ignored);
     const ctx: describe.Context = .{
         .arena = arena,
         .project = &ws.project,
@@ -46,6 +60,8 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Export) !Workspace.Out
         .approvals = &approvals,
     };
     const exporter: Exporter = .{ .ctx = ctx, .profile = profile };
+    if (options.what == .tjp) if (ws.graph.plan) |p| return flattened(arena, io, &ws, p.file);
+    if (options.what == .xlsx) return xlsx(arena, io, &ws, options);
     return .{ .text = switch (options.what) {
         .json => try exporter.json(),
         .items => try exporter.items(),
@@ -53,21 +69,72 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Export) !Workspace.Out
         .citations => try exporter.citations(),
         .@"gitlab-requirements" => try exporter.gitlabRequirements(),
         .reqif => try exporter.reqif(io, ws.root),
+        .tjp => try tjp(arena, io, &ws, options.common.offline),
+        .xlsx => unreachable,
     } };
+}
+
+/// The project's plan in one file, as tj3 reads it (taskjuggler/flatten.zig)
+fn flattened(arena: std.mem.Allocator, io: Io, ws: *Workspace, file: []const u8) !Workspace.Outcome {
+    var files: TjFiles = .{ .io = io, .root = ws.root, .project = &ws.project };
+    const opened = try files.open(arena, file) orelse return .{ .text = try arena.print("skein: cannot read the plan {s}\n", .{file}), .status = .misuse };
+    const text = try flatten.plan(arena, opened.nodes, opened.plan.prefixed.items);
+    return .{ .text = try arena.print("# {s} as tj3 reads it: macros expanded, included files inlined\n{s}", .{ file, text }) };
+}
+
+const Planned = struct { works: []const Work, resources: *const Resources, settings: schedule.Settings, entries: []const schedule.Entry };
+
+/// The work items, scheduled as `skein schedule` schedules them
+fn planned(arena: std.mem.Allocator, io: Io, ws: *const Workspace, offline: bool) !Planned {
+    var ignored: Report = .{ .arena = arena };
+    const resources = try arena.create(Resources);
+    resources.* = try Resources.of(arena, io, ws, &ignored) orelse Resources.none;
+    const works = (try planning_forge.collect(arena, io, ws.root, &ws.project, &ws.graph, offline)).works;
+    const settings = try tracking.settings(arena, io, ws.root, &ws.project);
+    return .{ .works = works, .resources = resources, .settings = settings, .entries = try schedule.compute(arena, works, resources, settings) };
+}
+
+/// The work items as a TaskJuggler project file (taskjuggler/write.zig)
+fn tjp(arena: std.mem.Allocator, io: Io, ws: *const Workspace, offline: bool) ![]const u8 {
+    const p = try planned(arena, io, ws, offline);
+    return tjp_write.project(arena, .{
+        .name = ws.project.name,
+        .works = p.works,
+        .resources = p.resources,
+        .settings = p.settings,
+        .entries = p.entries,
+    });
+}
+
+/// The plan as a workbook with formulas, written to `--out`, with earned
+/// value where there is a baseline (planning/workbook.zig)
+fn xlsx(arena: std.mem.Allocator, io: Io, ws: *Workspace, options: cli.Export) !Workspace.Outcome {
+    const out = options.out orelse return .{ .text = "skein: export xlsx: give the file with --out FILE\n", .status = .misuse };
+    const p = try planned(arena, io, ws, options.common.offline);
+    if (p.works.len == 0) return .{ .text = "skein: there are no work items: no item type has [planning]\n", .status = .misuse };
+    var ev: ?workbook.Input.Earned = null;
+    if (options.baseline orelse ws.project.schedule_baseline) |name| {
+        const result = try schedule_command.earnedOf(arena, io, ws, p.works, p.resources, name, options.common.offline) orelse return schedule_command.noBaseline(arena, name);
+        ev = .{ .result = result, .baseline = name, .unit = earned_report.unitOf(result, p.resources.currency) };
+    }
+    const bytes = try workbook.write(arena, .{ .entries = p.entries, .resources = p.resources, .earned = ev });
+    Io.Dir.cwd().writeFile(io, .{ .sub_path = out, .data = bytes }) catch |e|
+        return .{ .text = try arena.print("skein: cannot write '{s}' ({t})\n", .{ out, e }), .status = .misuse };
+    return .{ .text = try arena.print("skein: wrote the plan to {s}: {d} task{s}\n", .{ out, p.entries.len, if (p.entries.len == 1) "" else "s" }) };
 }
 
 /// The time of the last commit of each file of `items`, and of the last
 /// commit at all; a fixed time outside a repository, so that the export
 /// stays the same for the same files
-fn commitTimes(io: Io, arena: std.mem.Allocator, root: Io.Dir, items: []const *const Graph.Item) !struct { std.StringHashMapUnmanaged([]const u8), []const u8 } {
+fn commitTimes(arena: std.mem.Allocator, io: Io, root: Io.Dir, items: []const *const Graph.Item) !struct { std.StringHashMapUnmanaged([]const u8), []const u8 } {
     var times: std.StringHashMapUnmanaged([]const u8) = .empty;
-    const last = try git.output(io, arena, root, &.{ "log", "-1", "--format=%cI" });
+    const last = try git.output(arena, io, root, &.{ "log", "-1", "--format=%cI" });
     const fallback = if (last) |t| std.mem.trim(u8, t, " \r\n") else "";
     const default = if (fallback.len > 0) fallback else "1970-01-01T00:00:00Z";
     if (last == null) return .{ times, default };
     for (items) |item| {
         if (times.contains(item.file)) continue;
-        const t = try git.output(io, arena, root, &.{ "log", "-1", "--format=%cI", "--", item.file }) orelse continue;
+        const t = try git.output(arena, io, root, &.{ "log", "-1", "--format=%cI", "--", item.file }) orelse continue;
         const trimmed = std.mem.trim(u8, t, " \r\n");
         if (trimmed.len > 0) try times.put(arena, item.file, trimmed);
     }
@@ -81,8 +148,7 @@ const Exporter = struct {
     /// Whether the item `id` is among what is exported
     fn included(self: Exporter, item: *const Graph.Item) bool {
         const p = self.profile orelse return true;
-        const item_type = self.ctx.project.schema.itemType(item.type_name) orelse return false;
-        return coverage.inProfile(p, item, item_type);
+        return coverage.inProfile(p, &self.ctx.project.schema, self.ctx.graph, item);
     }
 
     fn json(self: Exporter) ![]const u8 {
@@ -146,12 +212,12 @@ const Exporter = struct {
     fn reqif(self: Exporter, io: Io, root: Io.Dir) ![]const u8 {
         var list: std.ArrayList(*const Graph.Item) = .empty;
         for (self.ctx.graph.items) |*item| if (self.included(item)) try list.append(self.ctx.arena, item);
-        const times, const default = try commitTimes(io, self.ctx.arena, root, list.items);
+        const times, const default = try commitTimes(self.ctx.arena, io, root, list.items);
         return reqif_output.write(self.ctx.arena, .{
             .project = self.ctx.project,
             .graph = self.ctx.graph,
             .items = list.items,
-            .tool = @import("build_options").version,
+            .tool = build_options.version,
             .times = &times,
             .default_time = default,
         });

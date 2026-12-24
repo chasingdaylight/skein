@@ -11,7 +11,7 @@ const github = @import("github.zig");
 const pulls = @import("pulls.zig");
 
 /// How the forge's API is asked: the forge itself, or something else in tests
-pub var call: *const fn (Io, std.mem.Allocator, *const Forge, []const u8) anyerror!github.Reply = adapter.api;
+pub var call: *const fn (std.mem.Allocator, Io, *const Forge, []const u8) anyerror!github.Reply = adapter.api;
 
 pub const Fetched = union(enum) {
     data: Mirror.Data,
@@ -22,26 +22,30 @@ pub const Fetched = union(enum) {
 const Json = std.json.Value;
 
 /// Everything the forge holds of `forge.repository`
-pub fn fetch(io: Io, arena: std.mem.Allocator, forge: *const Forge) !Fetched {
+pub fn fetch(arena: std.mem.Allocator, io: Io, forge: *const Forge) !Fetched {
     const lab = forge.kind == .gitlab;
-    const base = if (lab) try arena.print("projects/{s}", .{try std.mem.replaceOwned(u8, arena, forge.repository, "/", "%2F")}) else try arena.print("repos/{s}", .{forge.repository});
+    const base = try baseOf(arena, forge);
 
     var failed: []const u8 = "";
-    const raw_issues = try pages(io, arena, forge, try arena.print("{s}/issues?state=all", .{base}), &failed);
+    const raw_issues = try pages(arena, io, forge, try arena.print("{s}/issues?state=all", .{base}), &failed);
     if (failed.len > 0) return .{ .failed = failed };
-    const raw_milestones = try pages(io, arena, forge, try arena.print("{s}/milestones?state=all", .{base}), &failed);
+    const raw_milestones = try pages(arena, io, forge, try arena.print("{s}/milestones?state=all", .{base}), &failed);
     if (failed.len > 0) return .{ .failed = failed };
-    const raw_labels = try pages(io, arena, forge, try arena.print("{s}/labels", .{base}), &failed);
+    const raw_labels = try pages(arena, io, forge, try arena.print("{s}/labels", .{base}), &failed);
     if (failed.len > 0) return .{ .failed = failed };
 
     var issues: std.ArrayList(Mirror.Issue) = .empty;
     for (raw_issues) |v| {
-        if (!lab and v == .object and v.object.get("pull_request") != null) {
+        // GitLab's requirements and test cases are no issues: Skein's own items' copies (#407)
+        if (lab and github.otherOf(v) != null) continue;
+        // Forgejo gives `"pull_request": null` for an issue, as github.parse knows
+        const pull = if (v == .object) v.object.get("pull_request") else null;
+        if (!lab and (if (pull) |p| p != .null else false)) {
             try issues.append(arena, try issueOf(arena, v, true, false));
         } else try issues.append(arena, try issueOf(arena, v, false, lab));
     }
     if (lab) {
-        const raw_merges = try pages(io, arena, forge, try arena.print("{s}/merge_requests?state=all", .{base}), &failed);
+        const raw_merges = try pages(arena, io, forge, try arena.print("{s}/merge_requests?state=all", .{base}), &failed);
         if (failed.len > 0) return .{ .failed = failed };
         for (raw_merges) |v| try issues.append(arena, try issueOf(arena, v, true, true));
     }
@@ -50,12 +54,12 @@ pub fn fetch(io: Io, arena: std.mem.Allocator, forge: *const Forge) !Fetched {
     if (lab) {
         for (issues.items) |*i| {
             const kind = if (i.pull) "merge_requests" else "issues";
-            const notes = try pages(io, arena, forge, try arena.print("{s}/{s}/{d}/notes?sort=asc", .{ base, kind, i.number }), &failed);
+            const notes = try pages(arena, io, forge, try arena.print("{s}/{s}/{d}/notes?sort=asc", .{ base, kind, i.number }), &failed);
             if (failed.len > 0) return .{ .failed = failed };
             i.comments = try notesOf(arena, notes);
         }
     } else {
-        const raw_comments = try pages(io, arena, forge, try arena.print("{s}/issues/comments", .{base}), &failed);
+        const raw_comments = try pages(arena, io, forge, try arena.print("{s}/issues/comments", .{base}), &failed);
         if (failed.len > 0) return .{ .failed = failed };
         try attach(arena, issues.items, raw_comments);
     }
@@ -63,7 +67,7 @@ pub fn fetch(io: Io, arena: std.mem.Allocator, forge: *const Forge) !Fetched {
     // who approved and when it was merged
     for (issues.items) |*i| {
         if (!i.pull) continue;
-        switch (try pulls.get(io, arena, forge, i.number)) {
+        switch (try pulls.get(arena, io, forge, i.number)) {
             .pull => |p| {
                 i.merged = p.merged_on;
                 i.approvers = p.approvers;
@@ -98,12 +102,12 @@ pub fn fetch(io: Io, arena: std.mem.Allocator, forge: *const Forge) !Fetched {
 }
 
 /// All the elements of a paged list `path` of the API; `failed` says why when it could not be read
-fn pages(io: Io, arena: std.mem.Allocator, forge: *const Forge, path: []const u8, failed: *[]const u8) ![]const Json {
+pub fn pages(arena: std.mem.Allocator, io: Io, forge: *const Forge, path: []const u8, failed: *[]const u8) ![]const Json {
     var out: std.ArrayList(Json) = .empty;
     const joiner: []const u8 = if (std.mem.findScalar(u8, path, '?') != null) "&" else "?";
     var page: usize = 1;
     while (page <= 1000) : (page += 1) {
-        const reply = try call(io, arena, forge, try arena.print("{s}{s}per_page=100&page={d}", .{ path, joiner, page }));
+        const reply = try call(arena, io, forge, try arena.print("{s}{s}per_page=100&page={d}", .{ path, joiner, page }));
         const text = switch (reply) {
             .body => |t| t,
             .missing => {
@@ -129,7 +133,7 @@ fn pages(io: Io, arena: std.mem.Allocator, forge: *const Forge, path: []const u8
     return out.items;
 }
 
-fn issueOf(arena: std.mem.Allocator, v: Json, pull: bool, lab: bool) !Mirror.Issue {
+pub fn issueOf(arena: std.mem.Allocator, v: Json, pull: bool, lab: bool) !Mirror.Issue {
     const o = if (v == .object) v.object else return .{ .number = 0, .title = "", .open = true };
     const state = strOf(o.get("state"));
     var labels: std.ArrayList([]const u8) = .empty;
@@ -167,11 +171,11 @@ fn attach(arena: std.mem.Allocator, issues: []Mirror.Issue, raw: []const Json) !
         if (c != .object) continue;
         const url = strOf(c.object.get("issue_url"));
         const slash = std.mem.findScalarLast(u8, url, '/') orelse continue;
+        // zwanzig-disable-next-line swallowed-error -- an address that ends in no number is no issue
         const number = std.fmt.parseInt(u64, url[slash + 1 ..], 10) catch continue;
-        const user = if (c.object.get("user")) |u| (if (u == .object) strOf(u.object.get("login")) else "") else "";
         const entry = try by.getOrPut(arena, number);
         if (!entry.found_existing) entry.value_ptr.* = .empty;
-        try entry.value_ptr.append(arena, .{ .author = user, .created = strOf(c.object.get("created_at")), .body = strOf(c.object.get("body")) });
+        try entry.value_ptr.append(arena, commentOf(c, false));
     }
     for (issues) |*i| if (by.get(i.number)) |list| {
         i.comments = list.items;
@@ -184,10 +188,23 @@ fn notesOf(arena: std.mem.Allocator, raw: []const Json) ![]const Mirror.Comment 
     for (raw) |n| {
         if (n != .object) continue;
         if (n.object.get("system")) |s| if (s == .bool and s.bool) continue;
-        const user = if (n.object.get("author")) |u| (if (u == .object) strOf(u.object.get("username")) else "") else "";
-        try out.append(arena, .{ .author = user, .created = strOf(n.object.get("created_at")), .body = strOf(n.object.get("body")) });
+        try out.append(arena, commentOf(n, true));
     }
     return out.items;
+}
+
+/// The project's place in the forge's REST API: `repos/OWNER/REPO`, or GitLab's `projects/` and the path, its slashes escaped
+pub fn baseOf(arena: std.mem.Allocator, forge: *const Forge) std.mem.Allocator.Error![]const u8 {
+    if (forge.kind == .gitlab) return arena.print("projects/{s}", .{try std.mem.replaceOwned(u8, arena, forge.repository, "/", "%2F")});
+    return arena.print("repos/{s}", .{forge.repository});
+}
+
+/// A comment as GitHub and Forgejo give it, or a note as GitLab (`lab`) does
+pub fn commentOf(v: Json, lab: bool) Mirror.Comment {
+    if (v != .object) return .{ .author = "", .created = "", .body = "" };
+    const o = v.object;
+    const user = if (o.get(if (lab) "author" else "user")) |u| (if (u == .object) strOf(u.object.get(if (lab) "username" else "login")) else "") else "";
+    return .{ .author = user, .created = strOf(o.get("created_at")), .body = strOf(o.get("body")) };
 }
 
 fn strOf(v: ?Json) []const u8 {

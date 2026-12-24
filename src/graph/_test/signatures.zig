@@ -10,6 +10,7 @@ const Repo = @import("../../commands/_test/Repo.zig");
 const approve = @import("../../commands/approve.zig");
 const check = @import("../../commands/check.zig");
 const git = @import("../../git.zig");
+const Approvals = @import("../Approvals.zig");
 
 fn has(text: []const u8, part: []const u8) !void {
     if (std.mem.find(u8, text, part) == null) {
@@ -39,7 +40,7 @@ const types =
 fn signing(repo: *Repo) !?[]const u8 {
     const a = repo.arena.allocator();
     const key = try std.Io.Dir.path.join(a, &.{ repo.root, ".git", "test-key" });
-    switch (try git.run(testing.io, a, repo.tmp.dir, &.{"version"})) {
+    switch (try git.run(a, testing.io, repo.tmp.dir, &.{"version"})) {
         .ok => {},
         .failed => return null,
     }
@@ -71,25 +72,25 @@ test "an approval in a role that must sign counts once its commit is signed by t
     try repo.commit("signed approvals");
 
     // PP&C approves, needing no signature; the project manager's comes after, signed
-    const ppc = try approve.run(testing.io, a, .{ .common = .{ .root = repo.root }, .ids = &.{"lex.a"}, .by = "P. Controller", .as = "ppc" });
+    const ppc = try approve.run(a, testing.io, .{ .common = .{ .root = repo.root }, .ids = &.{"lex.a"}, .by = "P. Controller", .as = "ppc" });
     try has(ppc.text, "approved by P. Controller as ppc");
     try repo.commit("ppc");
     // the project manager's approval written, not committed: not signed yet
-    _ = try approve.run(testing.io, a, .{ .common = .{ .root = repo.root }, .ids = &.{"lex.a"}, .by = "Tester", .as = "pm" });
-    try has((try check.run(testing.io, a, .{ .root = repo.root })).text, "lex.a: the approval by Tester as pm must be signed, and it is not committed yet");
+    _ = try approve.run(a, testing.io, .{ .common = .{ .root = repo.root }, .ids = &.{"lex.a"}, .by = "Tester", .as = "pm" });
+    try has((try check.run(a, testing.io, .{ .root = repo.root })).text, "lex.a: the approval by Tester as pm must be signed, and it is not committed yet");
     // committed without a signature
     try repo.commit("pm, unsigned");
-    try has((try check.run(testing.io, a, .{ .root = repo.root })).text, "the commit that records it is not signed");
+    try has((try check.run(a, testing.io, .{ .root = repo.root })).text, "the commit that records it is not signed");
 
     // approved again, signed: it counts
-    const signed = try approve.run(testing.io, a, .{ .common = .{ .root = repo.root }, .ids = &.{"lex.a"}, .by = "Tester", .as = "pm", .on = "2099-01-01", .sign = true });
+    const signed = try approve.run(a, testing.io, .{ .common = .{ .root = repo.root }, .ids = &.{"lex.a"}, .by = "Tester", .as = "pm", .on = "2099-01-01", .sign = true });
     try has(signed.text, "committed, signed");
-    try lacks((try check.run(testing.io, a, .{ .root = repo.root })).text, "must be signed");
+    try lacks((try check.run(a, testing.io, .{ .root = repo.root })).text, "must be signed");
 
     // a key that is not the approver's
     try repo.write(".skein/signers.toml", "Tester = \"SHA256:not-the-key-of-anyone-at-all\"\n");
     try repo.commit("another key");
-    try has((try check.run(testing.io, a, .{ .root = repo.root })).text, "which is not one of Tester's keys in .skein/signers.toml");
+    try has((try check.run(a, testing.io, .{ .root = repo.root })).text, "which is not one of Tester's keys in .skein/signers.toml");
 }
 
 test "roles that approve in order: a later level before an earlier one is reported" {
@@ -100,12 +101,12 @@ test "roles that approve in order: a later level before an earlier one is report
     try repo.write(".skein/types/rule.toml", "[approval]\nstatuses = [\"approved\"]\nroles = [\"ppc\", \"pm\"]\nin_order = true\n");
     try repo.write("spec/lex.md", "%rule[lex.a approved] A.\n\n%rule[lex.b] B.\n");
     try repo.commit("levels");
-    _ = try approve.run(testing.io, a, .{ .common = .{ .root = repo.root }, .ids = &.{"lex.a"}, .by = "Tester", .as = "pm", .on = "2027-03-01" });
-    try has((try check.run(testing.io, a, .{ .root = repo.root })).text, "lex.a: approved as pm before it was as ppc, whose approval comes first");
-    _ = try approve.run(testing.io, a, .{ .common = .{ .root = repo.root }, .ids = &.{"lex.a"}, .by = "P. Controller", .as = "ppc", .on = "2027-03-02" });
-    try has((try check.run(testing.io, a, .{ .root = repo.root })).text, "lex.a: approved as pm on 2027-03-01, before it was as ppc");
-    _ = try approve.run(testing.io, a, .{ .common = .{ .root = repo.root }, .ids = &.{"lex.a"}, .by = "Tester", .as = "pm", .on = "2027-03-03" });
-    try lacks((try check.run(testing.io, a, .{ .root = repo.root })).text, "lex.a:");
+    _ = try approve.run(a, testing.io, .{ .common = .{ .root = repo.root }, .ids = &.{"lex.a"}, .by = "Tester", .as = "pm", .on = "2027-03-01" });
+    try has((try check.run(a, testing.io, .{ .root = repo.root })).text, "lex.a: approved as pm before it was as ppc, whose approval comes first");
+    _ = try approve.run(a, testing.io, .{ .common = .{ .root = repo.root }, .ids = &.{"lex.a"}, .by = "P. Controller", .as = "ppc", .on = "2027-03-02" });
+    try has((try check.run(a, testing.io, .{ .root = repo.root })).text, "lex.a: approved as pm on 2027-03-01, before it was as ppc");
+    _ = try approve.run(a, testing.io, .{ .common = .{ .root = repo.root }, .ids = &.{"lex.a"}, .by = "Tester", .as = "pm", .on = "2027-03-03" });
+    try lacks((try check.run(a, testing.io, .{ .root = repo.root })).text, "lex.a:");
 }
 
 test "signed names roles of the type" {
@@ -114,7 +115,7 @@ test "signed names roles of the type" {
     defer repo.deinit();
     const a = repo.arena.allocator();
     try repo.write(".skein/types/rule.toml", "[approval]\nstatuses = [\"approved\"]\nroles = [\"ppc\"]\nsigned = [\"pm\"]\nin_order = true\n");
-    const out = (try check.run(testing.io, a, .{ .root = repo.root })).text;
+    const out = (try check.run(a, testing.io, .{ .root = repo.root })).text;
     try has(out, "'pm' is not one of the roles");
     try has(out, "the roles approve in order: name two or more");
 }
@@ -133,19 +134,19 @@ test "an approval given in skein serve counts when a server the project trusts s
     try repo.commit("approvals in skein serve");
 
     // with the session's sign-in, where the project asks for one again
-    const session: @import("../Approvals.zig").SignedIn = .{ .provider = "oidc:https://sso.example.gov", .subject = "00u1", .at = "2027-03-01T10:00:00Z" };
-    _ = try approve.run(testing.io, a, .{ .common = .{ .root = repo.root }, .ids = &.{"lex.a"}, .by = "ada", .signed_in = session, .sign = true });
+    const session: Approvals.SignedIn = .{ .provider = "oidc:https://sso.example.gov", .subject = "00u1", .at = "2027-03-01T10:00:00Z" };
+    _ = try approve.run(a, testing.io, .{ .common = .{ .root = repo.root }, .ids = &.{"lex.a"}, .by = "ada", .signed_in = session, .sign = true });
     try has(try repo.tmp.dir.readFileAlloc(testing.io, ".skein/approvals/spec/lex.md.toml", a, .limited(1 << 20)), "signed_in = { provider = \"oidc:https://sso.example.gov\", subject = \"00u1\", at = \"2027-03-01T10:00:00Z\", again = false }");
-    try has((try check.run(testing.io, a, .{ .root = repo.root })).text, "it was given with the session's sign-in, and the project asks for a sign-in again to approve");
+    try has((try check.run(a, testing.io, .{ .root = repo.root })).text, "it was given with the session's sign-in, and the project asks for a sign-in again to approve");
 
     // signed in again: it counts, ada having no key of her own
     var again = session;
     again.again = true;
-    _ = try approve.run(testing.io, a, .{ .common = .{ .root = repo.root }, .ids = &.{"lex.a"}, .by = "ada", .on = "2099-01-01", .signed_in = again, .sign = true });
-    try lacks((try check.run(testing.io, a, .{ .root = repo.root })).text, "must be signed");
+    _ = try approve.run(a, testing.io, .{ .common = .{ .root = repo.root }, .ids = &.{"lex.a"}, .by = "ada", .on = "2099-01-01", .signed_in = again, .sign = true });
+    try lacks((try check.run(a, testing.io, .{ .root = repo.root })).text, "must be signed");
 
     // a server the project does not list
     try repo.write(".skein/signers.toml", "servers = [\"SHA256:some-other-server-entirely\"]\n");
     try repo.commit("another server");
-    try has((try check.run(testing.io, a, .{ .root = repo.root })).text, "which is none of the servers in .skein/signers.toml");
+    try has((try check.run(a, testing.io, .{ .root = repo.root })).text, "which is none of the servers in .skein/signers.toml");
 }

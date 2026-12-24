@@ -93,8 +93,7 @@ pub fn render(
             try html.append(arena, '\n');
             continue;
         }
-        if (quote.len == 0 and headingLevel(line) != null) {
-            const level = headingLevel(line).?;
+        if (if (quote.len == 0) headingLevel(line) else null) |level| {
             const words_md = std.mem.trim(u8, line[level..], " ");
             const words = try plain.text(arena, words_md);
             const id = try uniqueId(arena, &ids, words);
@@ -148,10 +147,11 @@ fn indented(w: *std.Io.Writer, lead: []const u8, block: []const u8) Error!void {
     }
 }
 
-/// Whether a line opens an HTML block: a tag, `<picture>` or `</div>`, but
-/// not an autolink (`<https://...>`) nor the anchor of an item (`<a id=`),
-/// which `skeinAnchors` writes.
+/// Whether a line opens an HTML block: a tag, `<picture>` or `</div>`, or a
+/// comment, but not an autolink (`<https://...>`) nor the anchor of an item
+/// (`<a id=`), which `skeinAnchors` writes.
 pub fn startsHtml(text: []const u8) bool {
+    if (std.mem.startsWith(u8, text, "<!--")) return true;
     if (text.len < 2 or text[0] != '<') return false;
     if (std.mem.startsWith(u8, text, "<a id=\"")) return false;
     var n: usize = 1;
@@ -212,7 +212,7 @@ fn nextAttr(block: []const u8, from: usize) ?Attr {
         const at = std.mem.findPos(u8, block, from, name) orelse continue;
         const start = at + name.len;
         const end = std.mem.findScalarPos(u8, block, start, '"') orelse continue;
-        if (best == null or start < best.?.value_start) best = .{ .value_start = start, .value_end = end };
+        if (if (best) |had| start < had.value_start else true) best = .{ .value_start = start, .value_end = end };
     }
     return best;
 }
@@ -233,7 +233,7 @@ pub fn skeinAnchors(arena: std.mem.Allocator, line: []const u8) Error![]const u8
         try out.appendSlice(arena, line[i..at]);
         i = id_end + close.len;
         const bold = std.mem.startsWith(u8, line[i..], "**");
-        const label = try std.fmt.allocPrint(arena, "[{s}](#{s})", .{ id, id });
+        const label = try arena.print("[{s}](#{s})", .{ id, id });
         const after = i + @as(usize, if (bold) 2 else 0);
         if (std.mem.startsWith(u8, line[after..], label)) {
             try out.appendSlice(arena, line[i..after]);
@@ -277,7 +277,7 @@ fn uniqueId(arena: std.mem.Allocator, ids: *std.StringHashMapUnmanaged(void), wo
     var n: usize = 0;
     while (ids.contains(id)) {
         n += 1;
-        id = try std.fmt.allocPrint(arena, "{s}-{d}", .{ buffer.written(), n });
+        id = try arena.print("{s}-{d}", .{ buffer.written(), n });
     }
     try ids.put(arena, id, {});
     return id;

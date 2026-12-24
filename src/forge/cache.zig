@@ -13,7 +13,7 @@ fn path(arena: std.mem.Allocator, git_dir: []const u8, forge: *const Forge, r: F
 }
 
 /// What the cache holds of `r`; null when it holds nothing
-pub fn get(io: Io, arena: std.mem.Allocator, git_dir: []const u8, forge: *const Forge, r: Forge.Ref) !?github.Answer {
+pub fn get(arena: std.mem.Allocator, io: Io, git_dir: []const u8, forge: *const Forge, r: Forge.Ref) !?github.Answer {
     const p = try path(arena, git_dir, forge, r);
     const text = Io.Dir.cwd().readFileAlloc(io, p, arena, .limited(1 << 20)) catch return null;
     if (std.mem.eql(u8, std.mem.trim(u8, text, " \r\n"), "missing")) return .missing;
@@ -23,7 +23,7 @@ pub fn get(io: Io, arena: std.mem.Allocator, git_dir: []const u8, forge: *const 
 
 /// Keeps what the forge said of `r`; a cache that cannot be written is
 /// done without
-pub fn put(io: Io, arena: std.mem.Allocator, git_dir: []const u8, forge: *const Forge, r: Forge.Ref, answer: github.Answer) !void {
+pub fn put(arena: std.mem.Allocator, io: Io, git_dir: []const u8, forge: *const Forge, r: Forge.Ref, answer: github.Answer) !void {
     const text = switch (answer) {
         .found => |i| try issueJson(arena, i),
         .missing => "missing\n",
@@ -31,7 +31,7 @@ pub fn put(io: Io, arena: std.mem.Allocator, git_dir: []const u8, forge: *const 
     };
     const p = try path(arena, git_dir, forge, r);
     if (Io.Dir.path.dirname(p)) |d| Io.Dir.cwd().createDirPath(io, d) catch return;
-    Io.Dir.cwd().writeFile(io, .{ .sub_path = p, .data = text }) catch {};
+    Io.Dir.cwd().writeFile(io, .{ .sub_path = p, .data = text }) catch return;
 }
 
 /// The issue as GitHub's API gives it, so that `github.parse` reads it back
@@ -39,6 +39,7 @@ fn issueJson(arena: std.mem.Allocator, i: github.Issue) ![]const u8 {
     var out: std.ArrayList(u8) = .empty;
     try out.print(arena, "{{\"title\": {s}, \"state\": \"{s}\"", .{ try jsonString(arena, i.title), if (i.open) "open" else "closed" });
     if (i.pull) try out.appendSlice(arena, ", \"pull_request\": {}");
+    if (i.other) |o| try out.print(arena, ", \"issue_type\": \"{s}\"", .{if (std.mem.eql(u8, o, "test case")) "test_case" else o});
     try out.appendSlice(arena, ", \"assignees\": [");
     for (i.assignees, 0..) |login, n| try out.print(arena, "{s}{{\"login\": {s}}}", .{ if (n > 0) ", " else "", try jsonString(arena, login) });
     try out.append(arena, ']');

@@ -50,11 +50,11 @@ const Run = struct {
     }
 
     fn check(self: *Run) ![]const u8 {
-        return (try check_command.run(testing.io, self.arena.allocator(), .{ .root = self.root })).text;
+        return (try check_command.run(self.arena.allocator(), testing.io, .{ .root = self.root })).text;
     }
 
     fn approve(self: *Run, ids: []const []const u8, by: ?[]const u8, on: ?[]const u8) ![]const u8 {
-        return (try approve_command.run(testing.io, self.arena.allocator(), .{ .common = .{ .root = self.root }, .ids = ids, .by = by, .on = on })).text;
+        return (try approve_command.run(self.arena.allocator(), testing.io, .{ .common = .{ .root = self.root }, .ids = ids, .by = by, .on = on })).text;
     }
 
     fn read(self: *Run, path: []const u8) ![]const u8 {
@@ -94,15 +94,32 @@ test "approvals are kept by document and by directory, one line per item and app
 
     const by_directory = try run.read(".skein/approvals/requirements.toml");
     var lines = std.mem.splitScalar(u8, by_directory, '\n');
-    try testing.expectEqualStrings("# Approvals, written by skein. Do not edit: use 'skein approve'.", lines.next().?);
-    try testing.expect(std.mem.startsWith(u8, lines.next().?, "\"SRS-001\".\"A. Reviewer\" = { on = 2027-03-05, fingerprint = \""));
-    try testing.expect(std.mem.startsWith(u8, lines.next().?, "\"SRS-001\".\"B. \\\"Quoted\\\" Name\" = { on = 2027-03-02, fingerprint = \""));
-    try testing.expect(std.mem.startsWith(u8, lines.next().?, "\"SRS-002\".\"B. \\\"Quoted\\\" Name\" = { on = 2027-03-02, fingerprint = \""));
-    try testing.expectEqualStrings("", lines.next().?);
+    try testing.expectEqualStrings("# Approvals, written by skein. Do not edit: use 'skein approve'.", lines.next() orelse return error.TestUnexpectedNull);
+    try testing.expect(std.mem.startsWith(u8, lines.next() orelse return error.TestUnexpectedNull, "\"SRS-001\".\"A. Reviewer\" = { on = 2027-03-05, fingerprint = \""));
+    try testing.expect(std.mem.startsWith(u8, lines.next() orelse return error.TestUnexpectedNull, "\"SRS-001\".\"B. \\\"Quoted\\\" Name\" = { on = 2027-03-02, fingerprint = \""));
+    try testing.expect(std.mem.startsWith(u8, lines.next() orelse return error.TestUnexpectedNull, "\"SRS-002\".\"B. \\\"Quoted\\\" Name\" = { on = 2027-03-02, fingerprint = \""));
+    try testing.expectEqualStrings("", lines.next() orelse return error.TestUnexpectedNull);
     try testing.expectEqual(null, lines.next());
     try testing.expect(std.mem.find(u8, try run.read(".skein/approvals/spec/a.md.toml"), "\"a.rule\".") != null);
     // what was written reads back
     try testing.expect(std.mem.startsWith(u8, try run.check(), "skein: example: no problems"));
+}
+
+test "an item that moves to another document takes its approvals along" {
+    var run: Run = undefined;
+    try run.init();
+    defer run.deinit();
+    try project(run.tmp.dir);
+    try write(run.tmp.dir, "spec/a.md", "%rule[a.rule approved]\nA rule.\n\n%rule[b.rule approved]\nAnother rule.\n");
+    _ = try run.approve(&.{ "SRS-001", "a.rule", "b.rule" }, "A. Reviewer", "2027-03-01");
+
+    // b.rule moves to a document of its own; approving a.rule again writes the old file
+    try write(run.tmp.dir, "spec/a.md", "%rule[a.rule approved]\nA rule.\n");
+    try write(run.tmp.dir, "spec/b.md", "%rule[b.rule approved]\nAnother rule.\n");
+    _ = try run.approve(&.{"a.rule"}, "A. Reviewer", "2027-03-02");
+    try testing.expect(std.mem.startsWith(u8, try run.check(), "skein: example: no problems"));
+    try testing.expect(std.mem.find(u8, try run.read(".skein/approvals/spec/b.md.toml"), "\"b.rule\".\"A. Reviewer\" = { on = 2027-03-01") != null);
+    try testing.expect(std.mem.find(u8, try run.read(".skein/approvals/spec/a.md.toml"), "b.rule") == null);
 }
 
 test "a changed item is no longer approved; one laid out anew still is" {
@@ -123,9 +140,9 @@ test "a changed item is no longer approved; one laid out anew still is" {
     , try run.check());
 
     // trace shows what the record is of
-    const traced = (try trace_command.run(testing.io, run.arena.allocator(), .{ .common = .{ .root = run.root }, .id = "SRS-001" })).text;
+    const traced = (try trace_command.run(run.arena.allocator(), testing.io, .{ .common = .{ .root = run.root }, .id = "SRS-001" })).text;
     try testing.expect(std.mem.find(u8, traced, "\nApproved by:\n  A. Reviewer on 2027-03-01  [of an earlier version]\n") != null);
-    const current = (try trace_command.run(testing.io, run.arena.allocator(), .{ .common = .{ .root = run.root }, .id = "a.rule" })).text;
+    const current = (try trace_command.run(run.arena.allocator(), testing.io, .{ .common = .{ .root = run.root }, .id = "a.rule" })).text;
     try testing.expect(std.mem.find(u8, current, "\nApproved by:\n  A. Reviewer on 2027-03-01\n") != null);
 }
 
@@ -148,7 +165,7 @@ test "a status that needs approval must be one of the statuses" {
     try write(tmp.dir, ".skein/config.toml", "");
     try write(tmp.dir, ".skein/types/srs.toml", "approval = [\"signed\"]\n");
     const root = try tmp.dir.realPathFileAlloc(testing.io, ".", arena.allocator());
-    const text = (try check_command.run(testing.io, arena.allocator(), .{ .root = root })).text;
+    const text = (try check_command.run(arena.allocator(), testing.io, .{ .root = root })).text;
     try testing.expectEqualStrings(
         \\.skein/types/srs.toml:1:1: error: approval: 'signed' is not one of the statuses
         \\skein: 1 problem

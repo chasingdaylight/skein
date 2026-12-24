@@ -16,10 +16,10 @@ test "sessions, sign-ins under way, and open changes" {
     const io = testing.io;
     const token = try p.signIn(io, ada, 100);
     try testing.expectEqual(64, token.len);
-    try testing.expectEqualStrings("Ada", p.session(token, 100).?.name);
+    try testing.expectEqualStrings("Ada", (p.session(token, 100) orelse return error.TestUnexpectedNull).name);
     try testing.expect(p.session("nope", 100) == null);
     const state = try p.begin(io, "/spec/a.html", true, 100);
-    const f = (try p.finish(testing.allocator, state, 100)).?;
+    const f = (try p.finish(testing.allocator, state, 100)) orelse return error.TestUnexpectedNull;
     defer testing.allocator.free(f.page);
     try testing.expectEqualStrings("/spec/a.html", f.page);
     try testing.expect(f.again);
@@ -30,7 +30,7 @@ test "sessions, sign-ins under way, and open changes" {
     try p.setChange("cy", "other");
     p.closeChange("fix-b");
     try testing.expect(p.changeOf("ada") == null and p.changeOf("bob") == null);
-    try testing.expectEqualStrings("other", p.changeOf("cy").?);
+    try testing.expectEqualStrings("other", p.changeOf("cy") orelse return error.TestUnexpectedNull);
     try p.setChange("cy", null);
     try testing.expect(p.changeOf("cy") == null);
 }
@@ -72,7 +72,7 @@ test "a sign-in under way ends after ten minutes, and they are capped" {
     try testing.expectEqual(3, p.pending.count());
     try testing.expect(try p.finish(testing.allocator, states[0], 5) == null);
     try testing.expect(try p.finish(testing.allocator, states[1], 5) == null);
-    const kept = (try p.finish(testing.allocator, states[4], 5)).?;
+    const kept = (try p.finish(testing.allocator, states[4], 5)) orelse return error.TestUnexpectedNull;
     testing.allocator.free(kept.page);
 
     // those begun long ago are forgotten when the next begins

@@ -11,7 +11,8 @@ name: Mermaid updates
 # back into dev and begins the next version there (ci.yml).
 #
 # An update pull request that a newer one replaces is closed and its branch
-# deleted. Nothing is done while the newest one is already open.
+# deleted. Nothing is done while the newest one is already open, nor while
+# dev already has that mermaid (it is released with the next version).
 #
 # The branch is pushed and the pull request opened as the Chasing Daylight
 # Agent app, because what the workflow's own token pushes or opens starts no
@@ -44,7 +45,7 @@ jobs:
     steps:
       # main, with its tags, to know which versions are released; without the
       # workflow token's credentials, so the push goes as the app
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
           fetch-depth: 0
@@ -64,6 +65,9 @@ jobs:
           elif [ -n "$(git ls-remote origin "refs/heads/$branch")" ]; then
             echo "$branch is there already"
             move=false
+          elif [ "$(git show origin/dev:vendor/mermaid/VERSION 2> /dev/null)" = "$latest" ]; then
+            echo "dev has mermaid $latest already; it goes out with the next release"
+            move=false
           fi
           { echo "current=$current"; echo "latest=$latest"; echo "branch=$branch"; echo "move=$move"; } >> "$GITHUB_OUTPUT"
 
@@ -76,7 +80,7 @@ jobs:
       - name: Get the app's token
         if: steps.compare.outputs.move == 'true'
         id: app
-        uses: actions/create-github-app-token@v3
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           client-id: Iv23li8tDmXvCS2yIwN3
           private-key: ${{ secrets.CHASING_DAYLIGHT_AGENT_PRIVATE_KEY }}
@@ -103,16 +107,18 @@ jobs:
             IFS=. read -r ma mi pa <<< "$next"
             next="$ma.$mi.$((pa + 1))"
           done
-          # the version is the same in build.zig.zon and the extension's package.json (ci.yml checks it)
-          sed -i -E "s/^    \.version = \"[^\"]+\",$/    .version = \"$next\",/" build.zig.zon
-          sed -i -E "0,/^  \"version\": \"[^\"]+\"/ s//  \"version\": \"$next\"/" editors/vscode/package.json
-          grep -q "\.version = \"$next\"" build.zig.zon || { echo "::error::could not write the version"; exit 1; }
+          # every place that states the version (ci.yml checks them), and the
+          # extension's changelog section it opens says what the release is
+          bash .github/workflows/version.sh set "$next"
+          log=editors/vscode/CHANGELOG.md
+          { head -n 4 "$log"; echo "- The program it carries is skein $next, which draws diagrams with mermaid $LATEST; nothing else changed in the extension."; echo; tail -n +5 "$log"; } > "$log.new"
+          mv "$log.new" "$log"
           echo "version=$next" >> "$GITHUB_OUTPUT"
 
           git config user.name 'chasing-daylight-agent[bot]'
           git config user.email '359672339+chasing-daylight-agent[bot]@users.noreply.github.com'
           git switch --quiet -c "$BRANCH"
-          git add vendor/mermaid build.zig.zon editors/vscode/package.json
+          git add -A
           git commit --quiet -m "Take mermaid $LATEST: v$next"
           git push "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY.git" "$BRANCH"
 

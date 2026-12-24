@@ -63,7 +63,7 @@ fn doorstop(dir: std.Io.Dir) !void {
 
 fn run(a: std.mem.Allocator, dir: std.Io.Dir, paths: []const []const u8) ![]const u8 {
     const root = try dir.realPathFileAlloc(testing.io, ".", a);
-    return (try import_doorstop.run(testing.io, a, .{ .common = .{ .root = root }, .paths = paths })).text;
+    return (try import_doorstop.run(a, testing.io, .{ .common = .{ .root = root }, .paths = paths })).text;
 }
 
 fn read(a: std.mem.Allocator, dir: std.Io.Dir, path: []const u8) ![]const u8 {
@@ -150,7 +150,7 @@ test "Doorstop documents become a skein project that checks clean but for the li
         \\docs/srs/SRS-001.md:3:1: error: SRS-001: parent: the link to 'SYS-002' was never reviewed ('skein review SRS-001')
         \\skein: 1 problem
         \\
-    , (try check.run(testing.io, a, .{ .root = root })).text);
+    , (try check.run(a, testing.io, .{ .root = root })).text);
 }
 
 test "importing into a project that exists adds to it" {
@@ -210,7 +210,7 @@ test "headings as text, and statuses and verification methods from attributes" {
     try write(dir, "docs/srs/SRS-004.md", "---\nactive: true\nnormative: false\ncategory: functional\nlinks: []\n---\n\n# Interfaces\n");
     try write(dir, "docs/srs/SRS-005.md", "---\nactive: false\ncategory: functional\nstatus: Approved\nlinks: []\n---\n\nGone.\n");
     const root = try dir.realPathFileAlloc(testing.io, ".", a);
-    const out = try import_doorstop.run(testing.io, a, .{
+    const out = try import_doorstop.run(a, testing.io, .{
         .common = .{ .root = root },
         .paths = &.{"docs/srs"},
         .headings_as_text = true,

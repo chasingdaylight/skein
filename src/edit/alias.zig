@@ -38,7 +38,7 @@ pub fn frontMatter(arena: std.mem.Allocator, text: []const u8, old: []const u8) 
         const bare = std.mem.trimEnd(u8, line, " \t\r");
         if (i > 0 and inside and std.mem.eql(u8, bare, "+++")) inside = false;
         if (inside and !done and std.mem.startsWith(u8, bare, "aliases") and std.mem.endsWith(u8, bare, "]")) {
-            const close = std.mem.findScalarLast(u8, line, ']').?;
+            const close = std.mem.findScalarLast(u8, line, ']') orelse continue;
             const empty = std.mem.endsWith(u8, std.mem.trimEnd(u8, line[0..close], " "), "[");
             lines.items[i] = try arena.print("{s}{s}\"{s}\"{s}", .{ line[0..close], if (empty) "" else ", ", old, line[close..] });
             done = true;

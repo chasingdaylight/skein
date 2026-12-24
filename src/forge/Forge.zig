@@ -2,6 +2,7 @@
 //! `.skein/config.toml` gives it, and references to them: `#97` in the
 //! project's own repository, `owner/repo#12` in another.
 
+// implements: DES-017
 const std = @import("std");
 
 const Schema = @import("../schema/Schema.zig");
@@ -20,6 +21,12 @@ mirror_committed: bool = false,
 formerly: []const []const u8 = &.{},
 /// where the issues of a former forge went (`.skein/forge-map.toml`); set when the project is read
 moved: []const Moved = &.{},
+/// whether approvals given in review by bots and service accounts are taken
+/// (`bot_approvals`); by default they are not (#410)
+bot_approvals: bool = false,
+/// the labels of the issues that are bugs, traced to the requirements they
+/// are against (`bug_labels`); `bug` by default, none when empty (#507)
+bug_labels: []const []const u8 = &.{"bug"},
 
 pub const Kind = enum { github, gitlab, forgejo };
 
@@ -29,7 +36,7 @@ pub const Moved = struct { from: []const u8, to: []const u8 };
 /// The `[forge]` table of the configuration `r`; null when it has none
 pub fn read(r: Schema.Reader) Schema.Reader.Error!?Forge {
     const f = try r.child("forge") orelse return null;
-    try f.known(&.{ "kind", "repository", "url", "mirror", "formerly" });
+    try f.known(&.{ "kind", "repository", "url", "mirror", "formerly", "bot_approvals", "bug_labels" });
     const kind_name = try f.string("kind") orelse "github";
     const kind = std.meta.stringToEnum(Kind, kind_name) orelse {
         try f.complain("kind", "expected \"github\", \"gitlab\" or \"forgejo\"", .{});
@@ -61,6 +68,8 @@ pub fn read(r: Schema.Reader) Schema.Reader.Error!?Forge {
         .url = if (try f.string("url")) |u| std.mem.trimEnd(u8, u, "/") else null,
         .mirror_committed = std.mem.eql(u8, mirror, "committed"),
         .formerly = formerly,
+        .bot_approvals = try f.boolean("bot_approvals", false),
+        .bug_labels = if (f.table.get("bug_labels") != null) try f.strings("bug_labels") else &.{"bug"},
     };
 }
 
@@ -91,8 +100,8 @@ pub fn isRef(target: []const u8) bool {
 /// forge's number when the project declares one (`formerly`) whose map has it,
 /// and `kind:owner/repo#24` always names an issue of that former forge.
 pub fn ref(self: *const Forge, target: []const u8) ?Ref {
+    const hash = std.mem.findScalar(u8, target, '#') orelse return null;
     if (!isRef(target)) return null;
-    const hash = std.mem.findScalar(u8, target, '#').?;
     const number = std.fmt.parseInt(u64, target[hash + 1 ..], 10) catch return null;
     if (hash == 0) {
         for (self.formerly) |former| {
@@ -120,10 +129,12 @@ fn movedTo(self: *const Forge, former: []const u8, number: u64) ?Ref {
     for (self.moved) |m| {
         const from_hash = std.mem.findScalarLast(u8, m.from, '#') orelse continue;
         if (!std.mem.eql(u8, m.from[0..from_hash], former)) continue;
+        // zwanzig-disable-next-line swallowed-error -- not a number: no move of this forge's
         const old = std.fmt.parseInt(u64, m.from[from_hash + 1 ..], 10) catch continue;
         if (old != number) continue;
         const to_hash = std.mem.findScalarLast(u8, m.to, '#') orelse continue;
         if (!self.isOwn(m.to[0..to_hash])) continue;
+        // zwanzig-disable-next-line swallowed-error -- not a number: no move of this forge's
         const now = std.fmt.parseInt(u64, m.to[to_hash + 1 ..], 10) catch continue;
         // the same number on both forges: the reference means the same either way
         if (now == number) return .{ .repository = self.repository, .number = now };
@@ -139,9 +150,14 @@ pub fn host(self: *const Forge) []const u8 {
         .gitlab => "gitlab.com",
         .forgejo => "codeberg.org",
     };
-    const start = if (std.mem.find(u8, u, "://")) |s| s + 3 else 0;
-    const end = std.mem.findScalarPos(u8, u, start, '/') orelse u.len;
-    return u[start..end];
+    return hostOf(u);
+}
+
+/// The host of `named`, a host or an address: `h:8443` of `https://h:8443/x`
+pub fn hostOf(named: []const u8) []const u8 {
+    const start = if (std.mem.find(u8, named, "://")) |s| s + 3 else 0;
+    const end = std.mem.findScalarPos(u8, named, start, '/') orelse named.len;
+    return named[start..end];
 }
 
 /// The address of the page of `r` in a browser
@@ -158,17 +174,17 @@ test "references to issues and pull requests" {
     try std.testing.expect(!isRef("lex.comment"));
     try std.testing.expect(!isRef("#"));
     try std.testing.expect(!isRef("#a1"));
-    const own = f.ref("#97").?;
+    const own = f.ref("#97") orelse return error.TestUnexpectedNull;
     try std.testing.expectEqualStrings("chasingdaylight/skein", own.repository);
     try std.testing.expectEqual(97, own.number);
-    try std.testing.expectEqualStrings("other/repo", f.ref("other/repo#12").?.repository);
+    try std.testing.expectEqualStrings("other/repo", (f.ref("other/repo#12") orelse return error.TestUnexpectedNull).repository);
     try std.testing.expectEqualStrings("github.com", f.host());
     const enterprise: Forge = .{ .repository = "team/project", .url = "https://github.example.com" };
     try std.testing.expectEqualStrings("github.example.com", enterprise.host());
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
-    try std.testing.expectEqualStrings("https://github.example.com/team/project/issues/3", try enterprise.page(arena.allocator(), enterprise.ref("#3").?));
+    try std.testing.expectEqualStrings("https://github.example.com/team/project/issues/3", try enterprise.page(arena.allocator(), enterprise.ref("#3") orelse return error.TestUnexpectedNull));
     const lab: Forge = .{ .kind = .gitlab, .repository = "group/sub/project" };
     try std.testing.expectEqualStrings("gitlab.com", lab.host());
-    try std.testing.expectEqualStrings("https://gitlab.com/group/sub/project/-/issues/3", try lab.page(arena.allocator(), lab.ref("#3").?));
+    try std.testing.expectEqualStrings("https://gitlab.com/group/sub/project/-/issues/3", try lab.page(arena.allocator(), lab.ref("#3") orelse return error.TestUnexpectedNull));
 }

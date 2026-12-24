@@ -13,14 +13,14 @@ const coverage = @import("../graph/coverage.zig");
 const jama = @import("../forge/jama.zig");
 const publish = @import("../forge/jama_publish.zig");
 
-pub fn run(io: Io, arena: std.mem.Allocator, options: cli.GitlabRequirements) !Workspace.Outcome {
-    var ws = switch (try Workspace.open(io, arena, options.common)) {
+pub fn run(arena: std.mem.Allocator, io: Io, options: cli.GitlabRequirements) !Workspace.Outcome {
+    var ws = switch (try Workspace.open(arena, io, options.common)) {
         .ok => |ws| ws,
         .failed => |outcome| return outcome,
     };
     defer ws.close();
     if (!ws.items_read) return ws.problems();
-    const c = switch (try config.load(io, arena, ws.root)) {
+    const c = switch (try config.load(arena, io, ws.root)) {
         .ok => |c| c,
         .missing => return misuse(arena, "say which Jama project, and which item types go to it, in {s} (see Skein's docs/forge.md, \"Jama Connect\")", .{config.config_file}),
         .failed => |why| return misuse(arena, "{s}", .{why}),
@@ -34,15 +34,15 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.GitlabRequirements) !W
     for (ws.graph.items) |*item| {
         const type_id = c.typeId(item.type_name) orelse continue;
         const t = ws.project.schema.itemType(item.type_name) orelse continue;
-        if (profile) |p| if (!coverage.inProfile(p, item, t)) continue;
+        if (profile) |p| if (!coverage.inProfile(p, &ws.project.schema, &ws.graph, item)) continue;
         try wanted.append(arena, .{ .item = item, .type_id = type_id, .removed = item.isTombstone(t) });
     }
-    const client = switch (try jama.connect(io, arena, c.url)) {
+    const client = switch (try jama.connect(arena, io, c.url)) {
         .found => |cl| cl,
         .missing => unreachable,
         .failed => |why| return .{ .text = try arena.print("skein: {s}\n", .{why}), .status = .problems },
     };
-    const map = try config.loadMap(io, arena, ws.root);
+    const map = try config.loadMap(arena, io, ws.root);
     const done = switch (try publish.publish(arena, &client, c, wanted.items, map, options.dry_run)) {
         .done => |d| d,
         .failed => |why| return .{ .text = try arena.print("skein: {s}\n", .{why}), .status = .problems },
@@ -67,7 +67,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.GitlabRequirements) !W
         },
         .only_in_jama => try out.print(arena, "{s} {s} {s}: in Jama only; link it here, or take it out of Jama\n", .{ r.from, r.link, r.to }),
     };
-    if (!options.dry_run) try config.saveMap(io, arena, ws.root, done.entries);
+    if (!options.dry_run) try config.saveMap(arena, io, ws.root, done.entries);
     try out.print(arena, "skein: {s}{d} created, {d} updated, {d} removed here, {d} as they are, {d} relationship{s} added", .{
         if (options.dry_run) "would be: " else "",
         counts.get(.created),

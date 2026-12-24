@@ -13,6 +13,10 @@
 tools/npr7150/*
 # the PDF reader that took the text of standards into the templates: tested, not shipped
 tools/pdf/*
+# the coding standard's own checker, and the analyzers' settings (#456)
+tools/codestyle/*
+.zwanzig.json
+zlint.json
 # the script that takes mermaid.js into vendor/ (which is shipped)
 tools/mermaid/*
 # the generator of a large project for timing skein: run by hand, not shipped

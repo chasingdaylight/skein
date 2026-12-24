@@ -10,7 +10,8 @@ const Marker = @import("../markdown/Marker.zig");
 const Network = @import("../network/Network.zig");
 const Forge = @import("../forge/Forge.zig");
 const forge = @import("../forge/checks.zig");
-const Control = @import("control.zig");
+const bugs = @import("../forge/bugs.zig");
+const Control = @import("Control.zig");
 const Project = @import("../Project.zig");
 const Schema = @import("../schema/Schema.zig");
 const coverage = @import("../graph/coverage.zig");
@@ -19,6 +20,7 @@ const measures = @import("measures.zig");
 const generated = @import("generated.zig");
 const html = @import("../html/inline.zig");
 const markdown = @import("../markdown.zig");
+const source_files = @import("../sources.zig");
 
 pub const Error = std.mem.Allocator.Error;
 
@@ -46,6 +48,10 @@ pub const Context = struct {
     planning: ?*const gantt.Plan = null,
     /// the numbers of the baselines, for measurements over time
     history: ?*measures.History = null,
+    /// issues and their comments as the mirror holds them, for the journal
+    mirror: ?generated.IssueOf = null,
+    /// the bugs of the forge; null without a forge or a bug label
+    bugs: ?*const bugs.Bugs = null,
 };
 
 /// The document `file`, whose text is `source`, rendered.
@@ -73,7 +79,8 @@ pub fn document(ctx: Context, file: []const u8, source: []const u8) Error![]cons
 fn withControl(ctx: Context, control: *const Control, d: Control.Document, rendered: []const u8) Error![]const u8 {
     const a = ctx.arena;
     const table = try control.table(a, d);
-    const record = try control.record(a, ctx.project.?, d.file);
+    const project = ctx.project orelse return rendered;
+    const record = try control.record(a, project, d.file);
     const heading = if (std.mem.startsWith(u8, rendered, "# ")) @as(?usize, 0) else if (std.mem.find(u8, rendered, "\n# ")) |at| at + 1 else null;
     const at = if (heading) |h| (std.mem.findScalarPos(u8, rendered, h, '\n') orelse rendered.len) else 0;
     const end_nl = if (rendered.len > 0 and rendered[rendered.len - 1] != '\n') "\n" else "";
@@ -84,10 +91,7 @@ fn withControl(ctx: Context, control: *const Control, d: Control.Document, rende
 /// and so is the item it is a part of
 pub fn included(ctx: Context, item: *const Item) bool {
     const profile = ctx.profile orelse return true;
-    const item_type = ctx.schema.itemType(item.type_name) orelse return false;
-    if (!coverage.inProfile(profile, item, item_type)) return false;
-    const whole = ctx.graph.find(item.parent orelse return true) orelse return true;
-    return included(ctx, whole);
+    return coverage.inProfile(profile, ctx.schema, ctx.graph, item);
 }
 
 /// Whether the file `file` of a source of item files is rendered: it is
@@ -186,6 +190,8 @@ const Page = struct {
                 .control = self.ctx.control,
                 .planning = self.ctx.planning,
                 .history = self.ctx.history,
+                .mirror = self.ctx.mirror,
+                .bugs = self.ctx.bugs,
             }, request);
             try self.generated.put(self.ctx.arena, b.first_line, .{ .last_line = b.last_line, .text = std.mem.trimEnd(u8, text, "\n") });
         }
@@ -284,6 +290,14 @@ const Page = struct {
         const b = if (bold) "**" else "";
         try out.print(a, "<a id=\"{s}\"></a>{s}[{s}](#{s}){s}", .{ item.id, b, item.id, item.id, b });
         if (try describe(self.ctx, item)) |words| try out.print(a, " *({s})*", .{words});
+        const known = self.ctx.bugs orelse return;
+        var open: usize = 0;
+        for (try known.against(a, self.ctx.graph, item.id)) |t| {
+            if (!t.bug.open) continue;
+            try out.print(a, "{s}[#{d}]({s})", .{ if (open == 0) " *(open bug " else ", ", t.bug.number, t.url });
+            open += 1;
+        }
+        if (open > 0) try out.appendSlice(a, ")*");
     }
 
     const Resolved = union(enum) {
@@ -301,7 +315,7 @@ const Page = struct {
     fn resolve(self: *const Page, id: []const u8) Error!Resolved {
         if (Forge.isRef(id)) {
             const known = self.ctx.issues orelse return .plain;
-            const r = known.forge.ref(id).?;
+            const r = known.forge.ref(id) orelse return .plain;
             const url = try known.forge.page(self.ctx.arena, r);
             const answer = try known.of(self.ctx.arena, id) orelse return .{ .issue = .{ .url = url } };
             return switch (answer) {
@@ -354,10 +368,7 @@ fn describe(ctx: Context, item: *const Item) Error!?[]const u8 {
 }
 
 pub fn isItemFile(ctx: Context, file: []const u8) bool {
-    for (ctx.item_sources) |dir| {
-        if (std.mem.eql(u8, dir, ".")) return true;
-        if (file.len > dir.len and std.mem.startsWith(u8, file, dir) and file[dir.len] == '/') return true;
-    }
+    for (ctx.item_sources) |dir| if (source_files.inside(file, dir)) return true;
     return false;
 }
 
@@ -374,7 +385,7 @@ pub fn relative(arena: std.mem.Allocator, from: []const u8, to: []const u8) Erro
         if (same) {
             const before = there.index;
             const next = there.next();
-            if (next != null and there.index != null and std.mem.eql(u8, next.?, dir)) {
+            if (if (next) |had| there.index != null and std.mem.eql(u8, had, dir) else false) {
                 rest = there.rest();
                 continue;
             }

@@ -30,6 +30,8 @@ Then three tutorials, each a small project from nothing to a working setup, ever
 
 The [examples](examples.md) are small projects to read and copy from, each rendered as a site.
 
+For a whole project, Skein's own repository is the worked example: Skein is documented as class C software under NPR 7150.2D, with its own `npr7150.2d` template, its code citing its design and its tests citing its requirements. Start at [Skein's software documents](swe/software.md), then its [development plan](swe/sdp.md).
+
 ## The documentation
 
 These pages are of the release their menu names, the latest by default; the menu also lists the documentation of each earlier release, for a project that has not moved to the latest.
@@ -38,7 +40,8 @@ These pages are of the release their menu names, the latest by default; the menu
 | --- | --- |
 | [Writing items](writing-items.md) | Markers, parts, item files, references in text, citations in code and tests. |
 | [Project files](project-files.md) | The `.skein/` directory: configuration, item types, link types, profiles. |
-| [Commands](commands.md) | `check`, `trace`, `coverage`, `diff`, `impact`, `export`, `render`, `baseline`, `pin`, `examples`, `result`, `template`, `move`, `new`, `link`, `import`, `review`, `approve`, `serve`, `api`, `jama`, `gitlab-requirements`, `init`, `schedule`, `lsp`, `mcp`. |
+| [Planning](planning.md) | The plan in TaskJuggler's language: what Skein reads of it, schedules and checks, and the commands that change it. |
+| [Commands](commands.md) | `check`, `trace`, `coverage`, `diff`, `impact`, `export`, `render`, `baseline`, `pin`, `examples`, `result`, `template`, `move`, `new`, `link`, `import`, `review`, `approve`, `serve`, `api`, `jama`, `gitlab-requirements`, `init`, `schedule`, `migrate`, `time`, `load`, `cost`, `lsp`, `mcp`. |
 | [Reviewing](reviewing.md) | Fingerprints, suspect links, reviews and approvals. |
 | [The web interface](web.md) | `skein serve`: the site in a browser, with its files and items edited from there. |
 | [Other repositories](repositories.md) | Items of other repositories, `pin`, and the state of the network. |
@@ -46,11 +49,11 @@ These pages are of the release their menu names, the latest by default; the menu
 | [The forge](forge.md) | Issues and pull requests, checked against GitHub. |
 | [Templates](templates.md) | Common ways of working, built into Skein: a project names one in one line. |
 | [Importing](importing.md) | Bringing in Doorstop documents, CSV and ReqIF files (DOORS, Jama), and Jama Connect projects through its API. |
-| [Design](design.md) | What Skein is for, how it is built, and what is planned. |
-| [Requirements](requirements/readme.md) | What Skein is required to do, written in Skein and checked by Skein. |
+| [Design](swe/design.md) | What Skein is for, how it is built, and what is planned. |
+| [Requirements](swe/requirements/readme.md) | What Skein is required to do, written in Skein and checked by Skein. |
 
 The requirements pages are produced by `skein render` from the same files that `skein check` checks, so they show what a rendered project looks like.
 
 ## Status
 
-Skein is early and its version is 0.x: the file formats can still change. The core, the command line, rendering, links across repositories, tested examples, test results, templates, planning, the forge adapters for GitHub, GitLab and Forgejo, Jama Connect, the language server and the VS Code extension, the web interface (`skein serve`, and the static site's edit mode) and approvals in roles, in order and signed work and are tested on every platform. The [design](design.md) describes all of it, and what is still to come.
+Skein is early and its version is 0.x: the file formats can still change. The core, the command line, rendering, links across repositories, tested examples, test results, templates, planning, the forge adapters for GitHub, GitLab and Forgejo, Jama Connect, the language server and the VS Code extension, the web interface (`skein serve`, and the static site's edit mode) and approvals in roles, in order and signed work and are tested on every platform. The [design](swe/design.md) describes all of it, and what is still to come.

@@ -9,6 +9,7 @@
     ".site/**",
     "zig-pkg/**",
     "site/content/**",
+    "standards/**",
     "site/assets/mermaid.min.js",
     ".zig-cache*/**",
     "zig-out/**",

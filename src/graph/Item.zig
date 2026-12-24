@@ -34,6 +34,8 @@ line: u32,
 last_line: u32 = 0,
 /// whether the item is a paragraph of a document, not a file of its own
 in_document: bool = true,
+/// its task in the plan (`Graph.plan`), the other half of a work item
+task: ?u32 = null,
 
 pub const Attribute = struct {
     name: []const u8,
@@ -57,6 +59,12 @@ pub const Reference = struct {
     line: u32,
     column: u32,
 };
+
+/// Whether the item is written in the plan's files only: a task with no
+/// document of its own
+pub fn inPlan(self: *const Item) bool {
+    return self.task != null and (std.mem.endsWith(u8, self.file, ".tjp") or std.mem.endsWith(u8, self.file, ".tji"));
+}
 
 /// The item's status: the one it names, else the first of its type's
 pub fn effectiveStatus(self: *const Item, item_type: *const Schema.ItemType) []const u8 {

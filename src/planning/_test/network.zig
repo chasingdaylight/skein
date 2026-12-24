@@ -11,6 +11,7 @@ const check_command = @import("../../commands/check.zig");
 const load_command = @import("../../commands/load.zig");
 const render_command = @import("../../commands/render.zig");
 const schedule_command = @import("../../commands/schedule.zig");
+const cli = @import("../../cli.zig");
 
 fn write(dir: std.Io.Dir, path: []const u8, data: []const u8) !void {
     if (std.Io.Dir.path.dirname(path)) |parent| try dir.createDirPath(testing.io, parent);
@@ -40,13 +41,13 @@ const task_type =
 ;
 
 fn repository(dir: std.Io.Dir, name: []const u8, config: []const u8, plan: []const u8) !void {
-    const base = try std.fmt.allocPrint(testing.allocator, "{s}/.skein/", .{name});
+    const base = try testing.allocator.print("{s}/.skein/", .{name});
     defer testing.allocator.free(base);
     var path: [128]u8 = undefined;
-    try write(dir, try std.fmt.bufPrint(&path, "{s}config.toml", .{base}), config);
-    try write(dir, try std.fmt.bufPrint(&path, "{s}types/task.toml", .{base}), task_type);
-    try write(dir, try std.fmt.bufPrint(&path, "{s}links/precedes.toml", .{base}), "[planning]\nrole = \"precedes\"\n");
-    try write(dir, try std.fmt.bufPrint(&path, "{s}/plan/plan.md", .{name}), plan);
+    try write(dir, try std.mem.print(&path, "{s}config.toml", .{base}), config);
+    try write(dir, try std.mem.print(&path, "{s}types/task.toml", .{base}), task_type);
+    try write(dir, try std.mem.print(&path, "{s}links/precedes.toml", .{base}), "[planning]\nrole = \"precedes\"\n");
+    try write(dir, try std.mem.print(&path, "{s}/plan/plan.md", .{name}), plan);
 }
 
 test "a planning repository: work ordered across repositories, shared people, views over all" {
@@ -91,11 +92,11 @@ test "a planning repository: work ordered across repositories, shared people, vi
 
     const plan_root = try dir.realPathFileAlloc(testing.io, "plan", a);
     const site_root = try dir.realPathFileAlloc(testing.io, "site", a);
-    const plan: @import("../../cli.zig").Common = .{ .root = plan_root, .state = .working };
-    const site: @import("../../cli.zig").Common = .{ .root = site_root, .state = .working };
+    const plan: cli.Common = .{ .root = plan_root, .state = .working };
+    const site: cli.Common = .{ .root = site_root, .state = .working };
 
     // the plan's schedule places the others' work after its kickoff, two days from the 1st
-    const said = (try schedule_command.run(testing.io, a, .{ .common = plan })).text;
+    const said = (try schedule_command.run(a, testing.io, .{ .common = plan })).text;
     try expectContains(said, "3 work items scheduled");
     const toml = try dir.readFileAlloc(testing.io, "plan/.skein/schedule.toml", a, .limited(1 << 16));
     try expectContains(toml, "[items.\"compiler:t.parse\"]\nstart = 2027-03-03\nfinish = 2027-03-05\nmode = \"float\"\nsource = \"computed\"\n");
@@ -103,11 +104,11 @@ test "a planning repository: work ordered across repositories, shared people, vi
     // the other repositories' files are left alone
     try testing.expectError(error.FileNotFound, dir.access(testing.io, "compiler/.skein/schedule.toml", .{}));
     try expectContains((try dir.readFileAlloc(testing.io, "compiler/plan/plan.md", a, .limited(1 << 16))), "%task[t.parse days=3 owner=ann]");
-    try expectContains((try check_command.run(testing.io, a, plan)).text, "no problems");
+    try expectContains((try check_command.run(a, testing.io, plan)).text, "no problems");
 
     // views over all of it
     const out_dir = try std.Io.Dir.path.join(a, &.{ plan_root, "out" });
-    _ = try render_command.run(testing.io, a, .{ .common = plan, .out = out_dir });
+    _ = try render_command.run(a, testing.io, .{ .common = plan, .out = out_dir });
     const page = try dir.readFileAlloc(testing.io, "plan/out/plan/views.md", a, .limited(1 << 16));
     try expectContains(page, "  compiler/t.parse :crit, t2, 2027-03-03, 2027-03-06\n  site/t.docs :t3, 2027-03-03, 2027-03-05\n");
     try expectContains(page, "| `compiler:t.parse` | 2027-03-03 | 2027-03-05 |");
@@ -117,9 +118,9 @@ test "a planning repository: work ordered across repositories, shared people, vi
 
     // the site's people are the plan's: ann is there (its float work has no dates of its
     // own, the plan places it)
-    const load = (try load_command.run(testing.io, a, .{ .common = site })).text;
-    try expectContains(load, "ann (Ann)\n  no work with dates\n");
+    const load = (try load_command.run(a, testing.io, .{ .common = site })).text;
+    try expectContains(load, "ann (Ann)\n  nothing booked\n");
     // ann is known to the site's check, though the site has no schedule of its own
-    const site_check = (try check_command.run(testing.io, a, site)).text;
+    const site_check = (try check_command.run(a, testing.io, site)).text;
     try testing.expect(std.mem.find(u8, site_check, "is not among the people") == null);
 }

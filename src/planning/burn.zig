@@ -9,6 +9,8 @@
 const std = @import("std");
 const Io = std.Io;
 
+const Amount = @import("amount.zig").Amount;
+const Calendar = @import("Calendar.zig");
 const Work = @import("Work.zig");
 const day = @import("day.zig");
 const git = @import("../git.zig");
@@ -27,7 +29,8 @@ pub fn measure(works: []const Work, milestone: []const u8, count: Count) struct 
         if (!std.mem.eql(u8, m, milestone)) continue;
         const weight: f64 = switch (count) {
             .items => 1,
-            .weight => @floatFromInt(w.estimate orelse w.duration orelse 1),
+            // in days of 8 hours and weeks of 5: no calendar is at hand in history
+            .weight => weightOf(w),
         };
         total += weight;
         if (w.done) done += weight;
@@ -37,8 +40,8 @@ pub fn measure(works: []const Work, milestone: []const u8, count: Count) struct 
 
 /// The points from `first` to `last` (and no later than `today`): each day
 /// as committed by its end, today as the files are (`now`)
-pub fn compute(io: Io, arena: std.mem.Allocator, root: Io.Dir, now: struct { works: []const Work }, milestone: []const u8, first: day.Day, last: day.Day, today: day.Day, count: Count) ![]const Point {
-    const commits = try commitsOf(io, arena, root);
+pub fn compute(arena: std.mem.Allocator, io: Io, root: Io.Dir, now: struct { works: []const Work }, milestone: []const u8, first: day.Day, last: day.Day, today: day.Day, count: Count) ![]const Point {
+    const commits = try commitsOf(arena, io, root);
     var measured: std.StringHashMapUnmanaged(struct { total: f64, done: f64 }) = .empty;
     var out: std.ArrayList(Point) = .empty;
     var d = first;
@@ -57,7 +60,7 @@ pub fn compute(io: Io, arena: std.mem.Allocator, root: Io.Dir, now: struct { wor
         };
         const e = try measured.getOrPut(arena, commit);
         if (!e.found_existing) {
-            var snap = history.snapshot(io, arena, root, commit) catch {
+            var snap = history.snapshot(arena, io, root, commit) catch {
                 e.value_ptr.* = .{ .total = 0, .done = 0 };
                 try out.append(arena, .{ .day = d, .total = 0, .done = 0 });
                 continue;
@@ -75,8 +78,8 @@ const Commit = struct { hash: []const u8, day: day.Day };
 
 /// The commits of the first-parent history of HEAD, newest first, with the
 /// day each was committed
-fn commitsOf(io: Io, arena: std.mem.Allocator, root: Io.Dir) ![]const Commit {
-    const text = try git.output(io, arena, root, &.{ "log", "--first-parent", "--format=%H %cs", "HEAD" }) orelse return &.{};
+fn commitsOf(arena: std.mem.Allocator, io: Io, root: Io.Dir) ![]const Commit {
+    const text = try git.output(arena, io, root, &.{ "log", "--first-parent", "--format=%H %cs", "HEAD" }) orelse return &.{};
     var out: std.ArrayList(Commit) = .empty;
     var lines = std.mem.tokenizeScalar(u8, text, '\n');
     while (lines.next()) |line| {
@@ -85,4 +88,10 @@ fn commitsOf(io: Io, arena: std.mem.Allocator, root: Io.Dir) ![]const Commit {
         try out.append(arena, .{ .hash = line[0..space], .day = d });
     }
     return out.items;
+}
+
+/// The weight of work: its estimate, else its duration, else a day
+fn weightOf(w: *const Work) f64 {
+    const size: Amount = w.estimate orelse w.duration orelse .days(1);
+    return size.inDays(&Calendar.nominal);
 }

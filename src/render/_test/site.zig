@@ -1,6 +1,6 @@
 //! `skein render --format html`: the static site, on a project on disk.
 
-// req: render.site.pages, render.site.index, render.site.relative
+// req: render.site.pages, render.site.index, render.site.relative, render.site.policy
 const std = @import("std");
 const testing = std.testing;
 
@@ -39,7 +39,7 @@ test "every document and item file is a page, with an index of the items" {
 
     const root = try dir.realPathFileAlloc(testing.io, ".", a);
     const out_dir = try a.print("{s}/site", .{root});
-    const outcome = try render.run(testing.io, a, .{ .common = .{ .root = root }, .out = out_dir, .format = .html });
+    const outcome = try render.run(a, testing.io, .{ .common = .{ .root = root }, .out = out_dir, .format = .html });
     try testing.expectEqualStrings(try a.print("skein: 4 pages rendered to {s}\n", .{out_dir}), outcome.text);
 
     const doc = try read(a, dir, "site/spec/lex/comments.html");
@@ -66,8 +66,9 @@ test "every document and item file is a page, with an index of the items" {
     const front = try read(a, dir, "site/index.html");
     try has(front, "<title>Example</title>");
     try has(front, "<a href=\"spec/lex/comments.html\">Comments</a></td><td><code>spec/lex/comments.md</code>");
-    // nothing is loaded from elsewhere
-    try testing.expect(std.mem.find(u8, front, "http") == null);
+    // nothing is loaded from elsewhere (the policy names what may be, #499)
+    try testing.expect(std.mem.find(u8, front, "src=\"http") == null and std.mem.find(u8, front, "href=\"http") == null);
+    try has(front, "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; script-src 'self'");
 }
 
 // req: render.order
@@ -85,11 +86,11 @@ test "a source's item files are in the order of an attribute it names" {
     try write(dir, "requirements/SRS-003.md", "+++\nid = \"SRS-003\"\n+++\n\nNo level.\n");
     try write(dir, "requirements/SRS-004.md", "+++\nid = \"SRS-004\"\nlevel = \"1\"\n+++\n\nOne.\n");
     const root = try dir.realPathFileAlloc(testing.io, ".", a);
-    _ = try render.run(testing.io, a, .{ .common = .{ .root = root }, .out = try a.print("{s}/site", .{root}), .format = .html });
+    _ = try render.run(a, testing.io, .{ .common = .{ .root = root }, .out = try a.print("{s}/site", .{root}), .format = .html });
     const front = try read(a, dir, "site/index.html");
-    const one = std.mem.find(u8, front, ">SRS-004<").?;
-    const nine = std.mem.find(u8, front, ">SRS-002<").?;
-    const ten = std.mem.find(u8, front, ">SRS-001<").?;
-    const none = std.mem.find(u8, front, ">SRS-003<").?;
+    const one = std.mem.find(u8, front, ">SRS-004<") orelse return error.TestUnexpectedNull;
+    const nine = std.mem.find(u8, front, ">SRS-002<") orelse return error.TestUnexpectedNull;
+    const ten = std.mem.find(u8, front, ">SRS-001<") orelse return error.TestUnexpectedNull;
+    const none = std.mem.find(u8, front, ">SRS-003<") orelse return error.TestUnexpectedNull;
     try testing.expect(one < nine and nine < ten and ten < none);
 }

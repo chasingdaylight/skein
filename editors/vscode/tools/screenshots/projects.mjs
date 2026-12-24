@@ -41,7 +41,7 @@ export function rover(dir, skein) {
   execFileSync(skein, ["init", "--template", "npr7150.2d", "--option", "class=C"], { cwd: dir });
   edit(
     dir,
-    "docs/srs.md",
+    "docs/swe/srs.md",
     "%requirement[SRS-001 functional verification=test] The software shall start in a known safe state. (An example: replace it.)",
     "%requirement[SRS-001 functional verification=test] The rover shall stop within 2 seconds of losing contact with the ground station.\n\n" +
       "%requirement[SRS-002 functional verification=test] The rover shall not drive faster than 0.5 meters per second.",

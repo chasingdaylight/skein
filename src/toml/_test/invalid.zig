@@ -100,3 +100,26 @@ test "line ends and encoding" {
     try refused("a = 1\rb = 2", 1, 6);
     try refused("a = \"\xff\"", 1, 1);
 }
+
+/// `n` times `open`, `middle`, then `n` times `close`, after `a = `
+fn nest(arena: std.mem.Allocator, n: usize, open: []const u8, middle: []const u8, close: []const u8) ![]const u8 {
+    var s: std.ArrayList(u8) = .empty;
+    try s.appendSlice(arena, "a = ");
+    for (0..n) |_| try s.appendSlice(arena, open);
+    try s.appendSlice(arena, middle);
+    for (0..n) |_| try s.appendSlice(arena, close);
+    return s.items;
+}
+
+test "arrays and inline tables nest 256 deep, no deeper (#501)" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var diag: toml.Diagnostic = .{};
+    _ = try toml.parse(a, try nest(a, 256, "[", "", "]"), &diag);
+    _ = try toml.parse(a, try nest(a, 256, "{b=", "1", "}"), &diag);
+    // at the bracket or brace that goes deeper
+    try refused(try nest(a, 257, "[", "", "]"), 1, 5 + 256);
+    try refused(try nest(a, 257, "{b=", "1", "}"), 1, 5 + 256 * 3);
+    try refused(try nest(a, 300_000, "[", "", "]"), 1, 5 + 256);
+}

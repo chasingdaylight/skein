@@ -8,7 +8,7 @@ const Server = @import("../mcp/Server.zig");
 const stdio = @import("../stdio.zig");
 
 /// Serves until the client closes the input
-pub fn serve(io: Io, gpa: std.mem.Allocator, version: []const u8, root: []const u8) !u8 {
+pub fn serve(gpa: std.mem.Allocator, io: Io, version: []const u8, root: []const u8) !u8 {
     const in_buf = try gpa.alloc(u8, 1 << 20);
     defer gpa.free(in_buf);
     var reader = stdio.stdin().readerStreaming(io, in_buf);

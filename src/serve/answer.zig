@@ -5,6 +5,7 @@
 const std = @import("std");
 
 const Site = @import("Site.zig");
+const csp = @import("../render/csp.zig");
 const inline_html = @import("../html/inline.zig");
 
 pub const Answer = struct {
@@ -15,6 +16,11 @@ pub const Answer = struct {
     location: ?[]const u8 = null,
     /// a cookie to set: the session of someone who signed in
     set_cookie: ?[]const u8 = null,
+    /// a line for the server's output: what an operator needs to know, as
+    /// of a failed sign-in (#408); never a code, a token or a secret
+    log: ?[]const u8 = null,
+    /// the Content-Security-Policy; null: a page's (render/csp.zig)
+    csp: ?[]const u8 = null,
 };
 
 /// Where a page asks whether the files changed
@@ -39,17 +45,15 @@ pub fn get(arena: std.mem.Allocator, s: *Site, target: []const u8) !Answer {
         return notFound(arena, s);
     };
     const kind = contentType(path);
-    if (!std.mem.startsWith(u8, kind, "text/html")) return .{ .content_type = kind, .body = try arena.dupe(u8, data) };
+    // a file of the site that is not a page (a source's SVG) runs nothing, as an origin of its own (#499)
+    if (!std.mem.startsWith(u8, kind, "text/html")) return .{ .content_type = kind, .body = try arena.dupe(u8, data), .csp = csp.sandboxed };
     return .{ .body = try withReload(arena, data, &s.stamp) };
 }
 
-/// `page` with the script that loads it again once the files differ from `stamp`
+/// `page` with the script that edits, which also loads the page again once
+/// the files differ from `stamp`; no script inside the page (#499)
 fn withReload(arena: std.mem.Allocator, page: []const u8, stamp: []const u8) ![]const u8 {
-    const script = try arena.print(
-        \\<script>(function(){{var s="{s}";setInterval(function(){{fetch("{s}",{{cache:"no-store"}}).then(function(r){{return r.text()}}).then(function(t){{if(t!==s&&!window.skeinEditing)location.reload()}}).catch(function(){{}})}},1000)}})();</script>
-        \\<script src="{s}"></script>
-        \\
-    , .{ stamp, stamp_path, script_path });
+    const script = try arena.print("<script src=\"{s}\" data-stamp=\"{s}\"></script>\n", .{ script_path, stamp });
     const at = std.mem.findLast(u8, page, "</body>") orelse page.len;
     return std.mem.concat(arena, u8, &.{ page[0..at], script, page[at..] });
 }

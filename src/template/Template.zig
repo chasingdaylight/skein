@@ -1,6 +1,7 @@
 //! The templates built into skein (`templates/` of its repository): what
 //! each holds, and the options it takes.
 
+// implements: DES-018
 const std = @import("std");
 
 const embedded = @import("templates");
@@ -31,6 +32,16 @@ pub fn filesOf(arena: std.mem.Allocator, name: []const u8, prefix: []const u8) s
         if (std.mem.eql(u8, f.template, name) and std.mem.startsWith(u8, f.path, prefix)) try out.append(arena, f);
     }
     return out.items;
+}
+
+/// The data of the file `prefix` + `path` of the template `name`; null when
+/// it has none
+pub fn dataOf(name: []const u8, prefix: []const u8, path: []const u8) ?[]const u8 {
+    for (embedded.files) |f| {
+        if (!std.mem.eql(u8, f.template, name) or f.path.len != prefix.len + path.len) continue;
+        if (std.mem.startsWith(u8, f.path, prefix) and std.mem.endsWith(u8, f.path, path)) return f.data;
+    }
+    return null;
 }
 
 pub const Option = struct {
@@ -93,8 +104,7 @@ pub fn info(arena: std.mem.Allocator, name: []const u8) std.mem.Allocator.Error!
     };
     if (table.get("options")) |o| if (o == .table) {
         var list: std.ArrayList(Option) = .empty;
-        for (o.table.keys()) |key| {
-            const t = o.table.get(key).?;
+        for (o.table.keys(), o.table.values()) |key, t| {
             if (t != .table) continue;
             var opt: Option = .{ .name = key };
             if (t.table.get("description")) |v| if (v == .string) {
@@ -110,12 +120,10 @@ pub fn info(arena: std.mem.Allocator, name: []const u8) std.mem.Allocator.Error!
             };
             if (t.table.get("sets")) |v| if (v == .table) {
                 var sets: std.ArrayList(Option.Sets) = .empty;
-                for (v.table.keys()) |value| {
-                    const set = v.table.get(value).?;
+                for (v.table.keys(), v.table.values()) |value, set| {
                     if (set != .table) continue;
                     var values: std.ArrayList(Value) = .empty;
-                    for (set.table.keys()) |set_name| {
-                        const s = set.table.get(set_name).?;
+                    for (set.table.keys(), set.table.values()) |set_name, s| {
                         if (s == .string) try values.append(arena, .{ .name = set_name, .value = s.string });
                     }
                     try sets.append(arena, .{ .value = value, .values = values.items });

@@ -33,17 +33,17 @@ test "markers in bold are read, linked, moved and rendered bold once" {
     // a wrapped marker, in a paragraph and a list, and one in bold that goes on into the text
     try write(tmp.dir, "spec/lex.md", "# Lexical\n\n**%rule[lex.a syntax]** The *first* rule.\n\n- **%rule[lex.b syntax]** The second.\n- %rule[lex.c syntax] The third.\n\n**%rule[lex.d syntax] All of it bold, see %[lex.c].**\n\n```skein\nlist rule\n```\n");
     const root = try tmp.dir.realPathFileAlloc(testing.io, ".", a);
-    const checked = try check_command.run(testing.io, a, .{ .root = root });
+    const checked = try check_command.run(a, testing.io, .{ .root = root });
     try expectContains(checked.text, "no problems (4 items");
 
-    try testing.expectEqual(.ok, (try link_command.run(testing.io, a, .{ .common = .{ .root = root }, .from = "lex.a", .type_name = "see", .to = "lex.b" })).status);
-    try testing.expectEqual(.ok, (try move_command.run(testing.io, a, .{ .common = .{ .root = root }, .old = "lex.b", .new = "lex.bee", .alias = false })).status);
+    try testing.expectEqual(.ok, (try link_command.run(a, testing.io, .{ .common = .{ .root = root }, .from = "lex.a", .type_name = "see", .to = "lex.b" })).status);
+    try testing.expectEqual(.ok, (try move_command.run(a, testing.io, .{ .common = .{ .root = root }, .old = "lex.b", .new = "lex.bee", .alias = false })).status);
     const doc = try tmp.dir.readFileAlloc(testing.io, "spec/lex.md", a, .limited(1 << 16));
     try expectContains(doc, "**%rule[lex.a syntax see=lex.bee]** The *first* rule.\n");
     try expectContains(doc, "- **%rule[lex.bee syntax]** The second.\n");
 
     const out_dir = try std.Io.Dir.path.join(a, &.{ root, "out" });
-    try testing.expectEqual(.ok, (try render_command.run(testing.io, a, .{ .common = .{ .root = root }, .out = out_dir })).status);
+    try testing.expectEqual(.ok, (try render_command.run(a, testing.io, .{ .common = .{ .root = root }, .out = out_dir })).status);
     const page = try tmp.dir.readFileAlloc(testing.io, "out/spec/lex.md", a, .limited(1 << 16));
     try expectContains(page, "<a id=\"lex.a\"></a>**[lex.a](#lex.a)** *(syntax)* The *first* rule.\n");
     try expectContains(page, "- <a id=\"lex.bee\"></a>**[lex.bee](#lex.bee)** *(syntax)* The second.\n");

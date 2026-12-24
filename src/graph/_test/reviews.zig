@@ -5,10 +5,6 @@
 const std = @import("std");
 const testing = std.testing;
 
-const Graph = @import("../Graph.zig");
-const Project = @import("../../Project.zig");
-const Report = @import("../../Report.zig");
-const Reviews = @import("../Reviews.zig");
 const cli = @import("../../cli.zig");
 const check_command = @import("../../commands/check.zig");
 const review_command = @import("../../commands/review.zig");
@@ -72,12 +68,12 @@ const Run = struct {
     }
 
     fn check(self: *Run) ![]const u8 {
-        return (try check_command.run(testing.io, self.arena.allocator(), .{ .root = self.root })).text;
+        return (try check_command.run(self.arena.allocator(), testing.io, .{ .root = self.root })).text;
     }
 
     fn review(self: *Run, direction: review_command.Direction, ids: []const []const u8) ![]const u8 {
         const options: cli.Review = .{ .common = .{ .root = self.root }, .ids = ids, .all = ids.len == 0 };
-        return (try review_command.run(testing.io, self.arena.allocator(), options, direction)).text;
+        return (try review_command.run(self.arena.allocator(), testing.io, options, direction)).text;
     }
 
     fn read(self: *Run, path: []const u8) ![]const u8 {
@@ -116,11 +112,11 @@ test "records are kept by document and by directory of item files, sorted" {
 
     const by_document = try run.read(".skein/reviews/spec/tests.md.toml");
     var lines = std.mem.splitScalar(u8, by_document, '\n');
-    try testing.expectEqualStrings("# Review records, written by skein. Do not edit: use 'skein review'.", lines.next().?);
-    try testing.expect(std.mem.startsWith(u8, lines.next().?, "\"t.comment\".verifies.\"lex.comment\" = \""));
-    try testing.expect(std.mem.startsWith(u8, lines.next().?, "\"t.comment\".verifies.\"lex.token\" = \""));
-    try testing.expect(std.mem.startsWith(u8, lines.next().?, "\"t.token\".verifies.\"lex.token\" = \""));
-    try testing.expectEqualStrings("", lines.next().?);
+    try testing.expectEqualStrings("# Review records, written by skein. Do not edit: use 'skein review'.", lines.next() orelse return error.TestUnexpectedNull);
+    try testing.expect(std.mem.startsWith(u8, lines.next() orelse return error.TestUnexpectedNull, "\"t.comment\".verifies.\"lex.comment\" = \""));
+    try testing.expect(std.mem.startsWith(u8, lines.next() orelse return error.TestUnexpectedNull, "\"t.comment\".verifies.\"lex.token\" = \""));
+    try testing.expect(std.mem.startsWith(u8, lines.next() orelse return error.TestUnexpectedNull, "\"t.token\".verifies.\"lex.token\" = \""));
+    try testing.expectEqualStrings("", lines.next() orelse return error.TestUnexpectedNull);
     try testing.expectEqual(null, lines.next());
 
     const by_directory = try run.read(".skein/reviews/requirements.toml");
@@ -150,6 +146,26 @@ test "a link is suspect when its target changes, and not when it is only laid ou
     // the item that changed is named: everything that points to it is cleared
     try testing.expectEqualStrings("skein: 2 links recorded as reviewed\n", try run.review(.to, &.{"lex.token"}));
     try testing.expect(std.mem.startsWith(u8, try run.check(), "skein: example: no problems"));
+}
+
+test "an item that moves to another document takes its records along" {
+    var run: Run = undefined;
+    try run.init();
+    defer run.deinit();
+    try project(run.tmp.dir);
+    _ = try run.review(.from, &.{});
+
+    // t.token moves to a document of its own; its record is still in the old file
+    try write(run.tmp.dir, "spec/tests.md", "%test[t.comment verifies=lex.comment,lex.token see=lex.token]\nChecks comments.\n");
+    try write(run.tmp.dir, "spec/more.md", "%test[t.token verifies=lex.token]\nChecks tokens.\n");
+    try testing.expect(std.mem.startsWith(u8, try run.check(), "skein: example: no problems"));
+
+    // reviewing t.comment again writes the old file, and t.token's record goes to its new one
+    try write(run.tmp.dir, "spec/lex.md", "%rule[lex.comment]\nA comment starts with `//` and ends the line.\n\n%rule[lex.token]\nA token is a unit of the text.\n");
+    _ = try run.review(.from, &.{"t.comment"});
+    try testing.expect(std.mem.startsWith(u8, try run.check(), "skein: example: no problems"));
+    try testing.expect(std.mem.find(u8, try run.read(".skein/reviews/spec/more.md.toml"), "\"t.token\".verifies.\"lex.token\" = \"") != null);
+    try testing.expect(std.mem.find(u8, try run.read(".skein/reviews/spec/tests.md.toml"), "t.token") == null);
 }
 
 test "a record of a link that is gone goes when its file is written again" {

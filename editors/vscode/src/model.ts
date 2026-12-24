@@ -88,3 +88,9 @@ export function coverageText(covered: number, total: number, project?: string): 
   const percent = Math.floor((covered * 100) / total);
   return { text: `$(checklist)${name} ${percent}%`, tooltip: `skein: ${covered} of ${total} expected links and citations are there` };
 }
+
+/** The commands of the list of all commands: Show Coverage first, then by title; none in `unlisted`, and Choose Project only where there are several projects */
+export function commandList<C extends { command: string; title: string }>(commands: C[], unlisted: Set<string>, several: boolean): C[] {
+  const all = commands.filter((c) => !unlisted.has(c.command) && (several || c.command !== "skein.chooseProject"));
+  return all.sort((a, b) => (a.command === "skein.showCoverage" ? -1 : b.command === "skein.showCoverage" ? 1 : a.title.localeCompare(b.title)));
+}

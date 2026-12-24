@@ -16,11 +16,11 @@ pub const current_ref = "refs/skein/current";
 
 /// The cache of the repository `name`, made when it is not there yet;
 /// null when it cannot be made
-pub fn cache(io: Io, arena: std.mem.Allocator, git_dir: []const u8, name: []const u8) !?Io.Dir {
+pub fn cache(arena: std.mem.Allocator, io: Io, git_dir: []const u8, name: []const u8) !?Io.Dir {
     const path = try Io.Dir.path.join(arena, &.{ git_dir, "skein", "repositories", try arena.print("{s}.git", .{name}) });
     if (Io.Dir.cwd().openDir(io, path, .{})) |dir| return dir else |_| {}
     var dir = Io.Dir.cwd().createDirPathOpen(io, path, .{}) catch return null;
-    if (try git.output(io, arena, dir, &.{ "init", "--bare", "--quiet" }) == null) {
+    if (try git.output(arena, io, dir, &.{ "init", "--bare", "--quiet" }) == null) {
         dir.close(io);
         return null;
     }
@@ -29,24 +29,24 @@ pub fn cache(io: Io, arena: std.mem.Allocator, git_dir: []const u8, name: []cons
 
 /// Whether the cache has `commit` (in full), fetching it from `url` when
 /// it does not and `offline` is false
-pub fn commit(io: Io, arena: std.mem.Allocator, dir: Io.Dir, url: []const u8, hash: []const u8, offline: bool) !bool {
-    if (try has(io, arena, dir, hash)) return true;
+pub fn commit(arena: std.mem.Allocator, io: Io, dir: Io.Dir, url: []const u8, hash: []const u8, offline: bool) !bool {
+    if (try has(arena, io, dir, hash)) return true;
     if (offline) return false;
     // a server may refuse a commit asked for by its hash alone
-    if (try git.remote(io, arena, dir, &.{ "fetch", "--quiet", url, hash }, idle_seconds) != null and try has(io, arena, dir, hash)) return true;
-    _ = try git.remote(io, arena, dir, &.{ "fetch", "--quiet", url, "+refs/heads/*:refs/skein/heads/*", "+refs/tags/*:refs/skein/tags/*" }, idle_seconds);
-    return has(io, arena, dir, hash);
+    if (try git.remote(arena, io, dir, &.{ "fetch", "--quiet", "--end-of-options", url, hash }, idle_seconds) != null and try has(arena, io, dir, hash)) return true;
+    _ = try git.remote(arena, io, dir, &.{ "fetch", "--quiet", "--end-of-options", url, "+refs/heads/*:refs/skein/heads/*", "+refs/tags/*:refs/skein/tags/*" }, idle_seconds);
+    return has(arena, io, dir, hash);
 }
 
 /// The commit at the tip of `ref` (a branch or a tag; the default branch
 /// when null) of `url`; offline, the tip last fetched. Null when it is
 /// not known.
-pub fn tip(io: Io, arena: std.mem.Allocator, dir: Io.Dir, url: []const u8, ref: ?[]const u8, offline: bool) !?[]const u8 {
+pub fn tip(arena: std.mem.Allocator, io: Io, dir: Io.Dir, url: []const u8, ref: ?[]const u8, offline: bool) !?[]const u8 {
     if (!offline) {
         const spec = try arena.print("+{s}:{s}", .{ ref orelse "HEAD", current_ref });
-        _ = try git.remote(io, arena, dir, &.{ "fetch", "--quiet", url, spec }, idle_seconds);
+        _ = try git.remote(arena, io, dir, &.{ "fetch", "--quiet", "--end-of-options", url, spec }, idle_seconds);
     }
-    const out = try git.output(io, arena, dir, &.{ "rev-parse", "--verify", "--quiet", current_ref ++ "^{commit}" }) orelse return null;
+    const out = try git.output(arena, io, dir, &.{ "rev-parse", "--verify", "--quiet", current_ref ++ "^{commit}" }) orelse return null;
     return std.mem.trim(u8, out, " \r\n");
 }
 
@@ -57,6 +57,6 @@ pub fn isHash(rev: []const u8) bool {
     return true;
 }
 
-fn has(io: Io, arena: std.mem.Allocator, dir: Io.Dir, hash: []const u8) !bool {
-    return try git.output(io, arena, dir, &.{ "cat-file", "-e", try arena.print("{s}^{{commit}}", .{hash}) }) != null;
+fn has(arena: std.mem.Allocator, io: Io, dir: Io.Dir, hash: []const u8) !bool {
+    return try git.output(arena, io, dir, &.{ "cat-file", "-e", try arena.print("{s}^{{commit}}", .{hash}) }) != null;
 }

@@ -1,6 +1,6 @@
 //! Reading items from documents and from item files.
 
-// req: items.text-extent, items.removed, items.file, items.file.keys, items.file.not-items
+// req: items.text-extent, items.removed, items.file, items.file.keys, items.file.not-items, items.marker.repeated
 // req: principle.prose-friendly
 const std = @import("std");
 const testing = std.testing;
@@ -41,8 +41,8 @@ test "a document's markers and the text that belongs to each" {
     const comment = f.items.items[0];
     try testing.expectEqualStrings("lex.comment.line", comment.id);
     try testing.expectEqualStrings("rule", comment.type_name);
-    try testing.expectEqualStrings("legality", comment.category.?);
-    try testing.expectEqualStrings("s0", comment.attribute("stage").?);
+    try testing.expectEqualStrings("legality", comment.category orelse return error.TestUnexpectedNull);
+    try testing.expectEqualStrings("s0", comment.attribute("stage") orelse return error.TestUnexpectedNull);
     try testing.expectEqualStrings("spec/lex.md", comment.file);
     try testing.expectEqual(5, comment.line);
     try testing.expectEqualStrings("A line comment starts with `//`. It is not a %[lex.token].", comment.text);
@@ -72,7 +72,7 @@ test "a removed item is its marker alone" {
     );
     try f.expectProblems("");
     try testing.expectEqualStrings("", f.items.items[0].text);
-    try testing.expectEqualStrings("removed", f.items.items[0].status.?);
+    try testing.expectEqualStrings("removed", f.items.items[0].status orelse return error.TestUnexpectedNull);
 }
 
 test "markers that are wrong or have no text" {
@@ -105,6 +105,28 @@ test "markers that are wrong or have no text" {
     );
 }
 
+test "a category, status or verification method given twice is reported, also after a bare word" {
+    var f: Fixture = undefined;
+    f.init();
+    defer f.deinit();
+    try f.document("spec/dup.md",
+        \\%rule[r.one syntax category=legality]
+        \\Text.
+        \\
+        \\%srs[SRS-001 priority=low verification=test verification=analysis]
+        \\Text.
+        \\
+        \\%test[t.one verifies=r.one active status=retired]
+        \\Text.
+    );
+    try f.expectProblems(
+        \\spec/dup.md:1:1: error: r.one: 'category' is given twice
+        \\spec/dup.md:4:1: error: SRS-001: 'verification' is given twice
+        \\spec/dup.md:7:1: error: t.one: 'status' is given twice
+        \\
+    );
+}
+
 test "an item file: front matter and text" {
     var f: Fixture = undefined;
     f.init();
@@ -126,9 +148,9 @@ test "an item file: front matter and text" {
     const item = f.items.items[0];
     try testing.expectEqualStrings("SRS-012", item.id);
     try testing.expectEqualStrings("srs", item.type_name);
-    try testing.expectEqualStrings("approved", item.status.?);
-    try testing.expectEqualStrings("test", item.verification.?);
-    try testing.expectEqualStrings("high", item.attribute("priority").?);
+    try testing.expectEqualStrings("approved", item.status orelse return error.TestUnexpectedNull);
+    try testing.expectEqualStrings("test", item.verification orelse return error.TestUnexpectedNull);
+    try testing.expectEqualStrings("high", item.attribute("priority") orelse return error.TestUnexpectedNull);
     try testing.expectEqual(2, item.links.len);
     try testing.expect(std.mem.startsWith(u8, item.text, "The software shall"));
     try testing.expect(std.mem.endsWith(u8, item.text, "%[SRS-001]."));
@@ -152,9 +174,9 @@ test "front matter values other than strings" {
     , null);
     try f.expectProblems("");
     const item = f.items.items[0];
-    try testing.expectEqualStrings("2027-03-01", item.attribute("since").?);
-    try testing.expectEqualStrings("3", item.attribute("weight").?);
-    try testing.expectEqualStrings("true", item.attribute("final").?);
+    try testing.expectEqualStrings("2027-03-01", item.attribute("since") orelse return error.TestUnexpectedNull);
+    try testing.expectEqualStrings("3", item.attribute("weight") orelse return error.TestUnexpectedNull);
+    try testing.expectEqualStrings("true", item.attribute("final") orelse return error.TestUnexpectedNull);
 }
 
 test "item files that are not items" {

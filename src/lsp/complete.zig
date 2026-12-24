@@ -134,10 +134,10 @@ test "the words and values of a marker" {
 }
 
 test "the ID after a citation marker" {
-    const c = citation("    // spec: lex.token, lex.co", "// spec:").?;
+    const c = citation("    // spec: lex.token, lex.co", "// spec:") orelse return error.TestUnexpectedNull;
     try testing.expectEqualStrings("lex.co", c.text);
     try testing.expectEqual(24, c.start);
-    try testing.expectEqualStrings("", citation("// spec: ", "// spec:").?.text);
+    try testing.expectEqualStrings("", (citation("// spec: ", "// spec:") orelse return error.TestUnexpectedNull).text);
     try testing.expectEqual(null, citation("// spec: lex.token. And pro", "// spec:"));
     try testing.expectEqual(null, citation("const x = 1;", "// spec:"));
 }

@@ -4,7 +4,7 @@
 // its trace beside the graph, with its actions, which its context menu
 // has too. Bundled on its own into dist/graph.js.
 
-import { filter, Filters, GraphEdge, GraphNode, layout, Network, noFilters, search } from "../graphmodel";
+import { filter, Filters, GraphEdge, GraphNode, layout, Network, noFilters, restoreFilters, search } from "../graphmodel";
 
 declare function acquireVsCodeApi(): { postMessage(message: unknown): void; getState(): unknown; setState(state: unknown): void };
 
@@ -18,14 +18,18 @@ const palette = ["--vscode-charts-blue", "--vscode-charts-green", "--vscode-char
 
 let net: Network | undefined;
 let filters: Filters = (vscode.getState() as { filters?: Filters } | undefined)?.filters ?? { ...noFilters };
+/** whether this panel has changed the filters itself */
+let changed = false;
 let query = "";
 let selected: string | undefined;
 let view = { x: 20, y: 20, scale: 1 };
 
 window.addEventListener("message", (event: MessageEvent) => {
-  const m = event.data as { kind: string; network?: Network; id?: string; html?: string };
+  const m = event.data as { kind: string; network?: Network; id?: string; html?: string; filters?: Filters };
   if (m.kind === "data" && m.network) {
     net = m.network;
+    // the filters the extension kept from the last session, until this panel changes them
+    if (m.filters && !changed) filters = restoreFilters(m.filters);
     draw();
   }
   if (m.kind === "details" && m.id === selected) details(m.html ?? "");
@@ -80,7 +84,10 @@ function controls(n: Network): HTMLElement {
 /** Changes the filters and draws the chart again; the controls stay as they are, open or not */
 function set(change: Partial<Filters>): void {
   filters = { ...filters, ...change };
+  changed = true;
   vscode.setState({ filters });
+  // the extension keeps them for the next time the panel is opened (vscode.graph)
+  vscode.postMessage({ kind: "filters", filters });
   const canvas = document.querySelector(".canvas") as HTMLElement | null;
   if (canvas && net) chart(canvas, net);
 }

@@ -152,22 +152,22 @@ test "dates and times" {
     );
     defer doc.deinit();
     const a = doc.at(&.{"a"}).datetime;
-    try testing.expectEqual(toml.Date{ .year = 1979, .month = 5, .day = 27 }, a.date.?);
-    try testing.expectEqual(toml.Time{ .hour = 7, .minute = 32 }, a.time.?);
-    try testing.expectEqual(0, a.offset_minutes.?);
+    try testing.expectEqual(toml.Date{ .year = 1979, .month = 5, .day = 27 }, a.date orelse return error.TestUnexpectedNull);
+    try testing.expectEqual(toml.Time{ .hour = 7, .minute = 32 }, a.time orelse return error.TestUnexpectedNull);
+    try testing.expectEqual(0, a.offset_minutes orelse return error.TestUnexpectedNull);
     const b = doc.at(&.{"b"}).datetime;
-    try testing.expectEqual(999_999_000, b.time.?.nanosecond);
-    try testing.expectEqual(-420, b.offset_minutes.?);
+    try testing.expectEqual(999_999_000, (b.time orelse return error.TestUnexpectedNull).nanosecond);
+    try testing.expectEqual(-420, b.offset_minutes orelse return error.TestUnexpectedNull);
     const c = doc.at(&.{"c"}).datetime;
-    try testing.expectEqual(32, c.time.?.minute);
+    try testing.expectEqual(32, (c.time orelse return error.TestUnexpectedNull).minute);
     try testing.expectEqual(null, c.offset_minutes);
     const d = doc.at(&.{"d"}).datetime;
-    try testing.expectEqual(29, d.date.?.day);
+    try testing.expectEqual(29, (d.date orelse return error.TestUnexpectedNull).day);
     try testing.expectEqual(null, d.time);
     const e = doc.at(&.{"e"}).datetime;
     try testing.expectEqual(null, e.date);
-    try testing.expectEqual(500_000_000, e.time.?.nanosecond);
-    try testing.expectEqual(toml.Time{ .hour = 13, .minute = 37 }, doc.at(&.{"f"}).datetime.time.?);
+    try testing.expectEqual(500_000_000, (e.time orelse return error.TestUnexpectedNull).nanosecond);
+    try testing.expectEqual(toml.Time{ .hour = 13, .minute = 37 }, doc.at(&.{"f"}).datetime.time orelse return error.TestUnexpectedNull);
 }
 
 test "arrays: mixed, nested, over lines, with a trailing comma" {
@@ -251,9 +251,9 @@ test "arrays of tables, with tables and arrays of tables inside" {
     try testing.expect(people.of_tables);
     try testing.expectEqual(2, people.values().len);
     const alice = people.values()[0].table;
-    try testing.expectEqualStrings("alice", alice.get("handle").?.string);
-    try testing.expectEqualStrings("Oslo", alice.get("contact").?.table.get("city").?.string);
-    try testing.expectEqual(2, alice.get("absences").?.array.values().len);
+    try testing.expectEqualStrings("alice", (alice.get("handle") orelse return error.TestUnexpectedNull).string);
+    try testing.expectEqualStrings("Oslo", ((alice.get("contact") orelse return error.TestUnexpectedNull).table.get("city") orelse return error.TestUnexpectedNull).string);
+    try testing.expectEqual(2, (alice.get("absences") orelse return error.TestUnexpectedNull).array.values().len);
     const bob = people.values()[1].table;
     try testing.expectEqual(null, bob.get("absences"));
 }

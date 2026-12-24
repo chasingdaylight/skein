@@ -26,6 +26,7 @@ const html = @import("../html/blocks.zig");
 const protocol = @import("protocol.zig");
 const trace_page = @import("trace_page.zig");
 const context = @import("../render/context.zig");
+const source_files = @import("../sources.zig");
 const markdown = @import("../render/markdown.zig");
 
 /// The longest title of an item in the tree
@@ -87,10 +88,7 @@ fn titleOf(text: []const u8) []const u8 {
 
 /// The source the file is in: its path, or empty for none
 pub fn sourceOf(ws: *const Workspace, file: []const u8) []const u8 {
-    for (ws.project.sources) |src| {
-        if (std.mem.startsWith(u8, file, src.path) and (file.len == src.path.len or file[src.path.len] == '/')) return src.path;
-    }
-    return "";
+    return ws.project.sources[source_files.holding(&ws.project, file) orelse return ""].path;
 }
 
 pub fn itemAt(s: *Server, a: Allocator, id: json.Value, params: json.Value) Server.Error!void {
@@ -108,7 +106,7 @@ pub fn trace(s: *Server, a: Allocator, id: json.Value, params: json.Value) Serve
     const item = ws.graph.find(want.string) orelse ws.graph.formerly(want.string) orelse
         return s.respondError(a, id, protocol.error_codes.invalid_params, try a.print("skein: there is no item '{s}'", .{want.string}));
     const results = try loadResults(s, a, &ws);
-    const md = try trace_page.markdown(s.io, a, &ws, item, &results);
+    const md = try trace_page.markdown(a, s.io, &ws, item, &results);
     try s.respond(a, id, .{ .id = item.id, .html = try toHtml(a, md) });
 }
 
@@ -160,9 +158,9 @@ pub fn render(s: *Server, a: Allocator, id: json.Value, params: json.Value) Serv
         if (std.mem.startsWith(u8, file, src.path) and file.len > src.path.len and file[src.path.len] == '/') break true;
     } else false;
     if (!in_source) return s.respond(a, id, null);
-    const source = ws.root.readFileAlloc(s.io, file, a, .limited(1 << 26)) catch return s.respond(a, id, null);
+    const source = source_files.read(a, s.io, ws.root, &ws.project, file, .limited(1 << 26)) catch return s.respond(a, id, null);
     // what the forge said, from its cache only; no document control, which asks git
-    const ctx = try context.build(s.io, a, &ws, .{ .offline = true, .control = false });
+    const ctx = try context.build(a, s.io, &ws, .{ .offline = true, .control = false });
     const rendered = if (markdown.isItemFile(ctx, file)) try markdown.itemFile(ctx, file, source) else try markdown.document(ctx, file, source);
     try s.respond(a, id, .{ .source = source, .rendered = rendered });
 }
@@ -170,7 +168,7 @@ pub fn render(s: *Server, a: Allocator, id: json.Value, params: json.Value) Serv
 /// The project's test results; those that cannot be read are left out
 fn loadResults(s: *Server, a: Allocator, ws: *Workspace) Allocator.Error!Results {
     var ignored: Report = .{ .arena = a };
-    return Results.load(s.io, a, ws.root, &ws.project, &ws.graph, .{}, &ignored);
+    return Results.load(a, s.io, ws.root, &ws.project, &ws.graph, .{}, &ignored);
 }
 
 /// Where the links of a generated page lead in the view

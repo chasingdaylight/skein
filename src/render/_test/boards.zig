@@ -59,7 +59,7 @@ test "board and roadmap requests" {
     try write(dir, "plan/views.md", "# Views\n\n```skein\nboard task\n```\n\n```skein\nboard task by=assignee\n```\n\n```skein\nroadmap\n```\n");
     const root = try dir.realPathFileAlloc(testing.io, ".", a);
     const out_dir = try std.Io.Dir.path.join(a, &.{ root, "out" });
-    _ = try render_command.run(testing.io, a, .{ .common = .{ .root = root }, .out = out_dir });
+    _ = try render_command.run(a, testing.io, .{ .common = .{ .root = root }, .out = out_dir });
     const page = try dir.readFileAlloc(testing.io, "out/plan/views.md", a, .limited(1 << 16));
     // a column for each status but the tombstone, in order
     try expectContains(page, "| open (3) | doing (1) | done (1) |\n| --- | --- | --- |\n| [`v1`](plan.md#v1) Version 1. | [`t.b`](plan.md#t.b) The checker. | [`t.a`](plan.md#t.a) The parser. |\n");

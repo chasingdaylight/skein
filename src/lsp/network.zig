@@ -45,18 +45,18 @@ pub fn graph(s: *Server, a: Allocator, id: json.Value, params: json.Value) Serve
     if (!ws.items_read) return s.respond(a, id, null);
     const schema = &ws.project.schema;
     var ignored: Report = .{ .arena = a };
-    const reviews = try Graph.Reviews.load(s.io, a, ws.root, &ignored);
-    const approvals = try Graph.Approvals.load(s.io, a, ws.root, &ignored);
+    const reviews = try Graph.Reviews.load(a, s.io, ws.root, &ignored);
+    const approvals = try Graph.Approvals.load(a, s.io, ws.root, &ignored);
     const ctx: describe.Context = .{ .arena = a, .project = &ws.project, .graph = &ws.graph, .citations = &ws.citations, .reviews = &reviews, .approvals = &approvals };
 
     var nodes: std.ArrayList(Node) = .empty;
     var edges: std.ArrayList(Edge) = .empty;
-    var others: std.StringArrayHashMapUnmanaged(void) = .empty;
+    var others: std.array_hash_map.String(void) = .empty;
     for (ws.graph.items) |*item| {
         const t = schema.itemType(item.type_name) orelse continue;
         if (item.isTombstone(t)) continue;
         var profiles: std.ArrayList([]const u8) = .empty;
-        for (schema.profiles) |*p| if (coverage.inProfile(p, item, t)) try profiles.append(a, p.name);
+        for (schema.profiles) |*p| if (coverage.inProfile(p, schema, &ws.graph, item)) try profiles.append(a, p.name);
         const first = generated.firstParagraph(item.text);
         try nodes.append(a, .{
             .id = item.id,

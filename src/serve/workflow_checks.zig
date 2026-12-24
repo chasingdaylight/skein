@@ -3,7 +3,8 @@
 //! cannot be enforced in a checkout, so it is said, never refused
 //! (emanspeaks, 2026-11-27). From the commit that set `save` on:
 //!
-//! - `commit` with `editors`: a commit to the sources by someone not listed
+//! - `commit` with `editors`: a commit to the sources by someone not
+//!   listed, by the author's name or e-mail
 //! - `branch`, `pull-request`: a commit straight on the branch changes go
 //!   to, not merged from a change (a squashed pull request, `(#12)` at the
 //!   end of its subject, counts as merged)
@@ -15,16 +16,17 @@ const Io = std.Io;
 const Project = @import("../Project.zig");
 const Report = @import("../Report.zig");
 const changes = @import("changes.zig");
+const Workflow = @import("Workflow.zig");
 const git = @import("../git.zig");
 
-pub fn run(io: Io, a: Allocator, root: Io.Dir, project: *const Project, report: *Report) !void {
+pub fn run(a: Allocator, io: Io, root: Io.Dir, project: *const Project, report: *Report) !void {
     const w = project.workflow;
     const save = w.save orelse return;
     // the branch checked out must be the one changes go to
-    const branch = try changes.current(io, a, root) orelse return;
+    const branch = try changes.current(a, io, root) orelse return;
     if (changes.changeOf(branch) != null) return;
     if (w.branch) |b| if (!std.mem.eql(u8, b, branch)) return;
-    const since_out = try git.output(io, a, root, &.{ "log", "-1", "--format=%H", "-G", "^[[:space:]]*save[[:space:]]*=", "--", Project.config_file }) orelse return;
+    const since_out = try git.output(a, io, root, &.{ "log", "-1", "--format=%H", "-G", "^[[:space:]]*save[[:space:]]*=", "--", Project.config_file }) orelse return;
     const since = std.mem.trim(u8, since_out, " \r\n");
     if (since.len == 0) return;
     const range = try a.print("{s}..HEAD", .{since});
@@ -33,19 +35,21 @@ pub fn run(io: Io, a: Allocator, root: Io.Dir, project: *const Project, report: 
     switch (save) {
         .commit => {
             if (w.editors.len == 0) return;
-            try args.appendSlice(a, &.{ "log", "--format=%an", range, "--" });
+            try args.appendSlice(a, &.{ "log", "--format=%an%x09%ae", range, "--" });
         },
         .branch, .@"pull-request" => try args.appendSlice(a, &.{ "log", "--first-parent", "--no-merges", "--format=%h %s", range, "--" }),
     }
     for (project.sources) |s| if (!s.read_only) try args.append(a, s.path);
-    const out = try git.output(io, a, root, args.items) orelse return;
+    const out = try git.output(a, io, root, args.items) orelse return;
     var lines = std.mem.tokenizeAny(u8, out, "\r\n");
 
     switch (save) {
         .commit => {
             var counts: std.array_hash_map.String(usize) = .empty;
-            while (lines.next()) |author| {
-                if (listed(w.editors, author)) continue;
+            while (lines.next()) |line| {
+                const tab = std.mem.findScalar(u8, line, '\t') orelse line.len;
+                const author = line[0..tab];
+                if (listed(w.editors, author) or Workflow.lists(w.editors, "", if (tab < line.len) line[tab + 1 ..] else "")) continue;
                 const e = try counts.getOrPut(a, author);
                 if (!e.found_existing) e.value_ptr.* = 0;
                 e.value_ptr.* += 1;

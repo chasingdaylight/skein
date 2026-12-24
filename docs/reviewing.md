@@ -19,7 +19,7 @@ The text is hashed without its layout: runs of spaces and line endings count as 
 
 The marker is not part of the text. For a [tested example](writing-items.md#tested-examples) written as a code block, the text is its language and its code; what its marker gives counts as for any other item: its type, its category and its normative attributes do, its status and its other attributes do not. So an attribute that says something the rule depends on, such as the errors an example must be rejected with, belongs in the fingerprint by being declared `normative = true`. Changing whether an attribute is normative changes the fingerprint of every item that has a value for it.
 
-Before 0.2.1, a code block's whole opening line was hashed, marker included. Since 0.2.2, a review, approval, test result or pin recorded with such a fingerprint counts as made of an earlier version of the item, so it is to be recorded again (#336).
+Before 0.2.1, a code block's whole opening line was hashed, marker included. Since 0.2.2, a review, approval, test result or pin recorded with such a fingerprint counts as made of an earlier version of the item, so it is to be recorded again, a signed approval too (emanspeaks, 2026-11-29, #336).
 
 ## Reviewed links
 
@@ -122,6 +122,15 @@ skein approve t.cost --as engineering-ta --by "A. Engineer"
 
 An item is approved only when every role has approved what it says now; `check` names the roles still missing, and `trace` shows who approved in which role.
 
+One person may approve in more than one role, where the type lets them act in each. Their records are then kept one line per role:
+
+```toml
+"t.cost"."A. Engineer"."engineering-ta" = { on = 2027-03-01, fingerprint = "9f2c41d0a6b7c8e9f0a1b2c3d4e5f607" }
+"t.cost"."A. Engineer"."sma-ta" = { on = 2027-03-02, fingerprint = "9f2c41d0a6b7c8e9f0a1b2c3d4e5f607" }
+```
+
+Approving again in a role replaces the record of that role only. Skein 0.2 kept one record per person, so a second role wrote over the first; files written by it are read as they are.
+
 ### Who may approve
 
 By default, anyone can record an approval: the records are in git, with their commits, and carry the name `--by` or git gives, or the person signed in to `skein serve` ([the web interface](web.md#for-a-team)). A type can say whose approval counts:
@@ -183,7 +192,8 @@ An entry is matched against what git reports of the signature: its key's fingerp
 An approval clicked in `skein serve`'s pages, or given in review on the forge, is not signed with the approver's own key. An electronic signature with an audit trail does for it (emanspeaks, 2026-11-27):
 
 - **In `skein serve`**, approving needs someone signed in (`--sign-in`), and the record keeps how they were: `signed_in = { provider, subject, at, again }`. That is where they signed in (`oidc:ISSUER`, `forge:github`, `proxy`), who it says they are, when, and whether they signed in again to give this approval.
-- **On the forge**, `skein approve --from-pull-request` keeps the pull request's address (`pull`), where the forge keeps its own record of the review. On GitLab, it also keeps whether the project asks a reviewer to sign in again to approve (`reauth`).
+- **On the forge**, `skein approve --from-pull-request` keeps the pull request's address (`pull`), where the forge keeps its own record of the review. On GitLab, it also keeps whether the project asks a reviewer to sign in again to approve (`reauth`; GitLab's "Require user re-authentication to approve", which its API also names `require_password_to_approve`). With it on, GitLab refuses an approval made through its API, so approving is done in the browser, which is the point of it. GitLab writes no audit event for an approval, with re-authentication or without, in the project or the group: only the merge and changes of settings are there. The merge request's note "approved this merge request" is its only record, so the `pull` address is the way to it. A push to the merge request's branch takes its approvals away (GitLab's default, "Reset approvals on push"), so the approvals Skein records are of what was merged.
+- **Bots** (a GitHub app, GitLab Duo, a service account) may approve on the forge too, but their approvals are not taken unless the project says so, `bot_approvals = true` in `[forge]`; one left out is said. Allowed, a bot approves as anyone does, within what a type's `approvers` allow.
 
 Such an approval counts as signed when the commit that records it is signed by a server the project trusts to have seen it: `skein serve`'s checkout, or the CI job that runs `--from-pull-request`. Each signs with its own key (git's `commit.gpgsign` and `user.signingkey` in that checkout), and the keys are listed in `.skein/signers.toml`:
 

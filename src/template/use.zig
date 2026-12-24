@@ -35,17 +35,17 @@ pub fn readAll(r: Reader) Reader.Error![]const Use {
         .string => |s| try named.append(r.arena, .{ .name = s, .given = &.{} }),
         .array => for (try r.strings("template")) |s| try named.append(r.arena, .{ .name = s, .given = &.{} }),
         .table => {
+            // zwanzig-disable-next-line optional-unwrap -- the key holds a table
             const t = (try r.child("template")).?;
-            for (t.table.keys()) |key| {
-                const entry = t.table.get(key).?;
+            for (t.table.keys(), t.table.values()) |key, entry| {
                 if (entry != .table) {
                     try t.complain(key, "a template is a table with its name and its options", .{});
                     continue;
                 }
                 var given: std.ArrayList(Template.Value) = .empty;
                 var name: []const u8 = key;
-                for (entry.table.keys()) |option| {
-                    const value: []const u8 = switch (entry.table.get(option).?) {
+                for (entry.table.keys(), entry.table.values()) |option, given_value| {
+                    const value: []const u8 = switch (given_value) {
                         .string => |s| s,
                         .boolean => |b| if (b) "true" else "false",
                         .integer => |i| try r.arena.print("{d}", .{i}),

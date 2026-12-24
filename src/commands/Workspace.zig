@@ -55,8 +55,8 @@ pub const Opened = union(enum) {
 /// Finds the project from `common.root` and reads its configuration,
 /// schema and items. Their problems are in the workspace's report; the
 /// items are read only when the configuration and schema have none.
-pub fn open(io: Io, arena: std.mem.Allocator, common: cli.Common) !Opened {
-    const found = Project.findRoot(io, arena, common.root) catch |e| return .{ .failed = .{
+pub fn open(arena: std.mem.Allocator, io: Io, common: cli.Common) !Opened {
+    const found = Project.findRoot(arena, io, common.root) catch |e| return .{ .failed = .{
         .text = try arena.print("skein: cannot look for a project from '{s}' ({s})\n", .{ common.root, @errorName(e) }),
         .status = .misuse,
     } };
@@ -74,21 +74,36 @@ pub fn open(io: Io, arena: std.mem.Allocator, common: cli.Common) !Opened {
         .report = .{ .arena = arena },
         .common = common,
     };
-    self.project = try Project.load(io, arena, self.root, &self.report);
+    self.project = try Project.load(arena, io, self.root, &self.report);
     self.project.unsaved = common.unsaved;
     self.project.baseline = common.baseline;
+    self.project.scenario = common.scenario;
     // items are read against the schema: a broken one would only add noise
     if (self.report.ok()) {
         self.items_read = true;
-        self.graph = try Graph.load(io, arena, self.root, &self.project, &self.report);
-        self.citations = try Graph.Citations.load(io, arena, self.root, &self.project, &self.report);
-        self.network = try Network.load(io, arena, self.root, root_path, &self.project, .{ .state = common.state, .offline = common.offline }, &self.report);
+        self.graph = try Graph.load(arena, io, self.root, &self.project, &self.report);
+        if (self.graph.plan) |*plan| plan.settle(&self.project);
+        self.citations = try Graph.Citations.load(arena, io, self.root, &self.project, &self.report);
+        self.network = try Network.load(arena, io, self.root, root_path, &self.project, .{ .state = common.state, .offline = common.offline }, &self.report);
         // the workspace is returned by value: the graph points at a copy that stays put
         const others = try arena.create(Network);
         others.* = self.network;
         self.graph.others = others;
+        if (common.scenario) |id| if (try self.scenarioProblem(id)) |text| return .{ .failed = .{ .text = text, .status = .misuse } };
     }
     return .{ .ok = self };
+}
+
+/// Why the plan cannot be read as the scenario `id`; null when it can
+fn scenarioProblem(self: *Workspace, id: []const u8) !?[]const u8 {
+    const plan = if (self.graph.plan) |*p| p else return try self.arena.print("skein: --scenario: the project's plan is not in TaskJuggler's language ([schedule] file), which has the scenarios\n", .{});
+    const s = plan.scenario(id) orelse {
+        var ids: std.ArrayList([]const u8) = .empty;
+        for (plan.scenarios) |x| try ids.append(self.arena, x.id);
+        return try self.arena.print("skein: --scenario: the plan has no scenario '{s}'; it has {s}\n", .{ id, try std.mem.join(self.arena, ", ", ids.items) });
+    };
+    if (!s.active) return try self.arena.print("skein: --scenario: the scenario '{s}' is not active, so it is not scheduled\n", .{id});
+    return null;
 }
 
 pub fn close(self: *Workspace) void {

@@ -47,7 +47,7 @@ pub const Config = struct {
 
 pub const Loaded = union(enum) { ok: Config, missing, failed: []const u8 };
 
-pub fn load(io: Io, arena: std.mem.Allocator, root: Io.Dir) !Loaded {
+pub fn load(arena: std.mem.Allocator, io: Io, root: Io.Dir) !Loaded {
     const text = root.readFileAlloc(io, config_file, arena, .limited(1 << 20)) catch return .missing;
     return parse(arena, text);
 }
@@ -69,8 +69,7 @@ pub fn parse(arena: std.mem.Allocator, text: []const u8) !Loaded {
     var types: std.ArrayList(Type) = .empty;
     if (t.get("types")) |v| {
         if (v != .table) return wrong(arena, "types", "a table of item types and ids");
-        for (v.table.keys()) |k| {
-            const id = v.table.get(k).?;
+        for (v.table.keys(), v.table.values()) |k, id| {
             if (id != .integer) return wrong(arena, try arena.print("types.{s}", .{k}), "a number");
             try types.append(arena, .{ .name = k, .id = id.integer });
         }
@@ -79,8 +78,7 @@ pub fn parse(arena: std.mem.Allocator, text: []const u8) !Loaded {
     var links: std.ArrayList(Link) = .empty;
     if (t.get("links")) |v| {
         if (v != .table) return wrong(arena, "links", "a table of link types and relationship types");
-        for (v.table.keys()) |k| {
-            const l = v.table.get(k).?;
+        for (v.table.keys(), v.table.values()) |k, l| {
             switch (l) {
                 .integer => |n| try links.append(arena, .{ .name = k, .type = n }),
                 .table => |lt| {
@@ -104,7 +102,7 @@ fn wrong(arena: std.mem.Allocator, key: []const u8, what: []const u8) !Loaded {
 
 pub const Entry = struct { id: []const u8, jama: i64 };
 
-pub fn loadMap(io: Io, arena: std.mem.Allocator, root: Io.Dir) ![]const Entry {
+pub fn loadMap(arena: std.mem.Allocator, io: Io, root: Io.Dir) ![]const Entry {
     var out: std.ArrayList(Entry) = .empty;
     const text = root.readFileAlloc(io, map_file, arena, .limited(1 << 24)) catch return out.items;
     var diag: toml.Diagnostic = .{};
@@ -120,7 +118,7 @@ pub fn loadMap(io: Io, arena: std.mem.Allocator, root: Io.Dir) ![]const Entry {
 }
 
 /// Writes the map, in the order of the Jama ids
-pub fn saveMap(io: Io, arena: std.mem.Allocator, root: Io.Dir, entries: []const Entry) !void {
+pub fn saveMap(arena: std.mem.Allocator, io: Io, root: Io.Dir, entries: []const Entry) !void {
     const sorted = try arena.dupe(Entry, entries);
     std.mem.sort(Entry, sorted, {}, byJama);
     var text: std.ArrayList(u8) = .empty;
@@ -144,9 +142,9 @@ test "the configuration, and its mistakes" {
     const a = arena.allocator();
     const c = (try parse(a, "url = \"https://x.jamacloud.com\"\nproject = 42\nparent = 7\n[types]\nrequirement = 89\n[links]\nderives = 4\nverifies = { type = 5, reverse = true }\n")).ok;
     try std.testing.expectEqual(42, c.project);
-    try std.testing.expectEqual(89, c.typeId("requirement").?);
-    try std.testing.expect(c.link("verifies").?.reverse);
-    try std.testing.expect(!c.link("derives").?.reverse);
+    try std.testing.expectEqual(89, c.typeId("requirement") orelse return error.TestUnexpectedNull);
+    try std.testing.expect((c.link("verifies") orelse return error.TestUnexpectedNull).reverse);
+    try std.testing.expect(!(c.link("derives") orelse return error.TestUnexpectedNull).reverse);
     try std.testing.expectEqualStrings(".skein/jama.toml: give the Jama project's id, project = 42", (try parse(a, "url = \"x\"\n")).failed);
     try std.testing.expectEqualStrings(".skein/jama.toml: 'projet' is not a key skein knows (url, project, parent, types, links)", (try parse(a, "projet = 1\n")).failed);
     try std.testing.expectEqualStrings(".skein/jama.toml: types.requirement is to be a number", (try parse(a, "project = 1\n[types]\nrequirement = \"REQ\"\n")).failed);

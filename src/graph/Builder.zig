@@ -50,7 +50,7 @@ pub fn set(self: *Builder, key: []const u8, values: []const []const u8, line: u3
     }
     // an attribute declared with several values: given at once, or key by key
     const declared = if (self.schema.itemType(self.item.type_name)) |t| t.attribute(key) else null;
-    if (declared != null and declared.?.list) {
+    if (if (declared) |d| d.list else false) {
         for (self.attributes.items) |*a| {
             if (!std.mem.eql(u8, a.name, key)) continue;
             a.values = try std.mem.concat(self.arena, []const u8, &.{ a.values, values });
@@ -63,6 +63,9 @@ pub fn set(self: *Builder, key: []const u8, values: []const []const u8, line: u3
         return self.report.add(file, line, 1, "{s}: '{s}' takes one value", .{ self.item.id, key });
     }
     const value = values[0];
+    // a key that takes one value, given twice (or after a bare word that gave it), is reported
+    const given: ?[]const u8 = if (std.mem.eql(u8, key, "status")) self.item.status else if (std.mem.eql(u8, key, "verification")) self.item.verification else if (std.mem.eql(u8, key, "category")) self.item.category else null;
+    if (given != null) return self.report.add(file, line, 1, "{s}: '{s}' is given twice", .{ self.item.id, key });
     if (std.mem.eql(u8, key, "status")) {
         self.item.status = value;
     } else if (std.mem.eql(u8, key, "verification")) {

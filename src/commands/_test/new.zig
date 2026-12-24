@@ -49,7 +49,7 @@ const Run = struct {
     }
 
     fn new(self: *Run, type_name: []const u8, id: ?[]const u8, to: ?[]const u8) ![]const u8 {
-        return (try new_command.run(testing.io, self.arena.allocator(), .{ .common = .{ .root = self.root }, .type_name = type_name, .id = id, .to = to })).text;
+        return (try new_command.run(self.arena.allocator(), testing.io, .{ .common = .{ .root = self.root }, .type_name = type_name, .id = id, .to = to })).text;
     }
 
     fn file(self: *Run, path: []const u8) ![]const u8 {
@@ -77,6 +77,16 @@ test "an item named by hand, and one that goes in a document" {
     try testing.expectEqualStrings("requirements/SRS-SCOPE.md\n", try run.new("srs", "SRS-SCOPE", null));
     // a rule has no source of item files: its marker is printed, to paste
     try testing.expectEqualStrings("%rule[lex.comment]\n", try run.new("rule", "lex.comment", null));
+}
+
+test "a former ID is not given out again" {
+    var run: Run = undefined;
+    try run.init();
+    defer run.deinit();
+    try write(run.tmp.dir, "requirements/SRS-001.md", "+++\nid = \"SRS-001\"\naliases = [\"SRS-012\"]\n+++\n\nOne.\n");
+    // it still names SRS-001, so it is neither taken by hand nor the next number
+    try testing.expectEqualStrings("skein: 'SRS-012' is a former ID of 'SRS-001'; take it out of its aliases first\n", try run.new("srs", "SRS-012", null));
+    try testing.expectEqualStrings("requirements/SRS-013.md\n", try run.new("srs", null, null));
 }
 
 test "what cannot be made is refused" {

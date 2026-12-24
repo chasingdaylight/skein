@@ -8,7 +8,9 @@
 //! history through the import. Commit before importing; the change is
 //! then one diff to look over.
 
+// implements: DES-019
 const std = @import("std");
+const file_reads = @import("../files.zig");
 const Io = std.Io;
 
 const cli = @import("../cli.zig");
@@ -22,7 +24,7 @@ const fingerprint = @import("../graph/fingerprint.zig");
 const link_type = "parent";
 const link_file = Project.dir_name ++ "/links/" ++ link_type ++ ".toml";
 
-pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Import) !Workspace.Outcome {
+pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Import) !Workspace.Outcome {
     // where the project is, or is to be: an import does not look for one
     // above, since the paths it is given are from this directory
     const root_path = Io.Dir.cwd().realPathFileAlloc(io, options.common.root, arena) catch return fail(arena, "cannot find the directory '{s}'", .{options.common.root});
@@ -39,13 +41,13 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Import) !Workspace.Out
     }
 
     // the links Doorstop had a review of are reviewed as their targets are now
-    var ws = switch (try Workspace.open(io, arena, .{ .root = root_path })) {
+    var ws = switch (try Workspace.open(arena, io, .{ .root = root_path })) {
         .ok => |ws| ws,
         .failed => |outcome| return outcome,
     };
     defer ws.close();
     if (!ws.items_read) return ws.problems();
-    var reviews = try Reviews.load(io, arena, root, &ws.report);
+    var reviews = try Reviews.load(arena, io, root, &ws.report);
     var files: std.ArrayList([]const u8) = .empty;
     var recorded: usize = 0;
     for (ws.graph.items) |*item| {
@@ -59,7 +61,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Import) !Workspace.Out
             recorded += 1;
         }
     }
-    try reviews.write(io, arena, root, &ws.project.schema, &ws.graph, files.items);
+    try reviews.write(arena, io, root, &ws.project.schema, &ws.graph, files.items);
 
     const headings = if (importer.headings == 0) "" else try arena.print(", and {d} heading{s} as text", .{ importer.headings, plural(importer.headings) });
     return .{ .text = try arena.print(
@@ -158,14 +160,16 @@ const Importer = struct {
             if (text) continue;
             if (self.options.status_from) |key| if (item.front.string(key)) |value| {
                 if (value.len > 0) {
-                    item.status = try convert.nameOf(a, value);
-                    if (item.active and !Schema.names.contains(statuses.items, item.status.?)) try statuses.append(a, item.status.?);
+                    const status = try convert.nameOf(a, value);
+                    item.status = status;
+                    if (item.active and !Schema.names.contains(statuses.items, status)) try statuses.append(a, status);
                 }
             };
             if (self.options.verification_from) |key| if (item.front.string(key)) |value| {
                 if (value.len > 0) {
-                    item.verification = try convert.nameOf(a, value);
-                    if (!Schema.names.contains(verifications.items, item.verification.?)) try verifications.append(a, item.verification.?);
+                    const verification = try convert.nameOf(a, value);
+                    item.verification = verification;
+                    if (!Schema.names.contains(verifications.items, verification)) try verifications.append(a, verification);
                 }
             };
         }
@@ -203,10 +207,10 @@ const Importer = struct {
             const out_name = try a.print("{s}.md", .{item.id});
             const data = if (text) try a.print("{s}\n", .{item.body}) else try convert.render(a, item, use_category, options);
             try dir.writeFile(io, .{ .sub_path = out_name, .data = data });
-            if (!std.mem.eql(u8, name, out_name)) dir.deleteFile(io, name) catch {};
+            if (!std.mem.eql(u8, name, out_name)) try deleteIfThere(io, dir, name);
             if (text) self.headings += 1 else imported += 1;
         }
-        dir.deleteFile(io, ".doorstop.yml") catch {};
+        try deleteIfThere(io, dir, ".doorstop.yml");
         try self.root.createDirPath(io, Project.dir_name ++ "/types");
         try self.root.writeFile(io, .{ .sub_path = type_file, .data = try convert.renderType(a, doc, attributes.items, categories.items, statuses.items, verifications.items) });
         try self.addSource(path, type_name);
@@ -216,9 +220,16 @@ const Importer = struct {
 
     /// Adds the directory to the project's sources, at the end of its
     /// configuration, which is made when there is none
+    fn deleteIfThere(io: Io, dir: Io.Dir, name: []const u8) !void {
+        dir.deleteFile(io, name) catch |e| switch (e) {
+            error.FileNotFound => {},
+            else => return e,
+        };
+    }
+
     fn addSource(self: *Importer, path: []const u8, type_name: []const u8) !void {
         const a = self.arena;
-        const before = self.root.readFileAlloc(self.io, Project.config_file, a, .limited(1 << 24)) catch "";
+        const before = try file_reads.readOrEmpty(a, self.io, self.root, Project.config_file, .limited(1 << 24));
         const gap: []const u8 = if (before.len == 0 or std.mem.endsWith(u8, before, "\n\n")) "" else if (std.mem.endsWith(u8, before, "\n")) "\n" else "\n\n";
         const text = try a.print("{s}{s}[[sources]]\npath = \"{s}\"\nkind = \"items\"\ntype = \"{s}\"\n", .{ before, gap, path, type_name });
         try self.root.writeFile(self.io, .{ .sub_path = Project.config_file, .data = text });

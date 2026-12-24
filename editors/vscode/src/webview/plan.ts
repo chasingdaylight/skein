@@ -97,7 +97,9 @@ function barOf(first: number, bar: Bar): SVGElement {
   const y = headerHeight + bar.row * rowHeight + 5;
   const g = svgEl("g", { class: bar.item.critical ? "bar critical" : "bar" });
   const title = svgEl("title", {});
-  title.textContent = `${bar.item.id}: ${fromDay(bar.first)} to ${fromDay(bar.last)}${bar.item.slack !== undefined ? `, slack ${bar.item.slack}` : ""}`;
+  const slack = bar.item.slack !== undefined ? `, slack ${bar.item.slack}` : "";
+  const cost = bar.item.cost !== undefined ? `, cost ${bar.item.cost}${schedule?.currency ? ` ${schedule.currency}` : ""}` : "";
+  title.textContent = `${bar.item.id}: ${fromDay(bar.first)} to ${fromDay(bar.last)}${slack}${cost}`;
   g.append(title);
   if (bar.item.milestone) {
     const cx = x + dayWidth / 2;

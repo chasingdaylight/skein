@@ -17,10 +17,12 @@ const Review = opts.Review;
 const Serve = opts.Serve;
 const TemplateCommand = opts.TemplateCommand;
 
-/// Every option, and whether a value follows it
-const options = [_]struct { name: []const u8, takes_value: bool }{
+/// Every option, whether a value follows it, and whether it may be given
+/// more than once (each value then counts)
+const options = [_]struct { name: []const u8, takes_value: bool, repeatable: bool = false }{
     .{ .name = "--root", .takes_value = true },
     .{ .name = "--json", .takes_value = false },
+    .{ .name = "--baseline", .takes_value = true },
     .{ .name = "--markdown", .takes_value = false },
     .{ .name = "--profile", .takes_value = true },
     .{ .name = "--all", .takes_value = false },
@@ -42,7 +44,7 @@ const options = [_]struct { name: []const u8, takes_value: bool }{
     .{ .name = "--offline", .takes_value = false },
     .{ .name = "--alias", .takes_value = false },
     .{ .name = "--no-alias", .takes_value = false },
-    .{ .name = "--results", .takes_value = true },
+    .{ .name = "--results", .takes_value = true, .repeatable = true },
     .{ .name = "--note", .takes_value = true },
     .{ .name = "--implementation", .takes_value = true },
     .{ .name = "--implementation-version", .takes_value = true },
@@ -52,15 +54,18 @@ const options = [_]struct { name: []const u8, takes_value: bool }{
     .{ .name = "--controlled", .takes_value = false },
     .{ .name = "--edit", .takes_value = false },
     .{ .name = "--wasm", .takes_value = true },
+    // the former `skein level --write`, so that it hears that level is gone
     .{ .name = "--write", .takes_value = false },
+    .{ .name = "--single-file", .takes_value = false },
     .{ .name = "--from-pull-request", .takes_value = true },
-    .{ .name = "--evidence", .takes_value = true },
+    .{ .name = "--evidence", .takes_value = true, .repeatable = true },
     .{ .name = "--as", .takes_value = true },
     .{ .name = "--sign", .takes_value = false },
-    .{ .name = "--template", .takes_value = true },
-    .{ .name = "--option", .takes_value = true },
+    .{ .name = "--template", .takes_value = true, .repeatable = true },
+    .{ .name = "--option", .takes_value = true, .repeatable = true },
     .{ .name = "--remove", .takes_value = false },
     .{ .name = "--dry-run", .takes_value = false },
+    .{ .name = "--archive-outside", .takes_value = false },
     .{ .name = "--force", .takes_value = false },
     .{ .name = "--skill", .takes_value = false },
     .{ .name = "--file", .takes_value = true },
@@ -69,21 +74,51 @@ const options = [_]struct { name: []const u8, takes_value: bool }{
     .{ .name = "--issuer", .takes_value = true },
     .{ .name = "--session-hours", .takes_value = true },
     .{ .name = "--session-days", .takes_value = true },
-    .{ .name = "--proxy", .takes_value = true },
+    .{ .name = "--proxy", .takes_value = true, .repeatable = true },
     .{ .name = "--email-header", .takes_value = true },
     .{ .name = "--user-header", .takes_value = true },
     .{ .name = "--sign-in", .takes_value = true },
     .{ .name = "--listen", .takes_value = true },
+    .{ .name = "--as-of", .takes_value = true },
+    .{ .name = "--today", .takes_value = false },
+    .{ .name = "--scenario", .takes_value = true },
 };
 
 /// The command `args` (without the program's name) ask for; help when
 /// there are none. What it returns is allocated in `arena` or points
 /// into `args`.
 pub fn parse(arena: std.mem.Allocator, args: []const []const u8) std.mem.Allocator.Error!Command {
+    return parseWith(arena, args, null);
+}
+
+/// The options the command `words` name allows (`import csv`: its format
+/// too), as its parser checks them; none for a command that takes none
+pub fn optionsOf(arena: std.mem.Allocator, words: []const []const u8) std.mem.Allocator.Error![]const []const u8 {
+    var allowed: []const []const u8 = &.{};
+    _ = try parseWith(arena, words, &allowed);
+    return allowed;
+}
+
+/// Whether the option `name` takes a value; null when there is no such option
+pub fn takesValue(name: []const u8) ?bool {
+    for (options) |option| {
+        if (eql(option.name, name)) return option.takes_value;
+    }
+    return null;
+}
+
+/// `parse`; with `capture`, the options the command allows are put there,
+/// and nothing past them is read
+fn parseWith(arena: std.mem.Allocator, args: []const []const u8, capture: ?*[]const []const u8) std.mem.Allocator.Error!Command {
     if (args.len == 0) return .help;
     const name = args[0];
-    if (eql(name, "help") or eql(name, "--help") or eql(name, "-h")) return .help;
-    if (eql(name, "version") or eql(name, "--version")) return .version;
+    // what a shell's completion asks for: the words come on standard input
+    if (eql(name, "__complete")) return .complete;
+    // nothing may follow them: an argument would be ignored (cli.options)
+    if (eql(name, "help") or eql(name, "--help") or eql(name, "-h")) return if (args.len > 1) .{ .misuse = "help takes no arguments" } else .help;
+    if (eql(name, "version") or eql(name, "--version")) return if (args.len > 1) .{ .misuse = "version takes no arguments" } else .version;
+    // `skein CMD --help`, wherever it is among the arguments (#412)
+    for (args[1..]) |arg| if (eql(arg, "--help") or eql(arg, "-h")) return .{ .command_help = name };
     if (eql(name, "lsp")) {
         // `--stdio` is what editors pass to pick the only transport there is
         for (args[1..]) |arg| {
@@ -92,16 +127,23 @@ pub fn parse(arena: std.mem.Allocator, args: []const []const u8) std.mem.Allocat
         return .lsp;
     }
 
-    var p: Parsed = .{ .arena = arena, .command = name };
+    var p: Parsed = .{ .arena = arena, .command = name, .capture = capture };
     if (try p.read(args[1..])) |problem| return .{ .misuse = problem };
     if (p.flag("--current") and p.flag("--working")) return .{ .misuse = "give --current or --working, not both" };
     const common: Common = .{
         .root = p.value("--root") orelse ".",
         .state = if (p.flag("--working")) .working else if (p.flag("--current")) .current else .recorded,
         .offline = p.flag("--offline"),
+        .scenario = p.value("--scenario"),
     };
     const words = p.words.items;
 
+    if (eql(name, "completion")) {
+        if (try p.allow(&.{})) |problem| return .{ .misuse = problem };
+        const shells = "completion: bash, zsh, fish or powershell";
+        if (words.len != 1) return .{ .misuse = shells };
+        return .{ .completion = std.meta.stringToEnum(opts.Shell, words[0]) orelse return .{ .misuse = shells } };
+    }
     if (eql(name, "mcp")) {
         if (try p.allow(&.{"--root"})) |problem| return .{ .misuse = problem };
         if (words.len > 0) return .{ .misuse = "mcp takes no items" };
@@ -145,7 +187,7 @@ pub fn parse(arena: std.mem.Allocator, args: []const []const u8) std.mem.Allocat
         return .{ .pin = .{ .common = common, .name = if (words.len > 0) words[0] else null, .revision = if (words.len == 2) words[1] else null } };
     }
     if (eql(name, "trace")) {
-        if (try p.allow(&.{ "--root", "--json", "--current", "--working", "--offline", "--results", "--implementation", "--implementation-version" })) |problem| return .{ .misuse = problem };
+        if (try p.allow(&.{ "--root", "--json", "--current", "--working", "--offline", "--results", "--implementation", "--implementation-version", "--scenario" })) |problem| return .{ .misuse = problem };
         if (words.len != 1) return .{ .misuse = "trace takes one item" };
         return .{ .trace = .{ .common = common, .id = words[0], .json = p.flag("--json"), .results = try p.results() } };
     }
@@ -171,6 +213,11 @@ pub fn parse(arena: std.mem.Allocator, args: []const []const u8) std.mem.Allocat
         if (try p.allow(&.{ "--root", "--offline", "--dry-run", "--force" })) |problem| return .{ .misuse = problem };
         if (words.len > 0) return .{ .misuse = "apply takes no items" };
         return .{ .apply = .{ .common = common, .dry_run = p.flag("--dry-run"), .force = p.flag("--force") } };
+    }
+    if (eql(name, "journal")) {
+        if (try p.allow(&.{ "--root", "--offline", "--dry-run" })) |problem| return .{ .misuse = problem };
+        const direction = (if (words.len > 0) std.meta.stringToEnum(opts.Journal.Direction, words[0]) else null) orelse return .{ .misuse = "journal: post (entries as comments) or take (comments as entries), then the tasks, if not every one" };
+        return .{ .journal = .{ .common = common, .direction = direction, .tasks = words[1..], .dry_run = p.flag("--dry-run") } };
     }
     if (eql(name, "mirror")) {
         if (try p.allow(&.{ "--root", "--offline" })) |problem| return .{ .misuse = problem };
@@ -198,9 +245,10 @@ pub fn parse(arena: std.mem.Allocator, args: []const []const u8) std.mem.Allocat
         return .{ .time = .{ .common = common, .id = if (words.len == 2) words[0] else null, .hours = if (words.len == 2) words[1] else null, .by = p.value("--by"), .on = p.value("--on"), .note = p.value("--note"), .json = p.flag("--json") } };
     }
     if (eql(name, "gitlab-requirements")) {
-        if (try p.allow(&.{ "--root", "--profile", "--dry-run" })) |problem| return .{ .misuse = problem };
+        if (try p.allow(&.{ "--root", "--profile", "--dry-run", "--archive-outside" })) |problem| return .{ .misuse = problem };
         if (words.len > 0) return .{ .misuse = "gitlab-requirements takes no items" };
-        return .{ .gitlab_requirements = .{ .common = common, .profile = p.value("--profile"), .dry_run = p.flag("--dry-run") } };
+        if (p.flag("--archive-outside") and p.value("--profile") == null) return .{ .misuse = "gitlab-requirements: --archive-outside needs --profile" };
+        return .{ .gitlab_requirements = .{ .common = common, .profile = p.value("--profile"), .dry_run = p.flag("--dry-run"), .archive_outside = p.flag("--archive-outside") } };
     }
     if (eql(name, "jama")) {
         if (try p.allow(&.{ "--root", "--profile", "--dry-run" })) |problem| return .{ .misuse = problem };
@@ -208,19 +256,25 @@ pub fn parse(arena: std.mem.Allocator, args: []const []const u8) std.mem.Allocat
         return .{ .jama = .{ .common = common, .profile = p.value("--profile"), .dry_run = p.flag("--dry-run") } };
     }
     if (eql(name, "level")) {
-        if (try p.allow(&.{ "--root", "--write", "--offline" })) |problem| return .{ .misuse = problem };
-        if (words.len > 0) return .{ .misuse = "level takes no items" };
-        return .{ .level = .{ .common = common, .write = p.flag("--write") } };
+        // removed in 0.3.0 (#382): the schedule books people's time itself
+        return .{ .misuse = "level is gone: 'skein schedule' now places work where its people have time, and 'skein load' shows it" };
     }
     if (eql(name, "schedule")) {
-        if (try p.allow(&.{ "--root", "--offline" })) |problem| return .{ .misuse = problem };
+        if (try p.allow(&.{ "--root", "--offline", "--as-of", "--today", "--baseline", "--json" })) |problem| return .{ .misuse = problem };
         if (words.len > 0) return .{ .misuse = "schedule takes no items" };
-        return .{ .schedule = .{ .common = common } };
+        if (p.flag("--today") and p.value("--as-of") != null) return .{ .misuse = "give --as-of DATE or --today, not both" };
+        return .{ .schedule = .{ .common = common, .as_of = p.value("--as-of"), .today = p.flag("--today"), .baseline = p.value("--baseline"), .json = p.flag("--json") } };
     }
-    if (eql(name, "load")) {
-        if (try p.allow(&.{ "--root", "--json", "--offline" })) |problem| return .{ .misuse = problem };
-        if (words.len > 0) return .{ .misuse = "load takes no items" };
-        return .{ .load = .{ .common = common, .json = p.flag("--json") } };
+    if (eql(name, "migrate")) {
+        if (try p.allow(&.{ "--root", "--offline", "--write", "--single-file" })) |problem| return .{ .misuse = problem };
+        if (words.len != 1 or std.meta.stringToEnum(opts.Migrate.What, words[0]) == null) return .{ .misuse = "migrate: what is migrated: plan" };
+        return .{ .migrate = .{ .common = common, .write = p.flag("--write"), .single_file = p.flag("--single-file") } };
+    }
+    if (eql(name, "load") or eql(name, "cost")) {
+        if (try p.allow(&.{ "--root", "--json", "--offline", "--scenario" })) |problem| return .{ .misuse = problem };
+        const load_options: opts.Load = .{ .common = common, .json = p.flag("--json") };
+        if (eql(name, "cost")) return if (words.len > 0) .{ .misuse = "cost takes no items" } else .{ .cost = load_options };
+        return if (words.len > 0) .{ .misuse = "load takes no items" } else .{ .load = load_options };
     }
     if (eql(name, "diff") or eql(name, "impact")) {
         const impact = eql(name, "impact");
@@ -231,11 +285,14 @@ pub fn parse(arena: std.mem.Allocator, args: []const []const u8) std.mem.Allocat
         return .{ .diff = .{ .common = common, .revisions = words, .impact = impact, .json = p.flag("--json"), .markdown = p.flag("--markdown") } };
     }
     if (eql(name, "export")) {
-        if (try p.allow(&.{ "--root", "--profile", "--current", "--working", "--offline" })) |problem| return .{ .misuse = problem };
+        if (try p.allow(&.{ "--root", "--profile", "--current", "--working", "--offline", "--out", "--baseline" })) |problem| return .{ .misuse = problem };
         if (words.len > 1) return .{ .misuse = "export takes one thing to export" };
         const what = if (words.len == 0) .json else std.meta.stringToEnum(Export.What, words[0]) orelse
-            return .{ .misuse = "export: json, items, links, citations, gitlab-requirements or reqif" };
-        return .{ .exporting = .{ .common = common, .what = what, .profile = p.value("--profile") } };
+            return .{ .misuse = "export: json, items, links, citations, gitlab-requirements, reqif, tjp or xlsx" };
+        const out = p.value("--out");
+        if (what == .xlsx and out == null) return .{ .misuse = "export xlsx: say where the workbook goes, with --out FILE" };
+        if (what != .xlsx and (out != null or p.value("--baseline") != null)) return .{ .misuse = "export: --out and --baseline are for xlsx; the others go to standard output" };
+        return .{ .exporting = .{ .common = common, .what = what, .profile = p.value("--profile"), .out = out, .baseline = p.value("--baseline") } };
     }
     if (eql(name, "baseline")) {
         if (try p.allow(&.{ "--root", "--message", "--offline" })) |problem| return .{ .misuse = problem };
@@ -261,7 +318,7 @@ pub fn parse(arena: std.mem.Allocator, args: []const []const u8) std.mem.Allocat
         return .{ .move = .{ .common = common, .old = words[0], .new = words[1], .alias = keep } };
     }
     if (eql(name, "render")) {
-        if (try p.allow(&.{ "--root", "--out", "--format", "--profile", "--current", "--working", "--offline", "--results", "--implementation", "--implementation-version", "--editions", "--controlled", "--edit", "--wasm" })) |problem| return .{ .misuse = problem };
+        if (try p.allow(&.{ "--root", "--out", "--format", "--profile", "--current", "--working", "--offline", "--results", "--implementation", "--implementation-version", "--editions", "--controlled", "--edit", "--wasm", "--scenario" })) |problem| return .{ .misuse = problem };
         if (words.len > 0) return .{ .misuse = "render takes no items" };
         const format: Render.Format = if (p.value("--format")) |f| std.meta.stringToEnum(Render.Format, f) orelse
             return .{ .misuse = "render: the formats are markdown, html and document" } else .markdown;
@@ -278,7 +335,7 @@ pub fn parse(arena: std.mem.Allocator, args: []const []const u8) std.mem.Allocat
         return .{ .api = .{ .common = common, .method = method, .path = words[1], .query = if (words.len == 3) words[2] else "" } };
     }
     if (eql(name, "serve")) {
-        if (try p.allow(&.{ "--root", "--port", "--profile", "--current", "--working", "--offline", "--results", "--implementation", "--implementation-version", "--listen", "--url", "--sign-in", "--user-header", "--email-header", "--proxy", "--issuer", "--session-hours", "--session-days" })) |problem| return .{ .misuse = problem };
+        if (try p.allow(&.{ "--root", "--port", "--profile", "--current", "--working", "--offline", "--results", "--implementation", "--implementation-version", "--listen", "--url", "--sign-in", "--user-header", "--email-header", "--proxy", "--issuer", "--session-hours", "--session-days", "--scenario" })) |problem| return .{ .misuse = problem };
         if (words.len > 0) return .{ .misuse = "serve takes no items" };
         const port = if (p.value("--port")) |n| std.fmt.parseInt(u16, n, 10) catch return .{ .misuse = "serve --port: a port's number, as 8080" } else Serve.default_port;
         const sign_in: Serve.SignIn = if (p.value("--sign-in")) |s| std.meta.stringToEnum(Serve.SignIn, s) orelse return .{ .misuse = "serve --sign-in: proxy, forge or oidc" } else .none;
@@ -288,19 +345,20 @@ pub fn parse(arena: std.mem.Allocator, args: []const []const u8) std.mem.Allocat
         if (p.value("--email-header")) |h| o.email_header = h;
         _ = std.Io.net.IpAddress.parse(o.listen, port) catch return .{ .misuse = "serve --listen: an IP address, as 0.0.0.0 or 10.0.0.5" };
         if (!Serve.loopback(o.listen)) {
-            if (sign_in == .none) return .{ .misuse = "serve --listen: on an address other than this computer's own, people sign in: give --sign-in proxy or forge" };
+            if (sign_in == .none) return .{ .misuse = "serve --listen: on an address other than this computer's own, people sign in: give --sign-in proxy, forge or oidc" };
             if (o.url == null) return .{ .misuse = "serve --listen: give --url, the address people reach it at" };
         }
         if (sign_in == .forge and o.url == null) return .{ .misuse = "serve --sign-in forge: give --url, the address the forge sends people back to" };
         o.issuer = p.value("--issuer");
         if (sign_in == .oidc and (o.url == null or o.issuer == null)) return .{ .misuse = "serve --sign-in oidc: give --issuer, the OpenID Connect provider, and --url, the address it sends people back to" };
-        if (p.value("--session-hours")) |n| o.session_hours = std.fmt.parseInt(u32, n, 10) catch 0;
-        if (p.value("--session-days")) |n| o.session_days = std.fmt.parseInt(u32, n, 10) catch 0;
-        if (o.session_hours == 0 or o.session_days == 0) return .{ .misuse = "serve --session-hours, --session-days: a whole number above 0, as 12" };
+        const session_misuse: Command = .{ .misuse = "serve --session-hours, --session-days: a whole number above 0, as 12" };
+        if (p.value("--session-hours")) |n| o.session_hours = std.fmt.parseInt(u32, n, 10) catch return session_misuse;
+        if (p.value("--session-days")) |n| o.session_days = std.fmt.parseInt(u32, n, 10) catch return session_misuse;
+        if (o.session_hours == 0 or o.session_days == 0) return session_misuse;
         return .{ .serve = o };
     }
     if (eql(name, "import")) {
-        const forms = "import: doorstop DIR..., csv FILE, reqif FILE or jama PROJECT with --type TYPE --to DIR, or gitlab-requirements FILE";
+        const forms = "import: doorstop DIR..., csv FILE, reqif FILE, taskjuggler FILE or jama PROJECT with --type TYPE --to DIR, or gitlab-requirements FILE";
         if (words.len == 0) return .{ .misuse = forms };
         const format = std.meta.stringToEnum(Import.Format, words[0]) orelse return .{ .misuse = forms };
         switch (format) {
@@ -339,6 +397,11 @@ pub fn parse(arena: std.mem.Allocator, args: []const []const u8) std.mem.Allocat
                 if (try p.allow(&.{ "--root", "--type", "--to", "--replace", "--jama-type" })) |problem| return .{ .misuse = problem };
                 if (words.len != 2) return .{ .misuse = "import jama: name the Jama project by its id" };
                 return .{ .import = .{ .common = common, .format = format, .paths = words[1..], .item_type = p.value("--type"), .to = p.value("--to"), .replace = p.flag("--replace"), .jama_type = p.value("--jama-type") } };
+            },
+            .taskjuggler => {
+                if (try p.allow(&.{ "--root", "--type", "--to", "--replace" })) |problem| return .{ .misuse = problem };
+                if (words.len != 2) return .{ .misuse = "import taskjuggler: name one TaskJuggler project file" };
+                return .{ .import = .{ .common = common, .format = format, .paths = words[1..], .item_type = p.value("--type"), .to = p.value("--to"), .replace = p.flag("--replace") } };
             },
             .@"gitlab-requirements" => {
                 if (try p.allow(&.{"--root"})) |problem| return .{ .misuse = problem };
@@ -379,6 +442,8 @@ const Parsed = struct {
     given: std.ArrayList(Given) = .empty,
     /// what is not an option
     words: std.ArrayList([]const u8) = .empty,
+    /// where `allow` puts the options it is given, instead of checking them
+    capture: ?*[]const []const u8 = null,
 
     const Given = struct { name: []const u8, value: []const u8 = "" };
 
@@ -387,6 +452,8 @@ const Parsed = struct {
         var i: usize = 0;
         next: while (i < args.len) : (i += 1) {
             const arg = args[i];
+            // `-v` is no word but an option skein does not have; `-` and `-2` are words
+            if (arg.len > 1 and arg[0] == '-' and arg[1] != '-' and std.ascii.isAlphabetic(arg[1])) return try self.arena.print("unknown option {s}", .{arg});
             if (!std.mem.startsWith(u8, arg, "--")) {
                 try self.words.append(self.arena, arg);
                 continue;
@@ -399,6 +466,9 @@ const Parsed = struct {
                 }
                 i += 1;
                 if (i == args.len) return try self.arena.print("{s} needs a value after it", .{arg});
+                // `--root --json` is a forgotten value, not a root named --json
+                if (std.mem.startsWith(u8, args[i], "--")) return try self.arena.print("{s} needs a value after it, not the option {s}", .{ arg, args[i] });
+                if (!option.repeatable and self.value(option.name) != null) return try self.arena.print("{s} is given twice", .{arg});
                 try self.given.append(self.arena, .{ .name = option.name, .value = args[i] });
                 continue :next;
             }
@@ -434,6 +504,10 @@ const Parsed = struct {
 
     /// What is wrong when an option other than `allowed` was given
     fn allow(self: *const Parsed, allowed: []const []const u8) !?[]const u8 {
+        if (self.capture) |c| {
+            c.* = allowed;
+            return "";
+        }
         next: for (self.given.items) |g| {
             for (allowed) |a| {
                 if (eql(a, g.name)) continue :next;

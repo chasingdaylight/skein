@@ -10,13 +10,13 @@ const std = @import("std");
 const Io = std.Io;
 
 const Forge = @import("Forge.zig");
-const env = @import("../env.zig");
 const github = @import("github.zig");
+const token = @import("token.zig");
 const tool = @import("tool.zig");
 
 /// What the forge says of issue `r`
-pub fn lookup(io: Io, arena: std.mem.Allocator, forge: *const Forge, r: Forge.Ref) !github.Answer {
-    return switch (try api(io, arena, forge, try arena.print("repos/{s}/issues/{d}", .{ r.repository, r.number }))) {
+pub fn lookup(arena: std.mem.Allocator, io: Io, forge: *const Forge, r: Forge.Ref) !github.Answer {
+    return switch (try api(arena, io, forge, try arena.print("repos/{s}/issues/{d}", .{ r.repository, r.number }))) {
         .body => |json| if (github.parse(arena, json)) |issue| .{ .found = issue } else .{ .unreachable_ = "the forge gave an answer skein cannot read" },
         .missing => .missing,
         .unreachable_ => |why| .{ .unreachable_ = why },
@@ -24,26 +24,29 @@ pub fn lookup(io: Io, arena: std.mem.Allocator, forge: *const Forge, r: Forge.Re
 }
 
 /// GET `path` (`repos/...`) of the forge's API
-pub fn api(io: Io, arena: std.mem.Allocator, forge: *const Forge, path: []const u8) anyerror!github.Reply {
-    return tool.https(io, arena, try url(arena, forge, path), try headers(arena), forge.host(), "Forgejo");
+pub fn api(arena: std.mem.Allocator, io: Io, forge: *const Forge, path: []const u8) anyerror!github.Reply {
+    return tool.https(arena, io, try url(arena, forge, path), try headers(arena, forge), forge.host(), "Forgejo");
 }
 
 /// Sends `json` with `method` to `path` of the forge's API; `body_path` is
 /// not needed, since the request goes over HTTPS
-pub fn send(io: Io, arena: std.mem.Allocator, forge: *const Forge, method: []const u8, path: []const u8, json: []const u8, body_path: []const u8) !github.Reply {
+pub fn send(arena: std.mem.Allocator, io: Io, forge: *const Forge, method: []const u8, path: []const u8, json: []const u8, body_path: []const u8) !github.Reply {
     _ = body_path;
-    if (env.get("FORGEJO_TOKEN") == null) return .{ .unreachable_ = "writing to Forgejo needs a token in FORGEJO_TOKEN" };
+    if (token.get(forge, token_names) == null) {
+        if (try token.withheld(arena, forge, token_names)) |why| return .{ .unreachable_ = try arena.print("writing to Forgejo needs a token: {s}", .{why}) };
+        return .{ .unreachable_ = "writing to Forgejo needs a token in FORGEJO_TOKEN" };
+    }
     const m = std.meta.stringToEnum(std.http.Method, method) orelse return .{ .unreachable_ = try arena.print("'{s}' is no HTTP method", .{method}) };
-    return tool.httpsSend(io, arena, m, try url(arena, forge, path), try headers(arena), json, forge.host(), "Forgejo");
+    return tool.httpsSend(arena, io, m, try url(arena, forge, path), try headers(arena, forge), json, forge.host(), "Forgejo");
 }
 
 /// Writes `changes` to issue `r`; null when it was written, else why not
-pub fn update(io: Io, arena: std.mem.Allocator, forge: *const Forge, r: Forge.Ref, changes: github.Changes, body_path: []const u8) !?[]const u8 {
-    const body = switch (try changesJson(io, arena, forge, r, changes)) {
+pub fn update(arena: std.mem.Allocator, io: Io, forge: *const Forge, r: Forge.Ref, changes: github.Changes, body_path: []const u8) !?[]const u8 {
+    const body = switch (try changesJson(arena, io, forge, r, changes)) {
         .ok => |b| b,
         .failed => |why| return why,
     };
-    return switch (try send(io, arena, forge, "PATCH", try arena.print("repos/{s}/issues/{d}", .{ r.repository, r.number }), body, body_path)) {
+    return switch (try send(arena, io, forge, "PATCH", try arena.print("repos/{s}/issues/{d}", .{ r.repository, r.number }), body, body_path)) {
         .body => null,
         .missing => "the forge has no such issue",
         .unreachable_ => |why| why,
@@ -52,7 +55,7 @@ pub fn update(io: Io, arena: std.mem.Allocator, forge: *const Forge, r: Forge.Re
 
 /// The request of `changes`: `assignees` by login, `milestone` by id (0
 /// for none), `state`; or why it cannot be made
-fn changesJson(io: Io, arena: std.mem.Allocator, forge: *const Forge, r: Forge.Ref, changes: github.Changes) !union(enum) { ok: []const u8, failed: []const u8 } {
+fn changesJson(arena: std.mem.Allocator, io: Io, forge: *const Forge, r: Forge.Ref, changes: github.Changes) !union(enum) { ok: []const u8, failed: []const u8 } {
     var body: std.ArrayList(u8) = .empty;
     try body.append(arena, '{');
     var first = true;
@@ -68,7 +71,7 @@ fn changesJson(io: Io, arena: std.mem.Allocator, forge: *const Forge, r: Forge.R
         if (title.len == 0) {
             try body.appendSlice(arena, "\"milestone\":0");
         } else {
-            const id = try milestoneId(io, arena, forge, r.repository, title) orelse
+            const id = try milestoneId(arena, io, forge, r.repository, title) orelse
                 return .{ .failed = try arena.print("the forge has no milestone '{s}' in {s}", .{ title, r.repository }) };
             try body.print(arena, "\"milestone\":{d}", .{id});
         }
@@ -82,9 +85,9 @@ fn changesJson(io: Io, arena: std.mem.Allocator, forge: *const Forge, r: Forge.R
 }
 
 /// The id of the milestone titled `title` of `repository`
-fn milestoneId(io: Io, arena: std.mem.Allocator, forge: *const Forge, repository: []const u8, title: []const u8) !?u64 {
+fn milestoneId(arena: std.mem.Allocator, io: Io, forge: *const Forge, repository: []const u8, title: []const u8) !?u64 {
     const encoded = try std.mem.replaceOwned(u8, arena, title, " ", "%20");
-    const text = switch (try api(io, arena, forge, try arena.print("repos/{s}/milestones?state=all&name={s}", .{ repository, encoded }))) {
+    const text = switch (try api(arena, io, forge, try arena.print("repos/{s}/milestones?state=all&name={s}", .{ repository, encoded }))) {
         .body => |t| t,
         else => return null,
     };
@@ -109,11 +112,13 @@ fn url(arena: std.mem.Allocator, forge: *const Forge, path: []const u8) ![]const
     return arena.print("{s}/api/v1/{s}", .{ base, path });
 }
 
-fn headers(arena: std.mem.Allocator) ![]const std.http.Header {
+const token_names: []const []const u8 = &.{"FORGEJO_TOKEN"};
+
+fn headers(arena: std.mem.Allocator, forge: *const Forge) ![]const std.http.Header {
     var out: std.ArrayList(std.http.Header) = .empty;
     try out.append(arena, .{ .name = "User-Agent", .value = "skein" });
     try out.append(arena, .{ .name = "Accept", .value = "application/json" });
-    if (env.get("FORGEJO_TOKEN")) |token| try out.append(arena, .{ .name = "Authorization", .value = try arena.print("token {s}", .{token}) });
+    if (token.get(forge, token_names)) |t| try out.append(arena, .{ .name = "Authorization", .value = try arena.print("token {s}", .{t}) });
     return out.items;
 }
 
@@ -122,15 +127,15 @@ test "an issue as Forgejo's API gives it" {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
-    const issue = github.parse(a, "{\"number\": 4, \"title\": \"Parse\", \"state\": \"open\", \"pull_request\": null, \"assignees\": [{\"login\": \"ann\"}], \"milestone\": {\"id\": 3, \"title\": \"v1\", \"due_on\": \"2027-03-12T00:00:00Z\"}}").?;
+    const issue = github.parse(a, "{\"number\": 4, \"title\": \"Parse\", \"state\": \"open\", \"pull_request\": null, \"assignees\": [{\"login\": \"ann\"}], \"milestone\": {\"id\": 3, \"title\": \"v1\", \"due_on\": \"2027-03-12T00:00:00Z\"}}") orelse return error.TestUnexpectedNull;
     try std.testing.expectEqualStrings("Parse", issue.title);
     try std.testing.expect(issue.open);
     try std.testing.expect(!issue.pull);
     try std.testing.expectEqualStrings("ann", issue.assignees[0]);
-    try std.testing.expectEqualStrings("2027-03-12", issue.due.?);
-    const pr = github.parse(a, "{\"title\": \"T\", \"state\": \"closed\", \"pull_request\": {\"merged\": true}, \"assignees\": null}").?;
+    try std.testing.expectEqualStrings("2027-03-12", issue.due orelse return error.TestUnexpectedNull);
+    const pr = github.parse(a, "{\"title\": \"T\", \"state\": \"closed\", \"pull_request\": {\"merged\": true}, \"assignees\": null}") orelse return error.TestUnexpectedNull;
     try std.testing.expect(pr.pull);
-    try std.testing.expectEqual(3, milestoneIn(a, "[{\"id\": 2, \"title\": \"v0\"}, {\"id\": 3, \"title\": \"v1\"}]", "v1").?);
+    try std.testing.expectEqual(3, milestoneIn(a, "[{\"id\": 2, \"title\": \"v0\"}, {\"id\": 3, \"title\": \"v1\"}]", "v1") orelse return error.TestUnexpectedNull);
     try std.testing.expectEqual(null, milestoneIn(a, "[]", "v1"));
 }
 

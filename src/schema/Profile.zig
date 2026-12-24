@@ -47,8 +47,7 @@ pub fn readExpected(r: Reader) Reader.Error!Expected {
 /// Conditions on attributes: `stage = "s0"`, `stage = ["s0", "s1"]`
 fn readWhere(r: Reader, where: Reader) Reader.Error![]const Condition {
     var list: std.ArrayList(Condition) = .empty;
-    for (where.table.keys()) |attribute| {
-        const v = where.table.get(attribute).?;
+    for (where.table.keys(), where.table.values()) |attribute, v| {
         const values: []const []const u8 = if (v == .string) blk: {
             const one = try r.arena.alloc([]const u8, 1);
             one[0] = v.string;

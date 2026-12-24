@@ -107,6 +107,7 @@ fn page(doc: *const Document, p: Page, out: *std.ArrayList(u8), sink: Sink) Erro
     var artifact: std.ArrayList(bool) = .empty;
     var pen: Pen = .{};
     while (!parser.done()) {
+        // zwanzig-disable-next-line swallowed-error -- a damaged operand is skipped
         const v = parser.value() catch {
             parser.at += 1;
             continue;
@@ -263,7 +264,7 @@ fn readWidths(doc: *const Document, f: Value, out: *Font) Error!void {
 fn fontOf(doc: *const Document, f: Value) Error!Font {
     var out: Font = .{};
     const subtype = f.get("Subtype");
-    if (subtype != null and subtype.? == .name and eq(subtype.?.name, "Type0")) out.width = 2;
+    if (if (subtype) |had| had == .name and eq(had.name, "Type0") else false) out.width = 2;
     try readWidths(doc, f, &out);
     if (doc.resolve(f.get("ToUnicode"))) |cmap| if (cmap == .stream) {
         try readCmap(doc.arena, doc.decode(cmap) catch "", &out);
@@ -291,6 +292,7 @@ fn readCmap(a: std.mem.Allocator, data: []const u8, f: *Font) Error!void {
     var operands: std.ArrayList(Value) = .empty;
     var mode: enum { none, char, range, space } = .none;
     while (!p.done()) {
+        // zwanzig-disable-next-line swallowed-error -- a damaged operand is skipped
         const v = p.value() catch {
             p.at += 1;
             continue;
@@ -352,6 +354,7 @@ fn utf16(a: std.mem.Allocator, be: []const u8) ![]const u8 {
     var units: std.ArrayList(u16) = .empty;
     var i: usize = 0;
     while (i + 1 < be.len) : (i += 2) try units.append(a, (@as(u16, be[i]) << 8) | be[i + 1]);
+    // zwanzig-disable-next-line swallowed-error -- text that is not UTF-16 shows as ?
     return std.unicode.utf16LeToUtf8Alloc(a, units.items) catch "?";
 }
 

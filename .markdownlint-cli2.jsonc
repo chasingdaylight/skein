@@ -7,5 +7,6 @@
     "site/assets/mermaid.min.js",
     ".zig-cache/**",
     "zig-out/**",
+    "standards/**"
   ]
 }

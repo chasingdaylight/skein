@@ -18,8 +18,8 @@ const cli = @import("../cli.zig");
 const edit_api = @import("../serve/edit_api.zig");
 const stdio = @import("../stdio.zig");
 
-pub fn run(io: Io, gpa: std.mem.Allocator, arena: std.mem.Allocator, options: cli.Api) !Workspace.Outcome {
-    const root_path = (Project.findRoot(io, arena, options.common.root) catch null) orelse return .{
+pub fn run(gpa: std.mem.Allocator, arena: std.mem.Allocator, io: Io, options: cli.Api) !Workspace.Outcome {
+    const root_path = (Project.findRoot(arena, io, options.common.root) catch null) orelse return .{
         .text = try arena.print("skein: no project here: no '{s}' directory in '{s}' or above it\n", .{ Project.dir_name, options.common.root }),
         .status = .misuse,
     };
@@ -29,6 +29,7 @@ pub fn run(io: Io, gpa: std.mem.Allocator, arena: std.mem.Allocator, options: cl
     if (options.method == .post) {
         var buf: [16 * 1024]u8 = undefined;
         var reader = stdio.stdin().readerStreaming(io, &buf);
+        // zwanzig-disable-next-line swallowed-error -- standard input that cannot be read is an empty body
         body = reader.interface.allocRemaining(arena, .limited(1 << 26)) catch "";
     }
     var o: cli.Serve = .{ .common = options.common };

@@ -11,8 +11,8 @@ const Workspace = @import("Workspace.zig");
 const cli = @import("../cli.zig");
 const requirements = @import("../forge/gitlab_requirements.zig");
 
-pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Import) !Workspace.Outcome {
-    var ws = switch (try Workspace.open(io, arena, options.common)) {
+pub fn run(arena: std.mem.Allocator, io: Io, options: cli.Import) !Workspace.Outcome {
+    var ws = switch (try Workspace.open(arena, io, options.common)) {
         .ok => |ws| ws,
         .failed => |outcome| return outcome,
     };
@@ -24,7 +24,7 @@ pub fn run(io: Io, arena: std.mem.Allocator, options: cli.Import) !Workspace.Out
         return misuse(arena, "cannot read '{s}' ({s})", .{ path, @errorName(e) });
     const matched = try requirements.matchExport(arena, text, &ws.graph) orelse
         return misuse(arena, "'{s}' is not a CSV of GitLab's requirements: it needs the columns 'Requirement ID' and 'Title'", .{path});
-    requirements.saveMap(io, arena, ws.root, matched.entries) catch |e|
+    requirements.saveMap(arena, io, ws.root, matched.entries) catch |e|
         return misuse(arena, "cannot write {s} ({s})", .{ requirements.map_file, @errorName(e) });
 
     var out: std.ArrayList(u8) = .empty;

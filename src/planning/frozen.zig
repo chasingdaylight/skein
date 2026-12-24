@@ -57,7 +57,7 @@ pub fn text(arena: std.mem.Allocator, name: []const u8, offline: bool, entries: 
 
 /// What the file of the baseline `name` under `root` says, by key; null
 /// when there is none (the baseline froze nothing, or was made before)
-pub fn load(io: Io, arena: std.mem.Allocator, root: Io.Dir, name: []const u8) !?std.array_hash_map.String(github.Issue) {
+pub fn load(arena: std.mem.Allocator, io: Io, root: Io.Dir, name: []const u8) !?std.array_hash_map.String(github.Issue) {
     const source = root.readFileAlloc(io, try fileOf(arena, name), arena, .limited(1 << 24)) catch return null;
     return try parse(arena, source);
 }
@@ -69,8 +69,7 @@ pub fn parse(arena: std.mem.Allocator, source: []const u8) !?std.array_hash_map.
         error.InvalidToml => return null,
     };
     var out: std.array_hash_map.String(github.Issue) = .empty;
-    for (t.keys()) |key| {
-        const v = t.get(key).?;
+    for (t.keys(), t.values()) |key, v| {
         if (v != .table) continue;
         const it = v.table;
         var issue: github.Issue = .{ .title = "", .open = true, .pull = false };
@@ -115,8 +114,8 @@ test "a baseline's forge values, written and read back" {
         \\open = false
         \\
     , written);
-    const back = (try parse(a, written)).?;
-    try std.testing.expectEqualStrings("bob", back.get("example/spec#12").?.assignees[1]);
-    try std.testing.expectEqualStrings("2027-03-01", back.get("example/spec#12").?.due.?);
-    try std.testing.expect(!back.get("example/spec#7").?.open);
+    const back = (try parse(a, written)) orelse return error.TestUnexpectedNull;
+    try std.testing.expectEqualStrings("bob", (back.get("example/spec#12") orelse return error.TestUnexpectedNull).assignees[1]);
+    try std.testing.expectEqualStrings("2027-03-01", (back.get("example/spec#12") orelse return error.TestUnexpectedNull).due orelse return error.TestUnexpectedNull);
+    try std.testing.expect(!(back.get("example/spec#7") orelse return error.TestUnexpectedNull).open);
 }

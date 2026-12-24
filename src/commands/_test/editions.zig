@@ -29,7 +29,7 @@ test "the baselines rendered beside the files as they are" {
     try repo.write("spec/lex.md", "%rule[lex.a] A, not yet committed.\n\n%rule[lex.b] B.\n");
 
     const out_dir = try std.Io.Dir.path.join(a, &.{ repo.root, "site" });
-    const done = try render_command.run(testing.io, a, .{ .common = .{ .root = repo.root }, .out = out_dir, .editions = true });
+    const done = try render_command.run(a, testing.io, .{ .common = .{ .root = repo.root }, .out = out_dir, .editions = true });
     try testing.expectEqual(.ok, done.status);
     try expectContains(done.text, "2 editions listed in");
     const read = struct {
@@ -45,7 +45,7 @@ test "the baselines rendered beside the files as they are" {
     try expectContains(index, "- [v1](v1/): baseline of ");
 
     const html_dir = try std.Io.Dir.path.join(a, &.{ repo.root, "html" });
-    _ = try render_command.run(testing.io, a, .{ .common = .{ .root = repo.root }, .out = html_dir, .format = .html, .editions = true });
+    _ = try render_command.run(a, testing.io, .{ .common = .{ .root = repo.root }, .out = html_dir, .format = .html, .editions = true });
     try expectContains(try read(&repo, "html/editions/index.html"), "<li><a href=\"v2/index.html\">v2</a>");
 }
 
@@ -62,7 +62,7 @@ test "measurements over time: items and coverage at each baseline and now" {
     try repo.write("tests/b.zig", "// spec: lex.b, lex.c\n");
 
     const out_dir = try std.Io.Dir.path.join(a, &.{ repo.root, "site" });
-    _ = try render_command.run(testing.io, a, .{ .common = .{ .root = repo.root }, .out = out_dir });
+    _ = try render_command.run(a, testing.io, .{ .common = .{ .root = repo.root }, .out = out_dir });
     const page = try repo.tmp.dir.readFileAlloc(testing.io, "site/spec/history.md", a, .limited(1 << 16));
     try expectContains(page, "xychart-beta\n  title \"Items\"\n  x-axis [\"v1\", \"now\"]\n  y-axis \"Items\" 0 --> 3\n  line [2, 3]\n");
     try expectContains(page, "title \"Coverage\"");

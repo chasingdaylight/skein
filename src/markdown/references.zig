@@ -125,7 +125,7 @@ test "references, with and without words to show" {
     try testing.expectEqualStrings("lex.token", got[0].target);
     try testing.expectEqual(null, got[0].display);
     try testing.expectEqualStrings("lex.space", got[1].target);
-    try testing.expectEqualStrings("white space", got[1].display.?);
+    try testing.expectEqualStrings("white space", got[1].display orelse return error.TestUnexpectedNull);
     try testing.expectEqualStrings("SRS-012", got[2].target);
     const p = position(text, got[2].offset);
     try testing.expectEqual(2, p.line);

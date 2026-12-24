@@ -46,7 +46,7 @@ test "the site's pages carry skein for WebAssembly and the project's files" {
     const out_dir = try a.print("{s}/site", .{root});
     const wasm = try a.print("{s}/skein.wasm", .{root});
 
-    const outcome = try render.run(testing.io, a, .{ .common = .{ .root = root }, .out = out_dir, .format = .html, .wasm = wasm });
+    const outcome = try render.run(a, testing.io, .{ .common = .{ .root = root }, .out = out_dir, .format = .html, .wasm = wasm });
     try testing.expectEqual(.ok, outcome.status);
     try has(outcome.text, "the pages edit 4 files (");
     try has(outcome.text, " bytes, in _skein/files.json), with skein for WebAssembly");
@@ -64,14 +64,40 @@ test "the site's pages carry skein for WebAssembly and the project's files" {
     try has(try read(a, dir, "site/spec/lex/comments.html"), "<script src=\"../../_skein/edit.js\"></script>\n</body>");
     try has(try read(a, dir, "site/index.html"), "<script src=\"_skein/static.js\"></script>");
 
-    const refused = try render.run(testing.io, a, .{ .common = .{ .root = root }, .out = out_dir, .format = .html, .wasm = try a.print("{s}/not.wasm", .{root}) });
+    // a module that is not one is refused before anything is written
+    const refused = try render.run(a, testing.io, .{ .common = .{ .root = root }, .out = try a.print("{s}/refused", .{root}), .format = .html, .wasm = try a.print("{s}/not.wasm", .{root}) });
     try has(refused.text, "is not a WebAssembly module");
+    try testing.expectEqual(.misuse, refused.status);
+    try testing.expectError(error.FileNotFound, dir.access(testing.io, "refused", .{}));
     try has((try cli.parse(a, &.{ "render", "--out", "x", "--edit" })).misuse, "render --edit: with --format html, and --wasm FILE");
 
     // what the pages ask: here of the program built for this computer
-    const info = try api.run(testing.io, testing.allocator, a, .{ .common = .{ .root = root }, .method = .get, .path = "page", .query = "file=spec/lex/comments.md" });
+    const info = try api.run(testing.allocator, a, testing.io, .{ .common = .{ .root = root }, .method = .get, .path = "page", .query = "file=spec/lex/comments.md" });
     try has(info.text, "{\"editable\":true,\"items\":[{\"id\":\"lex.comment\",\"inDocument\":true}]");
     try has((try cli.parse(a, &.{ "api", "PUT", "page" })).misuse, "api: GET or POST");
+}
+
+test "the pages carry the plan's files: the plan and those it includes" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var tmp = testing.tmpDir(.{ .iterate = true });
+    defer tmp.cleanup();
+    const dir = tmp.dir;
+    try write(dir, ".skein/config.toml", "[project]\nname = \"Example\"\n[[sources]]\npath = \"spec\"\n[schedule]\nfile = \"plan/plan.tjp\"\n");
+    try write(dir, ".skein/types/task.toml", "[planning]\n");
+    try write(dir, "spec/work.md", "The work is in the plan.\n");
+    try write(dir, "plan/plan.tjp", "project p \"P\" 2027-03-01 - 2027-06-01\ninclude \"parts/more.tji\"\n");
+    try write(dir, "plan/parts/more.tji", "task a \"A\" {\n  length 1d\n}\n");
+    try write(dir, "plan/parts/unused.tji", "task b \"B\"\n");
+    try write(dir, "skein.wasm", "\x00asm\x01\x00\x00\x00");
+    const root = try dir.realPathFileAlloc(testing.io, ".", a);
+    const outcome = try render.run(a, testing.io, .{ .common = .{ .root = root }, .out = try a.print("{s}/site", .{root}), .format = .html, .wasm = try a.print("{s}/skein.wasm", .{root}) });
+    try testing.expectEqual(.ok, outcome.status);
+    const carried = try read(a, dir, "site/_skein/files.json");
+    try has(carried, "\"plan/plan.tjp\":\"project p");
+    try has(carried, "\"plan/parts/more.tji\":\"task a");
+    try testing.expect(std.mem.find(u8, carried, "unused.tji") == null);
 }
 
 test "where the project names its forge, the site says where its changes are saved" {
@@ -87,7 +113,7 @@ test "where the project names its forge, the site says where its changes are sav
     try repo.write("skein.wasm", "\x00asm\x01\x00\x00\x00");
     try repo.commit("a project below the top");
     const root = try std.Io.Dir.path.join(a, &.{ repo.root, "req" });
-    const out = try render.run(testing.io, a, .{ .common = .{ .root = root }, .out = try std.Io.Dir.path.join(a, &.{ repo.root, "site" }), .format = .html, .wasm = try std.Io.Dir.path.join(a, &.{ repo.root, "skein.wasm" }) });
+    const out = try render.run(a, testing.io, .{ .common = .{ .root = root }, .out = try std.Io.Dir.path.join(a, &.{ repo.root, "site" }), .format = .html, .wasm = try std.Io.Dir.path.join(a, &.{ repo.root, "skein.wasm" }) });
     try testing.expectEqual(.ok, out.status);
     try testing.expectEqualStrings(
         "{\"kind\":\"gitlab\",\"repository\":\"group/spec\",\"url\":\"https://gitlab.example.com\",\"api\":\"https://gitlab.example.com/api/v4\",\"branch\":\"dev\",\"prefix\":\"req/\",\"save\":\"commit\"}",

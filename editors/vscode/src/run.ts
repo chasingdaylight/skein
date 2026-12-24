@@ -3,7 +3,7 @@
 
 import { execFile } from "node:child_process";
 import * as vscode from "vscode";
-import { findProgram } from "./program";
+import { findProgram, mayRun } from "./program";
 
 export function programOf(context: vscode.ExtensionContext): string | undefined {
   return findProgram(vscode.workspace.getConfiguration("skein").get<string>("path", ""), context.extensionPath);
@@ -16,11 +16,12 @@ export function setRoot(root: () => vscode.Uri | undefined): void {
   rootOf = root;
 }
 
-/** Runs skein in `cwd`, else the current project; what it printed, or an error with it */
+/** Runs skein in `cwd`, else the current project, in a trusted workspace only; what it printed, or an error with it */
 export function run(context: vscode.ExtensionContext, args: string[], cwd?: vscode.Uri): Promise<string> {
   const program = programOf(context);
   const root = cwd ?? rootOf();
   if (!program || !root) return Promise.reject(new Error("skein: no skein program, or no folder open"));
+  if (!mayRun(vscode.workspace.isTrusted, root.scheme)) return Promise.reject(new Error("skein: Skein runs only in a trusted workspace, in a folder on disk"));
   return new Promise((resolve, reject) => {
     execFile(program, args, { cwd: root.fsPath, timeout: 60_000, maxBuffer: 16 << 20 }, (error, stdout, stderr) => {
       if (error) reject(new Error((stderr || stdout || error.message).trim()));

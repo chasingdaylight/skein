@@ -86,21 +86,21 @@ const Session = struct {
         self.next_id += 1;
         const answer = try self.send("{{\"jsonrpc\":\"2.0\",\"id\":{d},\"method\":\"{s}\",\"params\":{s}}}", .{ self.next_id, method, params });
         try testing.expectEqual(1, answer.len);
-        return answer[0].object.get("result") orelse answer[0].object.get("error").?;
+        return answer[0].object.get("result") orelse (answer[0].object.get("error") orelse return error.TestUnexpectedNull);
     }
 
     /// The diagnostics published for `spec/lex.md`
     fn diagnostics(self: *Session) ![]const json.Value {
         for (try self.send("{{\"jsonrpc\":\"2.0\",\"method\":\"initialized\",\"params\":{{}}}}", .{})) |m| {
-            const params = m.object.get("params").?.object;
-            if (std.mem.eql(u8, params.get("uri").?.string, try self.uri("spec/lex.md"))) return params.get("diagnostics").?.array.items;
+            const params = (m.object.get("params") orelse return error.TestUnexpectedNull).object;
+            if (std.mem.eql(u8, (params.get("uri") orelse return error.TestUnexpectedNull).string, try self.uri("spec/lex.md"))) return (params.get("diagnostics") orelse return error.TestUnexpectedNull).array.items;
         }
         return error.TestUnexpectedResult;
     }
 };
 
-fn get(v: json.Value, name: []const u8) json.Value {
-    return v.object.get(name).?;
+fn get(v: json.Value, name: []const u8) !json.Value {
+    return v.object.get(name) orelse return error.TestUnexpectedNull;
 }
 
 test "skein/items: every item with its place, for the tree" {
@@ -108,17 +108,17 @@ test "skein/items: every item with its place, for the tree" {
     try s.init();
     defer s.deinit();
     const result = try s.request("skein/items", "{}");
-    try testing.expectEqualStrings("example", get(result, "project").string);
-    try testing.expectEqualStrings("spec", get(result, "sources").array.items[0].string);
-    const items = get(result, "items").array.items;
+    try testing.expectEqualStrings("example", (try get(result, "project")).string);
+    try testing.expectEqualStrings("spec", (try get(result, "sources")).array.items[0].string);
+    const items = (try get(result, "items")).array.items;
     try testing.expectEqual(6, items.len);
-    try testing.expectEqualStrings("lex.token", get(items[0], "id").string);
-    try testing.expectEqualStrings("rule", get(items[0], "type").string);
-    try testing.expectEqualStrings("spec/lex.md", get(items[0], "file").string);
-    try testing.expectEqual(2, get(items[0], "line").integer);
-    try testing.expectEqualStrings("A token, the smallest unit.", get(items[0], "title").string);
-    try testing.expectEqualStrings("spec", get(items[0], "source").string);
-    try testing.expectEqualStrings(try s.uri("spec/lex.md"), get(items[0], "uri").string);
+    try testing.expectEqualStrings("lex.token", (try get(items[0], "id")).string);
+    try testing.expectEqualStrings("rule", (try get(items[0], "type")).string);
+    try testing.expectEqualStrings("spec/lex.md", (try get(items[0], "file")).string);
+    try testing.expectEqual(2, (try get(items[0], "line")).integer);
+    try testing.expectEqualStrings("A token, the smallest unit.", (try get(items[0], "title")).string);
+    try testing.expectEqualStrings("spec", (try get(items[0], "source")).string);
+    try testing.expectEqualStrings(try s.uri("spec/lex.md"), (try get(items[0], "uri")).string);
 }
 
 test "skein/itemAt, skein/trace and skein/coverage" {
@@ -127,22 +127,22 @@ test "skein/itemAt, skein/trace and skein/coverage" {
     defer s.deinit();
     const a = s.arena.allocator();
     const at = try s.request("skein/itemAt", try a.print("{{\"textDocument\":{{\"uri\":\"{s}\"}},\"position\":{{\"line\":6,\"character\":3}}}}", .{try s.uri("spec/lex.md")}));
-    try testing.expectEqualStrings("c.one", get(at, "id").string);
+    try testing.expectEqualStrings("c.one", (try get(at, "id")).string);
 
-    const traced = get(try s.request("skein/trace", "{\"id\":\"lex.token\"}"), "html").string;
+    const traced = (try get(try s.request("skein/trace", "{\"id\":\"lex.token\"}"), "html")).string;
     try testing.expect(std.mem.find(u8, traced, "<h1") != null);
     try testing.expect(std.mem.find(u8, traced, "href=\"skein:item/c.one\"") != null);
     try testing.expect(std.mem.find(u8, traced, "href=\"skein:file/spec/lex.md#3\"") != null);
     // a former ID finds the item it names now
-    try testing.expectEqualStrings("lex.renamed", get(try s.request("skein/trace", "{\"id\":\"lex.old\"}"), "id").string);
-    try testing.expect(get(try s.request("skein/trace", "{\"id\":\"no.such\"}"), "message").string.len > 0);
+    try testing.expectEqualStrings("lex.renamed", (try get(try s.request("skein/trace", "{\"id\":\"lex.old\"}"), "id")).string);
+    try testing.expect((try get(try s.request("skein/trace", "{\"id\":\"no.such\"}"), "message")).string.len > 0);
 
     const covered = try s.request("skein/coverage", "{}");
     // lex.token is verified, and lex.renamed by its former ID; lex.keywords
     // is not (its link is misspelled)
-    try testing.expectEqual(2, get(covered, "covered").integer);
-    try testing.expectEqual(3, get(covered, "total").integer);
-    try testing.expect(std.mem.find(u8, get(covered, "html").string, "href=\"skein:item/lex.keywords\"") != null);
+    try testing.expectEqual(2, (try get(covered, "covered")).integer);
+    try testing.expectEqual(3, (try get(covered, "total")).integer);
+    try testing.expect(std.mem.find(u8, (try get(covered, "html")).string, "href=\"skein:item/lex.keywords\"") != null);
 }
 
 // req: lsp.preview
@@ -152,9 +152,9 @@ test "skein/render: a document as skein render writes it, for the preview" {
     defer s.deinit();
     const a = s.arena.allocator();
     const result = try s.request("skein/render", try a.print("{{\"uri\":\"{s}\"}}", .{try s.uri("spec/old.md")}));
-    try testing.expectEqualStrings("%rule[lex.renamed syntax aliases=lex.old] Renamed.\n", get(result, "source").string);
-    try testing.expectEqualStrings("<a id=\"lex.renamed\"></a>**[lex.renamed](#lex.renamed)** *(syntax)* Renamed.\n", get(result, "rendered").string);
-    const page = get(try s.request("skein/render", try a.print("{{\"uri\":\"{s}\"}}", .{try s.uri("spec/lex.md")})), "rendered").string;
+    try testing.expectEqualStrings("%rule[lex.renamed syntax aliases=lex.old] Renamed.\n", (try get(result, "source")).string);
+    try testing.expectEqualStrings("<a id=\"lex.renamed\"></a>**[lex.renamed](#lex.renamed)** *(syntax)* Renamed.\n", (try get(result, "rendered")).string);
+    const page = (try get(try s.request("skein/render", try a.print("{{\"uri\":\"{s}\"}}", .{try s.uri("spec/lex.md")})), "rendered")).string;
     // a reference to an item there is not, marked as on the site
     try testing.expect(std.mem.find(u8, page, "<span class=\"skein-unresolved\" title=\"unresolved: lex.tokn\">lex.tokn</span>") != null);
     // a file that is no source's
@@ -168,18 +168,18 @@ test "skein/graph: the items and their links, for the graph view" {
     defer s.deinit();
     try write(s.tmp.dir, "spec/lex.md", try std.mem.replaceOwned(u8, s.arena.allocator(), lex, "syntx", "syntax"));
     const result = try s.request("skein/graph", "{}");
-    const nodes = get(result, "nodes").array.items;
+    const nodes = (try get(result, "nodes")).array.items;
     try testing.expectEqual(6, nodes.len);
-    try testing.expectEqualStrings("lex.token", get(nodes[0], "id").string);
-    try testing.expectEqualStrings("spec", get(nodes[0], "source").string);
-    const edges = get(result, "edges").array.items;
+    try testing.expectEqualStrings("lex.token", (try get(nodes[0], "id")).string);
+    try testing.expectEqualStrings("spec", (try get(nodes[0], "source")).string);
+    const edges = (try get(result, "edges")).array.items;
     // c.one and c.three verify; c.three by a former ID, which leads to the item now
     try testing.expectEqual(2, edges.len);
-    try testing.expectEqualStrings("c.one", get(edges[0], "from").string);
-    try testing.expectEqualStrings("lex.token", get(edges[0], "to").string);
-    try testing.expectEqualStrings("lex.renamed", get(edges[1], "to").string);
-    try testing.expectEqualStrings("verifies", get(edges[1], "type").string);
-    try testing.expectEqual(2, get(result, "types").array.items.len);
+    try testing.expectEqualStrings("c.one", (try get(edges[0], "from")).string);
+    try testing.expectEqualStrings("lex.token", (try get(edges[0], "to")).string);
+    try testing.expectEqualStrings("lex.renamed", (try get(edges[1], "to")).string);
+    try testing.expectEqualStrings("verifies", (try get(edges[1], "type")).string);
+    try testing.expectEqual(2, (try get(result, "types")).array.items.len);
 }
 
 test "code lenses: an item's links, and Trace" {
@@ -191,17 +191,17 @@ test "code lenses: an item's links, and Trace" {
     // "Trace" for each of the five items of the file, and the links of the
     // three that have any (c.two's misspelled link is none)
     try testing.expectEqual(8, lenses.len);
-    const links = get(lenses[0], "command");
-    try testing.expectEqualStrings("verifies from c.one", get(links, "title").string);
-    try testing.expectEqualStrings("skein.pickLinked", get(links, "command").string);
-    const choices = get(links, "arguments").array.items[1].array.items;
-    try testing.expectEqualStrings("c.one", get(choices[0], "id").string);
-    try testing.expectEqual(2, get(get(lenses[0], "range"), "start").object.get("line").?.integer);
-    try testing.expectEqualStrings("Trace", get(get(lenses[1], "command"), "title").string);
-    try testing.expectEqualStrings("lex.token", get(get(lenses[1], "command"), "arguments").array.items[0].string);
+    const links = try get(lenses[0], "command");
+    try testing.expectEqualStrings("verifies from c.one", (try get(links, "title")).string);
+    try testing.expectEqualStrings("skein.pickLinked", (try get(links, "command")).string);
+    const choices = (try get(links, "arguments")).array.items[1].array.items;
+    try testing.expectEqualStrings("c.one", (try get(choices[0], "id")).string);
+    try testing.expectEqual(2, ((try get(try get(lenses[0], "range"), "start")).object.get("line") orelse return error.TestUnexpectedNull).integer);
+    try testing.expectEqualStrings("Trace", (try get(try get(lenses[1], "command"), "title")).string);
+    try testing.expectEqualStrings("lex.token", (try get(try get(lenses[1], "command"), "arguments")).array.items[0].string);
     // lex.keywords: Trace alone
-    try testing.expectEqualStrings("lex.keywords", get(get(lenses[2], "command"), "arguments").array.items[0].string);
-    try testing.expectEqualStrings("verifies lex.token", get(get(lenses[3], "command"), "title").string);
+    try testing.expectEqualStrings("lex.keywords", (try get(try get(lenses[2], "command"), "arguments")).array.items[0].string);
+    try testing.expectEqualStrings("verifies lex.token", (try get(try get(lenses[3], "command"), "title")).string);
 }
 
 /// The quick fixes offered for the problems of `spec/lex.md`, as "title
@@ -211,10 +211,10 @@ fn quickFixes(s: *Session) ![]const []const u8 {
     const diagnostics = try s.diagnostics();
     var fixes: std.ArrayList([]const u8) = .empty;
     for (diagnostics) |d| {
-        const params = try a.print("{{\"textDocument\":{{\"uri\":\"{s}\"}},\"range\":{f},\"context\":{{\"diagnostics\":[{f}]}}}}", .{ try s.uri("spec/lex.md"), json.fmt(get(d, "range"), .{}), json.fmt(d, .{}) });
+        const params = try a.print("{{\"textDocument\":{{\"uri\":\"{s}\"}},\"range\":{f},\"context\":{{\"diagnostics\":[{f}]}}}}", .{ try s.uri("spec/lex.md"), json.fmt(try get(d, "range"), .{}), json.fmt(d, .{}) });
         for ((try s.request("textDocument/codeAction", params)).array.items) |action| {
-            const edit = get(get(action, "edit"), "changes").object.get(try s.uri("spec/lex.md")).?.array.items[0];
-            try fixes.append(a, try a.print("{s} {d}:{d} {s}", .{ get(action, "title").string, get(get(get(edit, "range"), "start"), "line").integer, get(get(get(edit, "range"), "start"), "character").integer, get(edit, "newText").string }));
+            const edit = ((try get(try get(action, "edit"), "changes")).object.get(try s.uri("spec/lex.md")) orelse return error.TestUnexpectedNull).array.items[0];
+            try fixes.append(a, try a.print("{s} {d}:{d} {s}", .{ (try get(action, "title")).string, (try get(try get(try get(edit, "range"), "start"), "line")).integer, (try get(try get(try get(edit, "range"), "start"), "character")).integer, (try get(edit, "newText")).string }));
         }
     }
     std.mem.sort([]const u8, fixes.items, {}, struct {
